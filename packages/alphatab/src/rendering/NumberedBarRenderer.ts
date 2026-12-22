@@ -14,6 +14,7 @@ import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
 import { BarLineGlyph } from '@coderline/alphatab/rendering/glyphs/BarLineGlyph';
 import type { NumberedBeatGlyph } from '@coderline/alphatab/rendering/glyphs/NumberedBeatGlyph';
 import {
@@ -64,6 +65,8 @@ export class NumberedBarRenderer extends LineBarRenderer {
     private _numberHeight: number = 0;
     // the last voice whose row the slot needs hold, and the height its numbers hang below the row
     private _neededRowVoice: number = 0;
+    /** Per written voice, {@link _slurReachOf}. */
+    private readonly _slurReach: number[] = [];
     private _neededRowHang: number = 0;
 
     public override doLayout(): void {
@@ -151,31 +154,6 @@ export class NumberedBarRenderer extends LineBarRenderer {
      */
     public isNoteDisplayed(note: Note): boolean {
         return this.isSingleNote ? this.getSingleNote(note.beat) === note : note.isVisible;
-    }
-
-    /**
-     * The highest note of the beat that is written as a number, where slurs of the beat attach.
-     */
-    public getTopDisplayedNote(beat: Beat): Note | null {
-        let top: Note | null = null;
-        for (const n of beat.notes) {
-            if (this.isNoteDisplayed(n) && (!top || n.realValue > top.realValue)) {
-                top = n;
-            }
-        }
-        return top;
-    }
-
-    /**
-     * The y at which a tie or slur above the given note ends.
-     */
-    public getNoteArcY(note: Note): number {
-        const container = this.getBeatContainer(note.beat);
-        if (!(container instanceof NumberedBeatContainerGlyph)) {
-            return this.getNoteY(note, NoteYPosition.Top);
-        }
-        const onNotes = container.onNotes as NumberedBeatGlyph;
-        return this.voiceContainer.y + container.y + onNotes.y + onNotes.getNoteArcY(note);
     }
 
     /**
@@ -338,8 +316,8 @@ export class NumberedBarRenderer extends LineBarRenderer {
                 const barSpacing: number = this.beamSpacing + this.beamThickness;
                 const barSize = this.beamThickness;
 
-                let barCount: number = ModelUtils.getIndex(beat.duration) - 2;
-                let beatLineX: number = this.getBeatX(beat, BeatXPosition.PreNotes);
+                const barCount: number = ModelUtils.getIndex(beat.duration) - 2;
+                const beatLineX: number = this.getBeatX(beat, BeatXPosition.PreNotes);
 
                 // a line runs on to the next number of the group only if that number has the line too,
                 // the others end at this number (e.g. the second line of 16-16-8 ends at the second 16th)
@@ -351,9 +329,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
                     sharedEndX = this.getBeatX(next.beat, BeatXPosition.PreNotes);
                 }
 
-                // the underline block starts with a gap below the numbers, followed by a spacing before every line
-                const barStart: number =
-                    cy + this.y + this.calculateBeamY(h, beatLineX) - container.underlinesHeight + 2 * this.beamSpacing;
+                const barStart: number = cy + this.y + this._underlineStartY(h, container, beatLineX);
                 for (let barIndex = 0; barIndex < barCount; barIndex++) {
                     const barY: number = barStart + barIndex * barSpacing;
                     const barEndX: number = barIndex < sharedBarCount ? sharedEndX : ownEndX;
@@ -369,24 +345,23 @@ export class NumberedBarRenderer extends LineBarRenderer {
                 }
 
                 // dashes for additional numbers
-                if (container.hasAdditionalNumbers) {
-                    for (const additionalNumber of container.iterateAdditionalNumbers()) {
-                        barCount = additionalNumber.barCount;
-                        beatLineX =
-                            this.beatGlyphsStart +
-                            additionalNumber.x +
-                            additionalNumber.getBeatX(BeatXPosition.PreNotes, false);
-                        for (let barIndex = 0; barIndex < barCount; barIndex++) {
+                const dashes = container.dashesOrNull;
+                if (dashes !== null) {
+                    for (let i = 0; i < dashes.length; i++) {
+                        const d = dashes[i];
+                        if (!(d instanceof NumberedNoteBeatContainerGlyphBase)) {
+                            continue;
+                        }
+                        const origin = this.beatGlyphsStart + d.x;
+                        const dashStartX = origin + d.getBeatX(BeatXPosition.PreNotes, false);
+                        const dashEndX = origin + d.getBeatX(BeatXPosition.PostNotes, false);
+                        for (let barIndex = 0; barIndex < d.barCount; barIndex++) {
                             const barY: number = barStart + barIndex * barSpacing;
-                            const additionalBarEndX =
-                                this.beatGlyphsStart +
-                                additionalNumber.x +
-                                additionalNumber.getBeatX(BeatXPosition.PostNotes, false);
                             LineBarRenderer.paintSingleBar(
                                 canvas,
-                                cx + this.x + beatLineX,
+                                cx + this.x + dashStartX,
                                 barY,
-                                cx + this.x + additionalBarEndX,
+                                cx + this.x + dashEndX,
                                 barY,
                                 barSize
                             );
@@ -397,6 +372,64 @@ export class NumberedBarRenderer extends LineBarRenderer {
                 ElementStyleHelper.restore(canvas, previousColor);
             }
         }
+    }
+
+    /** The renderer-local y of the first duration underline of `container` at `x`. */
+    private _underlineStartY(h: BeamingHelper, container: NumberedBeatContainerGlyph, x: number): number {
+        // the underline block starts with a gap below the numbers, followed by a spacing before every line
+        return this.calculateBeamY(h, x) - container.underlinesHeight + 2 * this.beamSpacing;
+    }
+
+    /** Writes the duration underlines of the group as {@link paintBar} draws them, left to right. */
+    protected override emitHelperSkyline(h: BeamingHelper): void {
+        if (h.beats.length === 0 || h.graceType !== GraceType.None) {
+            return;
+        }
+        const firstRest = h.restBeats ? h.restBeats[0] : null;
+        const first = firstRest && firstRest.index < h.beats[0].index ? firstRest : h.beats[0];
+        let next = this.voiceContainer.getBeatContainer(first) as NumberedBeatContainerGlyph | null | undefined;
+        while (next) {
+            const container: NumberedBeatContainerGlyph = next;
+            next = container.nextInGroup;
+            const beat: Beat = container.beat;
+            if (beat.isEmpty) {
+                continue;
+            }
+            const barCount: number = ModelUtils.getIndex(beat.duration) - 2;
+            const startX: number = this.getBeatX(beat, BeatXPosition.PreNotes);
+            const ownEndX: number = this.getBeatX(beat, BeatXPosition.PostNotes);
+            const barStart: number = this._underlineStartY(h, container, startX);
+            if (barCount > 0) {
+                this._insertUnderlines(startX, ownEndX, barStart, barCount);
+            }
+            if (barCount > 0 && next && !next.beat.isEmpty) {
+                const shared = Math.min(barCount, ModelUtils.getIndex(next.beat.duration) - 2);
+                if (shared > 0) {
+                    this._insertUnderlines(ownEndX, this.getBeatX(next.beat, BeatXPosition.PreNotes), barStart, shared);
+                }
+            }
+            const dashes = container.dashesOrNull;
+            if (dashes !== null) {
+                for (let i = 0; i < dashes.length; i++) {
+                    const d = dashes[i];
+                    if (d instanceof NumberedNoteBeatContainerGlyphBase && d.barCount > 0) {
+                        const origin = this.beatGlyphsStart + d.x;
+                        this._insertUnderlines(
+                            origin + d.getBeatX(BeatXPosition.PreNotes, false),
+                            origin + d.getBeatX(BeatXPosition.PostNotes, false),
+                            barStart,
+                            d.barCount
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /** Writes `count` duration underlines from `left` to `right`, the first one starting at `y`, into the skyline. */
+    private _insertUnderlines(left: number, right: number, y: number, count: number): void {
+        const spacing = this.beamSpacing + this.beamThickness;
+        this.insertSkylineBottom(left, right, y + (count - 1) * spacing + this.beamThickness - this.height);
     }
 
     protected override calculateOverflows(rendererTop: number, rendererBottom: number): void {
@@ -564,17 +597,34 @@ export class NumberedBarRenderer extends LineBarRenderer {
     }
 
     /**
-     * The steps between the centres of two stacked chord numbers with the given octave dots, so that the dots
-     * of both fit between them.
+     * The steps between the centres of the stacked chord number `lower` and the number above it with the given
+     * octave dots, so that the dots of both fit between them, and the tie of `lower` with its gap when it starts or
+     * ends one.
      */
-    private _getChordGapSteps(lowerDots: number, upperDots: number): number {
+    private _getChordGapSteps(lower: NumberedNoteHeadGlyph, upperDots: number): number {
         const settings = this.smuflMetrics;
         const numberHeight = this._getNumberHeight();
+        const note = lower.note!;
         const distance =
-            NumberedNoteHeadGlyph.getTopExtent(settings, numberHeight, lowerDots) +
+            NumberedNoteHeadGlyph.getTopExtent(settings, numberHeight, lower.octaveDots) +
             settings.numberedChordNoteGap +
+            (note.isTieOrigin || note.isTieDestination ? this._arcReserve : 0) +
             NumberedNoteHeadGlyph.getBottomExtent(settings, numberHeight, upperDots, 0);
         return Math.ceil(distance / (this.lineSpacing / 2));
+    }
+
+    /** The room an arc above a number takes: the tie height with the gap to the number. */
+    private get _arcReserve(): number {
+        const settings = this.smuflMetrics;
+        return settings.tieHeight + NumberedNoteHeadGlyph.arcNumberGap * settings.oneStaffSpace;
+    }
+
+    public override get curveLineFit(): CurveLineFit {
+        return CurveLineFit.LevelEnds;
+    }
+
+    public override get tracesContent(): boolean {
+        return true;
     }
 
     /**
@@ -627,7 +677,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
             let rising = chordSteps * stepHeight + NumberedNoteHeadGlyph.getTopExtent(settings, numberHeight, highDots);
             if (hasArcs) {
                 rising += Math.max(
-                    settings.tieHeight + NumberedNoteHeadGlyph.arcNumberGap * settings.oneStaffSpace,
+                    this._arcReserve,
                     settings.glyphHeights.get(MusicFontSymbol.Tuplet0)! + this.tupletOffset
                 );
             }
@@ -676,7 +726,9 @@ export class NumberedBarRenderer extends LineBarRenderer {
         let underlines = 0;
         let lowDots = 0;
         let highDots = 0;
-        let hasArcs = false;
+        // a note slur of the voice from an earlier bar arches over this one
+        let reach = this._previousSlurReach(v.index);
+        let hasArcs = reach >= this.bar.index;
         let graceTop = 0;
 
         let helper: BeamingHelper | null = null;
@@ -783,10 +835,11 @@ export class NumberedBarRenderer extends LineBarRenderer {
                     if (NumberedBarRenderer._hasArcs(heads[k].note!)) {
                         hasArcs = true;
                     }
+                    reach = NumberedBarRenderer._reach(heads[k].note!, reach);
                     if (k === 0) {
                         continue;
                     }
-                    const gap = this._getChordGapSteps(heads[k - 1].octaveDots, heads[k].octaveDots);
+                    const gap = this._getChordGapSteps(heads[k - 1], heads[k].octaveDots);
                     if (k > gapSteps.length) {
                         gapSteps.push(gap);
                     } else if (gap > gapSteps[k - 1]) {
@@ -802,18 +855,48 @@ export class NumberedBarRenderer extends LineBarRenderer {
                     if (NumberedBarRenderer._hasArcs(note)) {
                         hasArcs = true;
                     }
+                    reach = NumberedBarRenderer._reach(note, reach);
                 }
             }
         }
 
+        this._setSlurReach(v.index, reach);
         this._addSlotNeeds(v.index, gapSteps, underlines, lowDots, highDots, hasArcs, graceTop);
+    }
+
+    /**
+     * The index of the last bar that a note slur of the voice `voice`, started in this bar or an earlier one, reaches;
+     * -1 without one.
+     */
+    private _slurReachOf(voice: number): number {
+        return voice < this._slurReach.length ? this._slurReach[voice] : -1;
+    }
+
+    /** {@link _slurReachOf} of the renderer of the bar before this one, -1 without one. */
+    private _previousSlurReach(voice: number): number {
+        const previous = this.previousRenderer;
+        return previous instanceof NumberedBarRenderer ? previous._slurReachOf(voice) : -1;
+    }
+
+    private _setSlurReach(voice: number, reach: number): void {
+        const reaches = this._slurReach;
+        while (reaches.length <= voice) {
+            reaches.push(-1);
+        }
+        reaches[voice] = reach;
+    }
+
+    /** `reach`, or the bar of the end of the note slur starting at `note` when that lies further. */
+    private static _reach(note: Note, reach: number): number {
+        const destination = note.slurDestination;
+        return destination !== null ? Math.max(reach, destination.beat.voice.bar.index) : reach;
     }
 
     private _addRepeatedNumber(main: NumberedBeatContainerGlyph, repeated: NumberedNoteBeatContainerGlyphBase): void {
         (repeated.onNotes as NumberedBeatGlyph).createNotes(this, repeated.beat);
         repeated.underlinesHeight = this.getUnderlinesHeightForCount(repeated.barCount);
         this.addBeatGlyph(repeated);
-        main.addNotes(repeated);
+        main.addDash(repeated);
     }
 
     /**
@@ -825,11 +908,11 @@ export class NumberedBarRenderer extends LineBarRenderer {
             note.isTieDestination ||
             note.isEffectSlurOrigin ||
             note.isEffectSlurDestination ||
+            note.isLeftHandTapped ||
             note.isSlurOrigin ||
             note.isSlurDestination ||
             note.beat.isLegatoOrigin ||
-            note.beat.isLegatoDestination ||
-            note.isLeftHandTapped
+            note.beat.isLegatoDestination
         );
     }
 

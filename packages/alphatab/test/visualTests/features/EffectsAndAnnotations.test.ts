@@ -983,12 +983,12 @@ describe('EffectsAndAnnotationsTests', () => {
             );
         });
 
-        // Score-only — confirms ScoreSlurGlyph paints labels even
+        // Score-only — confirms the score slurs get their labels even
         // without the tab staff present.
         it('score-only', async () =>
             await test('score-only', '\\track "T" \\staff {score} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 
-        // Tab-only — confirms TabSlurGlyph paints labels in isolation.
+        // Tab-only — confirms the tab arcs get their labels in isolation.
         it('tab-only', async () =>
             await test('tab-only', '\\track "T" \\staff {tabs} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 

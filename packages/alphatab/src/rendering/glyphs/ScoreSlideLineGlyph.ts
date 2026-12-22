@@ -8,8 +8,8 @@ import { type BarRendererBase, NoteXPosition, NoteYPosition } from '@coderline/a
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import type { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
+import type { ITieGlyph } from '@coderline/alphatab/rendering/glyphs/ITieGlyph';
 import { NoteVibratoGlyph } from '@coderline/alphatab/rendering/glyphs/NoteVibratoGlyph';
-import type { ITieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import type { ScoreBeatContainerGlyph } from '@coderline/alphatab/rendering/ScoreBeatContainerGlyph';
 import type { SkylineShape } from '@coderline/alphatab/rendering/skyline/SkylineShape';
@@ -46,8 +46,8 @@ export class ScoreSlideLineGlyph extends Glyph implements ITieGlyph {
     private _slideOutCacheValid: boolean = false;
 
     // the slide line cannot overflow anything and there are ties drawn in here
+    public readonly postBeatRoom: number = 0;
     public readonly checkForOverflow = false;
-    public readonly hasSkylineShape = false;
 
     public collectSkylineShape(_shape: SkylineShape): void {
         // not part of the skyline

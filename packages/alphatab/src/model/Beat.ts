@@ -316,6 +316,12 @@ export class Beat {
      */
     public isLegatoOrigin: boolean = false;
 
+    /**
+     * The direction of the legato slur starting at this beat, or null to decide it automatically.
+     * @since 1.10.0
+     */
+    public legatoDirection: BeamDirection | null = null;
+
     public get isLegatoDestination(): boolean {
         return !!this.previousBeat && this.previousBeat.isLegatoOrigin;
     }
@@ -1208,6 +1214,9 @@ export class Beat {
                     needCopyBeatForBend = false;
                 } else {
                     note.bendStyle = BendStyle.Fast;
+                    if (note.bendType === BendType.BendRelease && note.isTieOrigin && !note.tieDestination!.hasBend) {
+                        Beat._holdReleaseOverTies(note);
+                    }
                 }
             }
             if (note.isVisible) {
@@ -1398,28 +1407,21 @@ export class Beat {
                 cloneNote.bendStyle = BendStyle.Default;
                 cloneNote.id = Note.globalNoteId++;
 
-                // fix ties
-                if (note.isTieOrigin) {
-                    cloneNote.tieDestination = note.tieDestination!;
-                    note.tieDestination!.tieOrigin = cloneNote;
-                }
-                if (note.isTieDestination) {
-                    cloneNote.tieOrigin = note.tieOrigin ? note.tieOrigin : null;
-                    note.tieOrigin!.tieDestination = cloneNote;
-                }
-
-                // if the note has a bend which is continued on the next note
-                // we need to convert this note into a hold bend
-                if (note.hasBend && note.isTieOrigin) {
-                    const tieDestination: Note | null = Note.findTieOrigin(note);
-                    if (tieDestination && tieDestination.hasBend) {
+                // the clone takes over the outgoing tie, the grace note ties into the clone
+                const tieDestination: Note | null = note.tieDestination;
+                if (tieDestination) {
+                    cloneNote.tieDestination = tieDestination;
+                    tieDestination.tieOrigin = cloneNote;
+                    // a bend continued on the tied note is held on the clone until then
+                    if (note.hasBend && tieDestination.hasBend) {
                         cloneNote.bendType = BendType.Hold;
                         const lastPoint: BendPoint = note.bendPoints![note.bendPoints!.length - 1];
                         cloneNote.addBendPoint(new BendPoint(0, lastPoint.value));
                         cloneNote.addBendPoint(new BendPoint(BendPoint.MaxPosition, lastPoint.value));
                     }
                 }
-                // mark as tied note
+                note.tieDestination = cloneNote;
+                cloneNote.tieOrigin = note;
                 cloneNote.isTieDestination = true;
             }
             this.graceType = GraceType.BendGrace;
@@ -1437,6 +1439,33 @@ export class Beat {
             cloneBeat.graceGroup.isComplete = true;
             cloneBeat.graceGroup.finish();
         }
+    }
+
+    /**
+     * Splits a SongBook bend-release tied into notes without a bend of their own: the note bends to the peak, the
+     * tied notes hold it and the last of them releases it, so each movement is a fast bend before the next note.
+     */
+    private static _holdReleaseOverTies(note: Note): void {
+        const points = note.bendPoints!;
+        const start = points[0].value;
+        const peak = note.maxBendPoint!.value;
+        const released = points[points.length - 1].value;
+        Beat._setSongBookBend(note, BendType.Bend, start, peak);
+        let held = note.tieDestination!;
+        while (held.isTieOrigin && !held.tieDestination!.hasBend) {
+            Beat._setSongBookBend(held, BendType.Hold, peak, peak);
+            held = held.tieDestination!;
+        }
+        Beat._setSongBookBend(held, BendType.Release, peak, released);
+    }
+
+    private static _setSongBookBend(note: Note, type: BendType, from: number, to: number): void {
+        note.bendPoints = null;
+        note.maxBendPoint = null;
+        note.addBendPoint(new BendPoint(0, from));
+        note.addBendPoint(new BendPoint(BendPoint.MaxPosition, to));
+        note.bendType = type;
+        note.bendStyle = BendStyle.Fast;
     }
 
     /**

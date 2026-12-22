@@ -47,6 +47,10 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
     private _skipPaint: boolean = false;
     private _whammy?: ScoreWhammyBarGlyph;
 
+    public get whammy(): ScoreWhammyBarGlyph | undefined {
+        return this._whammy;
+    }
+
     public noteHeads: ScoreNoteChordGlyph | null = null;
     public restGlyph: ScoreRestGlyph | null = null;
 
@@ -67,32 +71,30 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         }
     }
 
-    public override getBoundingBoxTop(): number {
-        let y = this.y;
+    /** The top of the note heads or the rest, without the whammy helper notes. */
+    public getNotesBoundingBoxTop(): number {
         if (this.noteHeads) {
-            y = this.noteHeads.getBoundingBoxTop();
-        } else if (this.restGlyph) {
-            y = this.restGlyph.getBoundingBoxTop();
+            return this.y + this.noteHeads.getBoundingBoxTop();
         }
+        return this.restGlyph ? this.y + this.restGlyph.getBoundingBoxTop() : this.y;
+    }
 
-        if (this._whammy?.hasBoundingBox) {
-            y = Math.min(y, this._whammy.getEstimatedBoundingBoxTop());
+    /** The bottom of the note heads or the rest, without the whammy helper notes. */
+    public getNotesBoundingBoxBottom(): number {
+        if (this.noteHeads) {
+            return this.y + this.noteHeads.getBoundingBoxBottom();
         }
-        return y;
+        return this.restGlyph ? this.y + this.restGlyph.getBoundingBoxBottom() : this.y + this.height;
+    }
+
+    public override getBoundingBoxTop(): number {
+        const y = this.getNotesBoundingBoxTop();
+        return this._whammy?.hasBoundingBox ? Math.min(y, this._whammy.getEstimatedBoundingBoxTop()) : y;
     }
 
     public override getBoundingBoxBottom(): number {
-        let y = this.y + this.height;
-        if (this.noteHeads) {
-            y = this.noteHeads.getBoundingBoxBottom();
-        } else if (this.restGlyph) {
-            y = this.restGlyph.getBoundingBoxBottom();
-        }
-
-        if (this._whammy?.hasBoundingBox) {
-            y = Math.max(y, this._whammy.getEstimatedBoundingBoxBottom());
-        }
-        return y;
+        const y = this.getNotesBoundingBoxBottom();
+        return this._whammy?.hasBoundingBox ? Math.max(y, this._whammy.getEstimatedBoundingBoxBottom()) : y;
     }
 
     public override getLowestNoteY(requestedPosition: NoteYPosition): number {
@@ -130,12 +132,14 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             return;
         }
         if (Number.isNaN(this._collisionOffset)) {
+            const sr = this.renderer as ScoreBarRenderer;
             const beat = this.container.beat;
             this._collisionOffset = this.renderer.collisionHelper.applyRestCollisionOffset(
                 beat,
                 this.restGlyph.y,
-                (this.renderer as ScoreBarRenderer).getScoreHeight(1),
-                this.container.scale
+                sr.getScoreHeight(1),
+                this.container.scale,
+                sr.getBeatDirection(beat) === BeamDirection.Up
             );
             this.y += this._collisionOffset;
             const existingRests = this.renderer.collisionHelper.restDurationsByDisplayTime;
@@ -336,9 +340,18 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         if (this.renderer.bar.isMultiVoice) {
             if (this.container.beat.voice.index === 0) {
                 const restSizes = BeamingHelper.computeLineHeightsForRest(this.container.beat.duration);
-                const restTop = restGlyph.y - sr.getScoreHeight(restSizes[0] * scale);
-                const restBottom = restGlyph.y + sr.getScoreHeight(restSizes[1] * scale);
-                this.renderer.collisionHelper.reserveBeatSlot(this.container.beat, restTop, restBottom);
+                let restTop = restGlyph.y - sr.getScoreHeight(restSizes[0] * scale);
+                let restBottom = restGlyph.y + sr.getScoreHeight(restSizes[1] * scale);
+                if (beat.hasTuplet) {
+                    // the tuplet over the rest, outside the staff, so that rests of the other voices clear it
+                    const outside = sr.tupletOffset + sr.tupletSize;
+                    if (sr.getBeatDirection(beat) === BeamDirection.Up) {
+                        restTop = Math.min(restTop, sr.getScoreY(0)) - outside;
+                    } else {
+                        restBottom = Math.max(restBottom, sr.getScoreY((lineCount - 1) * 2)) + outside;
+                    }
+                }
+                this.renderer.collisionHelper.reserveBeatSlot(beat, restTop, restBottom);
             } else {
                 this.renderer.collisionHelper.registerRest(this.container.beat);
             }

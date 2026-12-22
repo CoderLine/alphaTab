@@ -36,12 +36,14 @@ export class EngravingSettingsSerializer {
         'pedallinethickness',
         'repeatbarlinedotseparation',
         'repeatendinglinethickness',
+        'slurendpointthickness',
         'slurmidpointthickness',
         'stafflinethickness',
         'stemthickness',
         'thickbarlinethickness',
         'thinbarlinethickness',
         'thinthickbarlineseparation',
+        'tieendpointthickness',
         'tiemidpointthickness',
         'tupletbracketthickness',
         'stemup',
@@ -176,213 +178,219 @@ export class EngravingSettingsSerializer {
                 obj.repeatEndingLineThickness = r.readNumber();
                 return true;
             case 19:
-                obj.slurMidpointThickness = r.readNumber();
+                obj.slurEndpointThickness = r.readNumber();
                 return true;
             case 20:
-                obj.staffLineThickness = r.readNumber();
+                obj.slurMidpointThickness = r.readNumber();
                 return true;
             case 21:
-                obj.stemThickness = r.readNumber();
+                obj.staffLineThickness = r.readNumber();
                 return true;
             case 22:
-                obj.thickBarlineThickness = r.readNumber();
+                obj.stemThickness = r.readNumber();
                 return true;
             case 23:
-                obj.thinBarlineThickness = r.readNumber();
+                obj.thickBarlineThickness = r.readNumber();
                 return true;
             case 24:
-                obj.thinThickBarlineSeparation = r.readNumber();
+                obj.thinBarlineThickness = r.readNumber();
                 return true;
             case 25:
-                obj.tieMidpointThickness = r.readNumber();
+                obj.thinThickBarlineSeparation = r.readNumber();
                 return true;
             case 26:
-                obj.tupletBracketThickness = r.readNumber();
+                obj.tieEndpointThickness = r.readNumber();
                 return true;
             case 27:
-                EngravingSettingsSerializer._readStemUp(obj, r, flexible);
+                obj.tieMidpointThickness = r.readNumber();
                 return true;
             case 28:
-                EngravingSettingsSerializer._readStemDown(obj, r, flexible);
+                obj.tupletBracketThickness = r.readNumber();
                 return true;
             case 29:
-                EngravingSettingsSerializer._readRepeatOffsetX(obj, r, flexible);
+                EngravingSettingsSerializer._readStemUp(obj, r, flexible);
                 return true;
             case 30:
-                obj.standardStemLength = r.readNumber();
+                EngravingSettingsSerializer._readStemDown(obj, r, flexible);
                 return true;
             case 31:
-                EngravingSettingsSerializer._readStemFlagOffsets(obj, r, flexible);
+                EngravingSettingsSerializer._readRepeatOffsetX(obj, r, flexible);
                 return true;
             case 32:
-                EngravingSettingsSerializer._readGlyphTop(obj, r, flexible);
+                obj.standardStemLength = r.readNumber();
                 return true;
             case 33:
-                EngravingSettingsSerializer._readGlyphBottom(obj, r, flexible);
+                EngravingSettingsSerializer._readStemFlagOffsets(obj, r, flexible);
                 return true;
             case 34:
-                EngravingSettingsSerializer._readGlyphWidths(obj, r, flexible);
+                EngravingSettingsSerializer._readGlyphTop(obj, r, flexible);
                 return true;
             case 35:
-                EngravingSettingsSerializer._readGlyphHeights(obj, r, flexible);
+                EngravingSettingsSerializer._readGlyphBottom(obj, r, flexible);
                 return true;
             case 36:
-                obj.numberedBarRendererBarSize = r.readNumber();
+                EngravingSettingsSerializer._readGlyphWidths(obj, r, flexible);
                 return true;
             case 37:
-                obj.numberedBarRendererBarSpacing = r.readNumber();
+                EngravingSettingsSerializer._readGlyphHeights(obj, r, flexible);
                 return true;
             case 38:
-                obj.numberedDashGlyphPadding = r.readNumber();
+                obj.numberedBarRendererBarSize = r.readNumber();
                 return true;
             case 39:
-                obj.numberedDashGlyphWidth = r.readNumber();
+                obj.numberedBarRendererBarSpacing = r.readNumber();
                 return true;
             case 40:
-                obj.lineRangedGlyphDashGap = r.readNumber();
+                obj.numberedDashGlyphPadding = r.readNumber();
                 return true;
             case 41:
-                obj.lineRangedGlyphDashSize = r.readNumber();
+                obj.numberedDashGlyphWidth = r.readNumber();
                 return true;
             case 42:
-                obj.preNoteEffectPadding = r.readNumber();
+                obj.lineRangedGlyphDashGap = r.readNumber();
                 return true;
             case 43:
-                obj.postNoteEffectPadding = r.readNumber();
+                obj.lineRangedGlyphDashSize = r.readNumber();
                 return true;
             case 44:
-                obj.onNoteEffectPadding = r.readNumber();
+                obj.preNoteEffectPadding = r.readNumber();
                 return true;
             case 45:
-                obj.stringNumberCirclePadding = r.readNumber();
+                obj.postNoteEffectPadding = r.readNumber();
                 return true;
             case 46:
-                obj.rowContainerPadding = r.readNumber();
+                obj.onNoteEffectPadding = r.readNumber();
                 return true;
             case 47:
-                obj.rowContainerGap = r.readNumber();
+                obj.stringNumberCirclePadding = r.readNumber();
                 return true;
             case 48:
-                obj.alternateEndingsPadding = r.readNumber();
+                obj.rowContainerPadding = r.readNumber();
                 return true;
             case 49:
-                obj.sustainPedalLinePadding = r.readNumber();
+                obj.rowContainerGap = r.readNumber();
                 return true;
             case 50:
-                obj.tieHeight = r.readNumber();
+                obj.alternateEndingsPadding = r.readNumber();
                 return true;
             case 51:
-                obj.beatTimerPadding = r.readNumber();
+                obj.sustainPedalLinePadding = r.readNumber();
                 return true;
             case 52:
-                obj.bendNoteHeadElementPadding = r.readNumber();
+                obj.tieHeight = r.readNumber();
                 return true;
             case 53:
-                obj.ghostParenthesisWidth = r.readNumber();
+                obj.beatTimerPadding = r.readNumber();
                 return true;
             case 54:
-                obj.ghostParenthesisPadding = r.readNumber();
+                obj.bendNoteHeadElementPadding = r.readNumber();
                 return true;
             case 55:
-                obj.brokenBeamWidth = r.readNumber();
+                obj.ghostParenthesisWidth = r.readNumber();
                 return true;
             case 56:
-                obj.tabWhammyTextPadding = r.readNumber();
+                obj.ghostParenthesisPadding = r.readNumber();
                 return true;
             case 57:
-                obj.tabWhammyPerHalfHeight = r.readNumber();
+                obj.brokenBeamWidth = r.readNumber();
                 return true;
             case 58:
-                obj.tabWhammyDashSize = r.readNumber();
+                obj.tabWhammyTextPadding = r.readNumber();
                 return true;
             case 59:
-                obj.songBookWhammyDipHeight = r.readNumber();
+                obj.tabWhammyPerHalfHeight = r.readNumber();
                 return true;
             case 60:
-                obj.deadSlappedLineWidth = r.readNumber();
+                obj.tabWhammyDashSize = r.readNumber();
                 return true;
             case 61:
-                obj.leftHandTabTieWidth = r.readNumber();
+                obj.songBookWhammyDipHeight = r.readNumber();
                 return true;
             case 62:
-                obj.tabBendDashSize = r.readNumber();
+                obj.deadSlappedLineWidth = r.readNumber();
                 return true;
             case 63:
-                obj.tabBendStaffPadding = r.readNumber();
+                obj.leftHandTabTieWidth = r.readNumber();
                 return true;
             case 64:
-                obj.tabBendPerValueHeight = r.readNumber();
+                obj.tabBendDashSize = r.readNumber();
                 return true;
             case 65:
-                obj.tabBendLabelPadding = r.readNumber();
+                obj.tabBendStaffPadding = r.readNumber();
                 return true;
             case 66:
-                obj.simpleSlideWidth = r.readNumber();
+                obj.tabBendPerValueHeight = r.readNumber();
                 return true;
             case 67:
-                obj.simpleSlideHeight = r.readNumber();
+                obj.tabBendLabelPadding = r.readNumber();
                 return true;
             case 68:
-                obj.chordDiagramPaddingX = r.readNumber();
+                obj.simpleSlideWidth = r.readNumber();
                 return true;
             case 69:
-                obj.chordDiagramPaddingY = r.readNumber();
+                obj.simpleSlideHeight = r.readNumber();
                 return true;
             case 70:
-                obj.chordDiagramStringSpacing = r.readNumber();
+                obj.chordDiagramPaddingX = r.readNumber();
                 return true;
             case 71:
-                obj.chordDiagramFretSpacing = r.readNumber();
+                obj.chordDiagramPaddingY = r.readNumber();
                 return true;
             case 72:
-                obj.chordDiagramNutHeight = r.readNumber();
+                obj.chordDiagramStringSpacing = r.readNumber();
                 return true;
             case 73:
-                obj.chordDiagramFretHeight = r.readNumber();
+                obj.chordDiagramFretSpacing = r.readNumber();
                 return true;
             case 74:
-                obj.chordDiagramLineWidth = r.readNumber();
+                obj.chordDiagramNutHeight = r.readNumber();
                 return true;
             case 75:
-                obj.tripletFeelBracketPadding = r.readNumber();
+                obj.chordDiagramFretHeight = r.readNumber();
                 return true;
             case 76:
-                obj.accidentalPadding = r.readNumber();
+                obj.chordDiagramLineWidth = r.readNumber();
                 return true;
             case 77:
-                obj.preBeatGlyphSpacing = r.readNumber();
+                obj.tripletFeelBracketPadding = r.readNumber();
                 return true;
             case 78:
-                obj.tempoNoteScale = r.readNumber();
+                obj.accidentalPadding = r.readNumber();
                 return true;
             case 79:
-                obj.tuningGlyphCircleNumberScale = r.readNumber();
+                obj.preBeatGlyphSpacing = r.readNumber();
                 return true;
             case 80:
-                obj.tuningGlyphStringColumnScale = r.readNumber();
+                obj.tempoNoteScale = r.readNumber();
                 return true;
             case 81:
-                obj.tuningGlyphStringRowPadding = r.readNumber();
+                obj.tuningGlyphCircleNumberScale = r.readNumber();
                 return true;
             case 82:
-                obj.directionsScale = r.readNumber();
+                obj.tuningGlyphStringColumnScale = r.readNumber();
                 return true;
             case 83:
-                obj.multiVoiceDisplacedNoteHeadSpacing = r.readNumber();
+                obj.tuningGlyphStringRowPadding = r.readNumber();
                 return true;
             case 84:
-                obj.staffContentPadding = r.readNumber();
+                obj.directionsScale = r.readNumber();
                 return true;
             case 85:
-                obj.beatContentPadding = r.readNumber();
+                obj.multiVoiceDisplacedNoteHeadSpacing = r.readNumber();
                 return true;
             case 86:
-                obj.barlineContentPadding = r.readNumber();
+                obj.staffContentPadding = r.readNumber();
                 return true;
             case 87:
-                EngravingSettingsSerializer._readStemFlagHeight(obj, r, flexible);
+                obj.beatContentPadding = r.readNumber();
                 return true;
             case 88:
+                obj.barlineContentPadding = r.readNumber();
+                return true;
+            case 89:
+                EngravingSettingsSerializer._readStemFlagHeight(obj, r, flexible);
+                return true;
+            case 90:
                 obj.numberedChordNoteGap = r.readNumber();
                 return true;
         }
@@ -501,121 +509,123 @@ export class EngravingSettingsSerializer {
         w.numberField(16, obj.pedalLineThickness);
         w.numberField(17, obj.repeatBarlineDotSeparation);
         w.numberField(18, obj.repeatEndingLineThickness);
-        w.numberField(19, obj.slurMidpointThickness);
-        w.numberField(20, obj.staffLineThickness);
-        w.numberField(21, obj.stemThickness);
-        w.numberField(22, obj.thickBarlineThickness);
-        w.numberField(23, obj.thinBarlineThickness);
-        w.numberField(24, obj.thinThickBarlineSeparation);
-        w.numberField(25, obj.tieMidpointThickness);
-        w.numberField(26, obj.tupletBracketThickness);
-        w.mapField(27);
+        w.numberField(19, obj.slurEndpointThickness);
+        w.numberField(20, obj.slurMidpointThickness);
+        w.numberField(21, obj.staffLineThickness);
+        w.numberField(22, obj.stemThickness);
+        w.numberField(23, obj.thickBarlineThickness);
+        w.numberField(24, obj.thinBarlineThickness);
+        w.numberField(25, obj.thinThickBarlineSeparation);
+        w.numberField(26, obj.tieEndpointThickness);
+        w.numberField(27, obj.tieMidpointThickness);
+        w.numberField(28, obj.tupletBracketThickness);
+        w.mapField(29);
         for (const [k, v] of obj.stemUp!) {
             w.prop(k.toString());
             EngravingStemInfoSerializer.write(v, w);
         }
         w.endMap();
-        w.mapField(28);
+        w.mapField(30);
         for (const [k, v] of obj.stemDown!) {
             w.prop(k.toString());
             EngravingStemInfoSerializer.write(v, w);
         }
         w.endMap();
-        w.mapField(29);
+        w.mapField(31);
         for (const [k, v] of obj.repeatOffsetX!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.numberField(30, obj.standardStemLength);
-        w.mapField(31);
+        w.numberField(32, obj.standardStemLength);
+        w.mapField(33);
         for (const [k, v] of obj.stemFlagOffsets!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.mapField(32);
+        w.mapField(34);
         for (const [k, v] of obj.glyphTop!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.mapField(33);
+        w.mapField(35);
         for (const [k, v] of obj.glyphBottom!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.mapField(34);
+        w.mapField(36);
         for (const [k, v] of obj.glyphWidths!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.mapField(35);
+        w.mapField(37);
         for (const [k, v] of obj.glyphHeights!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.numberField(36, obj.numberedBarRendererBarSize);
-        w.numberField(37, obj.numberedBarRendererBarSpacing);
-        w.numberField(38, obj.numberedDashGlyphPadding);
-        w.numberField(39, obj.numberedDashGlyphWidth);
-        w.numberField(40, obj.lineRangedGlyphDashGap);
-        w.numberField(41, obj.lineRangedGlyphDashSize);
-        w.numberField(42, obj.preNoteEffectPadding);
-        w.numberField(43, obj.postNoteEffectPadding);
-        w.numberField(44, obj.onNoteEffectPadding);
-        w.numberField(45, obj.stringNumberCirclePadding);
-        w.numberField(46, obj.rowContainerPadding);
-        w.numberField(47, obj.rowContainerGap);
-        w.numberField(48, obj.alternateEndingsPadding);
-        w.numberField(49, obj.sustainPedalLinePadding);
-        w.numberField(50, obj.tieHeight);
-        w.numberField(51, obj.beatTimerPadding);
-        w.numberField(52, obj.bendNoteHeadElementPadding);
-        w.numberField(53, obj.ghostParenthesisWidth);
-        w.numberField(54, obj.ghostParenthesisPadding);
-        w.numberField(55, obj.brokenBeamWidth);
-        w.numberField(56, obj.tabWhammyTextPadding);
-        w.numberField(57, obj.tabWhammyPerHalfHeight);
-        w.numberField(58, obj.tabWhammyDashSize);
-        w.numberField(59, obj.songBookWhammyDipHeight);
-        w.numberField(60, obj.deadSlappedLineWidth);
-        w.numberField(61, obj.leftHandTabTieWidth);
-        w.numberField(62, obj.tabBendDashSize);
-        w.numberField(63, obj.tabBendStaffPadding);
-        w.numberField(64, obj.tabBendPerValueHeight);
-        w.numberField(65, obj.tabBendLabelPadding);
-        w.numberField(66, obj.simpleSlideWidth);
-        w.numberField(67, obj.simpleSlideHeight);
-        w.numberField(68, obj.chordDiagramPaddingX);
-        w.numberField(69, obj.chordDiagramPaddingY);
-        w.numberField(70, obj.chordDiagramStringSpacing);
-        w.numberField(71, obj.chordDiagramFretSpacing);
-        w.numberField(72, obj.chordDiagramNutHeight);
-        w.numberField(73, obj.chordDiagramFretHeight);
-        w.numberField(74, obj.chordDiagramLineWidth);
-        w.numberField(75, obj.tripletFeelBracketPadding);
-        w.numberField(76, obj.accidentalPadding);
-        w.numberField(77, obj.preBeatGlyphSpacing);
-        w.numberField(78, obj.tempoNoteScale);
-        w.numberField(79, obj.tuningGlyphCircleNumberScale);
-        w.numberField(80, obj.tuningGlyphStringColumnScale);
-        w.numberField(81, obj.tuningGlyphStringRowPadding);
-        w.numberField(82, obj.directionsScale);
-        w.numberField(83, obj.multiVoiceDisplacedNoteHeadSpacing);
-        w.numberField(84, obj.staffContentPadding);
-        w.numberField(85, obj.beatContentPadding);
-        w.numberField(86, obj.barlineContentPadding);
-        w.mapField(87);
+        w.numberField(38, obj.numberedBarRendererBarSize);
+        w.numberField(39, obj.numberedBarRendererBarSpacing);
+        w.numberField(40, obj.numberedDashGlyphPadding);
+        w.numberField(41, obj.numberedDashGlyphWidth);
+        w.numberField(42, obj.lineRangedGlyphDashGap);
+        w.numberField(43, obj.lineRangedGlyphDashSize);
+        w.numberField(44, obj.preNoteEffectPadding);
+        w.numberField(45, obj.postNoteEffectPadding);
+        w.numberField(46, obj.onNoteEffectPadding);
+        w.numberField(47, obj.stringNumberCirclePadding);
+        w.numberField(48, obj.rowContainerPadding);
+        w.numberField(49, obj.rowContainerGap);
+        w.numberField(50, obj.alternateEndingsPadding);
+        w.numberField(51, obj.sustainPedalLinePadding);
+        w.numberField(52, obj.tieHeight);
+        w.numberField(53, obj.beatTimerPadding);
+        w.numberField(54, obj.bendNoteHeadElementPadding);
+        w.numberField(55, obj.ghostParenthesisWidth);
+        w.numberField(56, obj.ghostParenthesisPadding);
+        w.numberField(57, obj.brokenBeamWidth);
+        w.numberField(58, obj.tabWhammyTextPadding);
+        w.numberField(59, obj.tabWhammyPerHalfHeight);
+        w.numberField(60, obj.tabWhammyDashSize);
+        w.numberField(61, obj.songBookWhammyDipHeight);
+        w.numberField(62, obj.deadSlappedLineWidth);
+        w.numberField(63, obj.leftHandTabTieWidth);
+        w.numberField(64, obj.tabBendDashSize);
+        w.numberField(65, obj.tabBendStaffPadding);
+        w.numberField(66, obj.tabBendPerValueHeight);
+        w.numberField(67, obj.tabBendLabelPadding);
+        w.numberField(68, obj.simpleSlideWidth);
+        w.numberField(69, obj.simpleSlideHeight);
+        w.numberField(70, obj.chordDiagramPaddingX);
+        w.numberField(71, obj.chordDiagramPaddingY);
+        w.numberField(72, obj.chordDiagramStringSpacing);
+        w.numberField(73, obj.chordDiagramFretSpacing);
+        w.numberField(74, obj.chordDiagramNutHeight);
+        w.numberField(75, obj.chordDiagramFretHeight);
+        w.numberField(76, obj.chordDiagramLineWidth);
+        w.numberField(77, obj.tripletFeelBracketPadding);
+        w.numberField(78, obj.accidentalPadding);
+        w.numberField(79, obj.preBeatGlyphSpacing);
+        w.numberField(80, obj.tempoNoteScale);
+        w.numberField(81, obj.tuningGlyphCircleNumberScale);
+        w.numberField(82, obj.tuningGlyphStringColumnScale);
+        w.numberField(83, obj.tuningGlyphStringRowPadding);
+        w.numberField(84, obj.directionsScale);
+        w.numberField(85, obj.multiVoiceDisplacedNoteHeadSpacing);
+        w.numberField(86, obj.staffContentPadding);
+        w.numberField(87, obj.beatContentPadding);
+        w.numberField(88, obj.barlineContentPadding);
+        w.mapField(89);
         for (const [k, v] of obj.stemFlagHeight!) {
             w.prop(k.toString());
             w.writeNumber(v);
         }
         w.endMap();
-        w.numberField(88, obj.numberedChordNoteGap);
+        w.numberField(90, obj.numberedChordNoteGap);
         w.endObject();
     }
 }

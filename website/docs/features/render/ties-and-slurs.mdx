@@ -1,0 +1,230 @@
+---
+title: "Ties and slurs"
+description: "How alphaTab shapes, directs and places ties and slurs on every notation type, keeps slurs clear of the notation they span, and how to set the direction of a curve explicitly."
+sidebar_custom_props:
+  feature_chapter: layout
+  feature_order: 46
+keywords:
+  - alphaTab
+  - ties
+  - slurs
+  - legato
+  - curves
+  - collision
+  - engraving
+---
+
+import { AlphaTexSample } from '@site/src/components/AlphaTexSample';
+
+alphaTab shapes and places ties, slurs, legato slurs and the arcs of hammer-ons, pull-offs and taps automatically. The rules follow Elaine Gould's *Behind Bars* and the behaviour of current notation programs: the length of a curve decides its shape, the stems and voices around it decide its side, and a slur keeps clear of the notation under it. Scores render this way without any setting, and you can still set the direction of a single curve.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:8 C5{slur s1 st} D5{st} E5{st} F5{slur s1 st} :4 (C4 E4 G4) (C4{t} E4{t} G4{t}) |
+:8 C5{slur s2 ac} D5 Eb5 F#5 :4 G5{slur s2 ac} G4{slur s3} | :8 {tu 3} C5 B4 A4 :4 G4{slur s3} :2 G4{t}
+`}</AlphaTexSample>
+
+The staccato marks and the accents sit inside their slurs, and the second slur clears the accidentals under it. The chord ties split into an upper and a lower group, and the last slur arches over the triplet it contains.
+
+## Shape {#shape}
+
+A tie or slur gets higher as it gets longer, but its height levels off, so long curves stay flat instead of arching far away from the notes. Ties are flatter than slurs. With the default settings a tie over 16 staff spaces rises about 1 staff space in its middle and a slur of the same length about 1.5 staff spaces; much longer curves barely grow beyond that. A slur that has to clear notes or other elements rises above this shape, see [Slurs around the notation](#avoidance).
+
+Curves are drawn as filled shapes with blunt ends, thin at the ends and thickest in the middle. The thicknesses come from the [SMuFL](./bravura-default) metadata of the music font: the tie end and midpoint thickness for ties, the slur end and midpoint thickness for slurs, so another music font gives the curves its own end shape. They are measured across the curve, so a steep slur keeps the weight of a flat one. Ties shorter than 4 staff spaces are thinner in the middle. The undertie of [lyric elisions](./coverage-lyrics#rendering) uses the same shape, the parentheses of ghost notes the same shape with pointed ends.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:16 E4 E4{t} :8 E4{t} :4 E4{t} :2 E4{t} | :1 E4{t} |
+:8 C5{slur s1} D5{slur s1} :4 C5{slur s2} E5 G5{slur s2} | :8 C5{slur s3} D5 E5 F5 G5 F5 E5 D5{slur s3}
+`}</AlphaTexSample>
+
+## Direction {#direction}
+
+alphaTab decides once per curve whether it goes above or below the notes. On standard notation the rules are:
+
+- In a bar with several voices, the ties and slurs of a voice go to the stem side of the voice: above for the upper voice, below for the lower one.
+- A tie on a single note goes opposite the stem. Notes without a stem, such as whole notes, tie as if they had the stem their position gives them, so a lone whole note on the middle line ties above.
+- The ties of a chord split into two groups. With an even number of ties the upper half curves up and the lower half down. With an odd number the middle tie goes opposite the stem, so the larger group is on the side away from the stem.
+- A slur goes to the notehead side, opposite the stem. When the stems of the notes under a slur point in different directions, the slur goes above.
+- A slur that starts on a grace note goes to the notehead side of the grace note, or above when its last note has accidentals or is a chord. A slur that starts on a rest goes above when a stem under it points down, otherwise below.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:2 (C4 E4 G4) (C4{t} E4{t} G4{t}) | (B4 D5 F5 A5) (B4{t} D5{t} F5{t} A5{t}) |
+:4 C4{slur s1} A5{slur s1} A5{slur s2} C4{slur s2} | E4{slur s3} G4 D5 A5{slur s3}
+`}</AlphaTexSample>
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+\\voice
+:4 G5{slur s1} F5 E5 D5{slur s1} | :2 D5 D5{t}
+\\voice
+:2 C4 C4{t} | :4 F4{slur s2} E4 D4 C4{slur s2}
+`}</AlphaTexSample>
+
+### Tablature, slash and numbered staves {#direction-other-staves}
+
+Tablature draws ties and the arcs of hammer-ons, pull-offs, legato slides and taps; note slurs and legato slurs appear on the other staves of the track. The side follows the string, like in Guitar Pro. Notes on the upper half of the strings, counted from the highest string, get their curves above the staff, notes on the lower half below it. With an odd number of strings the middle string belongs to the upper half: a 6-string guitar splits strings 1–3 and 4–6, a 7-string guitar 1–4 and 5–7, a 4-string bass 1–2 and 3–4. A tie on an inner note of a chord, with another note of the chord beyond it on the tie side, runs between the fret numbers at the height of its string. The hammer-on and pull-off arcs of a chord are grouped per side, with one arc on the outermost note of each side. In bars with several voices, the first voice curves up and the other voices down. Left-hand tapping arcs are always drawn above.
+
+Slash staves draw one tie per beat, below the slashes, and no slurs.
+
+On numbered staves ties, slurs and legato slurs go above the digits, as the Chinese standard for jianpu (GB/T 46845-2025) writes them; a curve goes below the digits only when its direction is set. A curve stands over its digits, never over the dashes or augmentation dots after them, so a tie over dashes runs from digit to digit. Its ends keep 0.6 staff spaces from the top of the digit, or 0.4 staff spaces from the top of its high octave dots, and both ends of a curve sit at the same height, the higher of the two. A curve set below the digits sits below the low octave dots and the duration lines. Each tied digit of a chord gets its own tie above itself, in a gap between the stacked digits that alphaTab keeps free for it; a slur between two chords is drawn once, above the top digits, and the ties of common tones stay under it. When the top digits of both chords are the same note joined by a tie, that tie keeps its place and the slur goes above the highest pair of digits below it whose pitch changes. In a bar with several voices, every voice row carries its own curves above its own digits.
+
+<AlphaTexSample player={false}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.1 5.1{t} 7.3 7.3{t} | 3.6 3.6{t} (5.2 7.5) (5.2{t} 7.5{t}) |
+:8 5.4{h} 7.4 5.2{h} 7.2 :4 5.3{legatoOrigin} 7.3
+`}</AlphaTexSample>
+
+## Tie placement {#ties}
+
+A tie connects two noteheads of the same pitch, so alphaTab places it from the notes and the staff lines:
+
+- On a single note and on the outermost notes of a chord, the tie starts and ends near the center of the notehead, just beyond the notehead on the tie side. When the stem is on that side, the tie starts after the stem, and after the flag when the flag reaches down to the tie.
+- On the inner notes of a chord, the tie runs between the noteheads of the two chords at the height of the note, starts after the augmentation dots and ends before the accidentals when one of them reaches the height of the tie.
+- Every tied note gets its own tie. Of a unison drawn as two noteheads, the right one counts as the lower note when the ties of the chord split.
+- The ends and the middle of a tie keep clear of the staff lines: alphaTab flattens or raises the tie, or moves it into the next space. Ties shorter than 3 staff spaces need less room between their middle and the line, and ties shorter than 2 staff spaces move into the next space instead of rising. A tie between notes at one height stays horizontal.
+- A tie on a ledger-line note that curves toward the staff, or that lies inside a chord, starts and ends beyond the ledger lines instead of passing between them.
+- A tie that starts and ends in the same bar is at least 1.5 staff spaces long, except at grace notes: the notes it connects are spaced apart far enough.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:4 C4 C4{t} G4 G4{t} | D5 D5{t} A5 A5{t} | A3 A3{t} C6 C6{t} |
+:4 (E4 G4 B4){d} :8 (E4{t} G4{t} B4{t}) :4 (D4 F4 A4 C5) (D4{t} F4{t} A4{t} C5{t})
+`}</AlphaTexSample>
+
+## Slurs around the notation {#avoidance}
+
+A slur starts and ends over the center of the notehead, with half a staff space between the notehead and the inside of the slur, or a quarter staff space when a staff line lies next beyond the notehead on the slur's side. At a rest the slur end stands over the middle of the beat, half a staff space beyond the rest. A slur end at a note outside the staff, on the side toward the staff, moves past the ledger lines. When the stem points to the side of the slur, the end sits beside the stem near its tip, and beyond the beam for beamed notes or beyond the flag when the slur starts on a flagged note. A slur on a chord attaches at the outermost note on its side, whichever note of the chord carries it, and several slurs between the same two chords are drawn as one. A slur that starts on a grace note starts at its notehead, or beyond its stem when the slur is on the stem side, and ends beside the notehead of its note when that note's stem points to the side of the slur. Where a slur ends on the note the next slur starts on, the two ends meet at that note with a small gap between them. When the stems at the two ends differ, an end beside a stem without a beam moves toward the notes, by at most one staff space, so the slur does not arch more than needed. Where the notes of another voice reach beyond an end, the end stands beyond them or beside its own note.
+
+Between its ends a slur keeps clear of what lies on its side in its own voice and in the voices inside it:
+
+- noteheads and rests, and the stems and flags that point to the slur; a beam is cleared at the stem tips,
+- accidentals, augmentation dots and parentheses,
+- the articulations and effects at the notes (see [Articulations](#articulations)),
+- tuplet brackets and numbers, also those of a tuplet that is only partly under the slur,
+- the ties and the shorter slurs placed before it.
+
+A slur from a grace note ignores the other notes of its grace group; from the main note on the same rules apply.
+
+A tuplet that contains only rests sits beyond the rests and at least outside the staff, and a slur over it clears its number and bracket there.
+
+A slur keeps 0.3 staff spaces from the notation and 0.2 staff spaces from ties and other slurs. At its own end notes the slur starts and ends as described above; only the accidental of its last note remains an obstacle.
+
+Where an obstacle lies decides how the slur clears it, always with the smallest visible change:
+
+- An obstacle near the middle of the slur raises the arc, up to a height limit, so the slur does not grow into a tall arch.
+- An obstacle near an end turns that end steeper, so the slur rises from its note over the obstacle, or comes over it and down onto its note, as over the accidental in front of the last note. The accidental of the last note shapes the end this way also on a short slur.
+- An obstacle over the position of an end lifts that end directly, by at most 1.5 staff spaces.
+- What the capped arc leaves lifts the ends, the nearer one more, each by at most 1.5 staff spaces in total. Only what then remains lifts both ends together, which moves the slur away from the notes as a whole.
+
+The ends keep their horizontal position over their notes and lift only as far as the obstacles need; with nothing in the way a slur keeps its normal shape. On tablature an arc keeps clear of the ties and arcs placed before it. On numbered staves a slur also keeps clear of the digits and high octave dots between its ends and of the tuplets above them; its two ends stay at one height.
+
+Nested slurs are placed from the shortest to the longest: the shorter slur goes inside, the longer one arches over it. The same holds for a slur that spans a tie, because all ties are placed before the slurs.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:4 C#5{slur s1} D5 Eb5 F#5{slur s1} | :8 C4{slur s2} D4 E4 F4{slur s2} C5{slur s3} D5 E5 F5{slur s3} |
+:8 C5{slur outer} D5{slur inner1} E5 F5{slur inner1} G5 A5{slur inner2} G5{slur inner2} C5{slur outer} |
+:8 {tu 3} E5{slur s4} D5 C5 :8 {tu 3} B4 A4 G4{slur s4} :2 r | :4 E4{slur s5} G4 G4{t} C5{slur s5}
+`}</AlphaTexSample>
+
+## Articulations {#articulations}
+
+On standard notation the articulations at the notes, accents and heavy accents included, go inside a slur: its ends stand beyond the marks at its first and last note, and its arc passes over the marks between them. Fermatas and the other annotations above or below the staff are placed after the curves, so they stay outside, see [Effect placement](./effect-placement).
+
+On tablature, slash and numbered staves, articulations are annotations above the staff and are placed outside the curves, like in Guitar Pro.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:4 C5{slur s1 st} D5{st} E5{st} F5{slur s1 st} | G4{slur s2 ac} A4{ten} B4{ac} C5{slur s2 ten} |
+:4 E4{slur s3 ac} F4{ac} G4 A4{slur s3 hac} | C5{slur s4 st ac} D5 E5 F5{slur s4 st hac}
+`}</AlphaTexSample>
+
+## System breaks {#system-breaks}
+
+A tie or slur that crosses a system break is drawn as one piece per system. The piece on the first system stops just before the barline at the end of the system. The piece on the next system starts after the clef, key signature and time signature of its own staff, before the accidentals of the first note. A slur that spans more than two systems gets a piece in every system in between.
+
+Every piece is shaped and kept clear of the notation in its own system, and all pieces keep the direction of the curve. Tie pieces stay horizontal. The open end of a slur piece leans toward the music at the break: it sits at the height where the slur would end at the note next to the break, or half a staff space beyond the attached end when that is the same note. It stays within 2.5 staff spaces of the attached end, and closer on short pieces. A piece that is open at both ends sits half a staff space outside the staff. On tablature and numbered staves the open end stays at the height of the attached end.
+
+When the start or the end of a curve lies outside the [rendered bars](./bar-range), the curve is drawn up to the edge of the rendered range. A curve that starts before the rendered bars is drawn only on the system of its end.
+
+The [horizontal layout](./horizontal-layout) has no system breaks, but renders the bars in parts of [`display.barCountPerPartial`](/docs/reference/settings/display/barcountperpartial) bars. A part ends only before a bar that no tie or slur continues into, so the bars a curve connects stay in one part and the curve is drawn in one piece.
+
+<AlphaTexSample player={false} settings={{display:{barsPerRow:1}}}>{`
+\\track "Piano"
+\\staff {score}
+:2 C5 D5{slur s1} | E5 F5 | G5 A5{slur s1} | E4 G4 | G4{t} r
+`}</AlphaTexSample>
+
+## Set the direction {#explicit-direction}
+
+When the automatic direction does not fit, set it on the curve. The direction applies to every piece of the curve. Without it, alphaTab decides as described in [Direction](#direction).
+
+- [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection) sets the direction of the tie that ends at the note.
+- [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) sets the direction of the slur that starts at the note.
+- [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection) sets the direction of the legato slur that starts at the beat.
+
+Each takes [`BeamDirection.Up`](/docs/reference/types/rendering/beamdirection) for above the notes, `BeamDirection.Down` for below them, or `null` for the automatic direction. The arcs of hammer-ons, pull-offs and taps always take the automatic direction.
+
+In alphaTex the direction is an optional `up` or `down` argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) on the note where the tie ends, [`slur`](/docs/alphatex/note-properties#slur) on the note where the slur starts, and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin) on the beat where the legato slur starts. A `-` in place of the fret takes no argument; write `-.3{t up}` instead. The alphaTex exporter writes the argument only where a direction is set.
+
+<AlphaTexSample player={false}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.3 5.3{t down} 7.2 7.2{t up} | 3.3{slur (s1 up)} 5.3 7.3 8.3{slur s1} | 3.3{legatoOrigin down} 5.3 :2 7.3
+`}</AlphaTexSample>
+
+The MusicXML importer reads the direction from the start of `<tied>` and `<slur>`: `orientation="over"` or `placement="above"` places the curve above the notes, `orientation="under"` or `placement="below"` below them. `orientation` takes precedence when both are set. For a tie, alphaTab stores the direction on the note where the tie ends.
+
+```xml
+<note>
+  <pitch><step>A</step><octave>4</octave></pitch>
+  <duration>1</duration>
+  <tie type="start"/>
+  <notations>
+    <tied type="start" orientation="under"/>
+    <slur type="start" number="1" placement="above"/>
+  </notations>
+</note>
+```
+
+Guitar Pro files have no direction for ties and slurs, so curves from Guitar Pro files always take the automatic direction, see [Guitar Pro 8](/docs/formats/guitar-pro-8).
+
+## Settings {#settings}
+
+The shape and the placement of ties and slurs are fixed. Four settings on [`display.resources.engravingSettings`](/docs/reference/types/renderingresources/#engravingsettings) change their thickness: [`tieEndpointThickness`](/docs/reference/types/engravingsettings/#tieendpointthickness), [`tieMidpointThickness`](/docs/reference/types/engravingsettings/#tiemidpointthickness), [`slurEndpointThickness`](/docs/reference/types/engravingsettings/#slurendpointthickness) and [`slurMidpointThickness`](/docs/reference/types/engravingsettings/#slurmidpointthickness). They are filled from the music font. Like all engraving settings they are in pixels before `display.scale` is applied; with the default Bravura settings one staff space is `9` pixels. The setting [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) is deprecated and has no effect.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp' },
+  display: {
+    resources: {
+      engravingSettings: {
+        tieMidpointThickness: 2.5,
+        slurMidpointThickness: 2.5,
+      },
+    },
+  },
+});
+```
+
+`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+
+## Where to look next
+
+- [Effect placement](./effect-placement) — how annotations above and below the staff are placed around the curves.
+- [Effects and articulations](./coverage-effects-articulations#slide-labels) — the labels of hammer-ons, pull-offs and slides on their slurs.
+- [Note properties](/docs/alphatex/note-properties) — the alphaTex properties `t` and `slur`.
+- [`EngravingSettings`](/docs/reference/types/engravingsettings) — the full list of engraving metrics.

@@ -458,6 +458,7 @@ public final class alphaTab/EngravingSettings {
 	public final fun getRowContainerPadding ()D
 	public final fun getSimpleSlideHeight ()D
 	public final fun getSimpleSlideWidth ()D
+	public final fun getSlurEndpointThickness ()D
 	public final fun getSlurMidpointThickness ()D
 	public final fun getSongBookWhammyDipHeight ()D
 	public final fun getStaffContentPadding ()D
@@ -483,6 +484,7 @@ public final class alphaTab/EngravingSettings {
 	public final fun getThickBarlineThickness ()D
 	public final fun getThinBarlineThickness ()D
 	public final fun getThinThickBarlineSeparation ()D
+	public final fun getTieEndpointThickness ()D
 	public final fun getTieHeight ()D
 	public final fun getTieMidpointThickness ()D
 	public final fun getTripletFeelBracketPadding ()D
@@ -549,6 +551,7 @@ public final class alphaTab/EngravingSettings {
 	public final fun setRowContainerPadding (D)V
 	public final fun setSimpleSlideHeight (D)V
 	public final fun setSimpleSlideWidth (D)V
+	public final fun setSlurEndpointThickness (D)V
 	public final fun setSlurMidpointThickness (D)V
 	public final fun setSongBookWhammyDipHeight (D)V
 	public final fun setStaffContentPadding (D)V
@@ -573,6 +576,7 @@ public final class alphaTab/EngravingSettings {
 	public final fun setThickBarlineThickness (D)V
 	public final fun setThinBarlineThickness (D)V
 	public final fun setThinThickBarlineSeparation (D)V
+	public final fun setTieEndpointThickness (D)V
 	public final fun setTieHeight (D)V
 	public final fun setTieMidpointThickness (D)V
 	public final fun setTripletFeelBracketPadding (D)V
@@ -2774,6 +2778,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexDiagnosticCode : java/lang
 	public static final field AT305 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT306 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT307 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
+	public static final field AT308 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT400 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field Companion LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode$Companion;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -4242,6 +4247,7 @@ public final class alphaTab/model/Beat {
 	public final fun getId ()D
 	public final fun getIndex ()D
 	public final fun getInvertBeamDirection ()Z
+	public final fun getLegatoDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getMaxNote ()LalphaTab/model/Note;
 	public final fun getMaxStringNote ()LalphaTab/model/Note;
@@ -4333,6 +4339,7 @@ public final class alphaTab/model/Beat {
 	public final fun setId (D)V
 	public final fun setIndex (D)V
 	public final fun setInvertBeamDirection (Z)V
+	public final fun setLegatoDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setLegatoOrigin (Z)V
 	public final fun setLetRing (Z)V
 	public final fun setLyrics (LalphaTab/collections/List;)V
@@ -5628,6 +5635,7 @@ public final class alphaTab/model/Note {
 	public final fun getSlideOutType ()LalphaTab/model/SlideOutType;
 	public final fun getSlideTarget ()LalphaTab/model/Note;
 	public final fun getSlurDestination ()LalphaTab/model/Note;
+	public final fun getSlurDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getSlurOrigin ()LalphaTab/model/Note;
 	public final fun getStaccato ()LalphaTab/model/StaccatoType;
 	public final fun getString ()D
@@ -5635,6 +5643,7 @@ public final class alphaTab/model/Note {
 	public static final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun getStyle ()LalphaTab/model/NoteStyle;
 	public final fun getTieDestination ()LalphaTab/model/Note;
+	public final fun getTieDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getTieOrigin ()LalphaTab/model/Note;
 	public final fun getTone ()D
 	public final fun getTrillFret ()D
@@ -5712,6 +5721,7 @@ public final class alphaTab/model/Note {
 	public final fun setSlideTarget (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (Z)V
+	public final fun setSlurDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setSlurOrigin (LalphaTab/model/Note;)V
 	public final fun setStaccato (LalphaTab/model/StaccatoType;)V
 	public final fun setStaccato (Z)V
@@ -5719,6 +5729,7 @@ public final class alphaTab/model/Note {
 	public final fun setStyle (LalphaTab/model/NoteStyle;)V
 	public final fun setTieDestination (LalphaTab/model/Note;)V
 	public final fun setTieDestination (Z)V
+	public final fun setTieDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setTieOrigin (LalphaTab/model/Note;)V
 	public final fun setTone (D)V
 	public final fun setTrillSpeed (LalphaTab/model/Duration;)V

@@ -9,10 +9,11 @@ import {
     type EffectBandInfo,
     EffectBandMode
 } from '@coderline/alphatab/rendering/BarRendererFactory';
+import type { Bow } from '@coderline/alphatab/rendering/bows/Bow';
 import { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
 import type { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
 import type { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
+import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { BarLocalSkyline } from '@coderline/alphatab/rendering/skyline/BarLocalSkyline';
 import type { Skyline } from '@coderline/alphatab/rendering/skyline/Skyline';
 import { StaffSystemSkyline } from '@coderline/alphatab/rendering/skyline/StaffSystemSkyline';
@@ -116,17 +117,27 @@ export class RenderStaff implements IStaffDisplayContext {
         return this._factory.staffId;
     }
 
-    private _slurRegistryKey: string | null = null;
+    /**
+     * The index of the earliest system holding the start of a curve that continues past this staff's system,
+     * `Number.MAX_SAFE_INTEGER` when none does. A partial update of the following systems starts at it.
+     */
+    public openCurveStartSystem: number = Number.MAX_SAFE_INTEGER;
 
-    /** The key of this staff in the {@link SlurRegistry}. */
-    public get slurRegistryKey(): string {
-        let key = this._slurRegistryKey;
-        if (key === null) {
-            // built outside: `System.*` in generated C# would resolve to this class's `system` member
-            key = SlurRegistry.staffKey(this);
-            this._slurRegistryKey = key;
-        }
-        return key;
+    /** The bows continuing past this staff's system, in the order they were placed; rebuilt by every finalize. */
+    public readonly openBows: Bow[] = [];
+    /** The bows passing this staff's system with both ends elsewhere; painted by the first renderer. */
+    public readonly passingBows: Bow[] = [];
+
+    /**
+     * The container of the first (`first`) or last beat on this staff of the voice at index `voice`; `null` where the
+     * bar there has none.
+     */
+    public edgeBeat(voice: number, first: boolean): BeatContainerGlyph | null {
+        const renderers = this.barRenderers;
+        const voices = renderers[first ? 0 : renderers.length - 1].voiceContainer.beatGlyphs;
+        const beats = voice < voices.length ? voices[voice] : null;
+        const beat = beats !== null && beats.length > 0 ? beats[first ? 0 : beats.length - 1] : null;
+        return beat instanceof BeatContainerGlyph ? beat : null;
     }
 
     public get cascadePriority(): number {
@@ -388,39 +399,44 @@ export class RenderStaff implements IStaffDisplayContext {
         return this._systemSkyline;
     }
 
-    private _placesAgainstContentOnly: boolean | null = null;
+    private _contentOnlyResolved: boolean = false;
+    private _contentOnlyTop: boolean = false;
+    private _contentOnlyBottom: boolean = false;
 
-    /**
-     * True if any effect band on this staff ignores the structural header (needs
-     * {@link import('@coderline/alphatab/rendering/EffectSystemPlacement').EffectSystemPlacement.contentSkyline}).
-     */
-    public get placesAgainstContentOnly(): boolean {
-        if (this._placesAgainstContentOnly === null) {
-            let found = false;
-            for (const i of this.topEffectInfos) {
-                if (i.effect.ignoresStructuralHeader) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                for (const i of this.bottomEffectInfos) {
-                    if (i.effect.ignoresStructuralHeader) {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            this._placesAgainstContentOnly = found;
+    private _resolveContentOnly(): void {
+        if (!this._contentOnlyResolved) {
+            this._contentOnlyTop = RenderStaff._anyIgnoresStructuralHeader(this.topEffectInfos);
+            this._contentOnlyBottom = RenderStaff._anyIgnoresStructuralHeader(this.bottomEffectInfos);
+            this._contentOnlyResolved = true;
         }
-        // explicit comparison: the cached value is nullable (bool? on C#)
-        return this._placesAgainstContentOnly === true;
+    }
+
+    private static _anyIgnoresStructuralHeader(infos: EffectBandInfo[]): boolean {
+        for (const i of infos) {
+            if (i.effect.ignoresStructuralHeader) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True if an effect band above this staff ignores the structural header (queries the content-only up side). */
+    public get placesTopAgainstContentOnly(): boolean {
+        this._resolveContentOnly();
+        return this._contentOnlyTop;
+    }
+
+    /** True if an effect band below this staff ignores the structural header (queries the content-only down side). */
+    public get placesBottomAgainstContentOnly(): boolean {
+        this._resolveContentOnly();
+        return this._contentOnlyBottom;
     }
 
     private static _unionBarLocalIntoStaffSkyline(
         renderer: BarRendererBase,
         sky: StaffSystemSkyline,
-        content: StaffSystemSkyline | null
+        contentUp: Skyline | null,
+        contentDown: Skyline | null
     ): void {
         const bar = renderer.barLocalSkylineOrNull;
         const pre = renderer.preBeatLocalSkylineOrNull;
@@ -442,9 +458,9 @@ export class RenderStaff implements IStaffDisplayContext {
         sky.downSky.unionShifted3(barSky.downSky, baseX, preSky.downSky, baseX, postSky.downSky, postBaseX);
 
         // Content-only surface = bar content, header excluded by construction.
-        if (bar && content !== null) {
-            content.upSky.unionShifted(bar.upSky, baseX);
-            content.downSky.unionShifted(bar.downSky, baseX);
+        if (bar) {
+            contentUp?.unionShifted(bar.upSky, baseX);
+            contentDown?.unionShifted(bar.downSky, baseX);
         }
     }
 
@@ -622,7 +638,13 @@ export class RenderStaff implements IStaffDisplayContext {
         }
     }
 
+    // the staff's overflows when the attribution was put on it, curves registered on the staff included
+    private _topBeforeAttribution: number = 0;
+    private _bottomBeforeAttribution: number = 0;
+
     private _carryAttribution(glyph: AttributionGlyph, r: BarRendererBase, xStart: number): void {
+        this._topBeforeAttribution = this.topOverflow;
+        this._bottomBeforeAttribution = this.bottomOverflow;
         glyph.renderer = r;
         glyph.x = xStart - r.x;
         glyph.placed = true;
@@ -634,13 +656,13 @@ export class RenderStaff implements IStaffDisplayContext {
         }
     }
 
-    /** The height the attribution on this staff adds beyond what its bars reserve. */
+    /** The height the attribution on this staff adds beyond what its bars and the staff itself reserved. */
     private _recordAttributionHeight(): void {
         for (let i = 0; i < this.barRenderers.length; i++) {
             const a = this.barRenderers[i].attribution;
             if (a !== null && a.renderer.staff === this) {
-                let reserved = 0;
                 const above = a.y < 0;
+                let reserved = above ? this._topBeforeAttribution : this._bottomBeforeAttribution;
                 for (let k = 0; k < this.barRenderers.length; k++) {
                     const r = this.barRenderers[k];
                     reserved = Math.max(reserved, above ? r.topOverflow : r.bottomOverflow);
@@ -673,28 +695,25 @@ export class RenderStaff implements IStaffDisplayContext {
         const placement = this.system.layout.effectPlacement;
         const sky = placement.systemSkyline;
         sky.reset();
-        const content = this.placesAgainstContentOnly ? placement.contentSkyline : null;
-        if (content !== null) {
-            content.reset();
-        }
+        const content = placement.contentSkyline;
+        content.reset();
+        // only the sides an effect band queries are built
+        const contentUp = this.placesTopAgainstContentOnly ? content.upSky : null;
+        const contentDown = this.placesBottomAgainstContentOnly ? content.downSky : null;
 
-        // Only renderer 0 ever yields continuations; hoist out of the per-renderer loop.
-        if (this.barRenderers.length > 0) {
-            this.barRenderers[0].registerMultiSystemSlurs(
-                this.system.layout!.slurRegistry.getAllContinuations(this.barRenderers[0])
-            );
-        }
-
+        const bows = this.system.layout.bows;
         for (const renderer of this.barRenderers) {
             renderer.finalizeOwnedTies();
             renderer.finalizeEffectBandSpans();
+            bows.collect(renderer);
 
             if (renderer.height > this.height) {
                 this.height = renderer.height;
             }
-            RenderStaff._unionBarLocalIntoStaffSkyline(renderer, sky, content);
+            RenderStaff._unionBarLocalIntoStaffSkyline(renderer, sky, contentUp, contentDown);
         }
 
+        bows.place(this, sky, contentUp, contentDown);
         placement.place(this);
         this._placeAttribution(placement);
         placement.apply(this);

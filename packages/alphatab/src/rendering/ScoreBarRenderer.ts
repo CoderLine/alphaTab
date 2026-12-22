@@ -12,6 +12,7 @@ import { Staff } from '@coderline/alphatab/model/Staff';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
 import { AccidentalGlyph } from '@coderline/alphatab/rendering/glyphs/AccidentalGlyph';
 import { ClefGlyph } from '@coderline/alphatab/rendering/glyphs/ClefGlyph';
 import type { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
@@ -95,6 +96,14 @@ export class ScoreBarRenderer extends LineBarRenderer {
 
     public override get lineSpacing(): number {
         return this.smuflMetrics.oneStaffSpace;
+    }
+
+    public override get curveLineFit(): CurveLineFit {
+        return CurveLineFit.TieEndsAndApexes;
+    }
+
+    public override get tracesContent(): boolean {
+        return true;
     }
 
     public override get heightLineCount(): number {
@@ -189,13 +198,12 @@ export class ScoreBarRenderer extends LineBarRenderer {
         super.applyLayoutingInfo();
         if (this.bar.isMultiVoice) {
             const top: number = this.getScoreY(-2);
-            const bottom: number = this.getScoreY(this.heightLineCount * 2);
             const minMax = this.helpers.collisionHelper.getBeatMinMaxY();
             if (minMax[0] < top) {
                 this.registerOverflowTop(Math.abs(minMax[0]));
             }
-            if (minMax[1] > bottom) {
-                this.registerOverflowBottom(Math.abs(minMax[1]) - bottom);
+            if (minMax[1] > this.height) {
+                this.registerOverflowBottom(minMax[1] - this.height);
             }
         }
     }

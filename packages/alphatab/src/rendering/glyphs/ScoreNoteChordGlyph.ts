@@ -7,6 +7,7 @@ import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { DeadSlappedBeatGlyph } from '@coderline/alphatab/rendering/glyphs/DeadSlappedBeatGlyph';
 import type { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGlyph';
+import type { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
 import type { NoteHeadGlyphBase } from '@coderline/alphatab/rendering/glyphs/NoteHeadGlyph';
 import {
     ScoreChordNoteHeadInfo,
@@ -25,6 +26,9 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
     private _deadSlapped: DeadSlappedBeatGlyph | null = null;
     private _tremoloPicking: TremoloPickingGlyph | null = null;
     private _stemLengthExtension = 0;
+    /** The default-length stem tip relative to this glyph's y, NaN without a stem. */
+    private _stemTip = Number.NaN;
+    private _stemUp = false;
 
     private _aboveBeatEffects: Map<string, EffectGlyph> | null = null;
     private _belowBeatEffects: Map<string, EffectGlyph> | null = null;
@@ -37,6 +41,24 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
             this._aboveBeatEffects = effects;
         }
         return effects;
+    }
+
+    /**
+     * The outer y, in the coordinates of this glyph's parent, of the tremolo strokes and the dead-slap cross on side
+     * `up`; NaN without either.
+     */
+    public getStrokesY(up: boolean): number {
+        return this.y + this._beyond(this._deadSlapped, up, this._beyond(this._tremoloPicking, up, Number.NaN));
+    }
+
+    /** The edge of `g` on side `up` relative to this glyph where it lies beyond `y` or `y` is NaN, otherwise `y`. */
+    private _beyond(g: Glyph | null, up: boolean, y: number): number {
+        if (g === null) {
+            return y;
+        }
+        // both glyphs are positioned in the coordinates of this glyph's parent
+        const edge = (up ? g.getBoundingBoxTop() : g.getBoundingBoxBottom()) - this.y;
+        return !(up ? y <= edge : y >= edge) ? edge : y;
     }
 
     public get belowBeatEffects(): Map<string, EffectGlyph> {
@@ -231,6 +253,27 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
 
             this._alignTremoloPickingGlyph();
         }
+
+        const stemUp = this.direction === BeamDirection.Up;
+        this._stemUp = stemUp;
+        this._stemTip = !(this.renderer as ScoreBarRenderer).drawsStem(this.beat)
+            ? Number.NaN
+            : (stemUp
+                  ? this.getHighestNoteY(NoteYPosition.TopWithStem)
+                  : this.getLowestNoteY(NoteYPosition.BottomWithStem)) - this.y;
+    }
+
+    /** Whether the beat draws a stem on side `up`. */
+    public stemOnSide(up: boolean): boolean {
+        return this._stemUp === up && !Number.isNaN(this._stemTip);
+    }
+
+    /**
+     * The y of the stem tip at the default stem length, in the coordinates of this glyph's parent; NaN without a
+     * stem.
+     */
+    public get stemTipY(): number {
+        return this.y + this._stemTip;
     }
 
     private _alignTremoloPickingGlyph() {
@@ -287,16 +330,17 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
     private _paintEffects(cx: number, cy: number, canvas: ICanvas) {
         const previousColor = ElementStyleHelper.applyBeat(canvas, BeatSubElement.StandardNotationEffects, this.beat);
         try {
+            const x = cx + this.x + this.width / 2;
             const aboveBeatEffects = this._aboveBeatEffects;
             if (aboveBeatEffects) {
                 for (const g of aboveBeatEffects.values()) {
-                    g.paint(cx + this.x + this.width / 2, cy + this.y, canvas);
+                    g.paint(x, cy + this.y, canvas);
                 }
             }
             const belowBeatEffects = this._belowBeatEffects;
             if (belowBeatEffects) {
                 for (const g of belowBeatEffects.values()) {
-                    g.paint(cx + this.x + this.width / 2, cy + this.y, canvas);
+                    g.paint(x, cy + this.y, canvas);
                 }
             }
             if (this._tremoloPicking) {

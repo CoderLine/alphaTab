@@ -64,6 +64,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout): LayoutMode.Parchment; fixed systems from the systems layout and line breaks of the score (Guitar Pro, MusicXML, TablEdit), with per-bar displayScale for relative sizing.
 - [Density and spacing](https://alphatab.net/docs/features/render/density-and-spacing): One page for spacing controls. In 1.9 the classical Gourlay stretchForce was replaced by a power-law model, new stretching / spacing options exist, and fillLastSystem now takes a fill-factor.
 - [Effect placement](https://alphatab.net/docs/features/render/effect-placement): How alphaTab places annotations such as texts, chord names, dynamics, palm mute and let ring against the outline of the notation, and which settings control their clearances.
+- [Ties and slurs](https://alphatab.net/docs/features/render/ties-and-slurs): How alphaTab shapes, directs and places ties and slurs on every notation type, keeps slurs clear of the notation they span, and how to set the direction of a curve explicitly.
 - [Zoom and scale](https://alphatab.net/docs/features/render/zoom-and-scale): display.scale, live slider demo.
 - [Responsive resize](https://alphatab.net/docs/features/render/responsive-resize): ResizeObserver, triggerResize(), resize event.
 - [Rendering a slice](https://alphatab.net/docs/features/render/bar-range): startBar / barCount to render partial scores.

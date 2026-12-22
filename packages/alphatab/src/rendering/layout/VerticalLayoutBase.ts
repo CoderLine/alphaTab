@@ -124,7 +124,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         );
 
         // first update existing systems as needed
-        const systemIndex = this._systems.findIndex(s => {
+        let systemIndex = this._systems.findIndex(s => {
             const first = s.masterBarsRenderers[0].masterBar.index;
             const last = s.masterBarsRenderers[s.masterBarsRenderers.length - 1].masterBar.index;
             return first <= firstModifiedMasterBar && firstModifiedMasterBar <= last;
@@ -132,6 +132,12 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
 
         if (systemIndex === -1 || !this.renderer.settings.core.enableLazyLoading) {
             return false;
+        }
+        // the start pieces of the curves continuing into the system were painted with the systems they start on
+        if (systemIndex > 0) {
+            for (const staff of this._systems[systemIndex - 1].allStaves) {
+                systemIndex = Math.min(systemIndex, staff.openCurveStartSystem);
+            }
         }
         // an edit within the first displayed system can move it within the model's systems
         this._updateSystemsLayoutStart();
@@ -326,7 +332,9 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         if (barsPerRowActive) {
             for (let i = 0; i < this._systems.length; i++) {
                 const system: StaffSystem = this._systems[i];
-                system.width = system.computedWidth;
+                system.prepareRefit();
+                system.x = this.pagePadding![0];
+                system.y = y;
                 this._fitSystem(system);
                 y += this._paintSystem(system, oldHeight);
             }

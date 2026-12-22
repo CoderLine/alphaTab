@@ -114,10 +114,11 @@ describe('BendNoteHeadGroupLayout', () => {
         const parenthesisWithAccidental = BendNoteHeadGroupLayoutHelper.layoutRepeatedly(r3, 61, true);
         const r4 = await BendNoteHeadGroupLayoutHelper.renderFirstScoreBar(tex);
         const parenthesisWithoutAccidental = BendNoteHeadGroupLayoutHelper.layoutRepeatedly(r4, 62, true);
-        // the accidental moves the note head by the same amount with and without parenthesis
+        // without a parenthesis the accidental starts the group; behind a parenthesis it keeps one more padding
+        const padding = r1.smuflMetrics.bendNoteHeadElementPadding;
         expect(parenthesisWithAccidental[1]).toBeGreaterThan(parenthesisWithoutAccidental[1]);
         expect(plainWithAccidental[1] - plainWithoutAccidental[1]).toBeCloseTo(
-            parenthesisWithAccidental[1] - parenthesisWithoutAccidental[1],
+            parenthesisWithAccidental[1] - parenthesisWithoutAccidental[1] - padding,
             6
         );
     });

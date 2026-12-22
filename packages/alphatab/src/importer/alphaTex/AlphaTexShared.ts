@@ -258,6 +258,12 @@ export enum AlphaTexDiagnosticCode {
     AT307 = 307,
 
     /**
+     * The direction of a slur is given on its start, a direction on the end has no effect.
+     * @since 1.10.0
+     */
+    AT308 = 308,
+
+    /**
      * The dots separating score metadata, score contents and the sync points can be removed.
      */
     AT400 = 400

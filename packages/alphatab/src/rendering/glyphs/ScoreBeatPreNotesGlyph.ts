@@ -37,6 +37,26 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
     }
 
     public accidentals: AccidentalGroupGlyph | null = null;
+    /** The opening parentheses of the beat's ghost notes. */
+    public parenthesis: GhostNoteContainerGlyph | null = null;
+    /** The fingerings before the beat's notes. */
+    public fingering: FingeringGroupGlyph | null = null;
+
+    /** The x of the ghost parentheses or the accidentals, which stand last; the width without either. */
+    public override get accidentalsX(): number {
+        if (this.parenthesis !== null) {
+            return this.parenthesis.x;
+        }
+        return this.accidentals !== null ? this.accidentals.x : this.width;
+    }
+
+    /** The right edge of the accidentals, or of the ghost parentheses without accidentals; the width without either. */
+    public override get accidentalsEndX(): number {
+        if (this.accidentals !== null) {
+            return this.accidentals.x + this.accidentals.width;
+        }
+        return this.parenthesis !== null ? this.parenthesis.x + this.parenthesis.width : this.width;
+    }
 
     public doMultiVoiceLayout() {
         this._prebends?.doMultiVoiceLayout();
@@ -141,6 +161,8 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
             this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
         }
 
+        this.parenthesis = ghost;
+        this.fingering = fingering;
         if (ghost) {
             this.placeEffect(ghost);
         }

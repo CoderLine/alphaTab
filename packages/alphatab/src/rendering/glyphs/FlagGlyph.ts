@@ -25,12 +25,23 @@ export class FlagGlyph {
         scale: number
     ): number {
         const symbol = FlagGlyph.getSymbol(duration, direction, isGrace);
-        const width = metrics.glyphWidths.get(symbol)! * scale;
+        const width = FlagGlyph.getWidth(metrics, duration, direction, isGrace, scale);
         const height = metrics.glyphHeights.get(symbol)! * scale;
         if (width !== 0 || height !== 0) {
             canvas.fillMusicFontSymbol(x, y, scale, symbol, false);
         }
         return width;
+    }
+
+    /** The width {@link paintFlag} draws the flag with for the same properties, right of the stem. */
+    public static getWidth(
+        metrics: EngravingSettings,
+        duration: Duration,
+        direction: BeamDirection,
+        isGrace: boolean,
+        scale: number
+    ): number {
+        return metrics.glyphWidths.get(FlagGlyph.getSymbol(duration, direction, isGrace))! * scale;
     }
 
     public static getSymbol(duration: Duration, direction: BeamDirection, isGrace: boolean): MusicFontSymbol {

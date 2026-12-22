@@ -1,11 +1,11 @@
 import type { BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
+import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
-import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import { GlyphGroup } from '@coderline/alphatab/rendering/glyphs/GlyphGroup';
-import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 
 /**
  * @internal
@@ -35,8 +35,51 @@ export class BeatGlyphBase extends GlyphGroup {
         return null;
     }
 
+    /**
+     * The x within this glyph from which it holds the accidentals of the notes with the parentheses opening before
+     * them; all of it unless a notation places more before the notes.
+     */
+    public get accidentalsX(): number {
+        return 0;
+    }
+
+    /** The x within this glyph at which the accidentals of {@link accidentalsX} end. */
+    public get accidentalsEndX(): number {
+        return this.width;
+    }
+
     public override get isEmpty(): boolean {
         return this.mainGlyph === null && !this._hasSpacing && super.isEmpty;
+    }
+
+    /**
+     * The top (`top`) or bottom of the glyphs standing before {@link accidentalsX} (`lead`) or from it on; NaN
+     * without any.
+     */
+    public getPartExtent(lead: boolean, top: boolean): number {
+        const split = this.accidentalsX;
+        let y = Number.NaN;
+        const main = this.mainGlyph;
+        if (main && BeatGlyphBase._inPart(main, split, lead)) {
+            y = top ? main.getBoundingBoxTop() : main.getBoundingBoxBottom();
+        }
+        const glyphs = this.glyphs;
+        if (glyphs) {
+            for (let i = 0; i < glyphs.length; i++) {
+                const g = glyphs[i];
+                if (BeatGlyphBase._inPart(g, split, lead)) {
+                    y = top
+                        ? ModelUtils.minBoundingBox(y, g.getBoundingBoxTop())
+                        : ModelUtils.maxBoundingBox(y, g.getBoundingBoxBottom());
+                }
+            }
+        }
+        return y;
+    }
+
+    private static _inPart(g: Glyph, split: number, lead: boolean): boolean {
+        const before = g.x < split;
+        return before === lead;
     }
 
     public override getBoundingBoxTop(): number {

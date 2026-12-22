@@ -24,7 +24,8 @@ export class EffectSystemPlacement {
      * {@link systemSkyline} minus the structural bar header. Bands with
      * {@link EffectInfo.ignoresStructuralHeader} (bar numbers) are placed against this so the
      * clef/key/time, a fixed fixture already priced into the staff via scalar overflow, never
-     * shoves them up. Only built for staves with such a band ({@link RenderStaff.placesAgainstContentOnly}).
+     * shoves them up. Built per side only where such a band is ({@link RenderStaff.placesTopAgainstContentOnly},
+     * {@link RenderStaff.placesBottomAgainstContentOnly}); elsewhere it stays empty.
      */
     public readonly contentSkyline: StaffSystemSkyline;
 
@@ -91,11 +92,12 @@ export class EffectSystemPlacement {
         EffectSystemPlacement._sortByPriority(bottom);
 
         // Content-only surface for bands that ignore the structural header (bar
-        // numbers). Null when no such band exists, in which case every band is
-        // placed against the full skyline exactly as before.
-        const contentSky = staff.placesAgainstContentOnly ? this.contentSkyline : null;
-        this._placeSide(top, sky.upSky, contentSky ? contentSky.upSky : null, pad, /* isTop */ true);
-        this._placeSide(bottom, sky.downSky, contentSky ? contentSky.downSky : null, pad, /* isTop */ false);
+        // numbers). Null on a side without such a band, in which case every band
+        // of that side is placed against the full skyline.
+        const contentUp = staff.placesTopAgainstContentOnly ? this.contentSkyline.upSky : null;
+        const contentDown = staff.placesBottomAgainstContentOnly ? this.contentSkyline.downSky : null;
+        this._placeSide(top, sky.upSky, contentUp, pad, /* isTop */ true);
+        this._placeSide(bottom, sky.downSky, contentDown, pad, /* isTop */ false);
     }
 
     /**

@@ -1,11 +1,11 @@
+import type { Color } from '@coderline/alphatab/model/Color';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { GhostParenthesisGlyph } from '@coderline/alphatab/rendering/glyphs/GhostParenthesisGlyph';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
-import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
-import { NotationElement } from '@coderline/alphatab/NotationSettings';
-import type { Color } from '@coderline/alphatab/model/Color';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 
 /**
@@ -107,7 +107,6 @@ export class GhostNoteContainerGlyph extends Glyph {
                 g.renderer = this.renderer;
                 g.y = sr.getScoreY(this._infos[i].steps) - sizePerLine;
                 g.height = sizePerLine * 2;
-                g.doLayout();
                 this._glyphs.push(g);
                 previousGlyph = g;
             } else {
@@ -115,7 +114,26 @@ export class GhostNoteContainerGlyph extends Glyph {
                 previousGlyph.height = y - previousGlyph.y;
             }
         }
+        for (const g of this._glyphs) {
+            g.doLayout();
+        }
         this.width = this._glyphs.length > 0 ? this._glyphs[0].width : 0;
+    }
+
+    public override getBoundingBoxTop(): number {
+        let top = Number.NaN;
+        for (const g of this._glyphs) {
+            top = !(top <= g.y) ? g.y : top;
+        }
+        return this.y + top;
+    }
+
+    public override getBoundingBoxBottom(): number {
+        let bottom = Number.NaN;
+        for (const g of this._glyphs) {
+            bottom = !(bottom >= g.y + g.height) ? g.y + g.height : bottom;
+        }
+        return this.y + bottom;
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {

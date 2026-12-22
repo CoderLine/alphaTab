@@ -1,3 +1,5 @@
+import { BowShape } from '@coderline/alphatab/rendering/bows/BowShape';
+
 /**
  * The drawn extent of a glyph as a list of boxes, for the skyline placement of glyphs whose
  * bounding box would claim far more area than they cover (slanted lines, curves).
@@ -118,6 +120,26 @@ export class SkylineShape {
             );
             startX = x;
             startY = y;
+        }
+    }
+
+    /**
+     * Adds the cubic Bézier curve whose four (x, y) control points are stored from index `from` of `points`, without
+     * thickness: steps no wider than the minimal step width, each covering the curve between its two samples.
+     */
+    public addCubic(points: number[], from: number): void {
+        const p = points;
+        const i = from;
+        const steps = Math.max(1, Math.ceil(Math.abs(p[i + 6] - p[i]) / SkylineShape._minStepWidth));
+        let x0 = p[i];
+        let y0 = p[i + 1];
+        for (let k = 1; k <= steps; k++) {
+            const t = k / steps;
+            const x = BowShape.cubic(p[i], p[i + 2], p[i + 4], p[i + 6], t);
+            const y = BowShape.cubic(p[i + 1], p[i + 3], p[i + 5], p[i + 7], t);
+            this.addBox(x0, y0, x, y);
+            x0 = x;
+            y0 = y;
         }
     }
 }

@@ -108,9 +108,9 @@ export class BendNoteHeadGroupGlyph extends ScoreNoteChordGlyphBase {
         if (!this._accidentals.isEmpty) {
             this._accidentals.renderer = this.renderer;
             this._accidentals.doLayout();
-            x += this.renderer.smuflMetrics.bendNoteHeadElementPadding;
-            this._accidentals.x = x;
-            x += this._accidentals.width + this.renderer.smuflMetrics.bendNoteHeadElementPadding;
+            const padding = this.renderer.smuflMetrics.bendNoteHeadElementPadding;
+            this._accidentals.x = this._showParenthesis ? x + padding : x;
+            x = this._accidentals.x + this._accidentals.width + padding;
         }
         this.noteStartX = x;
         super.doLayout();

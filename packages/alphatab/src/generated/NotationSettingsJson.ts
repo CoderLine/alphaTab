@@ -207,12 +207,8 @@ export interface NotationSettingsJson {
      * @since 0.9.6
      * @category Notation
      * @defaultValue `5`
-     * @remarks
-     * Slurs and ties currently calculate their height based on the distance they have from start to end note. Most music notation software do some complex collision detection to avoid a slur to overlap with other elements, alphaTab
-     * only has a simplified version of the slur positioning as of today. This setting allows adjusting the slur height to avoid collisions. The factor defined by this setting, is multiplied with the logarithmic distance between start and end.
-     * | Slur Height Default                                                    | Slur Height 14                                               |
-     * |------------------------------------------------------------------------|--------------------------------------------------------------|
-     * | ![Slur Height Default](https://alphatab.net/img/reference/property/slurheight-default.png) | ![Slur Height 14](https://alphatab.net/img/reference/property/slurheight-14.png)  |
+     * @deprecated Has no effect. Slurs are shaped and placed automatically: their height follows their length, and
+     * they rise further only where notes or other elements are in the way.
      */
     slurHeight?: number;
 }

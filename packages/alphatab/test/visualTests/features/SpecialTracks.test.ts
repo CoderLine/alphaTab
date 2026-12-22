@@ -55,7 +55,7 @@ describe('SpecialTracksTests', () => {
         );
     });
 
-    it('numbered-durations', async () =>{
+    it('numbered-durations', async () => {
         await VisualTestHelper.runVisualTestTex(
             `
             \\bracketExtendMode noBrackets
@@ -121,7 +121,7 @@ describe('SpecialTracksTests', () => {
                 o.tracks = o.score.tracks.map(t => t.index);
             }
         );
-    })
+    });
 
     it('numbered-slurs', async () => {
         // bars 1-2: slurs of a vocal line (#3139); bars 3-4: slurs between numbers with and without octave dots

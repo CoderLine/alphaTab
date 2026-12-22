@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
+import { describe, expect, it } from 'vitest';
 
 describe('LayoutTests', () => {
     it('page-layout', async () => {
@@ -64,6 +64,33 @@ describe('LayoutTests', () => {
             'test-data/visual-tests/layout/horizontal-layout-tie-across-partial.png',
             settings
         );
+    });
+
+    function horizontalPartials(tex: string, startBar: number): string[] {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        settings.display.barCountPerPartial = 2;
+        settings.display.startBar = startBar;
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 1300;
+        const partials: string[] = [];
+        renderer.partialLayoutFinished.on(e => {
+            partials.push(`${e.firstMasterBarIndex}-${e.lastMasterBarIndex}`);
+        });
+        renderer.renderScore(ScoreLoader.loadAlphaTex(tex, settings), [0]);
+        return partials;
+    }
+
+    it('horizontal-layout-partials-keep-ties', () => {
+        expect(horizontalPartials(':1 C4 | D4 | E4 | E4{t} | F4 | G4', 1)).toEqual(['0-1', '2-3', '4-5']);
+        expect(horizontalPartials(':1 C4 | D4 | D4{t} | E4 | F4 | G4', 1)).toEqual(['0-2', '3-4', '5-5']);
+    });
+
+    it('horizontal-layout-partials-keep-slurs', () => {
+        expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 1)).toEqual(['0-3', '4-5']);
+        // the slur starts before the rendered bars and hangs from the first one
+        expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 2)).toEqual(['1-3', '4-5']);
     });
 
     it('horizontal-layout-bar5to8', async () => {

@@ -37,6 +37,7 @@ import type { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPicki
 import type { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import type { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import type { TextAlign } from '@coderline/alphatab/platform/ICanvas';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 /**
  * @internal
  * @partial
@@ -497,6 +498,11 @@ export class AlphaTex1EnumMappings {
     public static readonly numberedNoteModeReversed = AlphaTex1EnumMappings._reverse(
         AlphaTex1EnumMappings.numberedNoteMode
     );
+    public static readonly beamDirection = new Map<string, BeamDirection>([
+        ['up', 0],
+        ['down', 1]
+    ]);
+    public static readonly beamDirectionReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.beamDirection);
     public static readonly keySignaturesMinorReversed = new Map<KeySignature, string>([
         [-7, 'abminor'],
         [-6, 'ebminor'],

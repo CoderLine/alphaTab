@@ -131,6 +131,9 @@ export class SkiaCanvas extends RenderScaleCanvas implements ICanvas {
     public beginRender(width: number, height: number): void {
         this._scale = this.settings.display.scale;
         this._canvas.beginRender(width, height, this.renderScale > 0 ? this.renderScale : Environment.highDpiFactor);
+        if (this._lineWidth > 0) {
+            this._canvas.lineWidth = this._lineWidth * this._scale;
+        }
 
         const customFont = this.settings.display.resources.smuflFontFamilyName;
         if (customFont && customFont !== SkiaCanvas._defaultMusicTextStyle!.familyNames[0]) {
@@ -171,7 +174,7 @@ export class SkiaCanvas extends RenderScaleCanvas implements ICanvas {
 
     public set lineWidth(value: number) {
         this._lineWidth = value;
-        this._canvas.lineWidth = value;
+        this._canvas.lineWidth = value * this._scale;
     }
 
     public fillRect(x: number, y: number, w: number, h: number): void {

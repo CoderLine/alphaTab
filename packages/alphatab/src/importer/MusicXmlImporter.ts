@@ -4389,7 +4389,14 @@ export class MusicXmlImporter extends ScoreImporter {
         const number = element.getAttribute('number', '1');
         switch (element.getAttribute('type')) {
             case 'start':
-                this._noteLinks(note).start(type, number, note, voice, 0);
+                this._noteLinks(note).start(
+                    type,
+                    number,
+                    note,
+                    voice,
+                    0,
+                    type === MusicXmlNoteLinkType.Slur ? MusicXmlImporter._parseCurveDirection(element) : null
+                );
                 break;
             case 'stop':
                 this._noteLinks(note).stop(type, number, note, voice);
@@ -4838,7 +4845,14 @@ export class MusicXmlImporter extends ScoreImporter {
         const pitch = `${this._calculatePitchedNoteValue(note)}`;
         switch (element.getAttribute('type')) {
             case 'start':
-                this._noteLinks(note).start(MusicXmlNoteLinkType.Tie, pitch, note, voice, 0);
+                this._noteLinks(note).start(
+                    MusicXmlNoteLinkType.Tie,
+                    pitch,
+                    note,
+                    voice,
+                    0,
+                    MusicXmlImporter._parseCurveDirection(element)
+                );
                 break;
             case 'stop':
                 this._noteLinks(note).stop(MusicXmlNoteLinkType.Tie, pitch, note, voice);
@@ -4849,6 +4863,26 @@ export class MusicXmlImporter extends ScoreImporter {
                 break;
             // case 'continue': no meaning for the playback
         }
+    }
+
+    /**
+     * The direction of a `<tied>` or `<slur>`: `orientation` describes the curve itself, `placement` its position,
+     * so the orientation wins when both are given.
+     */
+    private static _parseCurveDirection(element: XmlNode): BeamDirection | null {
+        switch (element.getAttribute('orientation')) {
+            case 'over':
+                return BeamDirection.Up;
+            case 'under':
+                return BeamDirection.Down;
+        }
+        switch (element.getAttribute('placement')) {
+            case 'above':
+                return BeamDirection.Up;
+            case 'below':
+                return BeamDirection.Down;
+        }
+        return null;
     }
 
     private _parseStem(element: XmlNode): BeamDirection | null {

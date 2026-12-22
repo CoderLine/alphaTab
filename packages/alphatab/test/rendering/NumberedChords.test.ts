@@ -3,8 +3,8 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
+import { BowKind } from '@coderline/alphatab/rendering/bows/Bow';
 import type { NumberedBeatGlyph } from '@coderline/alphatab/rendering/glyphs/NumberedBeatGlyph';
-import type { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import type { NumberedBarRenderer } from '@coderline/alphatab/rendering/NumberedBarRenderer';
 import type { NumberedBeatContainerGlyph } from '@coderline/alphatab/rendering/NumberedBeatContainerGlyph';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -373,14 +373,6 @@ describe('NumberedChords', () => {
             expect(notes.length).toBe(1);
             expect(notes[0].note.realValue).toBe(written[i]);
         }
-
-        // only the written G4 of beats 3 and 4 is tied, once from its start and once to its end
-        const g4 = beats[2].notes[1];
-        const ties = numberedRenderer(renderer, beats[0]).ties;
-        expect(ties.length).toBe(2);
-        for (const tie of ties) {
-            expect((tie as unknown as TieGlyph).slurEffectId).toBe(`numbered.tie.${g4.id}`);
-        }
     });
 
     it('writes no number for a beat with only hidden notes', async () => {
@@ -508,17 +500,21 @@ describe('NumberedChords', () => {
     });
 
     /**
-     * The ids of the slurs the renderer of the beat's bar draws, once per piece.
+     * The slurs the renderer of the beat's bar creates, as `startBeatId.endBeatId` of each.
      */
-    function slurIdsOf(renderer: ScoreRenderer, beat: Beat): string[] {
-        const ids: string[] = [];
-        for (const tie of numberedRenderer(renderer, beat).ties) {
-            const id = (tie as unknown as TieGlyph).slurEffectId;
-            if (id.startsWith('numbered.slur.') || id.startsWith('numbered.legato.')) {
-                ids.push(id);
+    function slursOf(renderer: ScoreRenderer, beat: Beat): string[] {
+        const slurs: string[] = [];
+        const groups = numberedRenderer(renderer, beat).bowGroupsOrNull;
+        if (groups) {
+            for (const bows of groups) {
+                for (const bow of bows) {
+                    if (bow.kind === BowKind.Slur) {
+                        slurs.push(`${bow.startBeat.id}.${bow.endBeat.id}`);
+                    }
+                }
             }
         }
-        return ids;
+        return slurs;
     }
 
     it('draws one slur between two slurred chords', async () => {
@@ -527,8 +523,7 @@ describe('NumberedChords', () => {
             '\\track \\staff {numbered} (C4{slur a} E4{slur b} G4{slur c}).2 (D4{slur a} F4{slur b} A4{slur c}).2'
         );
         const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
-        const id = `numbered.slur.${beats[0].id}.${beats[1].id}`;
-        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+        expect(slursOf(renderer, beats[0])).toEqual([`${beats[0].id}.${beats[1].id}`]);
     });
 
     it('draws one slur for a legato chain', async () => {
@@ -537,8 +532,7 @@ describe('NumberedChords', () => {
             '\\track \\staff {numbered} C4.4{legatoOrigin} D4.4{legatoOrigin} E4.4{legatoOrigin} F4.4'
         );
         const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
-        const id = `numbered.legato.${beats[0].id}.${beats[3].id}`;
-        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+        expect(slursOf(renderer, beats[0])).toEqual([`${beats[0].id}.${beats[3].id}`]);
     });
 
     it('draws the slur of a hidden chord note above the written number in single note mode', async () => {
@@ -548,7 +542,6 @@ describe('NumberedChords', () => {
             (C4{slur a} E4).2 (D4{slur a} F4).2`
         );
         const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
-        const id = `numbered.slur.${beats[0].id}.${beats[1].id}`;
-        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+        expect(slursOf(renderer, beats[0])).toEqual([`${beats[0].id}.${beats[1].id}`]);
     });
 });

@@ -1,7 +1,8 @@
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { type ICanvas, MeasuredText, TextAlign } from '@coderline/alphatab/platform/ICanvas';
-import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
+import type { BowPlacement } from '@coderline/alphatab/rendering/bows/BowPlacement';
+import { BowShape } from '@coderline/alphatab/rendering/bows/BowShape';
 import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 
 /**
@@ -110,7 +111,6 @@ export class LyricsRows {
 
     /**
      * Draws an elided syllable on the target, measured with the current font of the canvas.
-     * @param cps scratch for the undertie geometry, see {@link TieGlyph.newControlPoints}.
      * @param left The left edge of the syllable.
      */
     public static fillElided(
@@ -118,12 +118,12 @@ export class LyricsRows {
         canvas: ICanvas,
         measures: TextMeasures,
         target: ICanvas,
-        cps: number[],
+        bows: BowPlacement,
         left: number,
         baseline: number
     ): void {
         target.textAlign = TextAlign.Left;
-        LyricsRows._elided(syllable, canvas, measures, target, cps, left, baseline);
+        LyricsRows._elided(syllable, canvas, measures, target, bows, left, baseline);
     }
 
     /**
@@ -134,27 +134,27 @@ export class LyricsRows {
     }
 
     /**
-     * Draws an elided syllable on the target if one is given, else measures it. The undertie is sized from the
-     * text font: about as wide as a narrow letter, just below the baseline, with the weight of the text.
+     * Draws an elided syllable on the target if one is given, else measures it. The undertie is sized
+     * from the text font: about as wide as a narrow letter, just below the baseline, with the weight of the text.
      */
     private static _elided(
         syllable: string,
         canvas: ICanvas,
         measures: TextMeasures,
         target: ICanvas | null,
-        cps: number[] | null,
+        bows: BowPlacement | null,
         x: number,
         baseline: number
     ): MeasuredText | null {
         const size = canvas.font.size;
         const tieWidth = size * 0.55;
         const tieTop = size * 0.04;
-        const tieHeight = size * 0.22;
-        // TieGlyph.paintTie draws its thickest point 0.9 times its size thick
-        const tieSize = size / 12 / 0.9;
+        const tieHeight = size * 0.286;
+        const tieThickness = size / 12;
         let width = 0;
         let ascent = 0;
-        let descent = tieTop + 0.75 * (tieHeight + 1.2 * tieSize);
+        // the middle of a bow lies at 0.75 of its control height
+        let descent = tieTop + 0.75 * tieHeight + tieThickness / 2;
         let start = 0;
         for (let i = 0; i <= syllable.length; i++) {
             if (i < syllable.length && syllable.charCodeAt(i) !== LyricsRows._elision) {
@@ -174,7 +174,20 @@ export class LyricsRows {
             if (i < syllable.length) {
                 if (target !== null) {
                     const y = baseline + tieTop;
-                    TieGlyph.paintTie(target, cps!, 1, x, y, x + tieWidth, y, true, tieHeight, tieSize);
+                    const piece = bows!.scratch;
+                    BowShape.outlineBow(
+                        x,
+                        y,
+                        x + tieWidth,
+                        y,
+                        false,
+                        tieHeight,
+                        tieThickness / 2,
+                        tieThickness,
+                        bows!.scratchCentre,
+                        piece
+                    );
+                    piece.paint(0, 0, target);
                 }
                 x += tieWidth;
                 width += tieWidth;

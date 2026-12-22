@@ -752,7 +752,7 @@ export class AlphaTex1LanguageDefinitions {
         ['glpt', null],
         ['waho', null],
         ['wahc', null],
-        ['legatoorigin', null],
+        ['legatoorigin', [[[[100, 107], 1, ['up', 'down']]]]],
         ['timer', null],
         [
             'tu',
@@ -976,7 +976,7 @@ export class AlphaTex1LanguageDefinitions {
         ['sti', null],
         ['lr', null],
         ['x', null],
-        ['t', null],
+        ['t', [[[[100, 107], 1, ['up', 'down']]]]],
         ['turn', null],
         ['iturn', null],
         ['umordent', null],
@@ -1067,8 +1067,20 @@ export class AlphaTex1LanguageDefinitions {
                 ]
             ]
         ],
-        ['slur', [[[[107], 0]], [[[100], 0]]]],
-        ['-', null],
+        [
+            'slur',
+            [
+                [
+                    [[107], 0],
+                    [[100, 107], 1, ['up', 'down']]
+                ],
+                [
+                    [[100], 0],
+                    [[100, 107], 1, ['up', 'down']]
+                ]
+            ]
+        ],
+        ['-', [[[[100, 107], 1, ['up', 'down']]]]],
         ['playbackvelocity', [[[[106], 0]]]],
         ['playbackvelocitygain', [[[[106], 2]]]],
         ['playbackstartoffset', [[[[106], 2]]]],

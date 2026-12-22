@@ -87,7 +87,9 @@ export class HorizontalScreenLayout extends ScoreLayout {
         this._system.y = this.pagePadding![1];
         const countPerPartial: number = this.renderer.settings.display.barCountPerPartial;
         const partials: HorizontalScreenLayoutPartialInfo[] = [];
-        let currentPartial: HorizontalScreenLayoutPartialInfo = new HorizontalScreenLayoutPartialInfo();
+        const results: MasterBarsRenderers[] = [];
+        // the last bar a curve reaches; slurs starting before the rendered bars hang from the first one
+        let curveReach = -1;
         while (currentBarIndex <= endBarIndex) {
             const multiBarRestInfo = this.multiBarRestInfo;
             const additionalMultiBarsRestBarIndices: number[] | null =
@@ -100,15 +102,29 @@ export class HorizontalScreenLayout extends ScoreLayout {
                 currentBarIndex,
                 additionalMultiBarsRestBarIndices
             );
+            results.push(result);
+            for (const renderer of result.renderers) {
+                curveReach = Math.max(curveReach, renderer.hangingSlurReach);
+            }
+            currentBarIndex++;
+        }
 
-            // complete partial if its full and we are not linked
-            if (currentPartial.masterBars.length >= countPerPartial && !result.isLinkedToPrevious) {
+        // a partial ends only where no linked effect and no curve continues into the next bar
+        let currentPartial: HorizontalScreenLayoutPartialInfo = new HorizontalScreenLayoutPartialInfo();
+        for (const result of results) {
+            if (
+                currentPartial.masterBars.length >= countPerPartial &&
+                !result.isLinkedToPrevious &&
+                result.masterBar.index > curveReach
+            ) {
                 currentPartial = this._completePartial(partials, currentPartial);
             }
 
             currentPartial.results.push(result);
-            currentPartial.masterBars.push(score.masterBars[currentBarIndex]);
-            currentBarIndex++;
+            currentPartial.masterBars.push(result.masterBar);
+            for (const renderer of result.renderers) {
+                curveReach = Math.max(curveReach, renderer.curveReach);
+            }
         }
 
         // don't miss the last partial if not empty

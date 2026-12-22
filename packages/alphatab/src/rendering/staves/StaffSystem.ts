@@ -16,14 +16,14 @@ import { CanvasHelper, type ICanvas, TextAlign, TextBaseline } from '@coderline/
 import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
+import { InlineTuningGlyph } from '@coderline/alphatab/rendering/glyphs/InlineTuningGlyph';
 import type { LineBarRenderer } from '@coderline/alphatab/rendering/LineBarRenderer';
 import type { ScoreLayout } from '@coderline/alphatab/rendering/layout/ScoreLayout';
-import { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
-import { InlineTuningGlyph } from '@coderline/alphatab/rendering/glyphs/InlineTuningGlyph';
 import { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
 import { MasterBarsRenderers } from '@coderline/alphatab/rendering/staves/MasterBarsRenderers';
 import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { StaffTrackGroup } from '@coderline/alphatab/rendering/staves/StaffTrackGroup';
+import { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 
 /**
@@ -387,9 +387,7 @@ export class StaffSystem {
         for (let i = 0; i < this.allStaves.length; i++) {
             const renderers = this.allStaves[i].barRenderers;
             for (let j = 0; j < renderers.length; j++) {
-                const r = renderers[j];
-                r.registerMultiSystemSlurs(null);
-                r.isFinalized = false;
+                renderers[j].isFinalized = false;
             }
         }
     }

@@ -14,10 +14,13 @@ import { NotationElement, NotationMode, TabRhythmMode } from '@coderline/alphata
 import { CanvasHelper, type ICanvas, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { BarRendererBase, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
+import { BowEnds } from '@coderline/alphatab/rendering/bows/BowEnds';
 import { BarLineGlyph } from '@coderline/alphatab/rendering/glyphs/BarLineGlyph';
 import { FlagGlyph } from '@coderline/alphatab/rendering/glyphs/FlagGlyph';
 import { RepeatCountGlyph } from '@coderline/alphatab/rendering/glyphs/RepeatCountGlyph';
 import { StartSpacingGlyph } from '@coderline/alphatab/rendering/glyphs/StartSpacingGlyph';
+import type { SkylineShape } from '@coderline/alphatab/rendering/skyline/SkylineShape';
 import type { HeaderKey } from '@coderline/alphatab/rendering/staves/HeaderProfile';
 import { StaffDisplayResolver } from '@coderline/alphatab/rendering/staves/StaffDisplayResolver';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
@@ -136,6 +139,20 @@ export abstract class LineBarRenderer extends BarRendererBase {
         this.updateFirstLineY();
         this.tupletSize = this.smuflMetrics.glyphHeights.get(MusicFontSymbol.Tuplet0)!;
         super.doLayout();
+        BowEnds.addSpanRods(this);
+    }
+
+    /** The renderer-local y of the beam at the stem of the beamed `beat`, at the beam's current slope. */
+    public getStemTipY(beat: Beat): number {
+        return this.calculateBeamY(
+            this.helpers.getBeamingHelperForBeat(beat)!,
+            this.getBeatX(beat, BeatXPosition.Stem)
+        );
+    }
+
+    /** How the ties and slurs of the notation sit against its lines. */
+    public get curveLineFit(): CurveLineFit {
+        return CurveLineFit.None;
     }
 
     protected override get staffLinesTop(): number {
@@ -152,6 +169,25 @@ export abstract class LineBarRenderer extends BarRendererBase {
 
     public getLineHeight(line: number): number {
         return this.lineOffset * line;
+    }
+
+    /**
+     * The position of the renderer-local `y` on the line grid, rounded to half line spacings: 0 on the top line,
+     * counting downward; even positions lie on a staff line or a ledger line position, odd ones in a space.
+     */
+    public getLinePosition(y: number): number {
+        return Math.round((2 * (y - this.getLineY(0))) / this.lineOffset);
+    }
+
+    /** The renderer-local y of the staff line nearest to `y`; with `ledger`, ledger line positions count as lines. */
+    public getNearestLineY(y: number, ledger: boolean): number {
+        const line = Math.round((y - this.getLineY(0)) / this.lineOffset);
+        return this.getLineY(ledger ? line : Math.min(Math.max(line, 0), this.drawnLineCount - 1));
+    }
+
+    /** Whether a note at the line grid position `position` ({@link getLinePosition}) stands on or beyond ledger lines. */
+    public isLedgerPosition(position: number): boolean {
+        return position <= -2 || position >= 2 * this.drawnLineCount;
     }
 
     public override get staffTopClearance(): number {
@@ -338,6 +374,137 @@ export abstract class LineBarRenderer extends BarRendererBase {
         return h.getDrawingInfo(direction).calcY(x);
     }
 
+    /**
+     * The y beyond which the tuplet of the rests from the first to the last beat sits on the side: the outer edge of
+     * the rests, at least the outer staff line.
+     */
+    private _restTupletY(first: Beat, last: Beat, direction: BeamDirection): number {
+        const up = direction === BeamDirection.Up;
+        const edge = up ? NoteYPosition.Top : NoteYPosition.Bottom;
+        const a = this.getRestY(first, edge);
+        const b = this.getRestY(last, edge);
+        const lines = this.drawnLineCount;
+        const line = lines > 0 ? this.getLineY(up ? 0 : lines - 1) : a;
+        return up ? Math.min(a, b, line) : Math.max(a, b, line);
+    }
+
+    /** The number symbols of the tuplet `h`, in a list the renderer reuses on the next call. */
+    public tupletSymbols(h: TupletGroup): MusicFontSymbol[] {
+        const s = this._tupletSymbolScratch;
+        while (s.length > 0) {
+            s.pop();
+        }
+        const num: number = h.beats[0].tupletNumerator;
+        const den: number = h.beats[0].tupletDenominator;
+        LineBarRenderer._pushTupletDigits(s, num);
+        if (LineBarRenderer._plainTuplets.indexOf(num * 1000 + den) < 0) {
+            s.push(MusicFontSymbol.TupletColon);
+            LineBarRenderer._pushTupletDigits(s, den);
+        }
+        return s;
+    }
+
+    /** The tuplets (1000 times the numerator plus the denominator) which show only their numerator, as in Guitar Pro 7. */
+    private static readonly _plainTuplets: number[] = [
+        2003, 3002, 4006, 5004, 6004, 7004, 9008, 10008, 11008, 12008, 13008
+    ];
+
+    private static _pushTupletDigits(s: MusicFontSymbol[], value: number): void {
+        const zero = MusicFontSymbol.Tuplet0 as number;
+        if (value >= 10) {
+            s.push((zero + Math.floor(value / 10)) as MusicFontSymbol);
+        }
+        s.push((zero + (value % 10)) as MusicFontSymbol);
+    }
+
+    /** The width of the tuplet number `symbols`. */
+    public tupletSymbolsWidth(symbols: MusicFontSymbol[]): number {
+        let sw = 0;
+        for (const sym of symbols) {
+            sw += this.resources.engravingSettings.glyphWidths.get(sym)!;
+        }
+        return sw;
+    }
+
+    /** Whether the tuplet `h` is drawn as one bracket with its number, otherwise as a number at each beat. */
+    public static tupletHasBracket(h: TupletGroup): boolean {
+        return h.beats.length > 1 && h.isFull;
+    }
+
+    /**
+     * Writes the bracket line of the beats `from` to `to` of the tuplet `h` with the number `symbols` into `out`,
+     * renderer-local: the line's centre from (`out[0]`, `out[1]`) to (`out[2]`, `out[3]`), and the number's left and
+     * right x at `out[4]` and `out[5]`; the number is centred on the line. For a single beat the line is the point at
+     * its stem. `out[0]` is NaN where the beats draw no number. Returns the side the bracket lies on.
+     */
+    public getTupletBracket(
+        h: TupletGroup,
+        symbols: MusicFontSymbol[],
+        out: Float64Array,
+        from: number,
+        to: number
+    ): BeamDirection {
+        let first: Beat | null = null;
+        let last: Beat | null = null;
+        for (let i = from; i <= to; i++) {
+            const beat = h.beats[i];
+            if (!beat.isRest) {
+                first = first ?? beat;
+                last = beat;
+            }
+        }
+        const isRestOnly = first === null;
+        const firstBeat = first ?? h.beats[from];
+        const lastBeat = last ?? h.beats[to];
+        const firstHelper = this.helpers.getBeamingHelperForBeat(firstBeat);
+        const lastHelper = this.helpers.getBeamingHelperForBeat(lastBeat);
+        if (!firstHelper || !lastHelper) {
+            out[0] = Number.NaN;
+            return BeamDirection.Up;
+        }
+        const startX = this.getBeatX(h.beats[from], from === to ? BeatXPosition.Stem : BeatXPosition.OnNotes);
+        const endX = from === to ? startX : this.getBeatX(h.beats[to], BeatXPosition.PostNotes);
+        const direction = this.getTupletBeamDirection(firstHelper);
+        // the line is centred in the available space
+        const shift = (this.tupletOffset + this.tupletSize * 0.5) * (direction === BeamDirection.Down ? 1 : -1);
+        const restY = isRestOnly ? this._restTupletY(firstBeat, lastBeat, direction) : 0;
+        const half = this.tupletSymbolsWidth(symbols) / 2;
+        const middleX = (startX + endX) / 2;
+        out[0] = startX;
+        out[1] = shift + (isRestOnly ? restY : this.calculateBeamYWithDirection(firstHelper, startX, direction));
+        out[2] = endX;
+        out[3] = shift + (isRestOnly ? restY : this.calculateBeamYWithDirection(lastHelper, endX, direction));
+        out[4] = middleX - half;
+        out[5] = middleX + half;
+        return direction;
+    }
+
+    private readonly _tupletLine: Float64Array = new Float64Array(6);
+    private readonly _tupletSymbolScratch: MusicFontSymbol[] = [];
+
+    /**
+     * Fills the renderer's scratch shape ({@link emptyShape}) with what the tuplet `group` draws on side `up` and
+     * returns it: its bracket line with its stroke and its number, or without a bracket its numbers on that side. Bar-local x, renderer-local y.
+     */
+    public tupletShape(group: TupletGroup, up: boolean): SkylineShape {
+        const shape = this.emptyShape();
+        const symbols = this.tupletSymbols(group);
+        const line = this._tupletLine;
+        const bracket = LineBarRenderer.tupletHasBracket(group);
+        const last = group.beats.length - 1;
+        for (let i = 0; i <= (bracket ? 0 : last); i++) {
+            const direction = this.getTupletBracket(group, symbols, line, i, bracket ? last : i);
+            if ((direction === BeamDirection.Up) === up && !Number.isNaN(line[0])) {
+                if (bracket) {
+                    shape.addLine(line[0], line[1], line[2], line[3], this.smuflMetrics.tupletBracketThickness);
+                }
+                const y = (line[1] + line[3] + (up ? -1 : 1) * this.tupletSize) / 2;
+                shape.addBox(line[4], y, line[5], y);
+            }
+        }
+        return shape;
+    }
+
     private _paintTupletHelper(
         cx: number,
         cy: number,
@@ -346,221 +513,43 @@ export abstract class LineBarRenderer extends BarRendererBase {
         beatElement: BeatSubElement,
         bracketsAsArcs: boolean
     ): void {
-        const res = this.resources;
         const oldAlign: TextAlign = canvas.textAlign;
         const oldBaseLine = canvas.textBaseline;
         ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, h.voice, true);
         canvas.textAlign = TextAlign.Center;
         canvas.textBaseline = TextBaseline.Middle;
-        let s: MusicFontSymbol[];
-        const num: number = h.beats[0].tupletNumerator;
-        const den: number = h.beats[0].tupletDenominator;
-        // list as in Guitar Pro 7. for certain tuplets only the numerator is shown
-        if (num === 2 && den === 3) {
-            s = [MusicFontSymbol.Tuplet2];
-        } else if (num === 3 && den === 2) {
-            s = [MusicFontSymbol.Tuplet3];
-        } else if (num === 4 && den === 6) {
-            s = [MusicFontSymbol.Tuplet4];
-        } else if (num === 5 && den === 4) {
-            s = [MusicFontSymbol.Tuplet5];
-        } else if (num === 6 && den === 4) {
-            s = [MusicFontSymbol.Tuplet6];
-        } else if (num === 7 && den === 4) {
-            s = [MusicFontSymbol.Tuplet7];
-        } else if (num === 9 && den === 8) {
-            s = [MusicFontSymbol.Tuplet9];
-        } else if (num === 10 && den === 8) {
-            s = [MusicFontSymbol.Tuplet1, MusicFontSymbol.Tuplet0];
-        } else if (num === 11 && den === 8) {
-            s = [MusicFontSymbol.Tuplet1, MusicFontSymbol.Tuplet1];
-        } else if (num === 12 && den === 8) {
-            s = [MusicFontSymbol.Tuplet1, MusicFontSymbol.Tuplet2];
-        } else if (num === 13 && den === 8) {
-            s = [MusicFontSymbol.Tuplet1, MusicFontSymbol.Tuplet3];
-        } else {
-            s = [];
-            const zero = MusicFontSymbol.Tuplet0 as number;
-            if (num > 10) {
-                const tens = Math.floor(num / 10);
-                s.push((zero + tens) as MusicFontSymbol);
-                s.push((zero + (num - 10 * tens)) as MusicFontSymbol);
-            } else {
-                s.push((zero + num) as MusicFontSymbol);
-            }
-
-            s.push(MusicFontSymbol.TupletColon);
-
-            if (den > 10) {
-                const tens = Math.floor(den / 10);
-                s.push((zero + tens) as MusicFontSymbol);
-                s.push((zero + (den - 10 * tens)) as MusicFontSymbol);
-            } else {
-                s.push((zero + den) as MusicFontSymbol);
-            }
-        }
-
-        // check if we need to paint simple footer
-        const offset: number = this.tupletOffset;
-        const size: number = this.tupletSize;
-        const shift = offset + size * 0.5;
+        const s = this.tupletSymbols(h);
+        const half = this.tupletSize * 0.5;
+        cx += this.x;
+        cy += this.y;
 
         const previousColor = ElementStyleHelper.applyBeat(canvas, beatElement, h.beats[0]);
         try {
             const l = canvas.lineWidth;
             canvas.lineWidth = this.smuflMetrics.tupletBracketThickness;
-
-            if (h.beats.length === 1 || !h.isFull) {
-                for (const beat of h.beats) {
-                    const beamingHelper = this.helpers.getBeamingHelperForBeat(beat);
-                    if (!beamingHelper) {
-                        continue;
-                    }
-
-                    const direction: BeamDirection = this.getTupletBeamDirection(beamingHelper);
-
-                    const tupletX: number = this.getBeatX(beat, BeatXPosition.Stem);
-                    let tupletY: number = this.calculateBeamYWithDirection(beamingHelper, tupletX, direction);
-
-                    if (direction === BeamDirection.Down) {
-                        tupletY += shift;
-                    } else {
-                        tupletY -= shift;
-                    }
-
-                    canvas.fillMusicFontSymbols(cx + this.x + tupletX, cy + this.y + tupletY + size * 0.5, 1, s, true);
+            const bracket = LineBarRenderer.tupletHasBracket(h);
+            if (bracket && canvas.lineWidth % 2 !== 0) {
+                // align the strokes to the pixels
+                cx += 0.5;
+                cy += 0.5;
+            }
+            const line = this._tupletLine;
+            const last = h.beats.length - 1;
+            const gap = this.smuflMetrics.oneStaffSpace * 0.5;
+            for (let i = 0; i <= (bracket ? 0 : last); i++) {
+                const direction = this.getTupletBracket(h, s, line, i, bracket ? last : i);
+                if (Number.isNaN(line[0])) {
+                    continue;
                 }
-            } else {
-                const firstBeat: Beat = h.beats[0];
-                const lastBeat: Beat = h.beats[h.beats.length - 1];
-
-                let firstNonRestBeat: Beat | null = null;
-                let lastNonRestBeat: Beat | null = null;
-                for (let i = 0; i < h.beats.length; i++) {
-                    if (!h.beats[i].isRest) {
-                        firstNonRestBeat = h.beats[i];
-                        break;
-                    }
-                }
-                for (let i = h.beats.length - 1; i >= 0; i--) {
-                    if (!h.beats[i].isRest) {
-                        lastNonRestBeat = h.beats[i];
-                        break;
-                    }
-                }
-
-                let isRestOnly = false;
-                if (!firstNonRestBeat) {
-                    firstNonRestBeat = firstBeat;
-                    isRestOnly = true;
-                }
-
-                if (!lastNonRestBeat) {
-                    lastNonRestBeat = lastBeat;
-                }
-
-                //
-                // Calculate the overall area of the tuplet bracket
-                const startX: number = this.getBeatX(firstBeat, BeatXPosition.OnNotes);
-                const endX: number = this.getBeatX(lastBeat, BeatXPosition.PostNotes);
-
-                //
-                // calculate the y positions for our bracket
-                const firstNonRestBeamingHelper = this.helpers.getBeamingHelperForBeat(firstNonRestBeat)!;
-                const lastNonRestBeamingHelper = this.helpers.getBeamingHelperForBeat(lastNonRestBeat)!;
-                const direction = this.getTupletBeamDirection(firstNonRestBeamingHelper);
-                let startY: number;
-                let endY: number;
-                if (isRestOnly) {
-                    // rests have no stems, so anchor to the actual rest glyph bounds
-                    // instead of a stem-adjusted flag position (which would place the bracket
-                    // a full quarter-stem length away from the rests).
-                    if (direction === BeamDirection.Up) {
-                        startY = Math.min(
-                            this.getRestY(firstNonRestBeat, NoteYPosition.Top),
-                            this.getRestY(lastNonRestBeat, NoteYPosition.Top)
-                        );
-                    } else {
-                        startY = Math.max(
-                            this.getRestY(firstNonRestBeat, NoteYPosition.Bottom),
-                            this.getRestY(lastNonRestBeat, NoteYPosition.Bottom)
-                        );
-                    }
-                    endY = startY;
-                } else {
-                    startY = this.calculateBeamYWithDirection(firstNonRestBeamingHelper, startX, direction);
-                    endY = this.calculateBeamYWithDirection(lastNonRestBeamingHelper, endX, direction);
-                }
-
-                // align line centered in available space
-                if (direction === BeamDirection.Down) {
-                    startY += shift;
-                    endY += shift;
-                } else {
-                    startY -= shift;
-                    endY -= shift;
-                }
-
-                //
-                // Calculate how many space the text will need
-                const sw: number = s.reduce((acc, sym) => acc + res.engravingSettings.glyphWidths.get(sym)!, 0);
-                const sp = res.engravingSettings.oneStaffSpace * 0.5;
-
-                //
-                // Calculate the offsets where to break the bracket
-                const middleX: number = (startX + endX) / 2;
-                const offset1X: number = middleX - sw / 2 - sp;
-                const offset2X: number = middleX + sw / 2 + sp;
-
-                const k: number = (endY - startY) / (endX - startX);
-                const d: number = startY - k * startX;
-                const offset1Y: number = k * offset1X + d;
-                const middleY: number = k * middleX + d;
-                const offset2Y: number = k * offset2X + d;
-
-                const angleStartY = direction === BeamDirection.Down ? startY - size * 0.5 : startY + size * 0.5;
-                const angleEndY = direction === BeamDirection.Down ? endY - size * 0.5 : endY + size * 0.5;
-
-                //
-                // draw the bracket
-                const pixelAlignment = canvas.lineWidth % 2 === 0 ? 0 : 0.5;
-                cx += pixelAlignment;
-                cy += pixelAlignment;
-
-                if (offset1X > startX) {
+                if (bracket && line[4] - gap > line[0]) {
+                    const hook = direction === BeamDirection.Down ? -half : half;
                     canvas.beginPath();
-                    canvas.moveTo(cx + this.x + startX, cy + this.y + angleStartY);
-                    if (bracketsAsArcs) {
-                        canvas.quadraticCurveTo(
-                            cx + this.x + (offset1X + startX) / 2,
-                            cy + this.y + offset1Y,
-                            cx + this.x + offset1X,
-                            cy + this.y + offset1Y
-                        );
-                    } else {
-                        canvas.lineTo(cx + this.x + startX, cy + this.y + startY);
-                        canvas.lineTo(cx + this.x + offset1X, cy + this.y + offset1Y);
-                    }
-
-                    canvas.moveTo(cx + this.x + offset2X, cy + this.y + offset2Y);
-                    if (bracketsAsArcs) {
-                        canvas.quadraticCurveTo(
-                            cx + this.x + (endX + offset2X) / 2,
-                            cy + this.y + offset2Y,
-                            cx + this.x + endX,
-                            cy + this.y + angleEndY
-                        );
-                    } else {
-                        canvas.lineTo(cx + this.x + endX, cy + this.y + endY);
-                        canvas.lineTo(cx + this.x + endX, cy + this.y + angleEndY);
-                    }
-
+                    this._addTupletArm(cx, cy, canvas, 0, line[4] - gap, hook, bracketsAsArcs);
+                    this._addTupletArm(cx, cy, canvas, 2, line[5] + gap, hook, bracketsAsArcs);
                     canvas.stroke();
                 }
-
-                //
-                // Draw the string
-                canvas.fillMusicFontSymbols(cx + this.x + middleX, cy + this.y + middleY + size * 0.5, 1, s, true);
+                const y = (line[1] + line[3]) / 2;
+                canvas.fillMusicFontSymbols(cx + (line[0] + line[2]) / 2, cy + y + half, 1, s, true);
             }
 
             canvas.textAlign = oldAlign;
@@ -568,6 +557,32 @@ export abstract class LineBarRenderer extends BarRendererBase {
             canvas.lineWidth = l;
         } finally {
             ElementStyleHelper.restore(canvas, previousColor);
+        }
+    }
+
+    /**
+     * Adds the arm of the bracket in {@link _tupletLine} from its corner at index `i` to the x `end` beside the
+     * number to the path, with its `hook` toward the notes, or with `arc` as a curve.
+     */
+    private _addTupletArm(
+        cx: number,
+        cy: number,
+        canvas: ICanvas,
+        i: number,
+        end: number,
+        hook: number,
+        arc: boolean
+    ): void {
+        const line = this._tupletLine;
+        const x = line[i];
+        const y = line[i + 1];
+        const endY = y + ((line[3] - line[1]) / (line[2] - line[0])) * (end - x);
+        canvas.moveTo(cx + x, cy + y + hook);
+        if (arc) {
+            canvas.quadraticCurveTo(cx + (end + x) / 2, cy + endY, cx + end, cy + endY);
+        } else {
+            canvas.lineTo(cx + x, cy + y);
+            canvas.lineTo(cx + end, cy + endY);
         }
     }
 
@@ -613,6 +628,12 @@ export abstract class LineBarRenderer extends BarRendererBase {
         }
 
         return BeamingHelper.beatHasStem(beat);
+    }
+
+    /** Whether the stem of `beat` is drawn; {@link hasStem} and {@link hasFlag} also hold where only its space is kept. */
+    public drawsStem(beat: Beat): boolean {
+        const helper = this.helpers.getBeamingHelperForBeat(beat);
+        return this.hasStem(beat) && ((!!helper && !this.drawBeamHelperAsFlags(helper)) || this.shouldPaintFlag(beat));
     }
 
     protected paintBeamHelper(
@@ -760,14 +781,6 @@ export abstract class LineBarRenderer extends BarRendererBase {
 
     public calculateBeamY(h: BeamingHelper, x: number): number {
         return this.calculateBeamYWithDirection(h, x, this.getBeamDirection(h));
-    }
-
-    /**
-     * Gets the y position of the stem end of the given beat, respecting the beam or flag it belongs to.
-     */
-    public getBeatStemEndY(beat: Beat): number {
-        const helper = this.helpers.getBeamingHelperForBeat(beat)!;
-        return this.calculateBeamY(helper, this.getBeatX(beat, BeatXPosition.Stem));
     }
 
     protected override createPreBeatGlyphs(): void {
@@ -1085,29 +1098,26 @@ export abstract class LineBarRenderer extends BarRendererBase {
         canvas.fill();
     }
 
-    /** Writes the helper's beam/flag/tuplet-bracket y-extent into `out` (0 = no overflow on that side). */
+    /**
+     * Writes the helper's beam/flag/tuplet-bracket y-extent into `out` (0 = no overflow on that side); without
+     * `withTuplet` the tuplet is left out.
+     */
     private _computeBeamingBounds(h: BeamingHelper, out: BeamingBounds): void {
         let topY = 0;
         let bottomY = 0;
+        const hasTuplet = h.hasTuplet;
         if (!this.shouldPaintBeamingHelper(h)) {
             // Beam isn't drawn, but a rest-only tuplet still draws a bracket.
-            if (h.hasTuplet && h.isRestBeamHelper) {
+            if (hasTuplet && h.isRestBeamHelper) {
                 const tupletGroup = h.beats[0].tupletGroup!;
                 const tupletFirst = tupletGroup.beats[0];
                 const tupletLast = tupletGroup.beats[tupletGroup.beats.length - 1];
                 const tupletDirection = this.getTupletBeamDirection(h);
+                const restY = this._restTupletY(tupletFirst, tupletLast, tupletDirection);
                 if (tupletDirection === BeamDirection.Up) {
-                    const restTop = Math.min(
-                        this.getRestY(tupletFirst, NoteYPosition.Top),
-                        this.getRestY(tupletLast, NoteYPosition.Top)
-                    );
-                    topY = restTop - this.tupletSize - this.tupletOffset;
+                    topY = restY - this.tupletSize - this.tupletOffset;
                 } else {
-                    const restBottom = Math.max(
-                        this.getRestY(tupletFirst, NoteYPosition.Bottom),
-                        this.getRestY(tupletLast, NoteYPosition.Bottom)
-                    );
-                    bottomY = restBottom + this.tupletSize + this.tupletOffset;
+                    bottomY = restY + this.tupletSize + this.tupletOffset;
                 }
             }
         } else if (h.beats.length === 1 && h.beats[0].duration >= Duration.Half) {
@@ -1116,20 +1126,20 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const flagOverflow = this.smuflMetrics.stemFlagOffsets.get(h.beats[0].duration)!;
             if (direction === BeamDirection.Up) {
                 topY = this.getFlagTopY(h.beats[0], direction) - flagOverflow;
-                if (h.hasTuplet && tupletDirection === direction) {
+                if (hasTuplet && tupletDirection === direction) {
                     topY -= this.tupletSize + this.tupletOffset;
                 }
-                if (h.hasTuplet && tupletDirection !== direction) {
+                if (hasTuplet && tupletDirection !== direction) {
                     bottomY = this.getFlagBottomY(h.beats[0], tupletDirection);
                     bottomY += this.tupletSize + this.tupletOffset;
                 }
                 // bottom handled via beat container bBox
             } else {
                 bottomY = this.getFlagBottomY(h.beats[0], direction) + flagOverflow;
-                if (h.hasTuplet && tupletDirection === direction) {
+                if (hasTuplet && tupletDirection === direction) {
                     bottomY += this.tupletSize + this.tupletOffset;
                 }
-                if (h.hasTuplet && tupletDirection !== direction) {
+                if (hasTuplet && tupletDirection !== direction) {
                     topY = this.getFlagTopY(h.beats[0], tupletDirection);
                     topY -= this.tupletSize + this.tupletOffset;
                 }
@@ -1144,12 +1154,12 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const isRest = h.isRestBeamHelper;
             if (direction === BeamDirection.Up) {
                 topY = Math.min(drawingInfo.startY, drawingInfo.endY);
-                if (h.hasTuplet && tupletDirection === direction) {
+                if (hasTuplet && tupletDirection === direction) {
                     topY -= this.tupletSize + this.tupletOffset;
                 }
                 const lowestNote = h.lowestNoteInHelper;
                 const lowestBeat = lowestNote ? lowestNote.beat : h.beats[0];
-                if (h.hasTuplet && tupletDirection !== direction) {
+                if (hasTuplet && tupletDirection !== direction) {
                     // Use flag position (matches paintTuplets); getLowestNoteY skips content below the notehead.
                     bottomY = this.getFlagBottomY(lowestBeat, tupletDirection) + this.tupletSize + this.tupletOffset;
                 } else if (isRest) {
@@ -1159,12 +1169,12 @@ export abstract class LineBarRenderer extends BarRendererBase {
                 }
             } else {
                 bottomY = Math.max(drawingInfo.startY, drawingInfo.endY);
-                if (h.hasTuplet && tupletDirection === direction) {
+                if (hasTuplet && tupletDirection === direction) {
                     bottomY += this.tupletSize + this.tupletOffset;
                 }
                 const highestNote = h.highestNoteInHelper;
                 const highestBeat = highestNote ? highestNote.beat : h.beats[0];
-                if (h.hasTuplet && tupletDirection !== direction) {
+                if (hasTuplet && tupletDirection !== direction) {
                     // Use flag position (matches paintTuplets); getHighestNoteY skips octave dots.
                     topY = this.getFlagTopY(highestBeat, tupletDirection) - this.tupletSize - this.tupletOffset;
                 } else if (isRest) {
@@ -1188,6 +1198,43 @@ export abstract class LineBarRenderer extends BarRendererBase {
                 }
                 if (out.bottomY > rendererBottom) {
                     this.registerOverflowBottom(Math.abs(out.bottomY) - rendererBottom);
+                }
+            }
+        }
+    }
+
+    /**
+     * How far the stem of `beat` with its flag reaches right of the stem's x: the flag's width, or the stem's
+     * thickness without a flag.
+     */
+    public stemReach(beat: Beat): number {
+        const metrics = this.smuflMetrics;
+        return this.hasFlag(beat) && this.drawsStem(beat)
+            ? FlagGlyph.getWidth(
+                  metrics,
+                  beat.duration,
+                  this.getBeatDirection(beat),
+                  beat.graceType !== GraceType.None,
+                  beat.isCueSized ? EngravingSettings.GraceScale : 1
+              )
+            : metrics.stemThickness;
+    }
+
+    /** Adds to {@link obstacles} what the tuplets of the bar draw on either side ({@link tupletShape}). */
+    protected override emitSubclassBarLocalSkyline(): void {
+        const groups = this.voiceContainer.tupletGroups;
+        if (!this.tracesContent || groups === null) {
+            return;
+        }
+        for (const [voice, list] of groups) {
+            for (const group of list) {
+                for (let side = 0; side < 2; side++) {
+                    const shape = this.tupletShape(group, side === 0);
+                    for (let k = 0; k < shape.count; k++) {
+                        const top = side === 0 ? shape.top(k) : Number.NaN;
+                        const bottom = side === 0 ? Number.NaN : shape.bottom(k);
+                        this.addObstacle(shape.xStart(k), shape.xEnd(k), top, bottom, voice, 0, -1);
+                    }
                 }
             }
         }
@@ -1327,15 +1374,9 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const ya = yStart + ((yEnd - yStart) * i) / steps;
             const yb = yStart + ((yEnd - yStart) * (i + 1)) / steps;
             if (isTop) {
-                const ov = Math.max(-ya, -yb);
-                if (ov > 0) {
-                    this.insertSkylineTop(xa, xb, ov);
-                }
+                this.insertSkylineTop(xa, xb, Math.max(-ya, -yb));
             } else {
-                const ov = Math.max(ya, yb) - rendererBottom;
-                if (ov > 0) {
-                    this.insertSkylineBottom(xa, xb, ov);
-                }
+                this.insertSkylineBottom(xa, xb, Math.max(ya, yb) - rendererBottom);
             }
         }
     }

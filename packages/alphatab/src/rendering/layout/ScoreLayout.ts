@@ -16,18 +16,17 @@ import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { type EffectBandInfo, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
+import { BowPlacement } from '@coderline/alphatab/rendering/bows/BowPlacement';
 import type { EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import type { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
 import { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
 import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import { ChordDiagramContainerGlyph } from '@coderline/alphatab/rendering/glyphs/ChordDiagramContainerGlyph';
 import { TextGlyph } from '@coderline/alphatab/rendering/glyphs/TextGlyph';
-import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import { TuningContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TuningContainerGlyph';
 import { TuningGlyph } from '@coderline/alphatab/rendering/glyphs/TuningGlyph';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { BeamingBounds } from '@coderline/alphatab/rendering/LineBarRenderer';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
@@ -77,12 +76,10 @@ export abstract class ScoreLayout {
      */
     public readonly effectBandRangeScratch: EffectBandXRange = { xStart: 0, xEnd: 0 };
 
-    /** Scratch for the geometry of the tie being laid out, see {@link TieGlyph.newControlPoints}. */
-    public readonly tieControlPoints: number[] = TieGlyph.newControlPoints();
-    /** Scratch for the geometry of the tie being painted, see {@link TieGlyph.paintTie}. */
-    public readonly tiePaintControlPoints: number[] = TieGlyph.newControlPoints();
-
     public readonly effectPlacement: EffectSystemPlacement;
+
+    /** Places the ties of each staff as it is finalized. */
+    public readonly bows: BowPlacement = new BowPlacement();
 
     /**
      * The attribution of this layout pass, or `null` when the song is rendered without one. Created at the start of
@@ -177,7 +174,6 @@ export abstract class ScoreLayout {
      *  return a single-element list when the layout is single-system. */
     public abstract get systems(): StaffSystem[];
 
-    public slurRegistry = new SlurRegistry();
     /**
      * The beaming rule lookups by beaming rules id and rule duration.
      */
@@ -282,7 +278,6 @@ export abstract class ScoreLayout {
         this.renderer.textMeasures.beginLayout();
         this._prepareAttribution();
         this._lazyPartials.clear();
-        this.slurRegistry.clear();
         this._compressedBars.clear();
         Profiler.begin('layout.doResize');
         this.doResize();
@@ -296,7 +291,6 @@ export abstract class ScoreLayout {
     public layoutAndRender(renderHints?: RenderHints): void {
         this.renderer.textMeasures.beginLayout();
         this._prepareAttribution();
-        this.slurRegistry.clear();
         this._compressedBars.clear();
         this.lyricsRows.clear();
 

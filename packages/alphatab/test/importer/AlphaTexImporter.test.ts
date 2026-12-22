@@ -2288,6 +2288,76 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('note-slur-direction', () => {
+        const score = parseTex(`
+            :8 (3.3{ slur (s1 up) } 3.4) 5.3 10.3{ slur s1 } 3.3{ slur s2 down } 5.3{ slur s2 } 3.3{ slur s3 } 5.3{ slur s3 }
+        `);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[0].notes[0].slurDirection).toBe(BeamDirection.Up);
+        expect(beats[2].notes[0].slurOrigin).toBe(beats[0].notes[0]);
+        expect(beats[2].notes[0].slurDirection).toBe(null);
+        expect(beats[3].notes[0].slurDirection).toBe(BeamDirection.Down);
+        expect(beats[5].notes[0].slurDirection).toBe(null);
+        testExportRoundtrip(score);
+    });
+
+    it('note-slur-direction-on-end', () => {
+        const importer = new AlphaTexImporter();
+        importer.initFromString(':8 3.3{ slur (s1 up) } 5.3{ slur (s1 down) }', new Settings());
+        const score = importer.readScore();
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[0].notes[0].slurDirection).toBe(BeamDirection.Up);
+        expect(beats[1].notes[0].slurDirection).toBe(null);
+        expect(importer.semanticDiagnostics.items.map(d => d.code)).toEqual([AlphaTexDiagnosticCode.AT308]);
+    });
+
+    it('note-tie-direction', () => {
+        const score = parseTex(`
+            \\instrument piano
+            \\tuning piano
+            .
+            :4 a4 a4{ t down } c5 c5{ - up } | :2 (a4 c5) (a4{ t up } c5{ t "down" }) | :2 a4 a4{ t }
+        `);
+        const bars = score.tracks[0].staves[0].bars;
+        const firstBar = bars[0].voices[0].beats;
+        expect(firstBar[1].notes[0].isTieDestination).toBe(true);
+        expect(firstBar[1].notes[0].tieDirection).toBe(BeamDirection.Down);
+        expect(firstBar[3].notes[0].isTieDestination).toBe(true);
+        expect(firstBar[3].notes[0].tieDirection).toBe(BeamDirection.Up);
+        const chord = bars[1].voices[0].beats[1].notes;
+        expect(chord.map(n => n.tieDirection)).toEqual([BeamDirection.Up, BeamDirection.Down]);
+        expect(bars[2].voices[0].beats[1].notes[0].isTieDestination).toBe(true);
+        expect(bars[2].voices[0].beats[1].notes[0].tieDirection).toBe(null);
+        testExportRoundtrip(score);
+    });
+
+    it('note-tie-direction-on-dash', () => {
+        const score = parseTex('3.3 -.3{ t up } 5.4 5.4{ t down }');
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[1].notes[0].isTieDestination).toBe(true);
+        expect(beats[1].notes[0].tieDirection).toBe(BeamDirection.Up);
+        expect(beats[3].notes[0].isTieDestination).toBe(true);
+        expect(beats[3].notes[0].tieDirection).toBe(BeamDirection.Down);
+        testExportRoundtrip(score);
+    });
+
+    it('legato-origin-direction', () => {
+        const score = parseTex(`
+            3.3.4{ legatoOrigin up } 4.3.4 3.3.4{ legatoOrigin down } 4.3.4 { legatoOrigin } 5.3.4
+        `);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[0].isLegatoOrigin).toBe(true);
+        expect(beats[0].legatoDirection).toBe(BeamDirection.Up);
+        expect(beats[2].legatoDirection).toBe(BeamDirection.Down);
+        expect(beats[3].isLegatoOrigin).toBe(true);
+        expect(beats[3].legatoDirection).toBe(null);
+        testExportRoundtrip(score);
+    });
+
+    it('curve-direction-invalid', () => {
+        expectSemanticError(':8 3.3{ slur (s1 sideways) } 5.3{ slur s1 }', AlphaTexDiagnosticCode.AT209);
+    });
+
     it('hide-tuning', () => {
         const score = parseTex(`
             \\track "Track 1"
