@@ -126,6 +126,30 @@ describe('SynthPlayerHostTests', () => {
         }
     });
 
+    it('samples-played-reports-the-frames-of-the-device', async () => {
+        const rig = new SynthPlayerHostRig(44100, InProcessStart.OnConnect, true);
+        await rig.load();
+        let total = 0;
+        rig.player.output.samplesPlayed.on(frames => {
+            expect(frames).toBeGreaterThan(0);
+            total += frames;
+        });
+
+        rig.player.play();
+        rig.output.play(500);
+        // a report comes at most every 50 ms of output and one 441-frame step late
+        expect(rig.output.sink.playedFrames).toBe(22050);
+        expect(total).toBeLessThanOrEqual(22050);
+        expect(total).toBeGreaterThan(22050 - 2205 - 441);
+
+        // a seek starts a new count of the renderer
+        const beforeSeek = total;
+        rig.player.tickPosition = 13440;
+        rig.output.play(5000);
+        expect(rig.player.state).toBe(PlayerState.Paused);
+        expect(total - beforeSeek).toBe(rig.output.sink.playedFrames - 22050);
+    });
+
     it('a-synthesizer-enabled-again-plays-on-a-new-output', async () => {
         const rig = new SynthPlayerHostRig(44100, InProcessStart.OnConnect, true);
         await rig.load();

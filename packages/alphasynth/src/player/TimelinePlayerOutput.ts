@@ -101,7 +101,16 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private _startsWithRenderer: boolean = false;
     private _rendererReady: boolean = false;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
+    /** The frames of the last `played` report and its generation, which starts a new count. */
+    private _playedFrames: number = 0;
+    private _playedGeneration: number = 0;
     private _destroyed: boolean = false;
+
+    /**
+     * Called with the number of frames of the song and its count-in the renderer's device played
+     * since the last call, while the renderer drives the timeline.
+     */
+    public onFramesPlayed: ((frames: number) => void) | null = null;
 
     private _renderer: ISynthRendererOutput | null = null;
     /** The renderer's id of each bank, by the timeline's id. */
@@ -336,6 +345,7 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     public destroy(): void {
         this._destroyed = true;
         this._onMessage = null;
+        this.onFramesPlayed = null;
         this._clock?.stopTicking();
         this._timeline.destroy();
         this._queue.destroy();
@@ -875,6 +885,9 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 if (played !== null && this._timeline.clockInput === played) {
                     played.rendererSampleRate = renderer.sampleRate;
                     this._timeline.handleMessage(msg);
+                    if (msg.cmd === 'alphasynth.played') {
+                        this._reportFramesPlayed(msg.generation, msg.frames);
+                    }
                 }
                 break;
             case 'alphasynth.setOutputLatency':
@@ -914,6 +927,17 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.exporter.error':
                 this._forward(msg);
                 break;
+        }
+    }
+
+    /** Every transport command makes the renderer count its played frames from 0 again. */
+    private _reportFramesPlayed(generation: number, frames: number): void {
+        const counted = generation === this._playedGeneration ? this._playedFrames : 0;
+        this._playedGeneration = generation;
+        this._playedFrames = frames;
+        const onFramesPlayed = this.onFramesPlayed;
+        if (onFramesPlayed !== null && frames > counted) {
+            onFramesPlayed(frames - counted);
         }
     }
 

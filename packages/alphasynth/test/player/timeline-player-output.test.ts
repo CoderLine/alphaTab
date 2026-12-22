@@ -396,6 +396,42 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         }
     });
 
+    it('reports the frames the output played, each once, from each transport command on', () => {
+        const rig = new TimelineHostRig(48000);
+        rig.renderer.start();
+        rig.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
+        rig.loadSong(96000);
+        let total = 0;
+        rig.host.onFramesPlayed = (frames: number) => {
+            expect(frames).toBeGreaterThan(0);
+            total += frames;
+        };
+
+        rig.player.play();
+        rig.renderer.play(24064);
+        // reports come with the note events and every 50 ms, so the last one is at most 2400 + 128 frames old
+        const first = total;
+        expect(first).toBeLessThanOrEqual(24064);
+        expect(first).toBeGreaterThan(24064 - 2400 - 128);
+
+        rig.player.pause();
+        rig.renderer.play(4800);
+        expect(total).toBe(first);
+
+        rig.player.play();
+        rig.renderer.play(4864);
+        expect(total - first).toBeLessThanOrEqual(4864);
+        expect(total - first).toBeGreaterThan(4864 - 2400 - 128);
+
+        rig.player.seek(72000);
+        const beforeEnd = total;
+        rig.renderer.play(48000);
+        expect(rig.finished).toBe(1);
+        // the song from the seek on, plus the ramp that ends it
+        expect(total - beforeEnd).toBeGreaterThanOrEqual(24000);
+        expect(total - beforeEnd).toBeLessThan(24000 + 0.2 * 48000);
+    });
+
     it('forwards sound-font replies and keeps transport messages from the renderer', () => {
         const rig = new TimelineHostRig(48000);
         rig.renderer.start();

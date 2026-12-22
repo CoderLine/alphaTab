@@ -87,8 +87,8 @@ export class SynthPlayerOutputDevice implements ISynthOutputDevice {
 }
 
 /**
- * alphaTab's {@link ISynthOutput} for synthesized alphasynth playback: only
- * activation and the device selection are meaningful, the sample transport is
+ * alphaTab's {@link ISynthOutput} for synthesized alphasynth playback: activation, the
+ * device selection and {@link samplesPlayed} are meaningful, the sample transport is
  * internal to alphasynth.
  * @internal
  */
@@ -101,6 +101,11 @@ export class SynthPlayerOutputView implements ISynthOutput {
 
     public constructor(output: ISynthRendererOutput) {
         this._output = output;
+        if (output instanceof TimelinePlayerOutput) {
+            output.onFramesPlayed = (frames: number) => {
+                (this.samplesPlayed as EventEmitterOfT<number>).trigger(frames);
+            };
+        }
     }
 
     public get sampleRate(): number {
