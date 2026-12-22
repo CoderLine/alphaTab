@@ -57,8 +57,20 @@ export class SynthPlayerFactory {
      * before the call causing them returns.
      */
     public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): SynthPlayerAdapter {
-        const renderer = outputs.createAudioOutput(settings);
-        const host = new TimelinePlayerOutput(false, renderer.sampleRate, outputs.createClock(), () => renderer, true);
+        // the host needs the sample rate of its first renderer; a synthesizer enabled again gets a new one
+        const initial = outputs.createAudioOutput(settings);
+        let unused: ISynthPlayerOutput | null = initial;
+        const host = new TimelinePlayerOutput(
+            false,
+            initial.sampleRate,
+            outputs.createClock(),
+            () => {
+                const renderer = unused ?? outputs.createAudioOutput(settings);
+                unused = null;
+                return renderer;
+            },
+            true
+        );
         return new SynthPlayerAdapter(host, null, settings.player.bufferTimeInMilliseconds);
     }
 

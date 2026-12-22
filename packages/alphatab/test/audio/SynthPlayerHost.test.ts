@@ -125,4 +125,22 @@ describe('SynthPlayerHostTests', () => {
             expect(tick).toBeGreaterThan(1920 - 96 - 20);
         }
     });
+
+    it('a-synthesizer-enabled-again-plays-on-a-new-output', async () => {
+        const rig = new SynthPlayerHostRig(44100, InProcessStart.OnConnect, true);
+        await rig.load();
+        rig.player.isSynthesizerEnabled = false;
+        expect(rig.output.destroyed).toBe(true);
+
+        rig.player.isSynthesizerEnabled = true;
+        const output = rig.outputs.last;
+        expect(rig.outputs.outputs.length).toBe(2);
+        expect(output.destroyed).toBe(false);
+        output.runPending();
+        rig.player.play();
+        output.play(500);
+        expect(output.sink.peak).toBeGreaterThan(0.01);
+        // 500 ms at 120 bpm and 960 ticks per quarter: 960 ticks, reported at most 50 ms late
+        expect(rig.player.tickPosition).toBeGreaterThan(960 - 96 - 20);
+    });
 });
