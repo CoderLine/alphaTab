@@ -1,8 +1,11 @@
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { Settings } from '@coderline/alphatab/Settings';
 import { GpBinaryHelpers } from '@coderline/alphatab/importer/Gp3To5Importer';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { EndOfReaderError, OverflowError } from '@coderline/alphatab/io/IReadable';
+import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import type { Bar } from '@coderline/alphatab/model/Bar';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { Direction } from '@coderline/alphatab/model/Direction';
@@ -269,6 +272,53 @@ describe('Gp5ImporterTest', () => {
             const frets = bars[i].voices[0].beats.map(b => b.notes[0].fret);
             expect(frets).toEqual([i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 4]);
         }
+    });
+
+    it('zero-length-voices', async () => {
+        // 2 bars in 4/4, the bars at the end of the file are replaced
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/empty-voice-multiple-beats.gp5');
+        const barsStart = 1416;
+        const readBars = (beatCounts: number[][]) => {
+            const data = ByteBuffer.empty();
+            data.write(file, 0, barsStart);
+            for (const bar of beatCounts) {
+                data.writeByte(0);
+                for (const beatCount of bar) {
+                    IOHelper.writeInt32LE(data, beatCount);
+                    for (let i = 0; i < beatCount; i++) {
+                        // a quarter note on the first string in fret 5
+                        const beat = new Uint8Array([0, 0, 0x40, 0x20, 1, 5, 0, 0, 0]);
+                        data.write(beat, 0, beat.length);
+                    }
+                }
+            }
+            const score = ScoreLoader.loadScoreFromBytes(data.toArray());
+            return score.tracks[0].staves[0].bars;
+        };
+        const noteCounts = (bars: Bar[]) => bars.map(b => b.voices.map(v => (v.isEmpty ? 0 : v.beats.length)));
+
+        const secondEmpty = readBars([
+            [4, 4],
+            [4, 0]
+        ]);
+        expect(noteCounts(secondEmpty)).toEqual([[4, 4], [4]]);
+
+        const firstEmpty = readBars([
+            [0, 2],
+            [4, 2]
+        ]);
+        expect(noteCounts(firstEmpty)).toEqual([
+            [0, 2],
+            [4, 2]
+        ]);
+        expect(firstEmpty[0].voices[0].beats.length).toBe(1);
+
+        const bothEmpty = readBars([
+            [0, 0],
+            [4, 2]
+        ]);
+        expect(noteCounts(bothEmpty)).toEqual([[0], [4, 2]]);
+        expect(bothEmpty[0].voices[0].beats.length).toBe(1);
     });
 
     it('strings', async () => {

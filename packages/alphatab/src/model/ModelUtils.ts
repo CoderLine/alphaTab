@@ -619,36 +619,18 @@ export class ModelUtils {
         return headerFooterStyle;
     }
 
-    public static backfillStaffVoices(staff: Staff, targetVoiceCount: number): void {
-        for (let bi = 0; bi < staff.bars.length - 1; bi++) {
-            const priorBar = staff.bars[bi];
-            while (priorBar.voices.length < targetVoiceCount) {
-                ModelUtils.appendPlaceholderVoice(priorBar);
-            }
-        }
-    }
-
-    public static appendPlaceholderVoice(bar: Bar): void {
-        const voice: Voice = new Voice();
-        bar.addVoice(voice);
-        ModelUtils._addPlaceholderBeat(voice);
-    }
-
     /**
      * Ensures that the first voice of the bar exists and has a beat. Without content it gets one empty beat.
      */
     public static ensureFirstBeat(bar: Bar): void {
         if (bar.voices.length === 0) {
-            ModelUtils.appendPlaceholderVoice(bar);
-        } else if (bar.voices[0].beats.length === 0) {
-            ModelUtils._addPlaceholderBeat(bar.voices[0]);
+            bar.addVoice(new Voice());
         }
-    }
-
-    private static _addPlaceholderBeat(voice: Voice): void {
-        const beat: Beat = new Beat();
-        beat.isEmpty = true;
-        voice.addBeat(beat);
+        if (bar.voices[0].beats.length === 0) {
+            const beat: Beat = new Beat();
+            beat.isEmpty = true;
+            bar.voices[0].addBeat(beat);
+        }
     }
 
     /**
