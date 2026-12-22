@@ -360,8 +360,8 @@ export interface IAlphaTexImporterState {
      * The syntax node each beat was imported from, filled only when `recordSourceNodes` is enabled on the importer.
      * @remarks
      * A beat maps to its `AlphaTexBeatNode`. Beats repeated with a multiplier like `C4 * 4` map to the node they
-     * repeat. The placeholder beat of a bar without beats maps to the `AlphaTexBarNode` of the bar.
-     * Beats alphaTab adds for voices or bars the source does not contain have no entry.
+     * repeat. The placeholder beat of a bar without beats in the first voice maps to the `AlphaTexBarNode` of the
+     * bar. Beats alphaTab adds for bars the source does not contain have no entry.
      * @since 1.10.0
      */
     readonly beatNodes?: Map<Beat, AlphaTexAstNode>;
@@ -375,7 +375,8 @@ export interface IAlphaTexImporterState {
      * The bar node each voice got its content from, filled only when `recordSourceNodes` is enabled on the importer.
      * @remarks
      * Every bar written in the source fills one voice of a bar: the first voice, or the voice started with `\voice`.
-     * Voices alphaTab adds without content from the source have no entry.
+     * Voices alphaTab adds without content from the source have no entry. A later voice written without beats has an
+     * entry, but is only part of the score if a voice after it has content in this bar.
      * @since 1.10.0
      */
     readonly voiceNodes?: Map<Voice, AlphaTexBarNode>;

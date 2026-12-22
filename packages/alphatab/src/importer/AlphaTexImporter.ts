@@ -540,6 +540,9 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             bar.clef = this._state.staffInitialClef.get(this._state.currentStaff!)!;
         }
 
+        while (bar.voices.length <= this._state.voiceIndex) {
+            bar.addVoice(new Voice());
+        }
         const voice: Voice = bar.voices[this._state.voiceIndex];
         this._state.voiceNodes?.set(voice, node);
 
@@ -547,7 +550,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._beat(voice, b);
         }
 
-        if (voice.beats.length === 0) {
+        if (voice.index === 0 && voice.beats.length === 0) {
             const emptyBeat = new Beat();
             emptyBeat.isEmpty = true;
             voice.addBeat(emptyBeat);
@@ -1171,9 +1174,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                             const initialBar: Bar = new Bar();
                             previousStaff.addBar(initialBar);
 
-                            const initialVoice: Voice = new Voice();
-                            initialBar.addVoice(initialVoice);
-
                             if (previousStaff.bars.length > this._state.score.masterBars.length) {
                                 const master = new MasterBar();
                                 this._state.score.addMasterBar(master);
@@ -1233,13 +1233,11 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
     }
 
     private _getBar(staff: Staff): Bar {
-        // existing bar? -> e.g. in multi-voice setups where we fill empty voices later
+        // existing bar? -> e.g. in multi-voice setups where we fill later voices
         if (this._state.barIndex < staff.bars.length) {
             const bar = staff.bars[this._state.barIndex];
             return bar;
         }
-
-        const voiceCount = staff.bars.length === 0 ? this._state.voiceIndex + 1 : staff.bars[0].voices.length;
 
         // need new bar
         const newBar: Bar = new Bar();
@@ -1254,11 +1252,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         if (newBar.index > 0) {
             newBar.clef = newBar.previousBar!.clef;
-        }
-
-        for (let i = 0; i < voiceCount; i++) {
-            const voice: Voice = new Voice();
-            newBar.addVoice(voice);
         }
 
         if (this._state.currentStaff!.bars.length > this._state.score.masterBars.length) {
@@ -1336,7 +1329,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         if (this._state.barIndex < this._state.currentStaff!.bars.length) {
                             // bar exists -> check if empty
                             const bar = this._state.currentStaff!.bars[this._state.barIndex];
-                            shouldIgnoreInitialVoice = bar.voices[0].isEmpty;
+                            shouldIgnoreInitialVoice = bar.voices.length === 0 || bar.voices[0].isEmpty;
                         } else {
                             // bar doesn't exist yet
                             shouldIgnoreInitialVoice = true;
@@ -1367,14 +1360,5 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                 this._state.currentTupletNumerator = -1;
                 break;
         }
-
-        // create all missing voices
-        for (const b of this._state.currentStaff!.bars) {
-            while (b.voices.length <= this._state.voiceIndex) {
-                b.addVoice(new Voice());
-            }
-        }
-
-        // create voices
     }
 }

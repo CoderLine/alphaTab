@@ -1727,6 +1727,23 @@ describe('AlphaTexImporterTest', () => {
         expect(bars.map(b => b.displayScale)).toEqual([1, 0.7]);
     });
 
+    it('multi-voice-only-used-voices', () => {
+        const voices = (tex: string) =>
+            parseTex(tex).tracks[0].staves[0].bars.map(b => b.voices.map(v => v.beats.length));
+
+        expect(voices('\\voice C4 | C4 | C4 \\voice C5 | | C5')).toEqual([[1, 1], [1], [1, 1]]);
+        expect(voices('\\voice C4 | C4 \\voice | \\voice C5 | r')).toEqual([
+            [1, 0, 1],
+            [1, 0, 1]
+        ]);
+        expect(voices('\\voice C4 | C4 \\voice')).toEqual([[1], [1]]);
+        expect(voices('\\voiceMode barWise \\voice C4 \\voice C5 | C4 | \\voice \\voice C5')).toEqual([
+            [1, 1],
+            [1],
+            [1, 1]
+        ]);
+    });
+
     it('multi-voice-simple-skip-initial', () => {
         const score = parseTex(`
             c4 d4 e4 f4 | c4 d4 e4 f4
