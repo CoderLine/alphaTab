@@ -396,6 +396,17 @@ describe('VoiceTests', () => {
             expect(destination.isTieDestination).toBe(false);
         });
 
+        it('exported-dynamics-after-pause', () => {
+            const score = gapScore();
+            const bars = score.tracks[0].staves[0].bars;
+            bars[0].voices[1].beats[0].dynamics = DynamicValue.PP;
+            bars[3].voices[1].beats[0].dynamics = DynamicValue.PP;
+            score.finish(new Settings());
+
+            const tex = new AlphaTexExporter().exportToString(score);
+            expect(tex.split('dy pp').length - 1).toBe(1);
+        });
+
         it('dynamics-after-pause', async () => {
             const drawn = async (dynamics: DynamicValue): Promise<number> => {
                 const score = gapScore();

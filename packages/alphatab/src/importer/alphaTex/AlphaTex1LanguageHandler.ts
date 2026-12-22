@@ -4075,9 +4075,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
      * without beats, an importer continues with the state of the beat written before them.
      */
     private static _previousWrittenBeat(beat: Beat): Beat | null {
-        let previous = beat.previousBeat;
+        let previous = beat.findPreviousBeat();
         while (previous !== null && previous.voice.isEmpty) {
-            previous = previous.previousBeat;
+            previous = previous.findPreviousBeat();
         }
         return previous;
     }
