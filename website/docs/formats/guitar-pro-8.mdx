@@ -17,6 +17,8 @@ Guitar Pro 8 keeps whether its audio track panel is shown in `Content/Preference
 
 Guitar Pro stores one offset that moves both the attack and release of a note. When you export independent release offsets from alphaTab, the exporter folds their difference into the duration ratio. Timing can differ for notes whose sound is shortened by an articulation. Guitar Pro has no custom duration for let ring notes, so the exporter writes only the let ring for them. Guitar Pro stores the relative velocity in whole decibels, fractional values change when Guitar Pro saves the file. When Guitar Pro saves a file, notes that differ only in their explicit velocity all get the velocity of the first of them. A silent note, with a velocity of 0, keeps its velocity when alphaTab exports and imports the file again. Guitar Pro removes a velocity of 0 when it saves the file and does not use the velocity for its own playback. The exporter does not write the beat size and the staff role.
 
+Guitar Pro files have no direction for ties, slurs and legato slurs, and Guitar Pro 8 offers no way to flip one. alphaTab places the curves of a Guitar Pro file automatically, see [Ties and slurs](/docs/features/render/ties-and-slurs). The exporter does not write a direction set in alphaTab with [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection), [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) or [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection); the curves of the exported file take Guitar Pro's automatic direction.
+
 ## Feature Table
 
 import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, FeatureStatus } from '@site/src/components/FileFormatFeatureTable'

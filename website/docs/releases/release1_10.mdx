@@ -6,7 +6,7 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.10.0
 
-This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. The tick cache converts between ticks and milliseconds and gives the time of every played bar and beat. alphaTab reads TablEdit files, shows the systems of MusicXML files in the Parchment layout, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings and shows articulations and staccatissimo on every kind of staff. The SVG engine measures text with real text engines: the browser's canvas, also in the background worker, and alphaSkia in Node.js, on .NET and on Kotlin. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM, and `alphaTab-compose`, a Jetpack Compose control for Android. alphaTab for .NET gains `AlphaTab.Avalonia`, a control for Avalonia on Windows, Linux and macOS, and `AlphaTab.Maui`, a control for .NET MAUI on Android; the WPF and WinForms controls keep their engine across views and bind to view models, and the .NET and Android controls play with the smaller SF3 SoundFont by default. The player API stays the same, but playback sounds different, `AlphaSynth` remains the low-level player and gains factories for the platform's audio output, and a few hooks for custom integrations are removed. The API objects and controls of all platforms run on one shared engine, gain `applySettings`, and custom UI facades are no longer supported. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. The tick cache converts between ticks and milliseconds and gives the time of every played bar and beat. alphaTab reads TablEdit files, shows the systems of MusicXML files in the Parchment layout, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings, shows articulations and staccatissimo on every kind of staff, and shapes and places ties and slurs clear of the notes, with a direction you can set per curve. The SVG engine measures text with real text engines: the browser's canvas, also in the background worker, and alphaSkia in Node.js, on .NET and on Kotlin. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM, and `alphaTab-compose`, a Jetpack Compose control for Android. alphaTab for .NET gains `AlphaTab.Avalonia`, a control for Avalonia on Windows, Linux and macOS, and `AlphaTab.Maui`, a control for .NET MAUI on Android; the WPF and WinForms controls keep their engine across views and bind to view models, and the .NET and Android controls play with the smaller SF3 SoundFont by default. The player API stays the same, but playback sounds different, `AlphaSynth` remains the low-level player and gains factories for the platform's audio output, and a few hooks for custom integrations are removed. The API objects and controls of all platforms run on one shared engine, gain `applySettings`, and custom UI facades are no longer supported. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
 
 ### File Formats
 
@@ -187,6 +187,53 @@ The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`
 \\track "Guitar"
 \\staff {score tabs}
 :4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
+`}</AlphaTab>
+
+#### render: ties and slurs
+
+Ties and slurs follow the engraving rules of *Behind Bars* and of current notation programs, on standard notation, tablature, slash and numbered staves:
+
+* The height of a curve grows with its length and levels off, so long ties and slurs stay flat. Curves are drawn with the tie and slur thicknesses of the music font, thin at the ends and thickest in the middle.
+* The ties of a chord split above and below it, the curves of a voice in a bar with several voices go to its stem side, and a slur over notes with mixed stem directions goes above. On tablature the side follows the string like in Guitar Pro: notes on the upper half of the strings curve up, the others down. Numbered staves draw note slurs and legato slurs; their ties and slurs stand level over the digits and above the high octave dots, each tied digit of a chord gets its own tie, and a slur between two chords is drawn once above the top digits.
+* Ties start near the notehead center, keep their ends and middle clear of the staff lines, start after the augmentation dots of inner chord notes, and never pass between ledger lines.
+* Slurs keep clear of the noteheads, stems, flags, accidentals, augmentation dots, articulations, tuplets, ties and shorter slurs on their side. Obstacles in the middle of a slur raise its arc. An obstacle near one end turns that end steeper, so the slur comes over the obstacle and down onto its note, and lifts that end only for what remains. Without an obstacle a slur keeps its normal shape. Of nested slurs the shorter one goes inside.
+* Articulations at the notes go inside a slur, accents and heavy accents included.
+* At a system break a curve stops before the barline and continues after the clef, key signature and time signature of the next system, with the same direction; the open end of a slur piece leans toward the note next to the break. In the horizontal layout, the bars a curve connects are rendered in one part, so the curve is never cut.
+
+The new [`EngravingSettings.tieEndpointThickness`](/docs/reference/types/engravingsettings/#tieendpointthickness) and [`slurEndpointThickness`](/docs/reference/types/engravingsettings/#slurendpointthickness) set the thickness at the ends. Details: [Ties and slurs](/docs/features/render/ties-and-slurs).
+
+Ties of chords and slurs with articulations in 1.9:
+
+![Ties of chords in 1.9](/img/release/v110/ties-slurs-chords-1.9.png)
+
+![Slurs with articulations in 1.9](/img/release/v110/ties-slurs-articulations-1.9.png)
+
+The same notes in 1.10:
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+\\staff {score}
+:2 (C4 E4 G4) (C4{t} E4{t} G4{t}) |
+(B4 D5 F5 A5) (B4{t} D5{t} F5{t} A5{t}) |
+(A3 E4 C5 G5) (A3{t} E4{t} C5{t} G5{t})
+`}</AlphaTab>
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+\\staff {score}
+:4 C5{slur s1 st} D5{st} E5{st} F5{slur s1 st} |
+G4{slur s2 ac} A4{ten} B4{ac} C5{slur s2 ten} |
+:8 E4{slur s3 st} F4{st} G4{st} A4{slur s3 st} C5{slur s4 ac} B4{ten} A4{ac} G4{slur s4 ten}
+`}</AlphaTab>
+
+#### model: direction of ties, slurs and legato slurs
+
+The new [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection), [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) and [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection) place a tie, slur or legato slur above ([`BeamDirection.Up`](/docs/reference/types/rendering/beamdirection)) or below (`BeamDirection.Down`) the notes; `null` keeps the automatic direction. The tie direction belongs to the note where the tie ends, the slur and legato directions to the note or beat where they start. In alphaTex the direction is an optional `up` or `down` argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) (also `-`) for ties, [`slur`](/docs/alphatex/note-properties#slur) on the start of a slur and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin), and the exporter writes it where it is set. The MusicXML importer reads `orientation` and `placement` on the start of `<tied>` and `<slur>`. Guitar Pro files cannot store the direction, see [Guitar Pro 8](/docs/formats/guitar-pro-8). Details: [Set the direction](/docs/features/render/ties-and-slurs#explicit-direction).
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.3 5.3{t down} 7.2 7.2{t up} | 3.3{slur (s1 up)} 5.3 7.3 8.3{slur s1} | 3.3{legatoOrigin down} 5.3 :2 7.3
 `}</AlphaTab>
 
 #### model: names of drum sounds and the default drum kit
@@ -654,6 +701,8 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * The articulation marks of a beat stack in a fixed order, the smallest closest to the note: staccato or staccatissimo, then tenuto, accent and heavy accent. Earlier versions stacked them in the order of the chord's notes.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
 * Notes that fill a whole bar start at the beginning of the bar instead of being centered, and bar rests (a whole rest as the only beat of its voice) are centered also when other staves or voices play in the bar. Set [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) to `FullBarCenteringMode.NotesAndRests` (alphaTex: `\fullBarCenteringMode notesAndRests`) to center full-bar notes again.
+* Ties and slurs change their shape, side and position, see [render: ties and slurs](#render-ties-and-slurs). Staves can get taller where a slur has to clear high or low notes, and chord ties and curves on tablature can change their side.
+* Tuplet numbers and brackets over rests only sit beyond the rests and at least outside the staff. A tuplet over a single rest is no longer placed a stem length away and cut off.
 * Augmentation dots in the rhythm of tabs move up: on top of the beams of beamed notes, at the tip of flags, and onto the stem end instead of below it for notes without beams or flags.
 * The Page layout no longer applies forced line breaks ([`Track.lineBreaks`](/docs/reference/types/model/track/#linebreaks)): the system and page breaks of MusicXML files, the line breaks of TablEdit files, and line breaks set from code or in the score JSON no longer start a new system. Set [`display.layoutMode`](/docs/reference/settings/display/layoutmode) to `LayoutMode.Parchment` to keep them.
 * MusicXML files with system breaks, with a page and a width for every measure, or with a `<supports>` declaration of their system breaks show the systems of the file in the Parchment layout instead of three bars per system.
@@ -727,7 +776,7 @@ On Android, `AlphaSynth.createWithAudioDevice(settings, postToMain, openAudioDev
 
 #### Deprecations
 
-The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The deprecated setting is still accepted but has no effect.
+The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The deprecated settings are still accepted but have no effect.
 
 * `Tuning.noteNames`, `Tuning.getTextForTuning` and `Tuning.getTextPartsForTuning` are deprecated and keep their behavior. Use [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) for the written name of a string.
 * `Note.isStaccato` is deprecated. Use [`Note.staccato`](/docs/reference/types/model/note/#staccato) with [`StaccatoType`](/docs/reference/types/model/staccatotype). `isStaccato` is `true` for `StaccatoType.Staccato` only; setting it sets `Staccato` or `None`. The score JSON stores `staccato`; JSON with `isStaccato` is still read.
@@ -741,6 +790,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * [`settings.exporter`](/docs/reference/settings#exporter) and its class `ExporterSettings` are deprecated and stay until alphaTab 2.0. Pass the settings to the exporter constructor instead, see [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs). A value set in the exporter's own settings wins; a `settings.exporter` value still applies where the exporter's own value is at its default.
 * [`container`](/docs/reference/api/container) and [`canvasElement`](/docs/reference/api/canvaselement) of the API object are deprecated (C# `[Obsolete]`, Kotlin `@Deprecated`) and stay until alphaTab 2.0. They keep working; [`uiFacade`](/docs/reference/api/uifacade), through which custom scroll handlers scroll, and [`customCursorHandler`](/docs/reference/api/customcursorhandler) are not deprecated.
 * .NET: `NAudioSynthOutput` is deprecated. It is the `ISynthOutput` that plays an `AlphaSynth` created with its constructor through DirectSound on Windows. Use `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control). The WinForms and WPF controls do not use it; they play through their own DirectSound device, and there is nothing to change if you use them.
+* [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) has no effect. Slurs are shaped and placed automatically.
 * Web: the SoundFonts `sonivox.sf2` and `sonivox.sf3` in `dist/soundfont/` are deprecated and are removed in 2.0. They load and play as before; loading one by URL logs a warning. Load `default.sf3` from the same folder instead, see [above](#player-generaluser-gs-as-the-default-soundfont).
 * [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) has no effect. The synthesizer reports the played position itself: once the first audio after play or a seek has been played, then with the next audio chunk the output plays once 50 ms have passed since the previous report. With the Audio Worklet, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) therefore fires about every 64 ms at 48 kHz (about 70 ms at 44.1 kHz), roughly 15 times per second, during playback; the ScriptProcessor fallback reports once per buffer of 4096 frames, about every 85 ms (93 ms at 44.1 kHz). In 1.9 the Audio Worklet output followed the setting (10 ms by default), and the ScriptProcessor, NAudio and Android outputs reported once per audio buffer. The beat cursor still moves smoothly, because alphaTab animates it between the updates. The setting stays so that existing settings objects and JSON configurations remain valid.
 
