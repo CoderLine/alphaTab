@@ -180,13 +180,16 @@ export class Staff {
             this.showTablature = false;
         }
 
-        // a voice links its last beat to the next bar
-        for (const bar of this.bars) {
-            ModelUtils.ensureFirstBeat(bar);
+        if (this.bars.length > 0) {
+            ModelUtils.ensureFirstBeat(this.bars[0]);
         }
         // ties into later bars must be linked before a beat is finished (e.g. the SongBook bend conversion)
-        for (const bar of this.bars) {
-            bar.chain(sharedDataBag);
+        for (let i = 0, j = this.bars.length; i < j; i++) {
+            // the last beat of a bar links to the first beat of the next bar
+            if (i + 1 < j) {
+                ModelUtils.ensureFirstBeat(this.bars[i + 1]);
+            }
+            this.bars[i].chain(sharedDataBag);
         }
         this._filledVoices.clear();
         this._filledVoices.add(0);
