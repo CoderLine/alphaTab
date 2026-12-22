@@ -2,9 +2,10 @@ import { Logger } from '@coderline/alphatab/Logger';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { Note } from '@coderline/alphatab/model/Note';
-import type { Settings } from '@coderline/alphatab/Settings';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
  * @internal
@@ -35,6 +36,10 @@ export interface MusicXmlNoteLink {
     key: string;
     voice: string;
     value: number;
+    /**
+     * The curve direction written on the start of a tie or slur.
+     */
+    direction: BeamDirection | null;
     origin: Note;
     destination: Note | null;
 }
@@ -51,7 +56,14 @@ export class MusicXmlNoteLinks {
     /**
      * @param voice The raw MusicXML voice of the note.
      */
-    public start(type: MusicXmlNoteLinkType, key: string, origin: Note, voice: string, value: number) {
+    public start(
+        type: MusicXmlNoteLinkType,
+        key: string,
+        origin: Note,
+        voice: string,
+        value: number,
+        direction: BeamDirection | null = null
+    ) {
         // the same link started again without stop (notes of the same chord can start multiple links)
         for (let i = 0; i < this._open.length; i++) {
             const open = this._open[i];
@@ -67,7 +79,15 @@ export class MusicXmlNoteLinks {
                 break;
             }
         }
-        this._open.push({ type: type, key: key, voice: voice, value: value, origin: origin, destination: null });
+        this._open.push({
+            type: type,
+            key: key,
+            voice: voice,
+            value: value,
+            direction: direction,
+            origin: origin,
+            destination: null
+        });
     }
 
     /**
@@ -118,7 +138,15 @@ export class MusicXmlNoteLinks {
      * Adds a link on a single note (e.g. a trill mark without line).
      */
     public single(type: MusicXmlNoteLinkType, note: Note, value: number) {
-        this._links.push({ type: type, key: '', voice: '', value: value, origin: note, destination: note });
+        this._links.push({
+            type: type,
+            key: '',
+            voice: '',
+            value: value,
+            direction: null,
+            origin: note,
+            destination: note
+        });
     }
 
     /**
@@ -151,11 +179,12 @@ export class MusicXmlNoteLinks {
                     if (destination !== null && MusicXmlNoteLinks._isLinkable(origin, destination!)) {
                         destination!.isTieDestination = true;
                         destination!.tieOrigin = origin;
+                        destination!.tieDirection = link.direction;
                     }
                     break;
                 case MusicXmlNoteLinkType.Slur:
                     if (MusicXmlNoteLinks._isLinkable(origin, link.destination!)) {
-                        MusicXmlNoteLinks._applySlur(origin, link.destination!, settings);
+                        MusicXmlNoteLinks._applySlur(origin, link.destination!, link.direction, settings);
                     }
                     break;
                 case MusicXmlNoteLinkType.Slide:
@@ -190,7 +219,7 @@ export class MusicXmlNoteLinks {
         }
     }
 
-    private static _applySlur(origin: Note, destination: Note, settings: Settings) {
+    private static _applySlur(origin: Note, destination: Note, direction: BeamDirection | null, settings: Settings) {
         // hammer-ons and pull-offs are drawn with their own slur, exporters write both (e.g. MuseScore)
         const hammerPullDestination = origin.isHammerPullOrigin
             ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin, settings))
@@ -200,6 +229,7 @@ export class MusicXmlNoteLinks {
         }
         destination.isSlurDestination = true;
         origin.slurDestination = destination;
+        origin.slurDirection = direction;
         destination.slurOrigin = origin;
     }
 

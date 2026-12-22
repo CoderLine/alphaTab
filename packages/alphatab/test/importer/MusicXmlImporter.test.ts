@@ -29,6 +29,7 @@ import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
 import { MusicXmlImporterTestHelper } from 'test/importer/MusicXmlImporterTestHelper';
@@ -682,6 +683,50 @@ describe('MusicXmlImporterTests', () => {
         expect(notes[0].hammerPullDestination).toBe(notes[1]);
         expect(notes[1].hammerPullDestination).toBe(notes[2]);
         expect(notes[3].isHammerPullDestination).toBe(false);
+    });
+
+    it('tie-and-slur-direction', () => {
+        const note = (step: string, notations: string) =>
+            `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>` +
+            `<notations>${notations}</notations></note>`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    ${note('C', '<tied type="start" placement="above"/>')}
+    ${note('C', '<tied type="stop"/><tied type="start" orientation="under"/>')}
+    ${note('C', '<tied type="stop"/><tied type="start" placement="above" orientation="under"/>')}
+    ${note('C', '<tied type="stop"/>')}
+  </measure><measure number="2">
+    ${note('D', '<tied type="start"/>')}
+    ${note('D', '<tied type="stop" placement="below"/><slur type="start" number="1" orientation="over"/>')}
+    ${note('E', '<slur type="stop" number="1" placement="below"/><slur type="start" number="1" placement="below"/>')}
+    ${note('F', '<slur type="stop" number="1"/>')}
+  </measure><measure number="3">
+    ${note('G', '<slur type="start" number="1"/>')}
+    ${note('A', '<slur type="stop" number="1"/>')}
+    ${note('G', '<slur type="start" number="1" placement="above" orientation="under"/>')}
+    ${note('A', '<slur type="stop" number="1"/>')}
+  </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const notes = (bar: number) => score.tracks[0].staves[0].bars[bar].voices[0].beats.map(b => b.notes[0]);
+
+        // tie directions are stored on the destination of the tie
+        expect(notes(0).map(n => n.isTieDestination)).toEqual([false, true, true, true]);
+        expect(notes(0).map(n => n.tieDirection)).toEqual([
+            null,
+            BeamDirection.Up,
+            BeamDirection.Down,
+            BeamDirection.Down
+        ]);
+        expect(notes(1).map(n => n.tieDirection)).toEqual([null, null, null, null]);
+
+        // slur directions are stored on the origin of the slur, only the start counts
+        expect(notes(1).map(n => n.isSlurOrigin)).toEqual([false, true, true, false]);
+        expect(notes(1).map(n => n.slurDirection)).toEqual([null, BeamDirection.Up, BeamDirection.Down, null]);
+        expect(notes(2).map(n => n.slurDirection)).toEqual([null, null, BeamDirection.Down, null]);
     });
 
     it('staccato-articulations', () => {

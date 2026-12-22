@@ -477,6 +477,25 @@ describe('AlphaTexExporterTest', () => {
         ComparisonHelpers.alphaTexExportRoundtripEqual('accidental-mode-only-when-needed', reimported, score);
     });
 
+    it('curve-directions', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            ':4 3.3{legatoOrigin down} 5.3 3.3{slur (s1 up)} 5.3{slur s1} | 3.3 -.3{t down} 3.3 -.3 | 3.3{legatoOrigin} 5.3{slur s2} 7.3{slur s2} 5.3'
+        );
+        const exported = exportAlphaTex(score);
+
+        expect(exported).toContain('legatoorigin down');
+        expect(new RegExp('slur \\(s\\d+ up\\)').test(exported)).toBe(true);
+        expect(exported).toContain('t down');
+        expect(exported.split('legatoorigin')).toHaveLength(3);
+        expect(exported.split('legatoorigin down')).toHaveLength(2);
+        expect(exported.split('slur s')).toHaveLength(4);
+        expect(exported.split('t down')).toHaveLength(2);
+        expect(exported.split('{t}')).toHaveLength(2);
+
+        const reimported = ScoreLoader.loadAlphaTex(exported);
+        ComparisonHelpers.alphaTexExportRoundtripEqual('curve-directions', reimported, score);
+    });
+
     it('tuning-spellings', () => {
         const score = ScoreLoader.loadAlphaTex('\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2) . 0.6');
         const exported = exportAlphaTex(score);

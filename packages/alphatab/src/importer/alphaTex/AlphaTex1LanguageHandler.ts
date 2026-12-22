@@ -2314,7 +2314,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 return ApplyNodeResult.Applied;
             case 'legatoorigin':
                 beat.isLegatoOrigin = true;
-                return ApplyNodeResult.Applied;
+                return AlphaTex1LanguageHandler._parseCurveDirection(importer, p, 0, d => {
+                    beat.legatoDirection = d;
+                });
             case 'instrument':
                 let program = 0;
 
@@ -2686,7 +2688,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             case '-':
             case 't':
                 note.isTieDestination = true;
-                return ApplyNodeResult.Applied;
+                return AlphaTex1LanguageHandler._parseCurveDirection(importer, p, 0, d => {
+                    note.tieDirection = d;
+                });
             case 'lf':
                 let leftFinger = Fingers.Thumb;
                 if (p.arguments && p.arguments.arguments.length > 0) {
@@ -2767,10 +2771,20 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
                     note.slurOrigin = slurOrigin;
                     note.isSlurDestination = true;
-                } else {
-                    importer.state.slurs.set(slurId, note);
+                    return AlphaTex1LanguageHandler._parseCurveDirection(importer, p, 1, _ => {
+                        importer.addSemanticDiagnostic({
+                            code: AlphaTexDiagnosticCode.AT308,
+                            message: `The slur direction has no effect on the end of slur '${slurId}', specify it on the start.`,
+                            severity: AlphaTexDiagnosticsSeverity.Warning,
+                            start: p.arguments!.arguments[1].start,
+                            end: p.arguments!.arguments[1].end
+                        });
+                    });
                 }
-                return ApplyNodeResult.Applied;
+                importer.state.slurs.set(slurId, note);
+                return AlphaTex1LanguageHandler._parseCurveDirection(importer, p, 1, d => {
+                    note.slurDirection = d;
+                });
             default:
                 // fallback to beat
                 return this.applyBeatProperty(importer, note.beat, p);
@@ -2911,6 +2925,40 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             });
             return undefined;
         }
+    }
+
+    /** Passes the direction at `index` of the arguments of `p` to `apply`, if it is written. */
+    private static _parseCurveDirection(
+        importer: IAlphaTexImporter,
+        p: AlphaTexPropertyNode,
+        index: number,
+        apply: (direction: BeamDirection) => void
+    ): ApplyNodeResult {
+        if (p.arguments && p.arguments.arguments.length > index) {
+            const direction = AlphaTex1LanguageHandler._parseEnumValue(
+                importer,
+                p.arguments!,
+                'curve direction',
+                AlphaTex1EnumMappings.beamDirection,
+                index
+            );
+            if (direction === undefined) {
+                return ApplyNodeResult.NotAppliedSemanticError;
+            }
+            apply(direction!);
+        }
+        return ApplyNodeResult.Applied;
+    }
+
+    /** The argument list of `first` and the curve direction, each where given; `undefined` without any. */
+    private static _curveArguments(
+        first: AlphaTexIdentifier | undefined,
+        direction: BeamDirection | null
+    ): AlphaTexArgumentList | undefined {
+        if (direction === null) {
+            return first ? Atnf.args([first]) : undefined;
+        }
+        return Atnf.args([first, Atnf.ident(AlphaTex1EnumMappings.beamDirectionReversed.get(direction!)!)]);
     }
 
     // used to lookup some default values.
@@ -3422,9 +3470,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         } else if (staff.isStringed) {
             const tuning = Atnf.meta(
                 'tuning',
-                Atnf.args(
-                    staff.stringTuning.pitches.map(p => Atnf.ident(p.toString()) as IAlphaTexArgumentValue)
-                )
+                Atnf.args(staff.stringTuning.pitches.map(p => Atnf.ident(p.toString()) as IAlphaTexArgumentValue))
             );
             nodes.push(tuning);
 
@@ -3969,7 +4015,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         if (note.isTieDestination) {
-            Atnf.prop(properties, 't');
+            Atnf.prop(properties, 't', AlphaTex1LanguageHandler._curveArguments(undefined, note.tieDirection));
         }
         if (note.leftHandFinger >= Fingers.Thumb) {
             Atnf.prop(properties, 'lf', Atnf.numberValue((note.leftHandFinger as number) + 1));
@@ -3984,7 +4030,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         if (note.isSlurOrigin) {
             const slurId = `s${note.id}`;
-            Atnf.prop(properties, 'slur', Atnf.identValue(slurId));
+            Atnf.prop(
+                properties,
+                'slur',
+                AlphaTex1LanguageHandler._curveArguments(Atnf.ident(slurId), note.slurDirection)
+            );
         }
 
         if (note.isSlurDestination) {
@@ -4195,7 +4245,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         if (beat.isLegatoOrigin) {
-            Atnf.prop(properties, 'legatoorigin');
+            Atnf.prop(
+                properties,
+                'legatoorigin',
+                AlphaTex1LanguageHandler._curveArguments(undefined, beat.legatoDirection)
+            );
         }
 
         for (const automation of beat.automations) {

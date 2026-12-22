@@ -39,7 +39,8 @@ export const alphaTexMappedEnumLookup = {
     StaffPlacement: alphaTab.model.StaffPlacement,
     SystemDisplay: alphaTab.model.SystemDisplay,
     TabRhythmMode: alphaTab.TabRhythmMode,
-    NumberedNoteMode: alphaTab.model.NumberedNoteMode
+    NumberedNoteMode: alphaTab.model.NumberedNoteMode,
+    BeamDirection: alphaTab.rendering.BeamDirection
 };
 export type AlphaTexMappedEnumName = keyof typeof alphaTexMappedEnumLookup;
 
@@ -535,6 +536,10 @@ export const alphaTexMappedEnumMapping: {
             snippet: 'singleNote',
             shortDescription: 'Only the first voice, one number per beat showing the highest note'
         }
+    },
+    BeamDirection: {
+        Up: { snippet: 'up', shortDescription: 'Above the notes' },
+        Down: { snippet: 'down', shortDescription: 'Below the notes' }
     }
 };
 
