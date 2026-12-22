@@ -120,6 +120,19 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         expect(worker.posted.length).toBe(0);
     });
 
+    it('starts no worker when destroyed while the worklet module loads', async () => {
+        const context = new FakeContext();
+        const createWorker = vi.fn(() => new FakeWorker() as unknown as Worker);
+        const output = new WebAudioOutput({
+            createWorker,
+            addWorkletModule: async () => output.destroy(),
+            context: Object.assign(context, { audioWorklet: {} }) as unknown as AudioContext
+        });
+        await output.init();
+        expect(createWorker).not.toHaveBeenCalled();
+        expect(context.node.connects).toBe(0);
+    });
+
     it('keeps an owned context running while a one-shot plays', async () => {
         vi.useFakeTimers();
         const g = globalThis as { AudioContext?: unknown };

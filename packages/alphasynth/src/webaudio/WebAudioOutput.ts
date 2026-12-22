@@ -233,6 +233,9 @@ export class WebAudioOutput implements ISynthRendererOutput {
         const channel = new MessageChannel();
         if (this._mode === WebOutputMode.AudioWorklet) {
             await (addModule as (context: AudioContext) => Promise<void>)(context);
+            if (this._destroyed) {
+                return;
+            }
             const node = new AudioWorkletNode(context, options.processorName ?? 'alphasynth-processor', {
                 numberOfInputs: 0,
                 numberOfOutputs: 1,
