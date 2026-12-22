@@ -221,6 +221,20 @@ describe('MidiFileGeneratorTest', () => {
             ]);
             expect(tempos(later)).toEqual([60]);
         });
+
+        it('plays a beat with the sound its voice had before a pause', () => {
+            const score = parseTex('\\instrument 25 . \\voice c4 | c4 | c4 \\voice c5 c5 {instrument 30} | | c5');
+            const bars = score.tracks[0].staves[0].bars;
+            bars[1].voices.splice(1, 1);
+            score.finish(new Settings());
+
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generateSingleBeat(bars[2].voices[1].beats[0]);
+            expect(programChanges(handler, score.tracks[0].playbackInfo.primaryChannel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+        });
     });
 
     it('scales note duration and staccato, and keeps let ring to the rest', () => {

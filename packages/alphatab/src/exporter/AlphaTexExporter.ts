@@ -583,26 +583,16 @@ export class AlphaTexExporter extends ScoreExporter {
             pipe: undefined
         };
 
-        if (!data.isEmpty) {
-            const voice = data.voices[voiceIndex];
-            if (voice.isEmpty) {
-                bar.trailingComments = [
-                    {
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} no contents`
-                    }
-                ];
-            } else {
-                for (const b of voice.beats) {
-                    bar.beats.push(this._beat(b));
-                }
-                if (bar.beats.length > 0) {
-                    bar.beats[0].leadingComments ??= [];
-                    bar.beats[0].leadingComments.unshift({
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
-                    });
-                }
+        if (voiceIndex < data.voices.length && !data.voices[voiceIndex].isEmpty) {
+            for (const b of data.voices[voiceIndex].beats) {
+                bar.beats.push(this._beat(b));
+            }
+            if (bar.beats.length > 0) {
+                bar.beats[0].leadingComments ??= [];
+                bar.beats[0].leadingComments.unshift({
+                    multiLine: false,
+                    text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
+                });
             }
         } else {
             bar.trailingComments = [

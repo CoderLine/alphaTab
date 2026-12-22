@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
+import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { Note } from '@coderline/alphatab/model/Note';
 import { Score } from '@coderline/alphatab/model/Score';
 import { Track } from '@coderline/alphatab/model/Track';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Voice } from '@coderline/alphatab/model/Voice';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
+import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
+import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 
 describe('VoiceTests', () => {
     const firstVoice = (tex: string, settings: Settings): Voice => {
@@ -78,6 +92,15 @@ describe('VoiceTests', () => {
         expect(voice.beats[8].playbackStart).toBe(960);
     });
 
+    function addNote(beat: Beat, string: number, fret: number): Note {
+        const note = new Note();
+        note.string = string;
+        note.fret = fret;
+        beat.addNote(note);
+        beat.isEmpty = false;
+        return note;
+    }
+
     /**
      * Builds a score with one bar per entry of `filledVoicesPerBar`. Bar `i` has `voiceCounts[i]` voices,
      * the voices listed in `filledVoicesPerBar[i]` contain one beat, the others are empty.
@@ -118,21 +141,273 @@ describe('VoiceTests', () => {
 
         score.finish(new Settings());
 
-        expect(bars[0].voices[0].beats[0].nextBeat).toBe(null);
-        expect(bars[2].voices[0].beats[0].previousBeat).toBe(null);
+        const added = bars[1].voices[0].beats[0];
+        expect(added.isEmpty).toBe(true);
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(added);
+        expect(bars[2].voices[0].beats[0].previousBeat).toBe(added);
     });
 
-    it('refinish-after-emptying-voice-clears-beat-links', () => {
+    it('refinish-after-emptying-voice-updates-beat-links', () => {
         const settings = new Settings();
-        const score = buildScore([[0], [0], [0]], [1, 1, 1]);
+        const score = buildScore(
+            [
+                [0, 1],
+                [0, 1],
+                [0, 1]
+            ],
+            [2, 2, 2]
+        );
         const bars = score.tracks[0].staves[0].bars;
         score.finish(settings);
-        expect(bars[0].voices[0].beats[0].nextBeat).toBe(bars[1].voices[0].beats[0]);
+        expect(bars[0].voices[1].beats[0].nextBeat).toBe(bars[1].voices[1].beats[0]);
 
         bars[1].voices[0].beats = [];
+        bars[1].voices[1].beats = [];
         score.finish(settings);
 
-        expect(bars[0].voices[0].beats[0].nextBeat).toBe(null);
-        expect(bars[2].voices[0].beats[0].previousBeat).toBe(null);
+        const added = bars[1].voices[0].beats[0];
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(added);
+        expect(bars[2].voices[0].beats[0].previousBeat).toBe(added);
+        expect(bars[0].voices[1].beats[0].nextBeat).toBe(null);
+        expect(bars[2].voices[1].beats[0].previousBeat).toBe(null);
+    });
+
+    it('refinish-after-removing-voice', () => {
+        const settings = new Settings();
+        const score = buildScore(
+            [
+                [0, 1],
+                [0, 1]
+            ],
+            [2, 2]
+        );
+        const staff = score.tracks[0].staves[0];
+        for (const bar of staff.bars) {
+            for (const voice of bar.voices) {
+                addNote(voice.beats[0], 1, 3);
+            }
+        }
+        score.finish(settings);
+        expect(staff.filledVoices.has(1)).toBe(true);
+
+        for (const bar of staff.bars) {
+            bar.voices.splice(1, 1);
+        }
+        score.finish(settings);
+
+        expect(staff.filledVoices.has(1)).toBe(false);
+        expect(staff.bars.map(b => b.voices.length)).toEqual([1, 1]);
+    });
+
+    /**
+     * The voice patterns by the voices used in each bar, with the voice counts of the bars.
+     */
+    describe('uneven-voices', () => {
+        /**
+         * Every used voice has two beats with a note, let ring, palm mute, vibrato and whammy.
+         */
+        function buildNotes(usedVoicesPerBar: number[][], voiceCounts: number[]): Score {
+            const score = buildScore(usedVoicesPerBar, voiceCounts);
+            const staff = score.tracks[0].staves[0];
+            staff.stringTuning.tunings = [64, 59, 55, 50, 45, 40];
+            for (const bar of staff.bars) {
+                for (const voice of bar.voices) {
+                    if (voice.beats.length > 0) {
+                        voice.addBeat(new Beat());
+                    }
+                    for (const beat of voice.beats) {
+                        const note = addNote(beat, voice.index + 1, bar.index + 3);
+                        note.isLetRing = true;
+                        note.isPalmMute = true;
+                        note.vibrato = VibratoType.Slight;
+                        beat.vibrato = VibratoType.Slight;
+                        beat.whammyBarType = WhammyType.Dive;
+                        beat.addWhammyBarPoint(new BendPoint(0, 0));
+                        beat.addWhammyBarPoint(new BendPoint(60, -4));
+                    }
+                }
+            }
+            score.finish(new Settings());
+            return score;
+        }
+
+        /**
+         * The note count of each voice with notes as `bar/voice:notes`.
+         */
+        function usedVoices(score: Score): string[] {
+            const used: string[] = [];
+            for (const bar of score.tracks[0].staves[0].bars) {
+                for (const voice of bar.voices) {
+                    let notes = 0;
+                    for (const beat of voice.beats) {
+                        notes += beat.notes.length;
+                    }
+                    if (notes > 0) {
+                        used.push(`${bar.index}/${voice.index}:${notes}`);
+                    }
+                }
+            }
+            return used;
+        }
+
+        async function render(score: Score, notation: boolean): Promise<string> {
+            await VisualTestHelper.prepareAlphaSkia();
+            const settings = new Settings();
+            VisualTestHelper.prepareSettingsForTest(settings);
+            settings.core.engine = 'svg';
+            const staff = score.tracks[0].staves[0];
+            staff.showStandardNotation = notation;
+            staff.showTablature = notation;
+            staff.showNumbered = !notation;
+            staff.showSlash = !notation;
+            const renderer = new ScoreRenderer(settings);
+            renderer.width = 1300;
+            const errors: Error[] = [];
+            renderer.error.on(e => {
+                errors.push(e);
+            });
+            let svg = '';
+            renderer.partialRenderFinished.on(r => {
+                svg += r.renderResult as string;
+            });
+            renderer.renderScore(score, [0]);
+            expect(errors.map(e => e.message)).toEqual([]);
+
+            for (const bar of staff.bars) {
+                expect(renderer.boundsLookup!.findBeat(bar.voices[0].beats[0])).not.toBe(null);
+                for (const voice of bar.voices) {
+                    if (!voice.isEmpty) {
+                        for (const beat of voice.beats) {
+                            expect(renderer.boundsLookup!.findBeat(beat)).not.toBe(null);
+                        }
+                    }
+                }
+            }
+            return svg;
+        }
+
+        async function test(usedVoicesPerBar: number[][], voiceCounts: number[]): Promise<void> {
+            const settings = new Settings();
+            const score = buildNotes(usedVoicesPerBar, voiceCounts);
+            const bars = score.tracks[0].staves[0].bars;
+
+            const used = usedVoices(score);
+            const expected: string[] = [];
+            for (let i = 0; i < bars.length; i++) {
+                expect(bars[i].voices.length).toBe(Math.max(voiceCounts[i], 1));
+                for (let v = 0; v < bars[i].voices.length; v++) {
+                    if (usedVoicesPerBar[i].indexOf(v) >= 0) {
+                        expected.push(`${i}/${v}:2`);
+                    } else {
+                        expect(bars[i].voices[v].beats.length).toBe(v === 0 ? 1 : 0);
+                    }
+                }
+            }
+            expect(used).toEqual(expected);
+
+            const midi = new FlatMidiEventGenerator();
+            const generator = new MidiFileGenerator(score, settings, midi);
+            generator.generate();
+            expect(midi.midiEvents.filter(e => e instanceof FlatNoteEvent).length).toBe(used.length * 2);
+            for (const bar of generator.tickLookup.masterBars) {
+                expect(bar.firstBeat).not.toBe(null);
+            }
+
+            const json = JsonConverter.scoreToJsObject(score);
+            const fromJson = JsonConverter.jsObjectToScore(json, settings);
+            const beatCounts = (s: Score) =>
+                s.tracks[0].staves[0].bars.map(b => b.voices.map(v => v.beats.length).join(',')).join('|');
+            expect(beatCounts(fromJson)).toBe(beatCounts(score));
+
+            const gp7 = ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score, settings), settings);
+            expect(usedVoices(gp7)).toEqual(used);
+
+            const tex = new AlphaTexExporter().exportToString(score, settings);
+            const fromTex = ScoreLoader.loadAlphaTex(tex, settings);
+            expect(fromTex.masterBars.length).toBe(score.masterBars.length);
+            expect(usedVoices(fromTex)).toEqual(used);
+
+            await render(score, true);
+            await render(score, false);
+        }
+
+        it('second-voice-ends', async () => await test([[0, 1], [0]], [2, 1]));
+        it('second-voice-starts-later', async () => await test([[0], [0, 1]], [1, 2]));
+        it('second-voice-pauses', async () => await test([[0, 1], [0], [0, 1]], [2, 1, 2]));
+        it('empty-first-voice', async () => await test([[0, 1], [1], [0]], [2, 2, 1]));
+        it('empty-first-voice-in-first-bar', async () => await test([[1], [0, 1]], [2, 2]));
+        it('first-voice-never-used', async () => await test([[1], [1]], [2, 2]));
+        it('bar-without-voices', async () => await test([[0], [], [0, 1]], [1, 0, 2]));
+        it('unused-middle-voice', async () => await test([[0, 2], [0], [0, 2]], [3, 1, 3]));
+
+        function gapScore(): Score {
+            const score = buildScore([[0, 1], [0], [0], [0, 1]], [2, 1, 1, 2]);
+            const staff = score.tracks[0].staves[0];
+            staff.stringTuning.tunings = [64, 59, 55, 50, 45, 40];
+            for (const bar of staff.bars) {
+                for (const voice of bar.voices) {
+                    addNote(voice.beats[0], voice.index + 1, 3);
+                }
+            }
+            return score;
+        }
+
+        it('lyrics-continue-after-pause', () => {
+            const score = gapScore();
+            const staff = score.tracks[0].staves[0];
+            const verse = new Lyrics();
+            verse.voice = 1;
+            verse.text = 'one two';
+            staff.lyrics = [verse];
+            score.finish(new Settings());
+
+            expect(verse.getBeat(0)).toBe(staff.bars[0].voices[1].beats[0]);
+            expect(verse.getBeat(1)).toBe(staff.bars[3].voices[1].beats[0]);
+        });
+
+        it('tie-across-pause', () => {
+            const score = gapScore();
+            const bars = score.tracks[0].staves[0].bars;
+            const destination = bars[3].voices[1].beats[0].notes[0];
+            destination.isTieDestination = true;
+            score.finish(new Settings());
+
+            expect(destination.tieOrigin).toBe(bars[0].voices[1].beats[0].notes[0]);
+            expect(bars[3].voices[1].beats[0].previousBeat).toBe(null);
+        });
+
+        it('tie-across-long-pause-is-dropped', () => {
+            const used: number[][] = [[0, 1]];
+            const counts: number[] = [2];
+            for (let i = 0; i < 4; i++) {
+                used.push([0]);
+                counts.push(1);
+            }
+            used.push([0, 1]);
+            counts.push(2);
+            const score = buildScore(used, counts);
+            const bars = score.tracks[0].staves[0].bars;
+            addNote(bars[0].voices[1].beats[0], 2, 3);
+            const destination = addNote(bars[5].voices[1].beats[0], 2, 3);
+            destination.isTieDestination = true;
+            score.finish(new Settings());
+
+            expect(destination.tieOrigin).toBe(null);
+            expect(destination.isTieDestination).toBe(false);
+        });
+
+        it('dynamics-after-pause', async () => {
+            const drawn = async (dynamics: DynamicValue): Promise<number> => {
+                const score = gapScore();
+                const bars = score.tracks[0].staves[0].bars;
+                bars[0].voices[1].beats[0].dynamics = DynamicValue.PP;
+                bars[3].voices[1].beats[0].dynamics = dynamics;
+                score.finish(new Settings());
+                const svg = await render(score, true);
+                return svg.split(`&#${MusicFontSymbol.DynamicPP as number};`).length - 1;
+            };
+
+            expect(await drawn(DynamicValue.PP)).toBe(1);
+        });
     });
 });

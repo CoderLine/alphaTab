@@ -8,6 +8,7 @@ import type {
     TabStaffConfig
 } from '@coderline/alphatab/model/StaffConfigs';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import type { Settings } from '@coderline/alphatab/Settings';
@@ -179,10 +180,16 @@ export class Staff {
             this.showTablature = false;
         }
 
+        // a voice links its last beat to the next bar
+        for (const bar of this.bars) {
+            ModelUtils.ensureFirstBeat(bar);
+        }
         // ties into later bars must be linked before a beat is finished (e.g. the SongBook bend conversion)
         for (const bar of this.bars) {
             bar.chain(sharedDataBag);
         }
+        this._filledVoices.clear();
+        this._filledVoices.add(0);
         for (let i = 0, j = this.bars.length; i < j; i++) {
             this.bars[i].finish(settings, sharedDataBag);
             for (const v of this.bars[i].filledVoices) {

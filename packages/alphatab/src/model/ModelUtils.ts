@@ -631,9 +631,23 @@ export class ModelUtils {
     public static appendPlaceholderVoice(bar: Bar): void {
         const voice: Voice = new Voice();
         bar.addVoice(voice);
+        ModelUtils._addPlaceholderBeat(voice);
+    }
+
+    /**
+     * Ensures that the first voice of the bar exists and has a beat. Without content it gets one empty beat.
+     */
+    public static ensureFirstBeat(bar: Bar): void {
+        if (bar.voices.length === 0) {
+            ModelUtils.appendPlaceholderVoice(bar);
+        } else if (bar.voices[0].beats.length === 0) {
+            ModelUtils._addPlaceholderBeat(bar.voices[0]);
+        }
+    }
+
+    private static _addPlaceholderBeat(voice: Voice): void {
         const beat: Beat = new Beat();
         beat.isEmpty = true;
-        beat.duration = Duration.Quarter;
         voice.addBeat(beat);
     }
 
@@ -655,13 +669,7 @@ export class ModelUtils {
 
             const bar: Bar = new Bar();
             score.tracks[0].staves[0].addBar(bar);
-
-            const v = new Voice();
-            bar.addVoice(v);
-
-            const emptyBeat: Beat = new Beat();
-            emptyBeat.isEmpty = true;
-            v.addBeat(emptyBeat);
+            ModelUtils.appendPlaceholderVoice(bar);
             return;
         }
 
@@ -692,10 +700,8 @@ export class ModelUtils {
                 // fill empty beats
                 for (const b of staff.bars) {
                     for (const v of b.voices) {
-                        if (v.isEmpty && v.beats.length === 0) {
-                            const emptyBeat: Beat = new Beat();
-                            emptyBeat.isEmpty = true;
-                            v.addBeat(emptyBeat);
+                        if (v.beats.length === 0) {
+                            ModelUtils._addPlaceholderBeat(v);
                         }
                     }
                 }

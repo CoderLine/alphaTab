@@ -2581,7 +2581,7 @@ export class MidiFileGenerator {
                     bank = automation.value;
                 }
             }
-            currentBeat = currentBeat.previousBeat;
+            currentBeat = currentBeat.findPreviousBeat();
         }
 
         // the tempo in effect: the latest tempo change up to the beat

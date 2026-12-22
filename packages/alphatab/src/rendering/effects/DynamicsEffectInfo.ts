@@ -8,12 +8,12 @@ import type { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGly
 import { OverlayRodPolicy } from '@coderline/alphatab/rendering/OverlayRodPolicy';
 
 function getPreviousDynamicsBeat(beat: Beat): Beat | null {
-    let previousBeat = beat.previousBeat;
+    let previousBeat = beat.findPreviousBeat();
     while (previousBeat != null) {
         if (!previousBeat.isRest) {
             return previousBeat;
         }
-        previousBeat = previousBeat.previousBeat;
+        previousBeat = previousBeat.findPreviousBeat();
     }
     return null;
 }

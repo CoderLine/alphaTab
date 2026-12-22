@@ -1301,7 +1301,7 @@ export class Note {
     }
 
     public static findTieOrigin(note: Note): Note | null {
-        let previousBeat: Beat | null = note.beat.previousBeat;
+        let previousBeat: Beat | null = note.beat.findPreviousBeat();
         // keep searching in same bar
         while (
             previousBeat &&
@@ -1326,7 +1326,7 @@ export class Note {
                     }
                 }
             }
-            previousBeat = previousBeat.previousBeat;
+            previousBeat = previousBeat.findPreviousBeat();
         }
         return null;
     }

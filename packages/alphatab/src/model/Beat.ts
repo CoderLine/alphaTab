@@ -229,6 +229,27 @@ export class Beat {
     public previousBeat: Beat | null = null;
 
     /**
+     * Gets the previous beat of this voice, also across bars in which the voice has no beats and where
+     * {@link previousBeat} is null.
+     * @internal
+     */
+    public findPreviousBeat(): Beat | null {
+        let previous = this.previousBeat;
+        const voiceIndex = this.voice.index;
+        let bar = this.voice.bar.previousBar;
+        while (previous === null && bar !== null) {
+            if (voiceIndex < bar.voices.length) {
+                const beats = bar.voices[voiceIndex].beats;
+                if (beats.length > 0) {
+                    previous = beats[beats.length - 1];
+                }
+            }
+            bar = bar.previousBar;
+        }
+        return previous;
+    }
+
+    /**
      * Gets or sets the next beat within the whole song.
      * @json_ignore
      * @clone_ignore
@@ -1259,7 +1280,7 @@ export class Beat {
         if (this.notes.length > 0 && visibleNotes === 0) {
             this.isEmpty = true;
         }
-        const previousBeat = this.previousBeat;
+        const previousBeat = this.findPreviousBeat();
         this.lyricsOrdinal =
             previousBeat !== null ? Math.max(previousBeat.lyricsOrdinal, 0) + (previousBeat.isSingable ? 1 : 0) : 0;
         if (this.pendingLyrics !== null) {

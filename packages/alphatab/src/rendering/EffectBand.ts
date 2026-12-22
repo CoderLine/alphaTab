@@ -307,16 +307,13 @@ export class EffectBand extends Glyph {
                 if (this.renderer.index > 0 && b.index === 0) {
                     const previousContainer = this._container.previousContainer;
                     const previousBand = previousContainer?.getBand(b.voice, this.info.effectId);
-                    if (previousBand && !previousBand.isEmpty) {
-                        const prevBar = b.voice.bar.previousBar;
-                        const prevVoice = prevBar?.voices[b.voice.index];
-                        const prevLastBeat =
-                            prevVoice && prevVoice.beats.length > 0
-                                ? prevVoice.beats[prevVoice.beats.length - 1]
-                                : null;
-                        if (prevLastBeat && this.info.canExpand(prevLastBeat, b)) {
-                            this.isLinkedToPrevious = true;
-                        }
+                    if (
+                        previousBand &&
+                        !previousBand.isEmpty &&
+                        b.previousBeat &&
+                        this.info.canExpand(b.previousBeat, b)
+                    ) {
+                        this.isLinkedToPrevious = true;
                     }
                 }
                 return g;
@@ -339,8 +336,8 @@ export class EffectBand extends Glyph {
                         : EffectBarGlyphSizing.SingleOnBeatToEnd;
                 if (b.index > 0 || this.renderer.index > 0) {
                     // check if the previous beat also had this effect
-                    const prevBeat = b.previousBeat!;
-                    if (this.info.shouldCreateGlyph(this.renderer, prevBeat)) {
+                    const prevBeat = b.previousBeat;
+                    if (prevBeat && this.info.shouldCreateGlyph(this.renderer, prevBeat)) {
                         // first load the effect bar renderer and glyph
                         let prevEffect: EffectGlyph | null = null;
                         if (b.index > 0 && this._glyphAt(prevBeat.index) !== null) {
