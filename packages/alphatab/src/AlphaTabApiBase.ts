@@ -4063,10 +4063,11 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * This event is fired the shown highlights for the selected playback range changes.
+     * This event is fired when the highlight of the playback range or of a selection changes.
      *
      * @remarks
-     * This event is fired already during selection and not only when the selection is completed.
+     * This event is fired already during selection and not only when the selection is completed. It is also fired after a
+     * render, with the new positions of the highlight. The arguments are empty when the highlight disappears.
      * This event can be used to place additional custom selection markers (like drag handles).
      *
      * @eventProperty

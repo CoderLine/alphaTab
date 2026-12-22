@@ -462,6 +462,46 @@ describe('AlphaTabApiMouseTests', () => {
             api.destroy();
         });
 
+        it('custom-drag-of-the-documentation', async () => {
+            const api = await createApi(s => {
+                s.player.enablePlaybackRangeSelection = false;
+                s.player.enableSeekToClick = false;
+            });
+            let dragStart: Beat | null = null;
+            api.beatMouseDown.on(b => {
+                dragStart = b;
+            });
+            api.beatMouseMove.on(b => {
+                if (!dragStart || b === dragStart) {
+                    return;
+                }
+                api.highlightPlaybackRange(dragStart, b);
+            });
+            api.beatMouseUp.on(b => {
+                if (!dragStart || !b || b === dragStart) {
+                    api.clearPlaybackRangeHighlight();
+                    dragStart = null;
+                    return;
+                }
+                api.applyPlaybackRangeFromHighlight();
+                dragStart = null;
+            });
+
+            drag(api, beat(api, 0, 1), beat(api, 0, 2));
+            await expectDrawn(api, '0.1-0.2');
+            expectRange(api, 960, 2880 - 50);
+
+            mouseDown(api, argsAtBeat(api, beat(api, 1, 0)));
+            expect(drawn(api)).toBe('0.1-0.2');
+            mouseMove(api, argsAtBeat(api, beat(api, 1, 1)));
+            expect(drawn(api)).toBe('1.0-1.1');
+            mouseMove(api, argsAtBeat(api, beat(api, 1, 0)));
+            mouseUp(api, argsAtBeat(api, beat(api, 1, 0)));
+            await expectDrawn(api, '0.1-0.2');
+            expectRange(api, 960, 2880 - 50);
+            api.destroy();
+        });
+
         it('click-with-range-reset', async () => {
             const api = await createApi();
             drag(api, beat(api, 0, 0), beat(api, 0, 2));
