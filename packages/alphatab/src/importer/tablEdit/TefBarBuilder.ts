@@ -1445,10 +1445,6 @@ export class TefBarBuilder {
                 }
             }
         }
-        if (order.length === 0) {
-            order.push([TefBarBuilder._automaticGroup, 0]);
-        }
-
         const barUnits: TefUnit[][] = [];
         for (let b = 0; b < staff.bars.length; b++) {
             barUnits.push([]);
@@ -1468,18 +1464,22 @@ export class TefBarBuilder {
                 ? BeamDirection.Down
                 : null;
             for (let v = 0; v < order.length; v++) {
-                const voice = new Voice();
-                bar.addVoice(voice);
                 const group = order[v][0];
                 const lane = order[v][1];
                 const laneUnits = barUnits[b].filter(u => u.voiceGroup === group && u.lane === lane);
+                if (laneUnits.length === 0) {
+                    continue;
+                }
+                while (bar.voices.length <= v) {
+                    bar.addVoice(new Voice());
+                }
                 const stems: BeamDirection | null =
                     group === TefBarBuilder._upperGroup
                         ? BeamDirection.Up
                         : group === TefBarBuilder._lowerGroup
                           ? BeamDirection.Down
                           : automaticStems;
-                this._fillVoice(info, voice, v, laneUnits, barLength, stems);
+                this._fillVoice(info, bar.voices[v], v, laneUnits, barLength, stems);
             }
         }
     }
@@ -1495,9 +1495,6 @@ export class TefBarBuilder {
         barLength: number,
         stems: BeamDirection | null
     ): void {
-        if (units.length === 0) {
-            return;
-        }
         const bar = units[0].bar;
         let cursor = 0;
         let previous: TefDuration | null = null;
