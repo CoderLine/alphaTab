@@ -1529,6 +1529,22 @@ describe('Gp7ExporterTest', () => {
         expect(second).toBe(first);
     });
 
+    it('grace-time-as-rhythm', () => {
+        // Guitar Pro reads the rhythm of a grace beat as the playback time of its group
+        const score = ScoreLoader.loadAlphaTex('C4.2 D4.16 {gr d} C4.2 | C4.2 D4.8 {gr} E4.8 {gr} C4.2 | C4.2 {d} C4.4');
+        const rhythms = new XmlDocument();
+        rhythms.parse(GpImporterTestHelper.extractGpif(exportGp7(score)));
+        const root = rhythms.findChildElement('GPIF')!;
+        const values = root
+            .findChildElement('Rhythms')!
+            .getElementsByTagName('Rhythm')
+            .map(r => {
+                const dots = r.findChildElement('AugmentationDot')?.getAttribute('count') ?? '0';
+                return `${r.findChildElement('NoteValue')!.innerText} ${dots}`;
+            });
+        expect(values).toEqual(['Half 0', '32nd 0', 'Half 1', 'Quarter 0']);
+    });
+
     /**
      * Reads the concert and transposed pitch of all notes in score order as `step accidental octave`, and the MIDI key.
      */

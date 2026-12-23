@@ -1050,7 +1050,11 @@ export class GpifWriter {
     }
 
     private _writeRhythm(parent: XmlNode, beat: Beat, rhythms: XmlNode) {
-        const rhythmId = `${beat.duration}_${beat.dots}_${beat.tupletNumerator}_${beat.tupletDenominator}';`;
+        // the rhythm of a grace beat is the playback time of its group, a 32nd note as in new grace notes of Guitar Pro
+        const isGrace = beat.graceType !== GraceType.None;
+        const duration = isGrace ? Duration.ThirtySecond : beat.duration;
+        const dots = isGrace ? 0 : beat.dots;
+        const rhythmId = `${duration}_${dots}_${beat.tupletNumerator}_${beat.tupletDenominator}';`;
 
         let rhythm: string;
         if (!this._rhythmIdLookup.has(rhythmId)) {
@@ -1065,12 +1069,12 @@ export class GpifWriter {
                 tupletNode.attributes.set('num', beat.tupletNumerator.toString());
                 tupletNode.attributes.set('den', beat.tupletDenominator.toString());
             }
-            if (beat.dots > 0) {
-                rhythmNode.addElement('AugmentationDot').attributes.set('count', beat.dots.toString());
+            if (dots > 0) {
+                rhythmNode.addElement('AugmentationDot').attributes.set('count', dots.toString());
             }
 
             let noteValue = 'Quarter';
-            switch (beat.duration) {
+            switch (duration) {
                 case Duration.QuadrupleWhole:
                     noteValue = 'Long';
                     break;
