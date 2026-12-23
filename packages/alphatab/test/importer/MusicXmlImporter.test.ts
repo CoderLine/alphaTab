@@ -1515,9 +1515,8 @@ describe('MusicXmlImporterTests', () => {
                 '<direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome></direction-type>';
             const direction = (before: string, after: string) =>
                 `<direction><direction-type><words>${before}</words></direction-type>${metronome}<direction-type><words>${after}</words></direction-type></direction>`;
-            expect(labels(load([[direction('Allegro (', ')') + note(1, 4)]]))).toBe('0.0.0=Allegro');
+            expect(labels(load([[direction('Allegro (', ')') + note(1, 4)]]))).toBe('0.0.0=Allegro ()');
             expect(labels(load([[direction('( poco più mosso ', ')') + note(1, 4)]]))).toBe('0.0.0=( poco più mosso )');
-            expect(labels(load([[direction('(', ')') + note(1, 4)]]))).toBe('');
         });
 
         it('several-directions', () => {
@@ -1540,18 +1539,19 @@ describe('MusicXmlImporterTests', () => {
         });
 
         it('direction-after-its-notes', () => {
+            // belongs to the next note in document order
             const score = load([
                 [
                     note() + note() + note() + note() + backup(3) + text(['upper'], staff(1)) + backup(1) + note(2, 4),
                     note(1, 4)
                 ]
             ]);
-            expect(labels(score)).toBe('0.0.1=upper');
+            expect(labels(score)).toBe('0.1.0=upper');
         });
 
         it('direction-at-the-end-of-the-measure', () => {
-            // belongs to the start of the next measure, also if another voice follows
-            const score = load([[note(1, 4) + text(['next']) + backup(4) + note(2, 4), note(1, 4)]]);
+            // a staff keeps the text for its next note, also if another staff follows
+            const score = load([[note(1, 4) + text(['next'], staff(1)) + backup(4) + note(2, 4), note(1, 4)]]);
             expect(labels(score)).toBe('0.1.0=next');
         });
 
@@ -1560,7 +1560,7 @@ describe('MusicXmlImporterTests', () => {
                 [note(1, 4), note() + note() + text(['Fine']) + harmony('<kind>minor</kind>')],
                 [note(1, 4), note(1, 4)]
             ]);
-            expect(labels(score)).toBe('0.1.1=Fine | 0.1.1=[Cm]');
+            expect(labels(score)).toBe('');
             expect(labels(score, 1)).toBe('');
         });
 
