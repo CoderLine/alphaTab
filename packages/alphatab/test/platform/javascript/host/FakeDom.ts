@@ -100,6 +100,8 @@ export class FakeElement extends FakeNode {
     public offsetHeight: number = 0;
     public scrollTop: number = 0;
     public scrollLeft: number = 0;
+    public clientTop: number = 0;
+    public clientLeft: number = 0;
     public clientWidth: number = 0;
     public clientHeight: number = 0;
     /** The last positions {@link scrollBy} reaches. */

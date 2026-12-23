@@ -194,8 +194,8 @@ export class WebScrollPort implements IScrollPort {
             const nodeName: string = scrollElement.nodeName.toLowerCase();
             if (nodeName !== 'html' && nodeName !== 'body') {
                 const scrollElementOffset: Bounds = WebScrollPort.offsetOf(null, scrollElement);
-                top = top + scrollElement.scrollTop - scrollElementOffset.y;
-                left = left + scrollElement.scrollLeft - scrollElementOffset.x;
+                top = top + scrollElement.scrollTop - scrollElementOffset.y - scrollElement.clientTop;
+                left = left + scrollElement.scrollLeft - scrollElementOffset.x - scrollElement.clientLeft;
             }
         }
         return new Bounds(left, top, bounds.width, bounds.height);

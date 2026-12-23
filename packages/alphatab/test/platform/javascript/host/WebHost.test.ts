@@ -680,6 +680,12 @@ describe('WebScrollPort', () => {
         // a layout shift above the score without resize or scroll
         f.root.rect = { left: 30, top: 0, width: 1000, height: 600 };
         expect(port.contentTop).toBe(0 + 20 + 100 - 70);
+
+        // the content scrolls inside of the border
+        scroller.clientTop = 3;
+        scroller.clientLeft = 4;
+        expect(port.contentTop).toBe(0 + 20 + 100 - 70 - 3);
+        expect(port.contentLeft).toBe(30 - 10 - 4);
         port.stop();
     });
 
