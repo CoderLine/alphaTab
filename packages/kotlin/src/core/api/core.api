@@ -6506,6 +6506,7 @@ public final class alphaTab/model/Track {
 	public final fun getSystemsLayout ()LalphaTab/collections/DoubleList;
 	public final fun isPercussion ()Z
 	public final fun isVisibleOnMultiTrack ()Z
+	public final fun registerDefaultPercussionArticulations ()V
 	public final fun setColor (LalphaTab/model/Color;)V
 	public final fun setDefaultSystemsLayout (D)V
 	public final fun setIndex (D)V

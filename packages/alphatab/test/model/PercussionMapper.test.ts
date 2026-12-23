@@ -1,6 +1,7 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { Track } from '@coderline/alphatab/model/Track';
 import { MusicXmlImporterTestHelper } from 'test/importer/MusicXmlImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 
@@ -58,6 +59,34 @@ describe('PercussionMapperTests', () => {
             await MusicXmlImporterTestHelper.loadFile(file),
             await MusicXmlImporterTestHelper.loadFile(file)
         );
+    });
+
+    it('track-registers-default-kit', () => {
+        const kit = Array.from(PercussionMapper.instrumentArticulations.values()).map(a => a.uniqueId);
+        const track = new Track();
+        track.registerDefaultPercussionArticulations();
+        expect(kit.length).toBe(95);
+        expect(track.percussionArticulations.map(a => a.uniqueId)).toEqual(kit);
+
+        track.registerDefaultPercussionArticulations();
+        expect(track.percussionArticulations.length).toBe(95);
+
+        // a track with sounds keeps their positions
+        const score = ScoreLoader.loadAlphaTex('\\instrument percussion . 38 49 42 36');
+        const withSounds = score.tracks[0];
+        const beats = withSounds.staves[0].bars[0].voices[0].beats;
+        const before = beats.map(b => b.notes[0].getPercussionArticulation()!);
+        withSounds.registerDefaultPercussionArticulations();
+        expect(withSounds.percussionArticulations.length).toBe(95);
+        expect(withSounds.percussionArticulations.slice(0, 4).map(a => a.id)).toEqual([38, 49, 42, 36]);
+        for (let i = 0; i < beats.length; i++) {
+            expect(beats[i].notes[0].getPercussionArticulation()).toBe(before[i]);
+        }
+
+        // the tracks and the default kit do not share articulations
+        track.percussionArticulations[0].name = 'Changed';
+        expect(withSounds.percussionArticulations[0].name).toBe('Snare (hit)');
+        expect(PercussionMapper.getArticulationById(38)!.name).toBe('Snare (hit)');
     });
 
     it('note-resolves-its-percussion-articulation', () => {

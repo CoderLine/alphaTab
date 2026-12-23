@@ -91,8 +91,7 @@ export class InstrumentArticulation {
      * @remarks
      * Importers keep the name the file gives: the articulation name of Guitar Pro files and the instrument
      * name of unpitched MusicXML instruments. The articulations of the default drum kit
-     * ({@link PercussionMapper.instrumentArticulations}) carry the names Guitar Pro shows for them. Empty when
-     * the source has no name.
+     * carry the names Guitar Pro shows for them. Empty when the source has no name.
      *
      * Several articulations can share a name, like the two kick drums of the default kit. alphaTex identifies
      * articulations by its own identifiers, which number repeated names.

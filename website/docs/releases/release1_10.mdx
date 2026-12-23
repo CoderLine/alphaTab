@@ -241,6 +241,10 @@ https://github.com/CoderLine/alphaTab/issues/3126
 
 Drum articulations carry the display name of their sound in [`InstrumentArticulation.name`](/docs/reference/types/model/instrumentarticulation#name), like `Snare (side stick)`. alphaTab keeps the names of Guitar Pro files and writes them back on export, reads the instrument names of unpitched MusicXML instruments, and names the articulations of its default drum kit like Guitar Pro. [`Note.getPercussionArticulation()`](/docs/reference/types/model/note#getpercussionarticulation) resolves the articulation of a drum note, from its track or from the default drum kit. Every track holds its own copies of the articulations it uses, so changing an articulation of one track no longer changes the default kit and other scores. Details: [Names of the drum sounds](/docs/features/render/drum-tabs#articulation-names).
 
+#### model: load the default drum kit into a track
+
+[`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations) adds all sounds of the default Guitar Pro drum kit to the articulations of a track. Apps that build drum notes in code, or show a palette of drum sounds, read the sounds from there and no longer need their own copy of the list. Details: [Build drum notes in code](/docs/features/render/drum-tabs#build-drum-notes).
+
 #### model: hammer-ons and slides keep the pairing of the file
 https://github.com/CoderLine/alphaTab/issues/3128
 
