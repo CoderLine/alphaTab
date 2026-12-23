@@ -916,8 +916,7 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private static _sanitizeDisplay(text: string): string {
-        // no newlines or tabs, and non-breaking spaces
-        return text.replaceAll('\r', '').replaceAll('\n', ' ').replaceAll('\t', '\xA0\xA0').replaceAll(' ', '\xA0');
+        return text.replaceAll('\r', '').replaceAll('\n', ' ').replaceAll('\t', '  ');
     }
 
     // visual aspects of credits are ignored
