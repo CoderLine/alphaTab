@@ -1,4 +1,4 @@
-import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
+import { type GpifInstrumentSet, GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
 import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
 import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
@@ -219,6 +219,7 @@ export class GpifWriter {
 
     private _rhythmIdLookup: Map<string, string> = new Map<string, string>();
     private _tuningByStaff: Map<Staff, number[]> = new Map<Staff, number[]>();
+    private _instrumentSetNodeByTrack: Map<Track, XmlNode> = new Map<Track, XmlNode>();
 
     // The ids of the next elements to write. Parents are written directly before their children, so the ids of the
     // children start at the current values.
@@ -232,6 +233,7 @@ export class GpifWriter {
 
         this._rhythmIdLookup = new Map<string, string>();
         this._tuningByStaff = new Map<Staff, number[]>();
+        this._instrumentSetNodeByTrack = new Map<Track, XmlNode>();
         this._nextBarId = 0;
         this._nextVoiceId = 0;
         this._nextBeatId = 0;
@@ -272,8 +274,9 @@ export class GpifWriter {
         const notes = gpif.addElement('Notes');
         const rhythms = gpif.addElement('Rhythms');
 
-        for (const tracks of score.tracks) {
-            for (const staff of tracks.staves) {
+        for (const track of score.tracks) {
+            const instrumentSet = GpifSoundMapper.buildInstrumentSet(track);
+            for (const staff of track.staves) {
                 const needsFingering = ModelUtils.staffNotesAreNotStringed(staff);
                 const assignersByVoiceIndex = needsFingering ? new Map<number, FingeringAssigner>() : null;
                 const stringedTuning = needsFingering ? this._tuningByStaff.get(staff)! : null;
@@ -310,13 +313,15 @@ export class GpifWriter {
                             this._writeBeatNode(beats, beat, rhythms);
 
                             for (const note of beat.notes) {
-                                this._writeNoteNode(notes, note);
+                                this._writeNoteNode(notes, note, instrumentSet);
                             }
                         }
                     }
                 }
                 staff.stringTuning.pitches = savedPitches;
             }
+            // the notes can add sounds to the instrument set
+            this._writeInstrumentSetNode(this._instrumentSetNodeByTrack.get(track)!, instrumentSet);
         }
     }
 
@@ -371,7 +376,7 @@ export class GpifWriter {
         backingTrackNode.addElement('Cents').innerText = '0';
     }
 
-    private _writeNoteNode(parent: XmlNode, note: Note) {
+    private _writeNoteNode(parent: XmlNode, note: Note, instrumentSet: GpifInstrumentSet) {
         const noteNode = parent.addElement('Note');
         noteNode.attributes.set('id', (this._nextNoteId++).toString());
 
@@ -470,11 +475,10 @@ export class GpifWriter {
             }
         }
 
-        if (note.percussionArticulation >= 0) {
-            noteNode.addElement('InstrumentArticulation').innerText = note.percussionArticulation.toString();
-        } else {
-            noteNode.addElement('InstrumentArticulation').innerText = '0';
-        }
+        noteNode.addElement('InstrumentArticulation').innerText = GpifSoundMapper.getArticulationIndex(
+            instrumentSet,
+            note
+        ).toString();
 
         if (note.ornament !== NoteOrnament.None) {
             noteNode.addElement('Ornament').innerText = NoteOrnament[note.ornament];
@@ -1283,7 +1287,7 @@ export class GpifWriter {
 
         trackNode.addElement('IconId').innerText = GpifSoundMapper.getIconId(track.playbackInfo).toString();
 
-        this._writeInstrumentSetNode(trackNode, track);
+        this._instrumentSetNodeByTrack.set(track, trackNode.addElement('InstrumentSet'));
         this._writeTransposeNode(trackNode, track);
 
         const changes = GpifWriter._collectTrackChanges(track);
@@ -1793,10 +1797,7 @@ export class GpifWriter {
         transpose.addElement('Octave').innerText = octaveTranspose.toString();
     }
 
-    private _writeInstrumentSetNode(trackNode: XmlNode, track: Track) {
-        const instrumentSet = GpifSoundMapper.buildInstrumentSet(track);
-        const instrumentSetNode = trackNode.addElement('InstrumentSet');
-
+    private _writeInstrumentSetNode(instrumentSetNode: XmlNode, instrumentSet: GpifInstrumentSet) {
         instrumentSetNode.addElement('Name').innerText = instrumentSet.name;
         instrumentSetNode.addElement('Type').innerText = instrumentSet.type;
         instrumentSetNode.addElement('LineCount').innerText = instrumentSet.lineCount.toString();
@@ -1815,9 +1816,9 @@ export class GpifWriter {
                 articulationNode.addElement('Name').innerText = articulation.name;
                 articulationNode.addElement('StaffLine').innerText = articulation.staffLine.toString();
                 articulationNode.addElement('Noteheads').innerText = [
-                    this._mapMusicSymbol(articulation.noteHeads[0]),
-                    this._mapMusicSymbol(articulation.noteHeads[1]),
-                    this._mapMusicSymbol(articulation.noteHeads[2])
+                    this._mapNoteHead(articulation.noteHeads[0]),
+                    this._mapNoteHead(articulation.noteHeads[1]),
+                    this._mapNoteHead(articulation.noteHeads[2])
                 ].join(' ');
                 switch (articulation.techniqueSymbolPlacement) {
                     case TechniqueSymbolPlacement.Below:
@@ -1843,6 +1844,11 @@ export class GpifWriter {
                 articulationNode.addElement('OutputMidiNumber').innerText = articulation.outputMidiNumber.toString();
             }
         }
+    }
+
+    private _mapNoteHead(symbol: MusicFontSymbol): string {
+        // Guitar Pro crashes on empty names
+        return this._mapMusicSymbol(symbol === MusicFontSymbol.None ? MusicFontSymbol.NoteheadNull : symbol);
     }
 
     private _mapMusicSymbol(symbol: MusicFontSymbol): string {

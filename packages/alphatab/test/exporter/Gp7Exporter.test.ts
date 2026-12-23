@@ -19,11 +19,12 @@ import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendType } from '@coderline/alphatab/model/BendType';
 import { Color } from '@coderline/alphatab/model/Color';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulation, TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
+import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -597,6 +598,172 @@ describe('Gp7ExporterTest', () => {
                 [0, 0, 25, 0],
                 [0, 2, 30, 0]
             ]);
+        });
+    });
+
+    describe('drum-sounds', () => {
+        // a drum track without own articulations and a note for every number
+        function drumTex(numbers: number[]): string {
+            let tex = '\\track { instrument percussion } \\staff { score } \\instrument percussion ';
+            for (let i = 0; i < numbers.length; i++) {
+                tex += i > 0 && i % 4 === 0 ? '| 38 ' : '38 ';
+            }
+            return tex;
+        }
+
+        function drumNotes(score: Score, trackIndex: number): Note[] {
+            const notes: Note[] = [];
+            for (const bar of score.tracks[trackIndex].staves[0].bars) {
+                for (const beat of bar.voices[0].beats) {
+                    for (const note of beat.notes) {
+                        notes.push(note);
+                    }
+                }
+            }
+            return notes;
+        }
+
+        function setNumbers(score: Score, trackIndex: number, numbers: number[]): void {
+            const notes = drumNotes(score, trackIndex);
+            expect(notes.length).toBe(numbers.length);
+            for (let i = 0; i < numbers.length; i++) {
+                notes[i].percussionArticulation = numbers[i];
+            }
+        }
+
+        function buildDrums(numbers: number[]): Score {
+            const score = ScoreLoader.loadAlphaTex(drumTex(numbers));
+            score.tracks[0].percussionArticulations = [];
+            setNumbers(score, 0, numbers);
+            return score;
+        }
+
+        function sounds(score: Score, trackIndex: number): string[] {
+            return drumNotes(score, trackIndex).map(n => {
+                const articulation = n.getPercussionArticulation()!;
+                return `${articulation.uniqueId} ${articulation.name} ${articulation.outputMidiNumber}`;
+            });
+        }
+
+        function writtenNumbers(score: Score): string[] {
+            const gpif = new XmlDocument();
+            gpif.parse(GpImporterTestHelper.extractGpif(exportGp7(score)));
+            return Array.from(gpif.firstElement!.findChildElement('Notes')!.childElements()).map(
+                n => n.findChildElement('InstrumentArticulation')!.innerText
+            );
+        }
+
+        it('ids-without-own-list', () => {
+            const ids = Array.from(PercussionMapper.instrumentArticulations.values()).map(a => a.id);
+            expect(ids.length).toBe(95);
+            const score = buildDrums(ids);
+            const expected = sounds(score, 0);
+            // the kit has two sounds with the id 83, notes use the second one
+            expect(expected[ids.indexOf(83)]).toBe('Tinkle Bell.83 Tinkle Bell (hit) 53');
+
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            expect(sounds(actual, 0)).toEqual(expected);
+            expect(actual.tracks[0].percussionArticulations.length).toBe(95);
+            expect(score.tracks[0].percussionArticulations.length).toBe(0);
+        });
+
+        it('numbers-without-sound-are-kept', () => {
+            // no ids of the default kit; Guitar Pro reads them as positions in the exported kit
+            expect(writtenNumbers(buildDrums([0, 3, 8, 28, 90]))).toEqual(['0', '3', '8', '28', '90']);
+            expect(writtenNumbers(buildDrums([Number.NaN, -1]))).toEqual(['0', '0']);
+        });
+
+        it('own-list', () => {
+            const score = ScoreLoader.loadAlphaTex(drumTex([0, 0, 0, 0, 0, 0]));
+            const track = score.tracks[0];
+            track.percussionArticulations = [];
+            for (const id of [42, 36]) {
+                track.getOrRegisterPercussionArticulation(PercussionMapper.getArticulationById(id)!);
+            }
+            track.percussionArticulations[1].name = 'My Kick';
+            // positions, an id of a listed sound and ids of sounds outside of the list
+            setNumbers(score, 0, [0, 1, 42, 38, 91, 38]);
+            const expected = sounds(score, 0);
+
+            expect(writtenNumbers(score)).toEqual(['0', '1', '0', '2', '3', '2']);
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            expect(sounds(actual, 0)).toEqual(expected);
+            expect(actual.tracks[0].percussionArticulations.map(a => a.name)).toEqual([
+                'Hi-Hat (closed)',
+                'My Kick',
+                'Snare (hit)',
+                'Snare (rim shot)'
+            ]);
+            expect(track.percussionArticulations.length).toBe(2);
+        });
+
+        it('registered-default-kit', () => {
+            const positions: number[] = [];
+            for (let i = 0; i < 95; i++) {
+                positions.push(i);
+            }
+            const score = buildDrums(positions);
+            score.tracks[0].registerDefaultPercussionArticulations();
+            const expected = sounds(score, 0);
+            expect(expected[8]).toBe('Kick Drum.36 Kick (hit) 36');
+
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            expect(sounds(actual, 0)).toEqual(expected);
+            // the same list as exported for a track without own articulations
+            const withoutList = ScoreLoader.loadScoreFromBytes(exportGp7(buildDrums([36])));
+            expect(withoutList.tracks[0].percussionArticulations.map(a => a.uniqueId)).toEqual(
+                score.tracks[0].percussionArticulations.map(a => a.uniqueId)
+            );
+
+            const copy = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score));
+            expect(sounds(copy, 0)).toEqual(expected);
+
+            // alphaTex has no display names
+            const texCopy = ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(score));
+            expect(drumNotes(texCopy, 0).map(n => n.getPercussionArticulation()!.uniqueId)).toEqual(
+                score.tracks[0].percussionArticulations.map(a => a.uniqueId)
+            );
+        });
+
+        it('several-tracks', () => {
+            const score = ScoreLoader.loadAlphaTex(
+                `${drumTex([0, 0])} ${drumTex([0, 0, 0])} \\track { instrument acousticguitarsteel } 3.3 5.3`
+            );
+            score.tracks[0].percussionArticulations = [];
+            setNumbers(score, 0, [36, 42]);
+            score.tracks[1].percussionArticulations = [];
+            score.tracks[1].getOrRegisterPercussionArticulation(PercussionMapper.getArticulationById(49)!);
+            setNumbers(score, 1, [0, 36, 0]);
+
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            expect(sounds(actual, 0)).toEqual(sounds(score, 0));
+            expect(sounds(actual, 1)).toEqual(sounds(score, 1));
+            expect(writtenNumbers(score)).toEqual(['8', '3', '0', '1', '0', '0', '0']);
+        });
+
+        it('imported-files', async () => {
+            const files = [
+                'visual-tests/special-tracks/percussion.gp',
+                'guitarpro5/percussion-all.gp5',
+                'visual-tests/special-tracks/drum-tabs.gp',
+                'musicxml4/percussion-articulation.xml'
+            ];
+            for (const file of files) {
+                const score = (await loadScore(file))!;
+                const notes = drumNotes(score, 0);
+                expect(writtenNumbers(score).slice(0, notes.length), file).toEqual(
+                    notes.map(n => n.percussionArticulation.toString())
+                );
+            }
+        });
+
+        it('articulation-without-note-head', () => {
+            const score = buildDrums([0]);
+            score.tracks[0].percussionArticulations = [new InstrumentArticulation('Drum', 3, 36)];
+            // Guitar Pro crashes on articulations without the names of the note heads
+            expect(GpImporterTestHelper.extractGpif(exportGp7(score))).toContain(
+                '<Noteheads>noteheadNull noteheadNull noteheadNull</Noteheads>'
+            );
         });
     });
 
