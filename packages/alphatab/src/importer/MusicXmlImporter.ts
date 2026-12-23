@@ -37,7 +37,7 @@ import { InstrumentArticulationCloner } from '@coderline/alphatab/generated/mode
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
-import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { ModelUtils, type PitchParseResult } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note, NoteStyle } from '@coderline/alphatab/model/Note';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
@@ -3263,8 +3263,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
         let preferredBeamDirection: BeamDirection | null = null;
         let isMeasureRest = false;
-        let restStep = '';
-        let restOctave = Number.NaN;
+        let restPosition: PitchParseResult | null = null;
         let typeSize = '';
 
         for (const c of element.childElements()) {
@@ -3299,8 +3298,9 @@ export class MusicXmlImporter extends ScoreImporter {
                     isMeasureRest = c.getAttribute('measure', 'no') === 'yes';
                     // the position of a hidden rest is not made for being seen
                     if (element.getAttribute('print-object', 'yes') !== 'no') {
-                        restStep = c.findChildElement('display-step')?.innerText ?? '';
-                        restOctave = Number.parseInt(c.findChildElement('display-octave')?.innerText ?? '', 10);
+                        const displayStep = c.findChildElement('display-step')?.innerText ?? '';
+                        const displayOctave = c.findChildElement('display-octave')?.innerText ?? '';
+                        restPosition = ModelUtils.parsePitch(displayStep + displayOctave);
                     }
                     break;
 
@@ -3437,8 +3437,11 @@ export class MusicXmlImporter extends ScoreImporter {
                 this._applyBeatDurationFromTicks(beat, durationInTicks, beatDuration, true);
             }
 
-            if (restStep.length > 0 && !Number.isNaN(restOctave)) {
-                MusicXmlImporter._applyRestPosition(beat, restStep, restOctave);
+            if (restPosition !== null) {
+                // the file positions the middle of the rest, a whole rest hangs from the line above
+                const step = restPosition.pitch.step + (beat.duration === Duration.Whole ? 2 : 0);
+                beat.restDisplayTone = SpelledPitch.stepSemitones(step % 7);
+                beat.restDisplayOctave = restPosition.pitch.octave + ((step / 7) | 0);
             }
 
             this._musicalPosition = beat.displayEnd;
@@ -3458,21 +3461,6 @@ export class MusicXmlImporter extends ScoreImporter {
                 note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
             }
         }
-    }
-
-    /**
-     * The file writes the position of a rest relative to the middle line, for whole rests too. They hang from the line
-     * above it, except on staves with one or three lines.
-     */
-    private static _applyRestPosition(beat: Beat, step: string, octave: number) {
-        const steps = 'CDEFGAB';
-        const lineCount = beat.voice.bar.staff.standardNotationLineCount;
-        let position = octave * 7 + steps.indexOf(step);
-        if (beat.duration === Duration.Whole && lineCount !== 1 && lineCount !== 3) {
-            position += 2;
-        }
-        beat.restDisplayTone = MusicXmlImporter._stepSemitones(steps.charAt(position % 7));
-        beat.restDisplayOctave = (position / 7) | 0;
     }
 
     /**
