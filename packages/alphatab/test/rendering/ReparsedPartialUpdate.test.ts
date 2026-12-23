@@ -51,13 +51,34 @@ describe('ReparsedPartialUpdateTests', () => {
                     const all = lookup.findBeats(beat)!;
                     // score and tablature
                     expect(all.length).toBe(2);
-                    expect(all[0]).toBe(lookup.findBeat(beat));
+                    expect(all[0] === lookup.findBeat(beat)).toBe(true);
                     for (const found of all) {
                         expect(position(found.beat.voice.bar)).toBe(position(bar));
                         expect(found.beat.index).toBe(beat.index);
                     }
                 }
             }
+        }
+    });
+
+    it('multi-bar-rests-and-simile-bars-are-found', () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        const score = ScoreLoader.loadAlphaTex(
+            '\\track { multiBarRest } \\staff {score} C4.1 | r.1 | r.1 | r.1 | D4.1 | \\simile simple r.1 | \\simile none E4.1',
+            settings
+        );
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 1000;
+        renderer.renderScore(score, [0]);
+
+        const bars = score.tracks[0].staves[0].bars;
+        const rendererBars = bars.map(b => renderer.layout!.getRendererForBar(ScoreBarRenderer.StaffId, b)!.bar.index);
+        expect(rendererBars).toEqual([0, 1, 1, 1, 4, 5, 6]);
+
+        for (const i of [0, 4, 5, 6]) {
+            const beat = bars[i].voices[0].beats[0];
+            expect(renderer.boundsLookup!.findBeat(beat)!.beat === beat, `bar ${i}`).toBe(true);
         }
     });
 });
