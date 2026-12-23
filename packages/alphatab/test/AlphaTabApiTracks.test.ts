@@ -1,4 +1,7 @@
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import type { Score } from '@coderline/alphatab/model/Score';
+import type { Track } from '@coderline/alphatab/model/Track';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { TestPlatform } from 'test/TestPlatform';
@@ -68,6 +71,152 @@ describe('AlphaTabApiTracksTests', () => {
         expect(next.tracks[0].playbackInfo.primaryChannel).toBe(info.primaryChannel);
         expect(mixFactor(platform, info.primaryChannel)).toBe(1);
         expect(mixFactor(platform, info.secondaryChannel)).toBe(1);
+        api.destroy();
+    });
+
+    /** Expects the mixer state the last synthesizer of `platform` has for both channels of `track`. */
+    function expectMix(
+        platform: TestPlatformFacade,
+        track: Track,
+        volume: number,
+        mute: boolean,
+        solo: boolean,
+        semitones: number
+    ) {
+        for (const channel of [track.playbackInfo.primaryChannel, track.playbackInfo.secondaryChannel]) {
+            let actualMute = false;
+            let actualSolo = false;
+            let actualSemitones = 0;
+            for (const msg of platform.synthOutputs.last.sent) {
+                if (msg.cmd === 'alphasynth.resetChannelStates') {
+                    actualMute = false;
+                    actualSolo = false;
+                    actualSemitones = 0;
+                } else if (msg.cmd === 'alphasynth.setMute' && msg.channel === channel) {
+                    actualMute = msg.muted;
+                } else if (msg.cmd === 'alphasynth.setSolo' && msg.channel === channel) {
+                    actualSolo = msg.solo;
+                } else if (msg.cmd === 'alphasynth.setChannelTranspositionPitch' && msg.channel === channel) {
+                    actualSemitones = msg.semitones;
+                }
+            }
+            expect(mixFactor(platform, channel), `volume ${channel}`).toBe(volume);
+            expect(actualMute, `mute ${channel}`).toBe(mute);
+            expect(actualSolo, `solo ${channel}`).toBe(solo);
+            expect(actualSemitones, `transposition ${channel}`).toBe(semitones);
+        }
+    }
+
+    function createMixApi(platform: TestPlatformFacade, mode: PlayerMode): AlphaTabApiBase<unknown> {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = mode;
+        platform.host.width = 800;
+        return TestUiFacade.createTestApi(platform, settings);
+    }
+
+    function createMixScore(): Score {
+        return ScoreLoader.loadAlphaTex('\\track "A" C4 \\track "B" D4', new Settings());
+    }
+
+    function changeMix(api: AlphaTabApiBase<unknown>, track: Track) {
+        api.changeTrackVolume([track], 0.25);
+        api.changeTrackMute([track], true);
+        api.changeTrackSolo([track], true);
+        api.changeTrackTranspositionPitch([track], 3);
+    }
+
+    function switchPlayer(api: AlphaTabApiBase<unknown>, mode: PlayerMode) {
+        api.settings.player.playerMode = mode;
+        api.updateSettings();
+    }
+
+    it('track-mix-set-in-score-loaded-applies-to-the-first-song-of-an-automatic-player', () => {
+        const platform = new TestPlatformFacade();
+        const api = createMixApi(platform, PlayerMode.EnabledAutomatic);
+        api.scoreLoaded.on(score => changeMix(api, score.tracks[0]));
+        const score = createMixScore();
+        expect(api.player).toBe(null);
+        api.renderScore(score);
+        expect(api.player !== null).toBe(true);
+        expectMix(platform, score.tracks[0], 0.25, true, true, 3);
+        expectMix(platform, score.tracks[1], 1, false, false, 0);
+
+        api.loadMidiForScore();
+        expectMix(platform, score.tracks[0], 0.25, true, true, 3);
+        api.destroy();
+    });
+
+    it('track-mix-survives-a-player-change', async () => {
+        const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
+        const platform = new TestPlatformFacade();
+        const api = createMixApi(platform, PlayerMode.EnabledSynthesizer);
+        const score = createMixScore();
+        api.renderScore(score);
+        changeMix(api, score.tracks[0]);
+        expectMix(platform, score.tracks[0], 0.25, true, true, 3);
+
+        const modes = [
+            PlayerMode.EnabledExternalMedia,
+            PlayerMode.EnabledSynthesizer,
+            PlayerMode.EnabledExternalMediaWithSynthesizer,
+            PlayerMode.Disabled,
+            PlayerMode.EnabledSynthesizer
+        ];
+        // external media alone and the disabled player have no synthesizer
+        const outputs = [1, 2, 3, 3, 4];
+        for (let i = 0; i < modes.length; i++) {
+            switchPlayer(api, modes[i]);
+            if (modes[i] !== PlayerMode.Disabled) {
+                api.loadSoundFont(soundFont, false);
+            }
+            expect(platform.synthOutputs.outputs.length).toBe(outputs[i]);
+            expectMix(platform, score.tracks[0], 0.25, true, true, 3);
+            expectMix(platform, score.tracks[1], 1, false, false, 0);
+        }
+
+        // changed while the media plays alone
+        switchPlayer(api, PlayerMode.EnabledExternalMedia);
+        api.changeTrackVolume([score.tracks[0]], 0.5);
+        api.changeTrackMute([score.tracks[0]], false);
+        switchPlayer(api, PlayerMode.EnabledSynthesizer);
+        expect(platform.synthOutputs.outputs.length).toBe(5);
+        expectMix(platform, score.tracks[0], 0.5, false, true, 3);
+        api.destroy();
+    });
+
+    it('a-new-score-resets-the-track-mix', () => {
+        const platform = new TestPlatformFacade();
+        const api = createMixApi(platform, PlayerMode.EnabledSynthesizer);
+        const score = createMixScore();
+        api.renderScore(score);
+        changeMix(api, score.tracks[0]);
+
+        const next = createMixScore();
+        api.renderScore(next);
+        expectMix(platform, next.tracks[0], 1, false, false, 0);
+
+        // also for a player created later
+        switchPlayer(api, PlayerMode.Disabled);
+        switchPlayer(api, PlayerMode.EnabledSynthesizer);
+        expect(platform.synthOutputs.outputs.length).toBe(2);
+        expectMix(platform, next.tracks[0], 1, false, false, 0);
+        api.destroy();
+    });
+
+    it('a-new-score-resets-the-track-mix-without-a-player', () => {
+        const platform = new TestPlatformFacade();
+        const api = createMixApi(platform, PlayerMode.Disabled);
+        const score = createMixScore();
+        api.renderScore(score);
+        changeMix(api, score.tracks[0]);
+        const next = createMixScore();
+        api.renderScore(next);
+        api.changeTrackSolo([next.tracks[1]], true);
+
+        switchPlayer(api, PlayerMode.EnabledSynthesizer);
+        expectMix(platform, next.tracks[0], 1, false, false, 0);
+        expectMix(platform, next.tracks[1], 1, false, true, 0);
         api.destroy();
     });
 });

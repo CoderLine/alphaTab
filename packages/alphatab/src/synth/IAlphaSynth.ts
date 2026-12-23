@@ -615,7 +615,9 @@ export interface IAlphaSynth {
     setChannelMute(channel: number, mute: boolean): void;
 
     /**
-     * Resets the mute/solo state of all channels
+     * Resets mute, solo and the transposition pitches of all channels. The channel volumes stay.
+     * @remarks
+     * The API object calls it for every new score, before {@link AlphaTabApiBase.scoreLoaded}.
      */
     resetChannelStates(): void;
 

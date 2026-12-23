@@ -2543,12 +2543,13 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This will result in a volume change of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be changed as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
      *
      * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
-     * {@link loadMidiForScore}. A new score starts with the factor `1` for its tracks, before {@link scoreLoaded}
-     * fires, so a factor set in `scoreLoaded` applies to it. The same applies to {@link changeTrackSolo},
-     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and
-     * live transposition.
+     * {@link loadMidiForScore}, and when the player changes. It can be set before a player exists. A new score starts
+     * with the factor `1` for its tracks, before {@link scoreLoaded} fires, so a factor set in `scoreLoaded` applies to
+     * it. The same applies to {@link changeTrackSolo}, {@link changeTrackMute} and
+     * {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2592,6 +2593,10 @@ export class AlphaTabApiBase<TSettings> {
      * If any track is set to solo, all other tracks are muted, unless they are also flagged as solo.
      * This will result in a solo playback of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be played as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The solo state stored in a file ({@link PlaybackInformation.isSolo}) is not applied to the playback. A new score
+     * starts without solo; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2631,6 +2636,10 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This will result in a muting of the primary and secondary midi channel that the track uses
      * for playback. If the track shares the channels with another track, all tracks will be muted as during playback they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The mute state stored in a file ({@link PlaybackInformation.isMute}) is not applied to the playback. A new score
+     * starts without mute; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
