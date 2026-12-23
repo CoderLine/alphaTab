@@ -246,7 +246,9 @@ export class Bar {
     }
 
     /**
-     * Gets or sets the unique id of this bar.
+     * Gets or sets the id of this bar.
+     * @deprecated Use the bar itself or its position (the index of the track, staff and bar) to identify it. Ids can
+     * repeat after another file is loaded.
      */
     public id: number = Bar._globalBarId++;
 

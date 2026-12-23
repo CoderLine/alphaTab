@@ -47,7 +47,9 @@ export class Voice {
     }
 
     /**
-     * Gets or sets the unique id of this bar.
+     * Gets or sets the id of this voice.
+     * @deprecated Use the voice itself or its position (the index of the track, staff, bar and voice) to identify it.
+     * Ids can repeat after another file is loaded.
      */
     public id: number = Voice._globalVoiceId++;
 

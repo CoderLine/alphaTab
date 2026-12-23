@@ -11,7 +11,8 @@ export class GraceGroup {
     public beats: Beat[] = [];
 
     /**
-     * Gets a unique ID for this grace group.
+     * Gets the id of this grace group.
+     * @deprecated Use the first of the {@link beats} to identify the group. Ids can repeat after another file is loaded.
      */
     public id: string = 'empty';
 

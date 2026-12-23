@@ -210,7 +210,9 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the unique id of this beat.
+     * Gets or sets the id of this beat.
+     * @deprecated Use the beat itself or its position (the index of the track, staff, bar, voice and beat) to identify
+     * it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Beat._globalBeatId++;
