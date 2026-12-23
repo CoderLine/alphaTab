@@ -76,4 +76,42 @@ describe('WorkerCreation', () => {
         vi.stubGlobal('document', { baseURI: 'file:///app/index.html' });
         expect(await classicWorkerScript('alphaTab.js')).toBe('importScripts("file:///app/alphaTab.js")');
     });
+
+    /** Creates the worker of the ES module as if the module was served from `moduleUrl`. */
+    async function moduleWorkerScript(moduleUrl: string): Promise<string> {
+        setPlatform(WebPlatform.BrowserModule);
+        const fileUrl = URL;
+        vi.stubGlobal(
+            'URL',
+            class extends fileUrl {
+                public constructor(url: string, base?: string | URL) {
+                    super(url, base === undefined ? undefined : moduleUrl);
+                }
+
+                // Chromium has 'file://', other browsers have 'null' for file URLs
+                public override get origin(): string {
+                    return this.protocol === 'file:' ? 'file://' : super.origin;
+                }
+            }
+        );
+        WebWorkerFactories.createAlphaTabWebWorker(new Settings());
+        expect(FakeWorker.created[0].type).toBe('module');
+        return await workerScript();
+    }
+
+    it('module of the page origin runs without a blob', async () => {
+        expect(await moduleWorkerScript('https://page.example/dist/alphaTab.mjs')).toBe(
+            'https://page.example/dist/alphaTab.worker.ts'
+        );
+    });
+
+    it('module of another origin runs in a blob', async () => {
+        expect(await moduleWorkerScript('https://cdn.example/alphaTab.mjs')).toBe(
+            'import "https://cdn.example/alphaTab.worker.ts"'
+        );
+    });
+
+    it('module bundled with a file URL uses the address of the bundler', async () => {
+        expect(await moduleWorkerScript('file:///project/alphaTab.mjs')).toBe('file:///project/alphaTab.worker.ts');
+    });
 });
