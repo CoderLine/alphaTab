@@ -1747,8 +1747,7 @@ export class TefBarBuilder {
     private static _setPosition(info: TefTrackInfo, note: Note, stringIndex: number, fret: number): void {
         if (info.isPercussion) {
             const key = info.openPitches[stringIndex] + fret;
-            const articulation =
-                PercussionMapper.getArticulationById(key) ?? PercussionMapper.createKeyArticulation(key, 4);
+            const articulation = PercussionMapper.getOrCreateArticulationById(key, 4);
             note.percussionArticulation = info.track.getOrRegisterPercussionArticulation(articulation);
             note.fret = Number.NaN;
         } else {

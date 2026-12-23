@@ -1207,18 +1207,21 @@ export class PercussionMapper {
     }
 
     /**
-     * Creates an articulation which plays the given MIDI key, for keys without an articulation in the default kit.
+     * The articulation of the default kit, or a new one on the given staff line which plays the ID as MIDI key.
      */
-    public static createKeyArticulation(key: number, staffLine: number): InstrumentArticulation {
-        return InstrumentArticulation.create(
-            key,
-            'Percussion',
-            '',
-            staffLine,
-            key,
-            MusicFontSymbol.NoteheadBlack,
-            MusicFontSymbol.NoteheadHalf,
-            MusicFontSymbol.NoteheadWhole
+    public static getOrCreateArticulationById(id: number, staffLine: number): InstrumentArticulation {
+        return (
+            PercussionMapper.getArticulationById(id) ??
+            InstrumentArticulation.create(
+                id,
+                'Percussion',
+                '',
+                staffLine,
+                id,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadHalf,
+                MusicFontSymbol.NoteheadWhole
+            )
         );
     }
 

@@ -3720,13 +3720,10 @@ export class MusicXmlImporter extends ScoreImporter {
         if (instrumentId !== null && trackInfo.isUnpitchedInstrument(instrumentId)) {
             note.percussionArticulation = trackInfo.getOrCreateArticulation(instrumentId, note);
         } else if (staff.isPercussion) {
-            const key = note.displayValue;
-            const articulation =
-                PercussionMapper.getArticulationById(key) ??
-                PercussionMapper.createKeyArticulation(
-                    key,
-                    AccidentalHelper.computeStepsWithoutAccidentals(note.beat.voice.bar, note)
-                );
+            const articulation = PercussionMapper.getOrCreateArticulationById(
+                note.displayValue,
+                AccidentalHelper.computeStepsWithoutAccidentals(note.beat.voice.bar, note)
+            );
             note.percussionArticulation = track.getOrRegisterPercussionArticulation(articulation);
         }
     }
