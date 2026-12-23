@@ -1724,6 +1724,21 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parseSound(element: XmlNode, masterBar: MasterBar, _track: Track) {
+        this._parseSoundPlayback(element, masterBar);
+        this._parseSoundDirections(element, masterBar);
+
+        // no marking is written in the measure for such a tempo
+        const tempo = Number.parseFloat(element.getAttribute('tempo', ''));
+        if (tempo > 0) {
+            const ratioPosition = this._musicalPosition / masterBar.calculateDuration(false);
+            this._addTempo(masterBar, ratioPosition, tempo, false, false);
+        }
+    }
+
+    /**
+     * Applies the instrument, swing and balance changes of a `<sound>` (measure or direction level).
+     */
+    private _parseSoundPlayback(element: XmlNode, masterBar: MasterBar) {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 // case 'instrument-change': Ignored
@@ -1739,8 +1754,6 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
             }
         }
-
-        this._parseSoundDirections(element, masterBar);
 
         // damper-pedal="" Ignored -> Handled via pedal direction
         // dynamics="" Ignored -> Handled via dynamics direction
@@ -1761,13 +1774,6 @@ export class MusicXmlImporter extends ScoreImporter {
             automation.type = AutomationType.Balance;
             automation.value = MusicXmlImporter._interpolatePan(Number.parseFloat(element.attributes.get('pan')!));
             this._nextBeatAutomations.push(automation);
-        }
-
-        // no marking is written in the measure for such a tempo
-        const tempo = Number.parseFloat(element.getAttribute('tempo', ''));
-        if (tempo > 0) {
-            const ratioPosition = this._musicalPosition / masterBar.calculateDuration(false);
-            this._addTempo(masterBar, ratioPosition, tempo, false, false);
         }
     }
 
@@ -2673,6 +2679,7 @@ export class MusicXmlImporter extends ScoreImporter {
                         tempo = Number.parseFloat(c.attributes.get('tempo')!);
                     }
                     sound = c;
+                    this._parseSoundPlayback(c, masterBar);
                     hasSoundDirections = this._parseSoundDirections(c, masterBar);
                     break;
                 // case 'listening': Ignored
