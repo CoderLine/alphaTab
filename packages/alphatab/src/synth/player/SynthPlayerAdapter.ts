@@ -646,7 +646,13 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public play(): boolean {
         this._player.activate();
         const accepted = this._player.play();
-        if (accepted && this._backingTrackOutput && this._isMediaEnabled) {
+        // a listener of the playing state may have paused again
+        if (
+            accepted &&
+            this._backingTrackOutput &&
+            this._isMediaEnabled &&
+            this._player.state === SynthPlayerState.Playing
+        ) {
             this._backingTrackOutput.play();
         }
         return accepted;

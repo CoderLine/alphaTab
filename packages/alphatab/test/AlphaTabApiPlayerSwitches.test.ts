@@ -532,6 +532,26 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         expect(f.api.tickCache!.tickToTime(3840, true)).toBeCloseTo(2000, 6);
         f.api.destroy();
     });
+
+    it('pausing-in-the-playing-event-does-not-start-the-media', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        let vetoes = 1;
+        f.api.playerStateChanged.on(e => {
+            if (e.state === PlayerState.Playing && vetoes > 0) {
+                vetoes--;
+                f.api.pause();
+            }
+        });
+        f.api.play();
+        expect(f.api.playerState).toBe(PlayerState.Paused);
+        expect(f.handler.isPlaying).toBe(false);
+        expect(f.handler.plays).toBe(0);
+
+        f.api.play();
+        expect(f.api.playerState).toBe(PlayerState.Playing);
+        expect(f.handler.isPlaying).toBe(true);
+        f.api.destroy();
+    });
 });
 
 /**
