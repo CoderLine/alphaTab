@@ -40,7 +40,7 @@ The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top
 
 A track starts with the instrument of its playback information: the MIDI program [`track.playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) and the bank [`track.playbackInfo.bank`](/docs/reference/types/model/playbackinformation#bank). On a percussion track the program selects the drum kit. Instrument and bank changes later in the song are automations on beats ([`AutomationType.Instrument`](/docs/reference/types/model/automationtype) and `AutomationType.Bank`). A change on any staff or voice applies to the whole track.
 
-To play a track with another instrument, set its program in [`scoreLoaded`](/docs/reference/api/scoreloaded), before alphaTab generates the MIDI. To change it later, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) after the change.
+To play a track with another instrument, set its program in [`scoreLoaded`](/docs/reference/api/scoreloaded), before alphaTab generates the MIDI. To change it later, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) after the change. To let listeners try another instrument without changing the song, use [`changeTrackProgram`](per-track-mixing) instead.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';

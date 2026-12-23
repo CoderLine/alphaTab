@@ -34,7 +34,7 @@ Every score built from scratch follows the same tree:
 - `Beat` — one per rhythmic event. Holds `notes` (or is a rest) and carries `duration` and `dots`.
 - `Note` — one pitched note. Carries `string` + `fret` for tab, or `octave` + `tone` for pitched non-tab staves.
 
-Each level's collection has a corresponding `add*` method (`score.addTrack(track)`, `track.addStaff(staff)`, and so on) that also sets parent references and indices. Use the setters, not the arrays directly.
+Each level's collection has a corresponding `add*` method (`score.addTrack(track)`, `track.addStaff(staff)`, and so on) that also sets parent references and indices. Add items with these methods, not through the arrays.
 
 ## Show it in code
 
@@ -112,7 +112,7 @@ The bars of a staff can have different numbers of voices. No padding with rests 
 - Further voices exist only where you add them. `finish` neither adds nor removes them.
 - To use the third voice of a bar without the second, add a second voice without beats. It only keeps the index.
 
-An editor that writes into an empty bar of a finished score removes the empty beat first. Otherwise the empty beat stays in front of the new beats and takes up a quarter note:
+An editor that writes into an empty bar of a finished score removes the empty beat first. Otherwise the empty beat stays in front of the new beats and takes up a quarter note. There is no method to remove a beat, so replace the array:
 
 ```js
 const voice = bar.voices[0];

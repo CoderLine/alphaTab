@@ -76,7 +76,7 @@ The first bar shows the automatic position. In the second and third bars every r
 
 In the data model the position lives on [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) (the chromatic tone, `0`–`11`, with `0` = C) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave) (the octave of the pitch name, so `C5` is tone `0` in octave `5`). Both default to `NaN`, which means automatic placement. The rest only moves when both values are set.
 
-The explicit position applies to the standard notation staff. alphaTab does not read rest positions from Guitar Pro or MusicXML files, and the alphaTex exporter does not write `restDisplayPitch`.
+The explicit position applies to the standard notation staff. alphaTab reads rest positions from MusicXML files, but not from Guitar Pro files, and the alphaTex exporter does not write `restDisplayPitch`.
 
 ## Rests with several voices {#multi-voice}
 

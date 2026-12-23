@@ -23,13 +23,13 @@ A channel-strip mixer — one row per track, each with a volume fader, a balance
 ## The six methods
 
 - **`changeTrackVolume(tracks, volume)`** — scale the level of one or more tracks. The value is a multiplier applied on top of the score's own mix, not an absolute gain, so `1.0` leaves the track at its notated level and `0` silences it.
-- **`changeTrackBalance(tracks, balance)`** — move one or more tracks to the left or right: `0` is left, `8` the center, `16` right. Notes that sound move at once.
+- **`changeTrackBalance(tracks, balance)`** — move one or more tracks to the left or right: `0` is left, `8` the center, `16` right. Notes that are already sounding move too.
 - **`changeTrackProgram(tracks, program)`** — play one or more tracks with another instrument, a MIDI program from `0` to `127`. It applies from the next note on. On a drum track the program selects the drum kit.
 - **`changeTrackSolo(tracks, solo)`** — when `true`, other non-solo tracks are muted so the selected tracks play alone. Multiple tracks can be solo at once — they all sound; everything else falls silent.
 - **`changeTrackMute(tracks, mute)`** — silence the given tracks without touching their volume. Mute and solo are independent flags: a muted track stays silent even when another track is solo.
 - **`changeTrackTranspositionPitch(tracks, semitones)`** — shift the playback pitch of a track without moving what's rendered on the staff. Use it to accommodate a capo, a re-tuned guitar, or a singer's key.
 
-Each call takes effect immediately, even during playback. Passing an empty array is a no-op.
+Each call takes effect within a moment, also during playback. Passing an empty array is a no-op.
 
 The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI, and when the player changes, for example from the synthesizer to an external media and back. They can be set before a player exists: with [`EnabledAutomatic`](/docs/reference/types/playermode) alphaTab creates the player only after `scoreLoaded`, and then applies them to it. A new score starts with the notated mix: volume factor `1`, its own balance and instruments, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score. alphaTab cannot tell how a new score relates to the previous one, for example whether tracks were reordered, added or reconfigured, so carrying mixer settings over is up to your app: keep them per track and apply them again in `scoreLoaded`.
 

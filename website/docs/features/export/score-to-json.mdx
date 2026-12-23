@@ -17,7 +17,7 @@ keywords:
 
 import { ScoreJsonDemo } from '@site/src/components/ScoreJsonDemo';
 
-`JsonConverter` turns a `Score` into a plain JavaScript object without cycles, and back. Use it to copy a score, or to send a score to a worker or between two parts of your app that run the same alphaTab version.
+`JsonConverter` turns a `Score` into a JSON string or into nested `Map` objects, and back. Use it to copy a score, or to send a score to a worker or between two parts of your app that run the same alphaTab version.
 
 :::warning
 
@@ -27,7 +27,7 @@ Do not store scores as JSON in files or databases. The format is internal to alp
 
 <ScoreJsonDemo showCode={false} />
 
-The score above is a live `Score` instance. Pass it through `JsonConverter.scoreToJsObject(...)` and you get a nested `Map` structure ready for `JSON.stringify`.
+The score above is a live `Score` instance. Pass it through `JsonConverter.scoreToJson(...)` and you get a JSON string. `JsonConverter.scoreToJsObject(...)` returns the same data as nested `Map` objects.
 
 ## Round-trip in code
 
@@ -56,7 +56,7 @@ function receiveScore(message) {
 
 ## What survives the round-trip
 
-`scoreToJsObject` walks every level of the model — score metadata, tracks, staves, bars, voices, beats, notes — and emits a plain object per node with:
+`scoreToJsObject` walks every level of the model — score metadata, tracks, staves, bars, voices, beats, notes — and emits a `Map` per node with:
 
 - All primitive and enum properties (durations, pitches, fret numbers, effect flags).
 - Style containers (`ScoreStyle`, `TrackStyle`, and so on) with their color maps.

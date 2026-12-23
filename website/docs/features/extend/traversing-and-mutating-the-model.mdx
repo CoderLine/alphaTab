@@ -26,7 +26,7 @@ Three shapes cover most use cases:
 
 ## The traversal pattern
 
-Every mutation follows the same structure: wait for `scoreLoaded`, walk from `Score` down to the level you care about, apply changes, call `api.render()` to redraw.
+Every mutation follows the same structure: wait for `scoreLoaded`, walk from `Score` down to the level you care about and apply your changes. alphaTab renders the score right after the event.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -55,7 +55,6 @@ api.scoreLoaded.on((score) => {
       }
     }
   }
-  api.render();
 });
 ```
 
@@ -63,7 +62,7 @@ api.scoreLoaded.on((score) => {
 
 ## When to fire
 
-- **`scoreLoaded`** — fires once per load. Right for changes that apply to the whole score after import. Follow the mutation with `api.render()`.
+- **`scoreLoaded`** — fires once per load. Right for changes that apply to the whole score after import. alphaTab renders afterwards, so you do not call `api.render()`.
 - **Before `renderScore`** — for hand-built scores, mutate the tree before you call `api.renderScore(score)` and skip the event.
 - **After `renderScore` / `render`** — safe as long as you re-render afterward. Mutations to a rendered score do not appear until the next render.
 
