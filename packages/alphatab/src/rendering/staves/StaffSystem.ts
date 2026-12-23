@@ -179,12 +179,6 @@ class SimilarInstrumentSystemBracket extends SingleTrackSystemBracket {
  * @internal
  */
 export class StaffSystem {
-    // Single-slot memo for the track-name (measureText-driven) component of
-    // `accoladeWidth`. -1 means "not yet computed"; >=0 is the cached value.
-    // The track-name component is determined by inputs (tracks array, stylesheet,
-    // track-name font, padding) that are stable across a system's lifetime.
-    private _trackNamesAccoladeContribution: number = -1;
-
     /**
      * Visibility bitset of {@link allStaves} (one bit per staff, MSB first) at
      * the time `accoladeWidth` was last fully recomputed. `-1` = uncomputed.
@@ -409,7 +403,6 @@ export class StaffSystem {
         let src: number = 0;
 
         let firstVisibleStaff: RenderStaff | undefined = undefined;
-        let anyStaffVisible = false;
 
         for (let i = 0; i < this.staves.length; i++) {
             const g = this.staves[i];
@@ -422,7 +415,6 @@ export class StaffSystem {
                 s.addBarRenderer(renderer);
 
                 if (s.isVisible) {
-                    anyStaffVisible = true;
                     if (!firstVisibleStaffInGroup) {
                         firstVisibleStaffInGroup = s;
                     }
@@ -441,17 +433,8 @@ export class StaffSystem {
             }
         }
 
-        if (!anyStaffVisible) {
-            const group = this.staves[0];
-            const firstStaff = group.staves[0];
-            firstStaff.isVisible = true;
-            group.firstVisibleStaff = firstStaff;
-            group.lastVisibleStaff = firstStaff;
-            firstVisibleStaff = firstStaff;
-        }
-
-        this.firstVisibleStaff = firstVisibleStaff;
-        this._calculateAccoladeSpacing(tracks);
+        this.firstVisibleStaff = firstVisibleStaff ?? this._showFirstStaff();
+        this._calculateAccoladeSpacing();
 
         this._applyLayoutAndUpdateWidth();
         return renderers;
@@ -542,7 +525,6 @@ export class StaffSystem {
         this.masterBarsRenderers.push(result);
 
         let firstVisibleStaff: RenderStaff | undefined = undefined;
-        let anyStaffVisible = false;
         // add renderers
         const barLayoutingInfo: BarLayoutingInfo = result.layoutingInfo;
         for (const g of this.staves) {
@@ -560,7 +542,6 @@ export class StaffSystem {
                 s.addBar(bar, barLayoutingInfo, additionalMultiBarsRestBars);
 
                 if (s.isVisible) {
-                    anyStaffVisible = true;
                     if (!firstVisibleStaffInGroup) {
                         firstVisibleStaffInGroup = s;
                     }
@@ -583,18 +564,9 @@ export class StaffSystem {
             }
         }
 
-        if (!anyStaffVisible) {
-            const group = this.staves[0];
-            const firstStaff = group.staves[0];
-            firstStaff.isVisible = true;
-            group.firstVisibleStaff = firstStaff;
-            group.lastVisibleStaff = firstStaff;
-            firstVisibleStaff = firstStaff;
-        }
+        this.firstVisibleStaff = firstVisibleStaff ?? this._showFirstStaff();
 
-        this.firstVisibleStaff = firstVisibleStaff;
-
-        this._calculateAccoladeSpacing(tracks);
+        this._calculateAccoladeSpacing();
 
         barLayoutingInfo.finish();
 
@@ -646,7 +618,7 @@ export class StaffSystem {
                     firstVisibleStaff = firstVisibleStaffInGroup;
                 }
             }
-            this.firstVisibleStaff = firstVisibleStaff;
+            this.firstVisibleStaff = firstVisibleStaff ?? this._showFirstStaff();
 
             this.width -= width;
             this.computedWidth -= width;
@@ -657,11 +629,21 @@ export class StaffSystem {
             // Re-run accolade spacing now that visibility has settled. The
             // brace contribution may shrink if a visible staff is no longer
             // visible after this revert.
-            this._calculateAccoladeSpacing(this.layout.renderer.tracks!);
+            this._calculateAccoladeSpacing();
 
             return toRemove;
         }
         return null;
+    }
+
+    /** Shows the first staff of a system without any visible staff. */
+    private _showFirstStaff(): RenderStaff {
+        const group = this.staves[0];
+        const firstStaff = group.staves[0];
+        firstStaff.isVisible = true;
+        group.firstVisibleStaff = firstStaff;
+        group.lastVisibleStaff = firstStaff;
+        return firstStaff;
     }
 
     private _applyLayoutAndUpdateWidth(): number {
@@ -704,7 +686,7 @@ export class StaffSystem {
         return realWidth;
     }
 
-    private _calculateAccoladeSpacing(tracks: Track[]): void {
+    private _calculateAccoladeSpacing(): void {
         const settings = this.layout.renderer.settings;
 
         // Full recompute only when visibility changes (initial call,
@@ -734,79 +716,57 @@ export class StaffSystem {
         const hasTrackName = settings.notation.isNotationElementVisible(NotationElement.TrackNames);
 
         if (hasTrackName) {
-            // The track-name component is determined by the tracks array, the
-            // stylesheet, the track-name font and padding settings — all stable
-            // within a system's lifetime. Memoize the computed contribution so
-            // measureText doesn't run on every addBars/revertLastBar invocation.
-            if (this._trackNamesAccoladeContribution >= 0) {
-                this.accoladeWidth = this._trackNamesAccoladeContribution;
-            } else {
-                const stylesheet = this.layout.renderer.score!.stylesheet;
-                const trackNamePolicy =
-                    this.layout.renderer.tracks!.length === 1
-                        ? stylesheet.singleTrackTrackNamePolicy
-                        : stylesheet.multiTrackTrackNamePolicy;
+            const stylesheet = this.layout.renderer.score!.stylesheet;
+            const trackNamePolicy =
+                this.layout.renderer.tracks!.length === 1
+                    ? stylesheet.singleTrackTrackNamePolicy
+                    : stylesheet.multiTrackTrackNamePolicy;
 
-                const trackNameMode =
-                    this.index === 0 ? stylesheet.firstSystemTrackNameMode : stylesheet.otherSystemsTrackNameMode;
+            const trackNameOrientation =
+                this.index === 0
+                    ? stylesheet.firstSystemTrackNameOrientation
+                    : stylesheet.otherSystemsTrackNameOrientation;
 
-                const trackNameOrientation =
-                    this.index === 0
-                        ? stylesheet.firstSystemTrackNameOrientation
-                        : stylesheet.otherSystemsTrackNameOrientation;
+            let shouldRender = false;
 
-                let shouldRender = false;
+            switch (trackNamePolicy) {
+                case TrackNamePolicy.Hidden:
+                    break;
+                case TrackNamePolicy.FirstSystem:
+                    shouldRender = this.index === 0;
+                    break;
+                case TrackNamePolicy.AllSystems:
+                    shouldRender = true;
+                    break;
+            }
 
-                switch (trackNamePolicy) {
-                    case TrackNamePolicy.Hidden:
-                        break;
-                    case TrackNamePolicy.FirstSystem:
-                        shouldRender = this.index === 0;
-                        break;
-                    case TrackNamePolicy.AllSystems:
-                        shouldRender = true;
-                        break;
-                }
-
-                let hasAnyTrackName = false;
-                if (shouldRender) {
-                    const canvas: ICanvas = this.layout.renderer.canvas!;
-                    const res: Font = settings.display.resources.elementFonts.get(NotationElement.TrackNames)!;
-                    canvas.font = res;
-                    for (const t of tracks) {
-                        let trackNameText = '';
-                        switch (trackNameMode) {
-                            case TrackNameMode.FullName:
-                                trackNameText = t.name;
+            let hasAnyTrackName = false;
+            if (shouldRender) {
+                const canvas: ICanvas = this.layout.renderer.canvas!;
+                const res: Font = settings.display.resources.elementFonts.get(NotationElement.TrackNames)!;
+                canvas.font = res;
+                for (const g of this.staves) {
+                    const trackNameText = this._paintedTrackName(g);
+                    if (trackNameText.length > 0) {
+                        hasAnyTrackName = true;
+                        const size = this.layout.renderer.textMeasures.measure(canvas, trackNameText);
+                        switch (trackNameOrientation) {
+                            case TrackNameOrientation.Horizontal:
+                                this.accoladeWidth = Math.ceil(Math.max(this.accoladeWidth, size.width));
                                 break;
-                            case TrackNameMode.ShortName:
-                                trackNameText = t.shortName;
+                            case TrackNameOrientation.Vertical:
+                                this.accoladeWidth = Math.ceil(Math.max(this.accoladeWidth, size.height));
                                 break;
                         }
-
-                        if (trackNameText.length > 0) {
-                            hasAnyTrackName = true;
-                            const size = this.layout.renderer.textMeasures.measure(canvas, trackNameText);
-                            switch (trackNameOrientation) {
-                                case TrackNameOrientation.Horizontal:
-                                    this.accoladeWidth = Math.ceil(Math.max(this.accoladeWidth, size.width));
-                                    break;
-                                case TrackNameOrientation.Vertical:
-                                    this.accoladeWidth = Math.ceil(Math.max(this.accoladeWidth, size.height));
-                                    break;
-                            }
-                        }
-                    }
-
-                    // Accumulates onto the freshly-zeroed accoladeWidth within
-                    // this invocation; not a cross-call accumulator.
-                    this.accoladeWidth += settings.display.systemLabelPaddingLeft;
-                    if (hasAnyTrackName) {
-                        this.accoladeWidth += settings.display.systemLabelPaddingRight;
                     }
                 }
 
-                this._trackNamesAccoladeContribution = this.accoladeWidth;
+                // Accumulates onto the freshly-zeroed accoladeWidth within
+                // this invocation; not a cross-call accumulator.
+                this.accoladeWidth += settings.display.systemLabelPaddingLeft;
+                if (hasAnyTrackName) {
+                    this.accoladeWidth += settings.display.systemLabelPaddingRight;
+                }
             }
         }
 
@@ -861,6 +821,18 @@ export class StaffSystem {
             const s = this.allStaves[i];
             s.resetOverflows();
         }
+    }
+
+    /**
+     * The name painted beside the staves of the track, empty if none of them is visible in this system.
+     */
+    private _paintedTrackName(group: StaffTrackGroup): string {
+        if (!group.firstVisibleStaff) {
+            return '';
+        }
+        const stylesheet = this.layout.renderer.score!.stylesheet;
+        const mode = this.index === 0 ? stylesheet.firstSystemTrackNameMode : stylesheet.otherSystemsTrackNameMode;
+        return mode === TrackNameMode.FullName ? group.track.name : group.track.shortName;
     }
 
     private _computeVisibilityFingerprint(): number {
@@ -1063,9 +1035,6 @@ export class StaffSystem {
                         ? stylesheet.singleTrackTrackNamePolicy
                         : stylesheet.multiTrackTrackNamePolicy;
 
-                const trackNameMode =
-                    this.index === 0 ? stylesheet.firstSystemTrackNameMode : stylesheet.otherSystemsTrackNameMode;
-
                 const trackNameOrientation =
                     this.index === 0
                         ? stylesheet.firstSystemTrackNameOrientation
@@ -1088,19 +1057,10 @@ export class StaffSystem {
                     const oldBaseLine = canvas.textBaseline;
                     const oldTextAlign = canvas.textAlign;
                     for (const g of this.staves) {
-                        if (g.firstVisibleStaff) {
-                            const firstStart: number = cy + g.firstVisibleStaff.contentTop;
+                        const trackNameText = this._paintedTrackName(g);
+                        if (trackNameText.length > 0) {
+                            const firstStart: number = cy + g.firstVisibleStaff!.contentTop;
                             const lastEnd: number = cy + g.lastVisibleStaff!.contentBottom;
-
-                            let trackNameText = '';
-                            switch (trackNameMode) {
-                                case TrackNameMode.FullName:
-                                    trackNameText = g.track.name;
-                                    break;
-                                case TrackNameMode.ShortName:
-                                    trackNameText = g.track.shortName;
-                                    break;
-                            }
 
                             using _trackNameStyle = ElementStyleHelper.track(
                                 canvas,
@@ -1108,41 +1068,39 @@ export class StaffSystem {
                                 g.track
                             );
 
-                            if (trackNameText.length > 0) {
-                                const textEndX =
-                                    // start at beginning of first renderer
-                                    cx +
-                                    g.staves[0].x -
-                                    // left side of the bracket
-                                    settings.display.accoladeBarPaddingRight -
-                                    this._getInlineTuningWidthForTrackGroup(g) -
-                                    (g.bracket?.width ?? 0) -
-                                    // padding between label and bracket
-                                    settings.display.systemLabelPaddingRight;
+                            const textEndX =
+                                // start at beginning of first renderer
+                                cx +
+                                g.staves[0].x -
+                                // left side of the bracket
+                                settings.display.accoladeBarPaddingRight -
+                                this._getInlineTuningWidthForTrackGroup(g) -
+                                (g.bracket?.width ?? 0) -
+                                // padding between label and bracket
+                                settings.display.systemLabelPaddingRight;
 
-                                switch (trackNameOrientation) {
-                                    case TrackNameOrientation.Horizontal:
-                                        canvas.textBaseline = TextBaseline.Middle;
-                                        canvas.textAlign = TextAlign.Right;
-                                        canvas.fillText(trackNameText, textEndX, (firstStart + lastEnd) / 2);
-                                        break;
-                                    case TrackNameOrientation.Vertical:
-                                        canvas.textBaseline = TextBaseline.Bottom;
-                                        canvas.textAlign = TextAlign.Center;
+                            switch (trackNameOrientation) {
+                                case TrackNameOrientation.Horizontal:
+                                    canvas.textBaseline = TextBaseline.Middle;
+                                    canvas.textAlign = TextAlign.Right;
+                                    canvas.fillText(trackNameText, textEndX, (firstStart + lastEnd) / 2);
+                                    break;
+                                case TrackNameOrientation.Vertical:
+                                    canvas.textBaseline = TextBaseline.Bottom;
+                                    canvas.textAlign = TextAlign.Center;
 
-                                        // -90° looks terrible in chrome, antialiasing seems to be disabled
-                                        // adding 0.1° to re-enable antialiasing at the cost of a slight angle
-                                        const chromeTextAntialiasingFix = 0.1;
+                                    // -90° looks terrible in chrome, antialiasing seems to be disabled
+                                    // adding 0.1° to re-enable antialiasing at the cost of a slight angle
+                                    const chromeTextAntialiasingFix = 0.1;
 
-                                        canvas.beginRotate(
-                                            textEndX,
-                                            (firstStart + lastEnd) / 2,
-                                            -90 - chromeTextAntialiasingFix
-                                        );
-                                        canvas.fillText(trackNameText, 0, 0);
-                                        canvas.endRotate();
-                                        break;
-                                }
+                                    canvas.beginRotate(
+                                        textEndX,
+                                        (firstStart + lastEnd) / 2,
+                                        -90 - chromeTextAntialiasingFix
+                                    );
+                                    canvas.fillText(trackNameText, 0, 0);
+                                    canvas.endRotate();
+                                    break;
                             }
                         }
                     }

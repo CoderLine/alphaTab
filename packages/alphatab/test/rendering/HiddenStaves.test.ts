@@ -2,9 +2,11 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import { TrackNameMode, TrackNameOrientation, TrackNamePolicy } from '@coderline/alphatab/model/RenderStylesheet';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
+import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -129,6 +131,125 @@ describe('HiddenStavesTests', () => {
             `${track} \\staff {score} ${bars} \\staff {score} ${bars}`,
             `${track} \\staff {score} ${bars}`
         );
+    });
+
+    /**
+     * Lays the score out with the text sizes of the test fonts, the name of every track beside each system.
+     * @returns The accolade widths of the systems.
+     */
+    async function accoladeWidths(
+        tex: string,
+        layoutMode: LayoutMode,
+        nameMode: TrackNameMode,
+        orientation: TrackNameOrientation,
+        hiddenStaves: number,
+        width: number
+    ): Promise<number[]> {
+        await VisualTestHelper.prepareAlphaSkia();
+        const settings = new Settings();
+        VisualTestHelper.prepareSettingsForTest(settings);
+        settings.core.enableLazyLoading = false;
+        settings.display.layoutMode = layoutMode;
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = width;
+        const score = ScoreLoader.loadAlphaTex(tex, settings);
+        const stylesheet = score.stylesheet;
+        stylesheet.singleTrackTrackNamePolicy = TrackNamePolicy.AllSystems;
+        stylesheet.multiTrackTrackNamePolicy = TrackNamePolicy.AllSystems;
+        stylesheet.firstSystemTrackNameMode = nameMode;
+        stylesheet.otherSystemsTrackNameMode = nameMode;
+        stylesheet.firstSystemTrackNameOrientation = orientation;
+        stylesheet.otherSystemsTrackNameOrientation = orientation;
+        for (let i = 0; i < hiddenStaves; i++) {
+            hide(score.tracks[0].staves[i]);
+        }
+        renderer.renderScore(
+            score,
+            score.tracks.map(t => t.index)
+        );
+        const widths = renderer.layout!.systems.map(s => s.accoladeWidth);
+        renderer.destroy();
+        return widths;
+    }
+
+    const longName = 'Ångström (gypsy) guitar';
+
+    async function testHiddenName(layoutMode: LayoutMode): Promise<void> {
+        const hidden = `\\track "${longName}" "${longName} 2" \\staff {score} ${bars}`;
+        const visible = `\\track "ace" "ac" \\staff {score} ${bars} \\staff {score} ${bars}`;
+        for (const nameMode of [TrackNameMode.FullName, TrackNameMode.ShortName]) {
+            for (const orientation of [TrackNameOrientation.Horizontal, TrackNameOrientation.Vertical]) {
+                const both = `${hidden} ${visible}`;
+                const expected = await accoladeWidths(visible, layoutMode, nameMode, orientation, 0, 900);
+                const actual = await accoladeWidths(both, layoutMode, nameMode, orientation, 1, 900);
+                const shown = await accoladeWidths(both, layoutMode, nameMode, orientation, 0, 900);
+                if (layoutMode !== LayoutMode.Horizontal) {
+                    expect(expected.length).toBeGreaterThan(1);
+                }
+                expect(actual).toEqual(expected);
+                expect(shown[0]).toBeGreaterThan(expected[0]);
+            }
+        }
+    }
+
+    it('hidden-track-name-page', async () => {
+        await testHiddenName(LayoutMode.Page);
+    });
+
+    it('hidden-track-name-parchment', async () => {
+        await testHiddenName(LayoutMode.Parchment);
+    });
+
+    it('hidden-track-name-horizontal', async () => {
+        await testHiddenName(LayoutMode.Horizontal);
+    });
+
+    async function pageNameWidths(tex: string, hiddenStaves: number, width: number): Promise<number[]> {
+        return await accoladeWidths(
+            tex,
+            LayoutMode.Page,
+            TrackNameMode.FullName,
+            TrackNameOrientation.Horizontal,
+            hiddenStaves,
+            width
+        );
+    }
+
+    it('track-name-with-one-hidden-staff', async () => {
+        const track = `\\track "${longName}" \\staff {score} ${bars}`;
+        const actual = await pageNameWidths(`${track} \\staff {score} ${bars}`, 1, 600);
+        expect(actual).toEqual(await pageNameWidths(track, 0, 600));
+    });
+
+    it('track-name-with-empty-staves-hidden', async () => {
+        const settings = '\\hideEmptyStaves \\hideEmptyStavesInFirstSystem \\defaultSystemsLayout 1';
+        const track1 = `\\track "${longName}" \\staff {score}`;
+        const track2 = '\\track "ace" \\staff {score}';
+        const widths = await accoladeWidths(
+            `${settings} ${track1} C4.1 | r.1 | r.1 | C4.1 ${track2} C4.1 | C4.1 | r.1 | r.1`,
+            LayoutMode.Parchment,
+            TrackNameMode.FullName,
+            TrackNameOrientation.Horizontal,
+            0,
+            600
+        );
+        expect(widths.length).toBe(4);
+        // the second system shows the second track only
+        expect(widths[1]).toBeLessThan(widths[0] - 50);
+        // without any notes the first staff is shown
+        expect(widths[2]).toBe(widths[3]);
+        expect(widths[2]).toBeGreaterThan(widths[1] + 50);
+    });
+
+    it('track-name-after-a-bar-moved-to-the-next-system', async () => {
+        const settings = '\\hideEmptyStaves \\hideEmptyStavesInFirstSystem';
+        const track1 = '\\track "ace" \\staff {score}';
+        const track2 = `\\track "${longName} ${longName}" \\staff {score}`;
+        const widths = await pageNameWidths(`${settings} ${track1} r.1 | r.1 ${track2} r.1 | C4.1`, 0, 450);
+        const single = await pageNameWidths(`${track1} r.1`, 0, 450);
+        expect(widths.length).toBe(2);
+        expect(widths[0]).toBe(single[0]);
+        expect(widths[1]).toBeGreaterThan(widths[0] + 100);
     });
 
     function testAllHidden(layoutMode: LayoutMode): void {
