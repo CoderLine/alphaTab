@@ -4,6 +4,7 @@ import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlaye
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Environment } from '@coderline/alphatab/Environment';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { Logger } from '@coderline/alphatab/Logger';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
@@ -256,7 +257,11 @@ export class AlphaSynth implements IAlphaSynth {
                 'The player requires web workers and the Web Audio API, which are not available here'
             );
         }
-        return new WebSynthOutputFactory(settings, createWorker, addWorkletModule);
+        return new WebSynthOutputFactory(
+            settings,
+            s => createWorker(s, e => Logger.error('Player', e.message)),
+            addWorkletModule
+        );
     }
 
     /**

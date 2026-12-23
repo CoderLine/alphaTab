@@ -35,7 +35,6 @@ import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRendere
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import { DeprecatedSoundFontUrls } from '@coderline/alphatab/synth/DeprecatedSoundFontUrls';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
@@ -308,7 +307,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     public createWorkerRenderer(): IScoreRenderer {
         let worker: IAlphaTabRenderingWorker | undefined;
         try {
-            worker = WebWorkerFactories.createAlphaTabWebWorker(this._api.settings);
+            worker = WebWorkerFactories.createAlphaTabWebWorker(this._api.settings, e => this._api.onError(e));
             const renderer = new AlphaTabWorkerScoreRenderer(this._api.settings, worker, this._api.surface.renderScale);
             if (this._isWorkerTextMeasurement(this._api.settings)) {
                 this._prepareFontCollection(false);
@@ -330,14 +329,14 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
      * the Web Audio API (audio worklet or ScriptProcessor, see `PlayerSettings.outputMode`).
      */
     public createWorkerPlayer(): IAlphaSynth | null {
-        if (!('AudioContext' in window)) {
+        if (!('AudioContext' in window) || !WebWorkerFactories.createAlphaSynthWebWorker) {
             Logger.error('Player', 'Player requires webworkers and web audio api, browser unsupported');
             return null;
         }
 
         let player: IAlphaSynth;
         try {
-            player = AlphaSynth.createWithPlatformOutput(this._api.settings);
+            player = SynthPlayerFactory.createPlayer(this._synthOutputs(), this._api.settings);
         } catch (e) {
             Logger.error('Player', 'Failed to create the player', e);
             return null;
@@ -522,7 +521,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     private _synthOutputs(): WebSynthOutputFactory {
         return new WebSynthOutputFactory(
             this._api.settings,
-            WebWorkerFactories.createAlphaSynthWebWorker,
+            settings => WebWorkerFactories.createAlphaSynthWebWorker(settings, e => this._api.onError(e)),
             WebWorkerFactories.createAlphaSynthAudioWorklet
         );
     }

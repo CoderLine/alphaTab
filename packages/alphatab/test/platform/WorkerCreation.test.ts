@@ -1,23 +1,30 @@
 /**
- * Which address the web entry module starts its workers from. Uses stubbed browser globals, so web-only.
+ * Which address the web entry module starts its workers from, and what the API object reports about a worker
+ * that does not start. Uses stubbed browser globals, so web-only.
  *
  * @target web
  */
 
 import '@coderline/alphatab/alphaTab.main';
+import { AlphaTabError } from '@coderline/alphatab/AlphaTabError';
 import { Environment } from '@coderline/alphatab/Environment';
+import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { Settings } from '@coderline/alphatab/Settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 class FakeWorker extends EventTarget {
-    public static created: { url: string; type: string | undefined }[] = [];
+    public static created: { url: string; type: string | undefined; worker: FakeWorker }[] = [];
 
     public constructor(url: URL | string, options?: WorkerOptions) {
         super();
-        FakeWorker.created.push({ url: String(url), type: options?.type });
+        FakeWorker.created.push({ url: String(url), type: options?.type, worker: this });
     }
+
+    public postMessage(): void {}
+
+    public terminate(): void {}
 }
 
 function setPlatform(platform: WebPlatform): void {
@@ -50,7 +57,7 @@ describe('WorkerCreation', () => {
         setPlatform(WebPlatform.Browser);
         const settings = new Settings();
         settings.core.scriptFile = scriptFile;
-        WebWorkerFactories.createAlphaTabWebWorker(settings);
+        WebWorkerFactories.createAlphaTabWebWorker(settings, () => {});
         expect(FakeWorker.created[0].type).toBeUndefined();
         return await workerScript();
     }
@@ -94,7 +101,7 @@ describe('WorkerCreation', () => {
                 }
             }
         );
-        WebWorkerFactories.createAlphaTabWebWorker(new Settings());
+        WebWorkerFactories.createAlphaTabWebWorker(new Settings(), () => {});
         expect(FakeWorker.created[0].type).toBe('module');
         return await workerScript();
     }
@@ -113,5 +120,57 @@ describe('WorkerCreation', () => {
 
     it('module bundled with a file URL uses the address of the bundler', async () => {
         expect(await moduleWorkerScript('file:///project/alphaTab.mjs')).toBe('file:///project/alphaTab.worker.ts');
+    });
+
+    /** The errors of an API object whose renderer, player and exporter start their workers. */
+    function startWorkers(): Error[] {
+        setPlatform(WebPlatform.Browser);
+        vi.stubGlobal('window', { origin: 'https://page.example', AudioContext: {}, setInterval: () => 1 });
+        const settings = new Settings();
+        settings.core.scriptFile = '/missing/alphaTab.js';
+        const errors: Error[] = [];
+        const facade = Object.create(BrowserPlatformFacade.prototype) as BrowserPlatformFacade;
+        (facade as unknown as Record<string, unknown>)._api = {
+            settings: settings,
+            surface: { renderScale: 1 },
+            onError: (e: Error) => errors.push(e)
+        };
+        facade.createWorkerRenderer();
+        facade.createWorkerAudioExporter(null);
+        return errors;
+    }
+
+    it('worker that does not start raises the error event of the API once', () => {
+        const errors = startWorkers();
+        expect(FakeWorker.created.map(w => w.url)).toEqual([
+            'https://page.example/missing/alphaTab.js',
+            'https://page.example/missing/alphaTab.js'
+        ]);
+        for (const { worker } of FakeWorker.created) {
+            worker.dispatchEvent(new Event('error'));
+            worker.dispatchEvent(new Event('error'));
+        }
+        expect(errors).toHaveLength(2);
+        expect(errors[0]).toBeInstanceOf(AlphaTabError);
+        expect(errors[0].message).toContain("'alphaTab Renderer' did not start.");
+        expect(errors[1].message).toContain("'alphaSynth Worker' did not start.");
+        for (const error of errors) {
+            expect(error.message).toContain('core.scriptFile');
+            expect(error.message).toContain('Content Security Policy');
+        }
+    });
+
+    it('error message of the browser is part of the reported error', () => {
+        const errors = startWorkers();
+        FakeWorker.created[0].worker.dispatchEvent(Object.assign(new Event('error'), { message: 'NetworkError' }));
+        expect(errors[0].message).toContain('did not start (NetworkError).');
+    });
+
+    it('error of a started worker is left to its messages', () => {
+        const errors = startWorkers();
+        const worker = FakeWorker.created[1].worker;
+        worker.dispatchEvent(Object.assign(new Event('message'), { data: { cmd: 'alphasynth.ready' } }));
+        worker.dispatchEvent(new Event('error'));
+        expect(errors).toHaveLength(0);
     });
 });

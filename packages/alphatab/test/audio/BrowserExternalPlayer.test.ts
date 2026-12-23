@@ -26,7 +26,7 @@ interface BrowserFacadeState {
 }
 
 describe('BrowserExternalPlayerTests', () => {
-    let previousCreateWorker: (settings: Settings) => Worker;
+    let previousCreateWorker: typeof WebWorkerFactories.createAlphaSynthWebWorker;
     let workers: number;
 
     beforeEach(() => {

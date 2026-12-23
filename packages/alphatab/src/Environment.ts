@@ -689,8 +689,10 @@ export class Environment {
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 
-        WebWorkerFactories.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
-        WebWorkerFactories.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
+        const createWatched = (name: string) => (settings: Settings, onStartFailed: (error: Error) => void) =>
+            WebWorkerFactories.watchStart(createWebWorker(settings, name), name, onStartFailed);
+        WebWorkerFactories.createAlphaTabWebWorker = createWatched('alphaTab Renderer');
+        WebWorkerFactories.createAlphaSynthWebWorker = createWatched('alphaSynth Worker');
         WebWorkerFactories.createAlphaSynthAudioWorklet = createAudioWorklet;
     }
 

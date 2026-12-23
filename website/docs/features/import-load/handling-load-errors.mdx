@@ -65,6 +65,13 @@ api.error.on((error) => {
 
 A SoundFont that does not load also raises `error`: as a `FileLoadError` when the download failed, as a plain `Error` when the data cannot be read. Directly after it, [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) fires with the same error object. Subscribe to that event to react to SoundFonts only, for example to [load a fallback](../play-sync/custom-soundfonts#fallback). The score stays visible, and playback runs without sound until a SoundFont is loaded.
 
+## Worker errors {#worker-errors}
+
+On the web, alphaTab renders in one Web Worker and synthesizes in another one. If a worker does not start, `error` fires with an `AlphaTabError` of the type `General`, once for each worker. The message names the worker: without `'alphaTab Renderer'` the score stays empty, without `'alphaSynth Worker'` there is no playback. There are two likely causes:
+
+- The address of the script is wrong. The network panel of the browser shows the failed request. Check [`core.scriptFile`](/docs/reference/settings/core/scriptfile), or the setup of [your bundler](/docs/getting-started/installation-web-projects).
+- The Content Security Policy of the page blocks the worker. The console of the browser names the blocked address. See [Content Security Policy](/docs/getting-started/installation-web#csp) for the entries alphaTab needs.
+
 ## Where to look next
 
 - [Reacting to a loaded score](./reacting-to-loaded-score) — the success-path counterpart to `error`.
