@@ -1,4 +1,5 @@
 import { PlayerMode, type PlayerSettings } from '@coderline/alphatab/PlayerSettings';
+import { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import type { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 import type { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 
@@ -19,10 +20,6 @@ import type { WebScrollPort } from '@coderline/alphatab/platform/javascript/host
  * @internal
  */
 export class WebPointerInput {
-    /** The hold time in milliseconds without `player.touchHoldTimeInMilliseconds`. */
-    private static readonly _defaultHoldTime: number = 500;
-    /** The distance (CSS pixels) a finger may move and still count as resting. */
-    private static readonly _slop: number = 10;
     /** The width (CSS pixels) of the band along the edges of the viewport in which a selection scrolls. */
     private static readonly _edgeBand: number = 48;
     /** The fastest scrolling of a selection, in CSS pixels per millisecond. */
@@ -180,7 +177,7 @@ export class WebPointerInput {
         this._touchY = this._y(e);
         this._holdTimer = this._window.setTimeout(
             this._onHold,
-            this._connection.surface!.touchHoldTime(WebPointerInput._defaultHoldTime)
+            this._connection.surface!.touchHoldTime(AlphaTabSurface.defaultTouchHoldTime)
         );
         // touch events stay with the touched element, also when lazy loading removes it from the surface
         this._touchTarget = e.target;
@@ -226,7 +223,7 @@ export class WebPointerInput {
         }
         const isStarting = !this._drag;
         if (isStarting) {
-            if (Math.hypot(e.clientX - touch.clientX, e.clientY - touch.clientY) <= WebPointerInput._slop) {
+            if (Math.hypot(e.clientX - touch.clientX, e.clientY - touch.clientY) <= AlphaTabSurface.touchSlop) {
                 return;
             }
             if (!this._isHeld) {

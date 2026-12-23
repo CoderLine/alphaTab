@@ -42,12 +42,6 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
 
     private static readonly Easing LinearEasing = new LinearEasing();
 
-    /// <summary>The hold time in milliseconds without <c>Player.TouchHoldTimeInMilliseconds</c>.</summary>
-    private const double DefaultHoldTime = 500;
-
-    /// <summary>The distance a finger or pen may move and still count as resting.</summary>
-    private const double TouchSlop = 10;
-
     private readonly CursorLayer _cursorLayer;
     private readonly Control _beatCursorHost;
     private readonly NotationLayer _notation;
@@ -284,7 +278,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
             if (isFirst)
             {
                 _touch = e;
-                var holdTime = Math.Max(0, connection.Surface.TouchHoldTime(DefaultHoldTime));
+                var holdTime = Math.Max(0, connection.Surface.TouchHoldTime(AlphaTabSurface.DefaultTouchHoldTime));
                 _hold = DispatcherTimer.RunOnce(OnHold, TimeSpan.FromMilliseconds(holdTime), DispatcherPriority.Input);
             }
 
@@ -328,7 +322,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
 
             if (_connection is not { IsPointerDown: true })
             {
-                if (Point.Distance(e.GetPosition(null), _touch.GetPosition(null)) > TouchSlop)
+                if (Point.Distance(e.GetPosition(null), _touch.GetPosition(null)) > AlphaTabSurface.TouchSlop)
                 {
                     EndTouch();
                 }
