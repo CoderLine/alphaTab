@@ -101,7 +101,8 @@ export class NoteNumberGlyph extends Glyph {
             ((n.bendType === BendType.Bend || n.bendType === BendType.BendRelease) &&
                 this.renderer.settings.notation.isNotationElementVisible(NotationElement.TabNotesOnTiedBends))
         ) {
-            this._noteString = `(${tr.getDisplayFret(n.tieOrigin!).toString()})`;
+            const originFret = n.isStringed ? tr.getDisplayFret(n.tieOrigin!) : fret;
+            this._noteString = `(${originFret.toString()})`;
         } else {
             this._noteString = '';
         }
