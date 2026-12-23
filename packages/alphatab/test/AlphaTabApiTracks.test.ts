@@ -1,5 +1,6 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { Logger } from '@coderline/alphatab/Logger';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
@@ -7,6 +8,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
+import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
 
 describe('AlphaTabApiTracksTests', () => {
@@ -218,5 +220,21 @@ describe('AlphaTabApiTracksTests', () => {
         expectMix(platform, next.tracks[0], 1, false, false, 0);
         expectMix(platform, next.tracks[1], 1, false, true, 0);
         api.destroy();
+    });
+
+    it('a-sound-font-without-a-player-logs-a-warning', () => {
+        const logger = new WarningCollectingLogger();
+        const original = Logger.log;
+        Logger.log = logger;
+        try {
+            const api = createMixApi(new TestPlatformFacade(), PlayerMode.Disabled);
+            expect(api.loadSoundFont(new Uint8Array(4), false)).toBe(false);
+            api.destroy();
+        } finally {
+            Logger.log = original;
+        }
+        const warnings = logger.warnings;
+        expect(warnings.length).toBe(1);
+        expect(warnings[0]).toContain('SoundFont');
     });
 });

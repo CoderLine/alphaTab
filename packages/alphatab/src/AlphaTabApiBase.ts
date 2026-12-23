@@ -1198,6 +1198,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @param append Whether to fully replace or append the data from the given soundfont.
      * @returns `true` if the passed in object is a supported format and loading was initiated, otherwise `false`.
+     * Without a {@link player} nothing is loaded and a warning is logged.
      *
      * @category Methods - Player
      * @since 0.9.4
@@ -1225,6 +1226,16 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public loadSoundFont(data: unknown, append: boolean = false): boolean {
+        if (!this.player) {
+            // a download may end after the API object was destroyed
+            if (!this._isDestroyed) {
+                Logger.warning(
+                    'AlphaSynth',
+                    'The SoundFont is not loaded: no player exists. The player is disabled, or its mode is EnabledAutomatic and no score is loaded yet.'
+                );
+            }
+            return false;
+        }
         return this.platform.loadSoundFont(data, append);
     }
 
