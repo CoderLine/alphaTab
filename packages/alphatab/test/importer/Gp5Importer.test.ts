@@ -861,19 +861,17 @@ describe('Gp5ImporterTest', () => {
             const notes = readNotes(s);
             expect(notes.map(n => n.getPercussionArticulation()!.outputMidiNumber)).toEqual([0, 0, 20, 20, 20]);
             expect(notes.map(n => n.getPercussionArticulation()!.id)).toEqual([0, 0, 20, 20, 20]);
-            // Guitar Pro draws no note head for keys it does not know
+            // Guitar Pro 5 draws them with a normal note head
             expect(notes.map(n => n.getPercussionArticulation()!.noteHeadDefault)).toEqual([
-                MusicFontSymbol.NoteheadNull,
-                MusicFontSymbol.NoteheadNull,
-                MusicFontSymbol.NoteheadNull,
-                MusicFontSymbol.NoteheadNull,
-                MusicFontSymbol.NoteheadNull
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack
             ]);
             expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, true, true]);
-            const headless = s.tracks[0].percussionArticulations.filter(
-                a => a.noteHeadDefault === MusicFontSymbol.NoteheadNull
-            );
-            expect(headless.length).toBe(2);
+            // on the middle line
+            expect(notes.map(n => n.getPercussionArticulation()!.staffLine)).toEqual([4, 4, 4, 4, 4]);
         };
         check(score);
         expect(readNotes(score)[1].beat.graceType).toBe(GraceType.BeforeBeat);
@@ -946,15 +944,10 @@ describe('Gp5ImporterTest', () => {
         data.write(file, firstNote + 31, file.length - firstNote - 31);
 
         const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
-        // Guitar Pro shows only their stems and plays nothing
+        // Guitar Pro plays nothing and draws no note heads for them
         const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
         expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, false]);
-        expect(notes.map(n => n.getPercussionArticulation()!.noteHeadDefault)).toEqual([
-            MusicFontSymbol.NoteheadNull,
-            MusicFontSymbol.NoteheadNull,
-            MusicFontSymbol.NoteheadBlack,
-            MusicFontSymbol.NoteheadXBlack
-        ]);
+        expect(notes.map(n => n.isVisible)).toEqual([false, false, true, true]);
 
         const handler = new FlatMidiEventGenerator();
         new MidiFileGenerator(score, null, handler).generate();

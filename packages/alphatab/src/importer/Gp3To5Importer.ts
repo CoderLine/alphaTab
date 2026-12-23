@@ -1659,8 +1659,8 @@ export class Gp3To5Importer extends ScoreImporter {
             : note.fret;
         let articulation = PercussionMapper.getArticulationById(midi);
         if (articulation === null) {
-            // Guitar Pro keeps notes with a key it does not know, but draws no note head for them
-            articulation = PercussionMapper.createKeyArticulation(midi, 0, false);
+            // Guitar Pro 4 shows notes with a key it does not know on the middle line
+            articulation = PercussionMapper.createKeyArticulation(midi, 4);
         }
         note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(articulation);
         note.fret = Number.NaN;
@@ -1668,8 +1668,8 @@ export class Gp3To5Importer extends ScoreImporter {
 
     /**
      * Tied drum notes continue the drum of the previous note on their string. The key stored for them has no meaning:
-     * it is 0 or left over from the note the tie has replaced. Without a drum to continue, Guitar Pro shows only the
-     * stem and plays nothing.
+     * it is 0 or left over from the note the tie has replaced. Without a drum to continue, the note is neither
+     * shown nor played.
      */
     private static _assignPercussionArticulation(staff: Staff, note: Note): void {
         if (note.isTieDestination) {
@@ -1681,8 +1681,8 @@ export class Gp3To5Importer extends ScoreImporter {
                 return;
             }
             note.isTieDestination = false;
+            note.isVisible = false;
             note.playbackVelocity = 0;
-            note.fret = 0;
         }
         Gp3To5Importer._fretToPercussionArticulation(staff, note);
     }

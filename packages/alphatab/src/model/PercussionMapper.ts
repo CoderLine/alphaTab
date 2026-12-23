@@ -1209,16 +1209,16 @@ export class PercussionMapper {
     /**
      * Creates an articulation which plays the given MIDI key, for keys without an articulation in the default kit.
      */
-    public static createKeyArticulation(key: number, staffLine: number, showNoteHead: boolean): InstrumentArticulation {
+    public static createKeyArticulation(key: number, staffLine: number): InstrumentArticulation {
         return InstrumentArticulation.create(
             key,
             'Percussion',
             '',
             staffLine,
             key,
-            showNoteHead ? MusicFontSymbol.NoteheadBlack : MusicFontSymbol.NoteheadNull,
-            showNoteHead ? MusicFontSymbol.NoteheadHalf : MusicFontSymbol.NoteheadNull,
-            showNoteHead ? MusicFontSymbol.NoteheadWhole : MusicFontSymbol.NoteheadNull
+            MusicFontSymbol.NoteheadBlack,
+            MusicFontSymbol.NoteheadHalf,
+            MusicFontSymbol.NoteheadWhole
         );
     }
 

@@ -3857,8 +3857,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 PercussionMapper.getArticulationById(key) ??
                 PercussionMapper.createKeyArticulation(
                     key,
-                    AccidentalHelper.computeStepsWithoutAccidentals(note.beat.voice.bar, note),
-                    true
+                    AccidentalHelper.computeStepsWithoutAccidentals(note.beat.voice.bar, note)
                 );
             note.percussionArticulation = track.getOrRegisterPercussionArticulation(articulation);
         }
