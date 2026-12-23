@@ -222,6 +222,8 @@ Midi Synthesis engine. The main classes related to midi generation are:
 2. The `AlphaTab.Midi.AlphaSynthMidiFileHandler` which fills a `AlphaTab.Midi.MidiFile` object with events. 
 3. The `AlphaTab.Midi.MidiFile` representing a Sequence of Midi Events that can be passed on to the player or be written into a file. 
 
+The same `MidiFile` works for both. When it is written into a file, the channels are fitted into the 16 channels of a MIDI file, and bends of single notes become bends of their channel. See [Export MIDI](/docs/features/export/export-midi) for the file formats, the track names and the channels.
+
 <Tabs
   defaultValue="js"
   values={[
@@ -238,7 +240,7 @@ const settings = new alphaTab.Settings();
 
 // Setup generator and midi file handler
 const midiFile = new alphaTab.midi.MidiFile();
-const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */);
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
 const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
 
 // start generation
@@ -257,7 +259,7 @@ var settings = new AlphaTab.Settings();
 
 // Setup generator and midi file handler
 var midiFile = new AlphaTab.Midi.MidiFile();
-var handler = new AlphaTab.Midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */);
+var handler = new AlphaTab.Midi.AlphaSynthMidiFileHandler(midiFile);
 var generator = new AlphaTab.Midi.MidiFileGenerator(score, settings, handler);
 
 // start generation
@@ -276,7 +278,7 @@ val settings = alphaTab.Settings()
 
 // Setup generator and midi file handler
 val midiFile = alphaTab.midi.MidiFile()
-val handler = alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */)
+val handler = alphaTab.midi.AlphaSynthMidiFileHandler(midiFile)
 val generator = alphaTab.midi.MidiFileGenerator(score, settings, handler)
 
 // start generation
