@@ -14,10 +14,12 @@ import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { Beat } from '@coderline/alphatab/model/Beat';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
@@ -866,6 +868,59 @@ describe('Gp7ExporterTest', () => {
             expect(capo + tuning[tuning.length - str] + fret).toBe(midi);
         }
         expect(noteCount).toBe(4);
+    });
+
+    function fretsOf(score: Score): number[] {
+        const frets: number[] = [];
+        for (const track of score.tracks) {
+            for (const bar of track.staves[0].bars) {
+                for (const beat of bar.voices[0].beats) {
+                    for (const note of beat.notes) {
+                        frets.push(note.fret);
+                    }
+                }
+            }
+        }
+        return frets;
+    }
+
+    it('beats-added-after-loading-another-score', () => {
+        const score = ScoreLoader.loadAlphaTex(':4 1.3 2.3 3.3 4.3 | 5.3 6.3 7.3 8.3');
+        // loading restarts the ids, the added beats and notes repeat ids of the score
+        ScoreLoader.loadAlphaTex('0.3');
+        const voice = score.tracks[0].staves[0].bars[1].voices[0];
+        for (const fret of [20, 21]) {
+            const beat = new Beat();
+            const note = new Note();
+            note.string = 4;
+            note.fret = fret;
+            beat.addNote(note);
+            voice.addBeat(beat);
+        }
+        score.finish(new Settings());
+
+        const exported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(fretsOf(exported)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 20, 21]);
+    });
+
+    it('merged-scores', () => {
+        const score = ScoreLoader.loadAlphaTex(':4 1.3{h} 2.3 3.3{sl} 4.3 | 5.3 -.3 7.3 8.3');
+        const other = ScoreLoader.loadAlphaTex(':4 11.3 12.3{h} 13.3 14.3 | (15.3 15.4) (-.3 -.4) 17.3{ss} 18.3');
+        score.addTrack(other.tracks[0]);
+        score.finish(new Settings());
+
+        const exported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(fretsOf(exported)).toEqual(fretsOf(score));
+        expect(new AlphaTexExporter().exportToString(exported)).toBe(new AlphaTexExporter().exportToString(score));
+    });
+
+    it('same-file-after-loading-other-scores', async () => {
+        const score = (await loadScore('guitarpro7/serenade.gp'))!;
+        const first = GpImporterTestHelper.extractGpif(exportGp7(score));
+        ScoreLoader.loadAlphaTex('3.3 4.3 | 5.3');
+        expect(GpImporterTestHelper.extractGpif(exportGp7(score))).toBe(first);
+        const again = (await loadScore('guitarpro7/serenade.gp'))!;
+        expect(GpImporterTestHelper.extractGpif(exportGp7(again))).toBe(first);
     });
 
     it('export-keeps-score-untouched', () => {

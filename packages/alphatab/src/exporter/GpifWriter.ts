@@ -163,11 +163,22 @@ export class GpifWriter {
     private _rhythmIdLookup: Map<string, string> = new Map<string, string>();
     private _tuningByStaff: Map<Staff, number[]> = new Map<Staff, number[]>();
 
+    // The ids of the next elements to write. Parents are written directly before their children, so the ids of the
+    // children start at the current values.
+    private _nextBarId: number = 0;
+    private _nextVoiceId: number = 0;
+    private _nextBeatId: number = 0;
+    private _nextNoteId: number = 0;
+
     public writeXml(score: Score): string {
         const xmlDocument = new XmlDocument();
 
         this._rhythmIdLookup = new Map<string, string>();
         this._tuningByStaff = new Map<Staff, number[]>();
+        this._nextBarId = 0;
+        this._nextVoiceId = 0;
+        this._nextBeatId = 0;
+        this._nextNoteId = 0;
 
         this._writeDom(xmlDocument, score);
 
@@ -304,7 +315,7 @@ export class GpifWriter {
 
     private _writeNoteNode(parent: XmlNode, note: Note) {
         const noteNode = parent.addElement('Note');
-        noteNode.attributes.set('id', note.id.toString());
+        noteNode.attributes.set('id', (this._nextNoteId++).toString());
 
         this._writeNoteProperties(noteNode, note);
 
@@ -724,7 +735,7 @@ export class GpifWriter {
 
     private _writeBeatNode(parent: XmlNode, beat: Beat, rhythms: XmlNode) {
         const beatNode = parent.addElement('Beat');
-        beatNode.attributes.set('id', beat.id.toString());
+        beatNode.attributes.set('id', (this._nextBeatId++).toString());
 
         beatNode.addElement('Dynamic').innerText = DynamicValue[beat.dynamics];
         if (beat.fade !== FadeType.None) {
@@ -803,7 +814,7 @@ export class GpifWriter {
             beatNode.addElement('DeadSlapped');
         }
         if (beat.notes.length > 0) {
-            beatNode.addElement('Notes').innerText = beat.notes.map(n => n.id).join(' ');
+            beatNode.addElement('Notes').innerText = beat.notes.map((_, i) => this._nextNoteId + i).join(' ');
         }
 
         if (beat.golpe !== GolpeType.None) {
@@ -1836,9 +1847,11 @@ export class GpifWriter {
         }
 
         const bars: string[] = [];
+        let firstBarId = 0;
         for (const tracks of masterBar.score.tracks) {
             for (const staves of tracks.staves) {
-                bars.push(staves.bars[masterBar.index].id.toString());
+                bars.push((firstBarId + staves.bars[masterBar.index].index).toString());
+                firstBarId += staves.bars.length;
             }
         }
 
@@ -2039,7 +2052,7 @@ export class GpifWriter {
 
     private _writeBarNode(parent: XmlNode, bar: Bar): Voice[] {
         const barNode = parent.addElement('Bar');
-        barNode.attributes.set('id', bar.id.toString());
+        barNode.attributes.set('id', (this._nextBarId++).toString());
 
         // Guitar Pro's format requires exactly 4 voice slots per bar. Preserve
         // voice positions when they fit (index < 4); non-empty voices at index
@@ -2053,7 +2066,7 @@ export class GpifWriter {
             const v = bar.voices[i];
             if (i < 4) {
                 if (!v.isEmpty) {
-                    slots[i] = v.id.toString();
+                    slots[i] = (this._nextVoiceId + activeVoices.length).toString();
                     activeVoices.push(v);
                 }
             } else if (!v.isEmpty) {
@@ -2064,7 +2077,7 @@ export class GpifWriter {
         for (const v of overflowVoices) {
             const freeSlot = slots.indexOf('-1');
             if (freeSlot >= 0) {
-                slots[freeSlot] = v.id.toString();
+                slots[freeSlot] = (this._nextVoiceId + activeVoices.length).toString();
                 activeVoices.push(v);
             } else {
                 dropped++;
@@ -2073,7 +2086,7 @@ export class GpifWriter {
         if (dropped > 0) {
             Logger.warning(
                 'GpifWriter',
-                `Bar ${bar.id} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
+                `Bar ${bar.index + 1} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
             );
         }
         barNode.addElement('Voices').innerText = slots.join(' ');
@@ -2092,7 +2105,7 @@ export class GpifWriter {
             return;
         }
         const voiceNode = parent.addElement('Voice');
-        voiceNode.attributes.set('id', voice.id.toString());
-        voiceNode.addElement('Beats').innerText = voice.beats.map(v => v.id).join(' ');
+        voiceNode.attributes.set('id', (this._nextVoiceId++).toString());
+        voiceNode.addElement('Beats').innerText = voice.beats.map((_, i) => this._nextBeatId + i).join(' ');
     }
 }
