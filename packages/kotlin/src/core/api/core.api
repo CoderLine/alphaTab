@@ -4624,6 +4624,7 @@ public final class alphaTab/model/Color {
 	public final fun getA ()D
 	public final fun getB ()D
 	public static final fun getBlackRgb ()Ljava/lang/String;
+	public final fun getCss ()Ljava/lang/String;
 	public final fun getG ()D
 	public final fun getR ()D
 	public final fun getRaw ()D
@@ -4631,7 +4632,7 @@ public final class alphaTab/model/Color {
 	public static final fun random (D)LalphaTab/model/Color;
 	public final fun setRaw (D)V
 	public final fun setRgba (Ljava/lang/String;)V
-	public static final fun toJson (LalphaTab/model/Color;)Ljava/lang/Double;
+	public static final fun toJson (LalphaTab/model/Color;)Ljava/lang/Object;
 	public final fun updateRgba ()V
 }
 
@@ -4640,7 +4641,7 @@ public final class alphaTab/model/Color$Companion {
 	public final fun getBlackRgb ()Ljava/lang/String;
 	public final fun random (D)LalphaTab/model/Color;
 	public static synthetic fun random$default (LalphaTab/model/Color$Companion;DILjava/lang/Object;)LalphaTab/model/Color;
-	public final fun toJson (LalphaTab/model/Color;)Ljava/lang/Double;
+	public final fun toJson (LalphaTab/model/Color;)Ljava/lang/Object;
 }
 
 public final class alphaTab/model/CrescendoType : java/lang/Enum, alphaTab/core/IAlphaTabEnum {

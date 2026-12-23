@@ -77,6 +77,10 @@ export class Track {
 
     /**
      * Gets or sets the display color defined for this track.
+     * @remarks
+     * Apps can use it to mark the track in their UI, the notation is not drawn in it. The Guitar Pro and alphaTex formats
+     * hold an RGB color here: with a CSS color ({@link Color.css}) the Guitar Pro export writes the default color, and
+     * the alphaTex export leaves the color out.
      */
     public color: Color = new Color(200, 0, 0, 255);
 

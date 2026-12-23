@@ -244,7 +244,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             let runColor = ElementStyleHelper.staffLineColor(res, element, renderers[from].bar);
             for (let i = from + 1; i < to; i++) {
                 const color = ElementStyleHelper.staffLineColor(res, element, renderers[i].bar);
-                if (color !== runColor && color.raw !== runColor.raw) {
+                if (color !== runColor && color.rgba !== runColor.rgba) {
                     canvas.color = runColor;
                     this._paintStaffLineRunOf(cx, cy, canvas, renderers, runStart, i);
                     runStart = i;

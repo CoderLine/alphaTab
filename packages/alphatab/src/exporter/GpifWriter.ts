@@ -46,7 +46,7 @@ import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
-import type { Track } from '@coderline/alphatab/model/Track';
+import { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -1266,7 +1266,8 @@ export class GpifWriter {
 
         trackNode.addElement('Name').setCData(track.name);
         trackNode.addElement('ShortName').setCData(track.shortName);
-        trackNode.addElement('Color').innerText = `${track.color.r} ${track.color.g} ${track.color.b}`;
+        const color = track.color.css === null ? track.color : new Track().color;
+        trackNode.addElement('Color').innerText = `${color.r} ${color.g} ${color.b}`;
 
         // this typo is on purpose, guitar pro bug to have SystemsDefautLayout instead of SystemsDefaultLayout
         trackNode.addElement('SystemsDefautLayout').innerText = track.defaultSystemsLayout.toString();

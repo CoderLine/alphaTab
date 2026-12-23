@@ -1,4 +1,5 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { BarStyle, BarSubElement } from '@coderline/alphatab/model/Bar';
 import { Color } from '@coderline/alphatab/model/Color';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { TuningDisplayMode } from '@coderline/alphatab/model/RenderStylesheet';
@@ -103,5 +104,20 @@ describe('ElementStyleResetTests', () => {
         score.tracks[0].style.colors.set(TrackSubElement.StringTuning, null);
 
         expect(render(settings, score, [0])).toEqual(unstyled);
+    });
+
+    it('staff-lines-with-different-css-colors', () => {
+        const settings = createSettings();
+        const score = ScoreLoader.loadAlphaTex('G4 A4 B4 C5 | G4 A4 B4 C5', settings);
+        const colors: string[] = ['var(--first)', 'var(--second)'];
+        for (let i = 0; i < colors.length; i++) {
+            const style = new BarStyle();
+            style.colors.set(BarSubElement.StandardNotationStaffLine, Color.fromJson(colors[i]));
+            score.tracks[0].staves[0].bars[i].style = style;
+        }
+
+        const svg = render(settings, score, [0]).join('');
+        expect(svg).toContain('var(--first)');
+        expect(svg).toContain('var(--second)');
     });
 });

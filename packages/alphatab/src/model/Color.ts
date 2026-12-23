@@ -3,7 +3,8 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 
 /**
  * Describes a color for rendering.
- * If provided as string one of these formats needs to be used: #RGB, #RGBA, #RRGGBB, #RRGGBBAA, rgb(r,g,b), rgba(r,g,b,a)
+ * If provided as string any CSS color can be used, e.g. `#RRGGBB`, `rgba(r,g,b,a)`, `var(--ink, #000)`, `currentColor`,
+ * `light-dark(#000, #fff)` or `oklch(0.7 0.2 30)`, see {@link Color.fromJson}.
  * If provided as number a raw RGBA value needs to be used.
  *
  * @target web
@@ -12,11 +13,17 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 export type ColorJson = Color | string | number;
 
 /**
+ * A color for rendering: an RGB color, or the text of a CSS color which only a browser can resolve ({@link css}).
  * @json_immutable
  * @public
  */
 export class Color {
     public static readonly BlackRgb: string = '#000000';
+    private static readonly _numberChars: string = '+-.0123456789';
+    // none of these occurs in a color, but they could leave the markup or the style rule the text is written into
+    private static readonly _rejectedCssChars: string = '"\'<>&;{}\\';
+
+    private _css: string | null = null;
 
     /**
      * Initializes a new instance of the {@link Color} class.
@@ -30,12 +37,29 @@ export class Color {
         this.updateRgba();
     }
 
+    /**
+     * Updates {@link rgba} after a change of {@link raw}. The color is an RGB color afterwards.
+     */
     public updateRgba(): void {
+        this._css = null;
         if (this.a === 0xff) {
             this.rgba = `#${ModelUtils.toHexString(this.r, 2)}${ModelUtils.toHexString(this.g, 2)}${ModelUtils.toHexString(this.b, 2)}`;
         } else {
             this.rgba = `rgba(${this.r},${this.g},${this.b},${this.a / 255.0})`;
         }
+    }
+
+    /**
+     * The text of a CSS color which alphaTab does not resolve itself, like `var(--ink)` or `oklch(0.7 0.2 30)`;
+     * null for RGB colors.
+     * @remarks
+     * The SVG output contains the text as it is, so the browser resolves it where the score is shown. The HTML5 engine
+     * resolves it at every render. For everything else {@link r}, {@link g}, {@link b}, {@link a} and {@link raw} are
+     * opaque black, which is also what the engines without CSS draw.
+     * @since 1.10.0
+     */
+    public get css(): string | null {
+        return this._css;
     }
 
     /**
@@ -60,7 +84,7 @@ export class Color {
     }
 
     /**
-     * Gets the RGBA hex string to use in CSS areas.
+     * Gets the color as CSS text: `#RRGGBB` or `rgba(r,g,b,a)` for RGB colors, otherwise the text in {@link css}.
      */
     public rgba!: string;
 
@@ -68,6 +92,13 @@ export class Color {
         return new Color((Math.random() * 255) | 0, (Math.random() * 255) | 0, (Math.random() * 255) | 0, opacity);
     }
 
+    /**
+     * Creates a color from its JSON value.
+     * @param v A raw RGBA number, or a text: `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` and `rgba(r,g,b,a)`
+     * with plain numbers are RGB colors, any other text is kept as {@link css}.
+     * @returns The color; null for null, an empty text, malformed hex digits and texts which are no color because they
+     * contain quotes, `<`, `>`, `&`, `;`, braces, backslashes or a `url()`.
+     */
     public static fromJson(v: unknown): Color | null {
         if (v === null || v === undefined) {
             return null;
@@ -85,7 +116,7 @@ export class Color {
                 return c;
             }
             case 'string': {
-                const json = v as string;
+                const json = (v as string).trim();
                 if (json.startsWith('#')) {
                     for (let i = 1; i < json.length; i++) {
                         if (Number.isNaN(Number.parseInt(json.charAt(i), 16))) {
@@ -130,7 +161,10 @@ export class Color {
                             Number.parseInt(json.substring(7, 9), 16)
                         );
                     }
-                } else if (json.startsWith('rgba') || json.startsWith('rgb')) {
+                    return null;
+                }
+
+                if (json.startsWith('rgba') || json.startsWith('rgb')) {
                     const start = json.indexOf('(');
                     const end = json.lastIndexOf(')');
                     if (start === -1 || end === -1) {
@@ -138,6 +172,10 @@ export class Color {
                     }
 
                     const numbers = json.substring(start + 1, end).split(',');
+
+                    if (!Color._areNumbers(numbers)) {
+                        return Color._fromCss(json);
+                    }
 
                     if (numbers.length === 3) {
                         return new Color(
@@ -156,14 +194,55 @@ export class Color {
                         );
                     }
                 }
-                return null;
+                return Color._fromCss(json);
             }
         }
 
         throw new FormatError('Unsupported format for color');
     }
 
-    public static toJson(obj: Color | null): number | null {
-        return obj === null ? null : obj.raw;
+    private static _areNumbers(values: string[]): boolean {
+        for (const value of values) {
+            const text = value.trim();
+            for (let i = 0; i < text.length; i++) {
+                if (!Color._numberChars.includes(text.charAt(i))) {
+                    return false;
+                }
+            }
+            if (Number.isNaN(Number.parseFloat(text))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static _fromCss(css: string): Color | null {
+        // browsers load the url() of a fill or stroke
+        if (css.length === 0 || css.toLowerCase().includes('url(')) {
+            return null;
+        }
+        for (let i = 0; i < css.length; i++) {
+            if (Color._rejectedCssChars.includes(css.charAt(i))) {
+                return null;
+            }
+        }
+        const color = new Color(0, 0, 0);
+        color._css = css;
+        color.rgba = css;
+        return color;
+    }
+
+    /**
+     * The JSON value {@link fromJson} restores the color from.
+     * @returns The {@link raw} number of an RGB color, the text of a {@link css} color, or null.
+     */
+    public static toJson(obj: Color | null): unknown {
+        if (obj === null) {
+            return null;
+        }
+        if (obj.css !== null) {
+            return obj.css;
+        }
+        return obj.raw;
     }
 }

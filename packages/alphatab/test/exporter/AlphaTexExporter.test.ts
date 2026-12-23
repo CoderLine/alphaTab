@@ -4,6 +4,7 @@ import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/Alpha
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
+import { Color } from '@coderline/alphatab/model/Color';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
@@ -703,5 +704,15 @@ describe('AlphaTexExporterTest', () => {
         const beat = ScoreLoader.loadAlphaTex(exported).tracks[0].staves[0].bars[0].voices[0].beats[1];
         expect(beat.getAutomation(AutomationType.Bank)?.value).toBe(256);
         expect(beat.getAutomation(AutomationType.Instrument)?.value).toBe(25);
+    });
+
+    it('track-color', () => {
+        const score = ScoreLoader.loadAlphaTex('\\track { color "rgba(1,2,3,0.5)" } . 3.3.4 \\track . 3.3.4');
+        score.tracks[1].color = Color.fromJson('var(--track)')!;
+        const exported = exportAlphaTex(score);
+        expect(exported).not.toContain('--track');
+        const tracks = ScoreLoader.loadAlphaTex(exported).tracks;
+        expect(tracks[0].color.rgba).toBe(score.tracks[0].color.rgba);
+        expect(tracks[1].color.rgba).toBe('#C80000');
     });
 });

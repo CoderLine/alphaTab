@@ -1703,7 +1703,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     } catch {
                         color = null;
                     }
-                    if (color !== null) {
+                    if (color !== null && color.css === null) {
                         track.color = color;
                     } else {
                         importer.addSemanticDiagnostic({
@@ -3775,7 +3775,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             'track',
             Atnf.args([Atnf.string(track.name), track.shortName.length > 0 ? Atnf.string(track.shortName) : undefined]),
             Atnf.props([
-                track.color.rgba !== AlphaTex1LanguageHandler._defaultTrack.color.rgba
+                track.color.css === null && track.color.rgba !== AlphaTex1LanguageHandler._defaultTrack.color.rgba
                     ? ['color', Atnf.stringValue(track.color.rgba)]
                     : undefined,
                 track.defaultSystemsLayout !== AlphaTex1LanguageHandler._defaultTrack.defaultSystemsLayout

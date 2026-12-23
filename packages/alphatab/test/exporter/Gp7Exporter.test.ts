@@ -17,6 +17,7 @@ import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { Color } from '@coderline/alphatab/model/Color';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -1995,5 +1996,14 @@ describe('Gp7ExporterTest', () => {
 
         const sharp = ScoreLoader.loadAlphaTex('\\tuning (D#4 A#3 F#3 C#3 G#2 D#2) . 0.6');
         expect(readTuningFlags(exportGp7(sharp))).toEqual([false]);
+    });
+
+    it('track-color', () => {
+        const score = ScoreLoader.loadAlphaTex('\\track { color "rgb(1,2,3)" } . 3.3.4 \\track . 3.3.4');
+        score.tracks[1].color = Color.fromJson('var(--track)')!;
+        const tracks = prepareImporterWithBytes(exportGp7(score)).readScore().tracks;
+        expect(tracks[0].color.rgba).toBe('#010203');
+        // Guitar Pro has only RGB colors
+        expect(tracks[1].color.rgba).toBe('#C80000');
     });
 });

@@ -92,4 +92,20 @@ describe('CssFontSvgCanvasTests', () => {
         expect(second.indexOf('<rect x="5"') > 0).toBe(true);
         expect(second.indexOf('</svg>')).toBe(second.length - 6);
     });
+
+    it('css-colors-are-written-as-they-are', () => {
+        const canvas = createCanvas();
+        canvas.color = Color.fromJson('var(--ink, #000)')!;
+        canvas.fillRect(1, 2, 3, 4);
+        canvas.strokeRect(1, 2, 3, 4);
+        canvas.fillText('a', 5, 6);
+        canvas.fillMusicFontSymbol(10, 10, 1, MusicFontSymbol.GClef, false);
+        canvas.color = Color.fromJson('currentColor')!;
+        canvas.fillText('b', 5, 6);
+        canvas.fillMusicFontSymbol(10, 10, 1, MusicFontSymbol.GClef, false);
+        const svg = canvas.endRender() as string;
+        expect(svg.split(' fill="var(--ink, #000)"').length - 1).toBe(3);
+        expect(svg.split(' stroke="var(--ink, #000)"').length - 1).toBe(1);
+        expect(svg.split(' fill="currentColor"').length - 1).toBe(2);
+    });
 });

@@ -2102,6 +2102,7 @@ describe('AlphaTexImporterTest', () => {
             '#gg0000',
             'rgb()',
             'rgb(1 2 3)',
+            'rgba(1,2,3,50%)',
             'var(--x)'
         ];
         for (const color of colors) {
