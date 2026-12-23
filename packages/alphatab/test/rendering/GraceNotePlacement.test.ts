@@ -117,6 +117,16 @@ describe('GraceNotePlacement', () => {
         expect(lastNote - placement.graceEnds[0]).toBeLessThan(15);
     });
 
+    it('bent-grace-note-before-another-one', async () => {
+        // the label of the bend needs room behind the first grace note only
+        for (const staves of ['score tabs', 'tabs']) {
+            const placement = await place(`\\staff {${staves}} 1.4.2 5.4 {b (0 4)} {gr} 6.4 {gr} 7.4.2`);
+            for (let i = 0; i < placement.graceStarts.length; i++) {
+                expect(placement.graceStarts[i]).toBeGreaterThan(placement.noteEnds[i * 2]);
+            }
+        }
+    });
+
     it('bend-of-the-last-grace-note-in-the-songbook', async () => {
         const placement = await place('1.4.2 7.4.2 5.4 {b (0 4)} {gr} | 1.4.1', 600, NotationMode.SongBook);
         expect(placement.barEnds[0] - placement.graceEnds[0]).toBeLessThan(40);
