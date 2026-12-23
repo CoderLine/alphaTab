@@ -49,6 +49,8 @@ class HostFixture {
     public readonly root: FakeElement;
     public readonly player: PlayerSettings = new PlayerSettings();
     public readonly clock = { now: 1000 };
+    /** Whether the layouts are made for the width of the root. */
+    public fitsWidth: boolean = false;
     public readonly requested: string[] = [];
     /** The indexes of the placeholders whose image is kept but not shown, from the change deltas. */
     public readonly retained: Set<number> = new Set<number>();
@@ -75,7 +77,12 @@ class HostFixture {
                 this.retained.delete(index);
             }
         });
-        this.host = new WebHost(this.rootElement, 'at', () => this.player);
+        this.host = new WebHost(
+            this.rootElement,
+            'at',
+            () => this.player,
+            () => this.fitsWidth
+        );
         this.host.attach(this.surface);
     }
 
@@ -230,6 +237,23 @@ describe('WebSurfacePainter', () => {
         expect(f.surfaceElement.style.height).toBe('750px');
         expect(cursors.style.width).toBe('1000px');
         expect(cursors.style.height).toBe('750px');
+    });
+
+    it('a-layout-fitting-the-width-lets-the-container-shrink', () => {
+        const f = new HostFixture();
+        const style = f.surfaceElement.style;
+        f.fitsWidth = true;
+        f.layout(partials(2));
+        expect(style.width).toBe('calc(1000px + 0%)');
+        expect(style.display).toBe('grid');
+        expect(style.gridTemplateColumns).toBe('minmax(0, 1000px)');
+        expect(style.height).toBe('500px');
+
+        f.fitsWidth = false;
+        f.layout(partials(2));
+        expect(style.width).toBe('1000px');
+        expect(style.display).toBe('');
+        expect(style.gridTemplateColumns).toBe('');
     });
 
     it('paints-the-scroll-mode-overflow-at-once', () => {
@@ -1210,7 +1234,12 @@ describe('WebPointerInputTouch', () => {
         view.maxScrollTop = 1000;
         f.host.detach();
         f.player.scrollElement = '#view';
-        const host = new WebHost(f.rootElement, 'at', () => f.player);
+        const host = new WebHost(
+            f.rootElement,
+            'at',
+            () => f.player,
+            () => false
+        );
         host.attach(f.surface);
         const surface = host.surfaceElement as unknown as FakeElement;
         const doc = f.window.document;
@@ -1334,7 +1363,12 @@ describe('WebHost', () => {
         const other = new FakeWindow();
         const otherRoot = other.document.createElement('div');
         otherRoot.offsetWidth = 500;
-        const second = new WebHost(otherRoot as unknown as HTMLElement, 'at', () => f.player);
+        const second = new WebHost(
+            otherRoot as unknown as HTMLElement,
+            'at',
+            () => f.player,
+            () => false
+        );
         second.attach(f.surface);
 
         expect(f.host.isAttached).toBe(false);

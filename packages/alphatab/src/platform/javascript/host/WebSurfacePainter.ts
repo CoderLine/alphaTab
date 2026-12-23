@@ -63,14 +63,21 @@ export class WebSurfacePainter {
 
     /**
      * Applies the size of the finished layout to the surface element.
+     * @param fitsWidth Whether the layout was made for the width of the container. The surface then lets the
+     * container become narrower than the score.
      */
-    public layoutFinished(): void {
+    public layoutFinished(fitsWidth: boolean): void {
         const model = this._model;
         if (model === null) {
             return;
         }
         const style = this._element.style;
-        style.width = `${model.totalWidth * model.coordinateScale}px`;
+        const width = `${model.totalWidth * model.coordinateScale}px`;
+        // A plain width is also a minimum for the flex, grid and table layouts around the container. A width with a
+        // percentage does not count there; the empty grid column does, with the full width but no minimum.
+        style.width = fitsWidth ? `calc(${width} + 0%)` : width;
+        style.display = fitsWidth ? 'grid' : '';
+        style.gridTemplateColumns = fitsWidth ? `minmax(0, ${width})` : '';
         style.height = `${model.totalHeight * model.coordinateScale}px`;
     }
 

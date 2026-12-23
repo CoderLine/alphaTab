@@ -160,7 +160,12 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             this._prepareFontCollection(true);
         }
 
-        const host = new WebHost(element, `at${this._webFont.fontSuffix}`, () => api.settings.player);
+        const host = new WebHost(
+            element,
+            `at${this._webFont.fontSuffix}`,
+            () => api.settings.player,
+            () => Environment.getLayoutEngineFactory(api.settings.display.layoutMode).supportsResize
+        );
         this._host = host;
         host.attach(api.surface);
     }
