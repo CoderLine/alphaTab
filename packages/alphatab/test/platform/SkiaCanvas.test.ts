@@ -1,8 +1,11 @@
 import type { AlphaSkiaImage } from '@coderline/alphaskia';
+import { Logger } from '@coderline/alphatab/Logger';
+import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { Settings } from '@coderline/alphatab/Settings';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
+import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
 
 describe('SkiaCanvasTests', () => {
@@ -73,6 +76,28 @@ describe('SkiaCanvasTests', () => {
                 expect(differs(renderText(canvas, `E${symbol}`), missingGlyph)).toBe(true);
             }
         } finally {
+            canvas.destroy();
+        }
+    });
+
+    it('css-colors-are-black-with-one-warning', async () => {
+        const canvas = await createCanvas();
+        const previousLog = Logger.log;
+        const log = new WarningCollectingLogger();
+        Logger.log = log;
+        try {
+            canvas.color = new Color(0, 0, 0);
+            const black = renderText(canvas, 'H');
+            canvas.color = new Color(255, 0, 0);
+            expect(differs(renderText(canvas, 'H'), black)).toBe(true);
+            canvas.color = Color.fromJson('var(--ink)')!;
+            expect(differs(renderText(canvas, 'H'), black)).toBe(false);
+            canvas.color = Color.fromJson('oklch(0.7 0.2 30)')!;
+            expect(differs(renderText(canvas, 'H'), black)).toBe(false);
+            expect(log.warnings.length).toBe(1);
+            expect(log.warnings[0]).toContain('var(--ink)');
+        } finally {
+            Logger.log = previousLog;
             canvas.destroy();
         }
     });
