@@ -471,5 +471,58 @@ describe('VoiceTests', () => {
             expect(ticks(score, 0)).toBe('0+1920 1920+1920 3840+120');
             expect(ticks(score, 1)).toBe('0+3840');
         });
+
+        it('before-beat-last-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr} | 3.3.2 3.3.2 1.1{gr} 2.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+            expect(ticks(score, 1)).toBe('0+1920 1920+1800 3720+60 3780+60');
+            expect(ticks(score, 2)).toBe('0+3840');
+            // the displayed positions stay
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            expect(beats.map(b => b.displayStart)).toEqual([0, 1920, 3840]);
+        });
+
+        it('before-beat-last-after-a-rest', () => {
+            const score = load('3.3.2 r.2 1.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+        });
+
+        it('before-beat-last-takes-half-of-a-short-beat', () => {
+            const score = load('3.3.2{d} 3.3.8 3.3.16 3.3.32 3.3.64 3.3.64 1.1{gr} 2.1{gr} | 3.3.1');
+            const beats = ticks(score, 0).split(' ');
+            expect(beats.slice(5).join(' ')).toBe('3780+30 3810+15 3825+15');
+        });
+
+        it('before-beat-only-in-the-bar', () => {
+            const score = load('3.3.1 | 1.1{gr} 2.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+3840');
+            expect(ticks(score, 1)).toBe('0+60 60+60');
+            expect(ticks(score, 2)).toBe('0+3840');
+        });
+
+        it('before-beat-last-and-first-in-the-next-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr} 2.1{gr} | 4.1{gr} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1680 3600+60 3660+60');
+            expect(ticks(score, 1)).toBe('-120+120 0+3840');
+        });
+
+        it('before-beat-last-in-one-voice', () => {
+            const score = load('\\voice 3.3.2 3.3.2 1.1{gr} | 3.3.1 \\voice 5.5.4 5.5.2{d} | 5.5.1');
+            const bar = score.tracks[0].staves[0].bars[0];
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+            expect(bar.voices[1].beats.map(b => b.playbackStart)).toEqual([0, 960]);
+            expect(bar.voices[1].beats.map(b => b.playbackDuration)).toEqual([960, 2880]);
+            expect(bar.calculateDuration()).toBe(3840);
+        });
+
+        it('before-beat-last-in-a-repeated-bar', () => {
+            const score = load('\\ro \\rc 2 3.3.2 3.3.2 1.1{gr} | 4.1{gr} 3.3.1');
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, new Settings(), handler).generate();
+            const notes = handler.midiEvents
+                .filter(e => e instanceof FlatNoteEvent)
+                .map(e => `${e.tick}+${(e as FlatNoteEvent).length}`);
+            expect(notes.join(' ')).toBe('0+1920 1920+1680 3600+120 3840+1920 5760+1680 7440+120 7560+120 7680+3840');
+        });
     });
 });

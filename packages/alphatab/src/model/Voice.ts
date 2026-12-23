@@ -268,7 +268,7 @@ export class Voice {
                             case GraceType.BeforeBeat:
                                 // steal duration from previous beat and then place grace beats newly
                                 if (firstGraceBeat.previousBeat) {
-                                    firstGraceBeat.previousBeat.playbackDuration -= stolenDuration;
+                                    Voice._stealFromPreviousBeat(firstGraceBeat.previousBeat, stolenDuration);
                                     // place beats starting after new beat end
                                     if (firstGraceBeat.previousBeat.voice === this) {
                                         currentPlaybackTick =
@@ -327,6 +327,59 @@ export class Voice {
             }
             currentDisplayTick = exactTick / tickResolution;
             currentPlaybackTick += beat.playbackDuration;
+        }
+
+        this._placeTrailingGraceBeats();
+    }
+
+    /**
+     * Whether the group ends the bar with before-beat grace beats after a normal beat.
+     */
+    private static _isTrailingBeforeBeat(group: GraceGroup): boolean {
+        return !group.isComplete && group.beats[0].graceType === GraceType.BeforeBeat && group.beats[0].index > 0;
+    }
+
+    /**
+     * Places before-beat grace beats at the end of the bar before the bar line. They take their time from the
+     * previous beat, but never more than half of it.
+     */
+    private _placeTrailingGraceBeats(): void {
+        const group = this.beats.length > 0 ? this.beats[this.beats.length - 1].graceGroup : null;
+        if (!group || !Voice._isTrailingBeforeBeat(group)) {
+            return;
+        }
+
+        const previousBeat = this.beats[group.beats[0].index - 1];
+        let graceDuration = 0;
+        for (const graceBeat of group.beats) {
+            graceDuration += graceBeat.playbackDuration;
+        }
+        const available = Math.min(graceDuration, (previousBeat.playbackDuration / 2) | 0);
+        if (available <= 0) {
+            return;
+        }
+
+        for (const graceBeat of group.beats) {
+            graceBeat.playbackDuration = ((graceBeat.playbackDuration * available) / graceDuration) | 0;
+            previousBeat.playbackDuration -= graceBeat.playbackDuration;
+        }
+        let playbackTick = previousBeat.playbackStart + previousBeat.playbackDuration;
+        for (const graceBeat of group.beats) {
+            graceBeat.playbackStart = playbackTick;
+            playbackTick += graceBeat.playbackDuration;
+        }
+    }
+
+    private static _stealFromPreviousBeat(previousBeat: Beat, duration: number): void {
+        const group = previousBeat.graceGroup;
+        if (group && Voice._isTrailingBeforeBeat(group)) {
+            // the grace beats ending the previous bar keep their length and move ahead
+            for (const graceBeat of group.beats) {
+                graceBeat.playbackStart -= duration;
+            }
+            group.beats[0].previousBeat!.playbackDuration -= duration;
+        } else {
+            previousBeat.playbackDuration -= duration;
         }
     }
 
