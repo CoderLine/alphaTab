@@ -1,4 +1,5 @@
 import { PlayerProvider, useScoreDocument } from '@coderline/alphatab-ui';
+import { TouchLog } from '../components/TouchLog';
 import { DemoPlayerView } from '../player/DemoPlayerView';
 import { playerSettings, singleSampleDocuments } from '../player/environment';
 import { DevGlobals } from '../player/mount';
@@ -16,12 +17,18 @@ const DOCUMENTS = singleSampleDocuments(
     { tracks: [0] }
 );
 
-/** The full player: tracks, transport, settings, downloads and drag-drop loading. */
+const SHOW_TOUCH_LOG = new URL(window.location.href).searchParams.has('touch');
+
+/**
+ * The full player: tracks, transport, settings, downloads and drag-drop loading. `?touch` adds the hold time of the
+ * touch selection and a log of the events, to try the touch input on a device.
+ */
 export function ControlApp() {
     return (
         <PlayerProvider fonts="noto" settings={SETTINGS}>
             <DevGlobals />
             <ControlView />
+            {SHOW_TOUCH_LOG && <TouchLog />}
         </PlayerProvider>
     );
 }
