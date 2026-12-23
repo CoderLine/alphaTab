@@ -266,7 +266,7 @@ export class FakeDocument {
     public readonly documentElement: FakeElement;
     public readonly body: FakeElement;
     public readonly head: FakeElement;
-    public scrollingElement: FakeElement;
+    public scrollingElement: FakeElement | null;
     public readonly listeners: ListenerList = new ListenerList();
     public readonly selectors: Map<string, FakeElement> = new Map<string, FakeElement>();
 

@@ -167,14 +167,8 @@ export class WebScrollPort implements IScrollPort {
         if (nodeName === 'html' || nodeName === 'body') {
             // https://github.com/CoderLine/alphaTab/issues/205
             // https://github.com/CoderLine/alphaTab/issues/354
-            // https://dev.opera.com/articles/fixing-the-scrolltop-bug/
-            if ('scrollingElement' in document) {
-                element = document.scrollingElement as HTMLElement;
-            } else {
-                const legacy = document as Document;
-                const userAgent = legacy.defaultView!.navigator.userAgent;
-                element = userAgent.indexOf('WebKit') !== -1 ? legacy.body : legacy.documentElement;
-            }
+            // in quirks mode there is no scrolling element when the body scrolls inside of the page
+            element = (document.scrollingElement as HTMLElement | null) ?? document.body;
         }
         return element;
     }

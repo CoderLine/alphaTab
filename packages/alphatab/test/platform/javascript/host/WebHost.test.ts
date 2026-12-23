@@ -677,6 +677,22 @@ describe('WebScrollPort', () => {
         expect(WebScrollPort.resolveScrollElement(doc, custom as unknown as HTMLElement)).toBe(custom);
     });
 
+    it('resolves-html-body-to-a-body-scrolling-inside-of-the-page', () => {
+        const f = new HostFixture();
+        const document = f.window.document;
+        document.scrollingElement = null;
+        document.body.scrollTop = 100;
+        f.root.rect = { left: 0, top: -20, width: 1000, height: 3000 };
+        const port = new WebScrollPort(
+            f.rootElement,
+            f.host.window,
+            () => f.player,
+            () => {}
+        );
+        expect(port.element).toBe(document.body);
+        expect(port.contentTop).toBe(80);
+    });
+
     it('measures-the-content-offset-on-every-read', () => {
         const f = new HostFixture();
         const scroller = f.window.document.createElement('div');
@@ -733,7 +749,7 @@ describe('WebScrollPort', () => {
 
     it('measures-the-window-as-the-viewport-of-the-page', () => {
         const window = new FakeWindow();
-        const page = window.document.scrollingElement;
+        const page = window.document.scrollingElement!;
         page.rect = { left: 0, top: 0, width: 1000, height: 2930 };
         page.clientWidth = 1000;
         page.clientHeight = 600;
