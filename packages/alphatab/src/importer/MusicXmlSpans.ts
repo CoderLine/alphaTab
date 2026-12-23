@@ -410,11 +410,12 @@ export class MusicXmlSpanReader {
                     }
                     switch (c.getAttribute('type')) {
                         case 'start':
-                            const slashes = c.getAttribute('slashes', '1');
+                            // the text is the length of the pattern in measures, the slashes are only its drawing
+                            const measures = c.innerText.length > 0 ? c.innerText : c.getAttribute('slashes', '1');
                             const kind =
-                                slashes === '1'
+                                measures === '1'
                                     ? MusicXmlSpanKind.SimileSimple
-                                    : slashes === '2'
+                                    : measures === '2'
                                       ? MusicXmlSpanKind.SimileDouble
                                       : MusicXmlSpanKind.None;
                             MusicXmlSpanReader._start(events, MusicXmlSpanElement.MeasureRepeat, kind, c);
