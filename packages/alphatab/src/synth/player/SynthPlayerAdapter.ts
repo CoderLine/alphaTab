@@ -634,6 +634,10 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             return;
         }
         this._destroyed = true;
+        if (this.state === PlayerState.Playing) {
+            // the media belongs to the host and would play on
+            this.pause();
+        }
         this._player.destroy();
         this._synthOutput.destroy();
         this._backingTrackOutput?.destroy();

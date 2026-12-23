@@ -48,7 +48,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.renderScore(ScoreLoader.loadAlphaTex(scoreTex, settings));
         return rendered.promise.then(() => {
-            const fixture = new PlayerSwitchesTestFixture(api);
+            const fixture = new PlayerSwitchesTestFixture(api, facade);
             if (attach) {
                 fixture.attachHandler();
             }
@@ -421,6 +421,80 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         expect(api.isSynthesizerEnabled).toBe(false);
         api.destroy();
     });
+
+    /** Records the player events the application gets. */
+    function recordEvents(api: AlphaTabApiBase<unknown>, log: string[]): void {
+        api.playerStateChanged.on(e => log.push(`state:${e.state as number}${e.stopped ? ':stopped' : ''}`));
+        api.playerPositionChanged.on(() => log.push('position'));
+        api.playerFinished.on(() => log.push('finished'));
+        // the state and position of the time of the subscription are replayed
+        log.splice(0, log.length);
+    }
+
+    it('destroying-the-api-pauses-the-playing-media', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        f.api.play();
+        f.handler.report(3000);
+        expect(f.handler.isPlaying).toBe(true);
+        const seeks = f.handler.seekTimes.length;
+        const log: string[] = [];
+        recordEvents(f.api, log);
+
+        f.api.destroy();
+        expect(f.handler.isPlaying).toBe(false);
+        expect(log.join(',')).toBe('state:0');
+        // the media stays where it is
+        expect(f.handler.seekTimes.length).toBe(seeks);
+
+        // the media reports once more, and the application still holds the API object
+        f.handler.report(3050);
+        f.facade.synthOutputs.time.advance(200);
+        f.api.play();
+        f.api.pause();
+        expect(log.join(',')).toBe('state:0');
+        expect(f.handler.isPlaying).toBe(false);
+    });
+
+    it('destroying-the-api-in-the-paused-event-destroys-it-once', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        f.api.play();
+        const log: string[] = [];
+        recordEvents(f.api, log);
+        f.api.playerStateChanged.on(e => {
+            if (e.state === PlayerState.Paused) {
+                f.api.destroy();
+            }
+        });
+        f.api.pause();
+        expect(f.handler.isPlaying).toBe(false);
+        expect(log.join(',')).toBe('state:0');
+        expect(f.api.player).toBe(null);
+    });
+
+    async function testModeChangePausesMedia(mode: PlayerMode) {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        f.api.play();
+        f.handler.report(3000);
+        const log: string[] = [];
+        f.api.playerStateChanged.on(e => log.push(`${e.state as number}`));
+        log.splice(0, log.length);
+
+        f.api.settings.player.playerMode = mode;
+        f.api.updateSettings();
+        expect(f.api.actualPlayerMode).toBe(mode);
+        expect(f.handler.isPlaying).toBe(false);
+        expect(log[0]).toBe('0');
+        expect(f.api.playerState).toBe(PlayerState.Paused);
+
+        f.handler.report(3500);
+        expect(f.handler.isPlaying).toBe(false);
+        f.api.destroy();
+    }
+
+    it('disabling-the-player-pauses-the-playing-media', () => testModeChangePausesMedia(PlayerMode.Disabled));
+
+    it('changing-to-the-synthesizer-pauses-the-playing-media', () =>
+        testModeChangePausesMedia(PlayerMode.EnabledSynthesizer));
 });
 
 /**
@@ -429,10 +503,12 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
  */
 class PlayerSwitchesTestFixture {
     public readonly api: AlphaTabApiBase<unknown>;
+    public readonly facade: TestPlatformFacade;
     public handler!: PlayerSwitchesTestHandler;
 
-    public constructor(api: AlphaTabApiBase<unknown>) {
+    public constructor(api: AlphaTabApiBase<unknown>, facade: TestPlatformFacade) {
         this.api = api;
+        this.facade = facade;
     }
 
     public attachHandler(): void {
@@ -451,7 +527,9 @@ class PlayerSwitchesTestFixture {
 class PlayerSwitchesTestHandler implements IExternalMediaHandler {
     private readonly _output: IExternalMediaSynthOutput;
     public seekTimes: number[] = [];
+    public plays: number = 0;
     public pauses: number = 0;
+    public isPlaying: boolean = false;
     public backingTrackDuration: number = 7000;
     public playbackRate: number = 1;
     public masterVolume: number = 1;
@@ -467,8 +545,12 @@ class PlayerSwitchesTestHandler implements IExternalMediaHandler {
     public seekTo(time: number): void {
         this.seekTimes.push(time);
     }
-    public play(): void {}
+    public play(): void {
+        this.plays++;
+        this.isPlaying = true;
+    }
     public pause(): void {
         this.pauses++;
+        this.isPlaying = false;
     }
 }
