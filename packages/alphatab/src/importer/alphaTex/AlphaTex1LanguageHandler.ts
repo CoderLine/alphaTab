@@ -77,6 +77,7 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import type { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
@@ -3816,28 +3817,34 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
     /**
      * The link ID written on the origin and the destination of a hammer-on or pull-off whose destination is not the
-     * one the importer derives without ID. Like the slur IDs (`s<note id>`) it is the property name and the id of the
-     * origin note.
+     * one the importer derives without ID. Like the slur IDs (`s<number>`) it is the property name and the link number
+     * of the origin note.
      */
-    private static _hammerPullLinkId(origin: Note, settings: Settings): AlphaTexArgumentList | undefined {
+    private static _hammerPullLinkId(
+        origin: Note,
+        settings: Settings,
+        linkNumbers: NoteLinkNumbers
+    ): AlphaTexArgumentList | undefined {
         const destination = origin.hammerPullDestination;
         return destination && destination !== Note.findHammerPullDestination(origin, settings)
-            ? Atnf.stringValue(`h${origin.id}`)
+            ? Atnf.stringValue(`h${linkNumbers.numberOf(origin)}`)
             : undefined;
     }
 
     /**
      * The link ID written on the origin and the target of a legato or shift slide whose target is not the one the
-     * importer derives without ID: the property name (`sl` or `ss`) and the id of the origin note.
+     * importer derives without ID: the property name (`sl` or `ss`) and the link number of the origin note.
      */
-    private static _slideLinkId(origin: Note): AlphaTexArgumentList | undefined {
+    private static _slideLinkId(origin: Note, linkNumbers: NoteLinkNumbers): AlphaTexArgumentList | undefined {
         const target = origin.slideTarget;
         return target && target !== Note.findSlideTarget(origin)
-            ? Atnf.stringValue(`${origin.slideOutType === SlideOutType.Shift ? 'ss' : 'sl'}${origin.id}`)
+            ? Atnf.stringValue(
+                  `${origin.slideOutType === SlideOutType.Shift ? 'ss' : 'sl'}${linkNumbers.numberOf(origin)}`
+              )
             : undefined;
     }
 
-    public buildNoteEffects(note: Note, settings: Settings): AlphaTexPropertyNode[] {
+    public buildNoteEffects(note: Note, settings: Settings, linkNumbers: NoteLinkNumbers): AlphaTexPropertyNode[] {
         const properties: AlphaTexPropertyNode[] = [];
 
         const velocity = note.playbackVelocity;
@@ -3937,10 +3944,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         switch (note.slideOutType) {
             case SlideOutType.Shift:
-                Atnf.prop(properties, 'ss', AlphaTex1LanguageHandler._slideLinkId(note));
+                Atnf.prop(properties, 'ss', AlphaTex1LanguageHandler._slideLinkId(note, linkNumbers));
                 break;
             case SlideOutType.Legato:
-                Atnf.prop(properties, 'sl', AlphaTex1LanguageHandler._slideLinkId(note));
+                Atnf.prop(properties, 'sl', AlphaTex1LanguageHandler._slideLinkId(note, linkNumbers));
                 break;
             case SlideOutType.OutUp:
                 Atnf.prop(properties, 'sou');
@@ -3957,20 +3964,24 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         const slideOrigin = note.slideOrigin;
-        if (slideOrigin && AlphaTex1LanguageHandler._slideLinkId(slideOrigin)) {
+        if (slideOrigin && AlphaTex1LanguageHandler._slideLinkId(slideOrigin, linkNumbers)) {
             Atnf.prop(
                 properties,
                 slideOrigin.slideOutType === SlideOutType.Shift ? 'ss' : 'sl',
-                AlphaTex1LanguageHandler._slideLinkId(slideOrigin)
+                AlphaTex1LanguageHandler._slideLinkId(slideOrigin, linkNumbers)
             );
         }
 
         if (note.isHammerPullOrigin) {
-            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(note, settings));
+            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(note, settings, linkNumbers));
         }
         const hammerPullOrigin = note.hammerPullOrigin;
-        if (hammerPullOrigin && AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings)) {
-            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings));
+        if (hammerPullOrigin && AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings, linkNumbers)) {
+            Atnf.prop(
+                properties,
+                'h',
+                AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings, linkNumbers)
+            );
         }
 
         if (note.isLeftHandTapped) {
@@ -4029,7 +4040,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         if (note.isSlurOrigin) {
-            const slurId = `s${note.id}`;
+            const slurId = `s${linkNumbers.numberOf(note)}`;
             Atnf.prop(
                 properties,
                 'slur',
@@ -4038,7 +4049,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         if (note.isSlurDestination) {
-            const slurId = `s${note.slurOrigin!.id}`;
+            const slurId = `s${linkNumbers.numberOf(note.slurOrigin!)}`;
             Atnf.prop(properties, 'slur', Atnf.identValue(slurId));
         }
 

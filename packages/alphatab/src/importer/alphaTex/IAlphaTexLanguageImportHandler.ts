@@ -4,6 +4,7 @@ import type { IAlphaTexImporter } from '@coderline/alphatab/importer/alphaTex/Al
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
+import type { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 
@@ -62,6 +63,7 @@ export interface IAlphaTexLanguageImportHandler {
     /**
      * @param settings The settings the score was finished with, they define which hammer-on and slide targets the
      * importer derives without link ID.
+     * @param linkNumbers The numbers of the link IDs, shared by all notes of one export.
      */
-    buildNoteEffects(data: Note, settings: Settings): AlphaTexPropertyNode[];
+    buildNoteEffects(data: Note, settings: Settings, linkNumbers: NoteLinkNumbers): AlphaTexPropertyNode[];
 }

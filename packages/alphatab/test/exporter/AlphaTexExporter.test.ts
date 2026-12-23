@@ -238,6 +238,40 @@ describe('AlphaTexExporterTest', () => {
             expect(exported).toContain('h "h');
         });
 
+        it('link-ids-counted-per-export', () => {
+            const score = ScoreLoader.loadAlphaTex(
+                ':4 1.3 1.3 3.3{h "a" slur a} 0.2 | 5.3{h "a" slur a sl "b" slur b} 0.2 7.3{sl "b" slur b} r'
+            );
+            const exported = expectLinksRoundTrip(score);
+            expect(exported).toContain('3.3{h "h0" slur s0}.4');
+            expect(exported).toContain('5.3{sl "sl1" h "h0" slur s1 slur s0}.4');
+            expect(exported).toContain('7.3{sl "sl1" slur s1}.4');
+
+            ScoreLoader.loadAlphaTex('3.3');
+            expect(exportAlphaTex(score)).toBe(exported);
+            const exporter = new AlphaTexExporter();
+            expect(exporter.exportToString(score)).toBe(exported);
+            expect(exporter.exportToString(score)).toBe(exported);
+        });
+
+        it('link-target-written-before-origin', () => {
+            const score = ScoreLoader.loadAlphaTex('\\voice :4 r 5.3 r 7.4 \\voice :4 3.3 r 9.4 r');
+            const voices = score.tracks[0].staves[0].bars[0].voices;
+            const hammer = voices[1].beats[0].notes[0];
+            hammer.isHammerPullOrigin = true;
+            hammer.hammerPullDestination = voices[0].beats[1].notes[0];
+            const slide = voices[1].beats[2].notes[0];
+            slide.slideOutType = SlideOutType.Shift;
+            slide.slideTarget = voices[0].beats[3].notes[0];
+            score.finish(new Settings());
+
+            const exported = expectLinksRoundTrip(score);
+            expect(exported).toContain('5.3{h "h0"}.4');
+            expect(exported).toContain('3.3{h "h0"}.4');
+            expect(exported).toContain('7.4{ss "ss1"}.4');
+            expect(exported).toContain('9.4{ss "ss1"}.4');
+        });
+
         it('songbook-derived-links-without-ids', () => {
             // SongBook derives hammer-ons over beats on other strings, an export with its settings needs no IDs
             const settings = new Settings();
