@@ -1259,7 +1259,7 @@ describe('TablEditImporterTest', () => {
             expect(bar3[0].bendType).toBe(BendType.Bend);
             expect(bendPoints(bar3[0])).toEqual([
                 [0, 0],
-                [60, 4]
+                [30, 4]
             ]);
             expect(bar3[1].isTieDestination).toBe(false);
             expect(bendPoints(bar3[1])).toBe(null);
@@ -1271,7 +1271,7 @@ describe('TablEditImporterTest', () => {
             // choke without an amount: a quarter tone
             expect(bendPoints(bar4[0])).toEqual([
                 [0, 0],
-                [60, 1]
+                [30, 1]
             ]);
             expect(bar4[1].harmonicType).toBe(HarmonicType.Natural);
             expect(bar4[1].harmonicValue).toBe(12);
@@ -1316,13 +1316,11 @@ describe('TablEditImporterTest', () => {
             // tremolo bar up/down towards fret 7 (from 5) and fret 4 (from 7), dive-return towards fret 8 (from 5)
             expect(whammy(bar1[2])).toEqual([
                 [0, 0],
-                [30, 4],
-                [60, 4]
+                [30, 4]
             ]);
             expect(whammy(bar2[0])).toEqual([
                 [0, 0],
-                [30, -6],
-                [60, -6]
+                [30, -6]
             ]);
             expect(whammy(bar2[2])).toEqual([
                 [0, 0],
@@ -1347,8 +1345,7 @@ describe('TablEditImporterTest', () => {
             expect(bar2.map(b => single(b).fret)).toEqual([5, 3, 5, 7]);
             expect(whammy(bar2[0])).toEqual([
                 [0, 0],
-                [30, -4],
-                [60, -4]
+                [30, -4]
             ]);
             expect(whammy(bar2[2])).toEqual([
                 [0, 0],
@@ -1560,7 +1557,7 @@ describe('TablEditImporterTest', () => {
             expect(single(bar3[0]).bendType).toBe(BendType.Bend);
             expect(bendPoints(single(bar3[0]))).toEqual([
                 [0, 0],
-                [60, 3]
+                [30, 3]
             ]);
             expect(single(bar3[1]).vibrato).toBe(VibratoType.Slight);
             expect(bar3[2].tremoloPicking!.marks).toBe(3);
@@ -1632,7 +1629,7 @@ describe('TablEditImporterTest', () => {
             expect(single(graces[2]).bendType).toBe(BendType.Bend);
             expect(bendPoints(single(graces[2]))).toEqual([
                 [0, 0],
-                [60, 4]
+                [30, 4]
             ]);
             expect(single(graces[3]).isHammerPullOrigin).toBe(true);
 
@@ -2557,7 +2554,7 @@ describe('TablEditImporterTest', () => {
             expect(single(bar3[0]).fret).toBe(3);
             expect(bendPoints(single(bar3[1]))).toEqual([
                 [0, 0],
-                [60, 3]
+                [30, 3]
             ]);
             // 3.32 spacing record: not read
             expect(timeline(score, 2).slice(2)).toEqual([

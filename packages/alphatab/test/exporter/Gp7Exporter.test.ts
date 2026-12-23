@@ -15,6 +15,8 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendType } from '@coderline/alphatab/model/BendType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -22,6 +24,7 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
@@ -678,7 +681,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     it('gp8', async () => {
-        await testRoundTripFolderEqual('guitarpro8', ['bendpoints', 'bendtype']);
+        await testRoundTripFolderEqual('guitarpro8');
     });
 
     // Regression: MusicXML using MuseScore's `staff*4+localVoice` convention
@@ -1304,6 +1307,95 @@ describe('Gp7ExporterTest', () => {
             'Bass'
         ]);
         expect(staves[0].get('FretCount')!.findChildElement('Number')!.innerText).toBe('24');
+    });
+
+    function curveText(points: BendPoint[]): string {
+        return points.map(p => `${p.offset}:${p.value}`).join(' ');
+    }
+
+    /**
+     * Reads the first bend or whammy bar of the file as `offset:value` of the four points in percent.
+     */
+    function readGuitarProCurve(exported: Uint8Array): string {
+        const root = readGpif(exported).findChildElement('GPIF')!;
+        const values = new Map<string, number>();
+        for (const beat of root.findChildElement('Beats')!.childElements()) {
+            const whammy = beat.findChildElement('Whammy');
+            if (whammy) {
+                for (const name of ['origin', 'middle', 'destination']) {
+                    values.set(`${name}Value`, Number.parseFloat(whammy.getAttribute(`${name}Value`)));
+                }
+                for (const name of ['origin', 'destination']) {
+                    values.set(`${name}Offset`, Number.parseFloat(whammy.getAttribute(`${name}Offset`)));
+                }
+                values.set('middleOffset1', Number.parseFloat(whammy.getAttribute('middleOffset1')));
+                values.set('middleOffset2', Number.parseFloat(whammy.getAttribute('middleOffset2')));
+            }
+        }
+        for (const note of root.findChildElement('Notes')!.childElements()) {
+            for (const property of note.findChildElement('Properties')!.childElements()) {
+                const name = property.getAttribute('name');
+                if (name.startsWith('Bend') && name !== 'Bended') {
+                    const key = name.substring(4, 5).toLowerCase() + name.substring(5);
+                    values.set(key, Number.parseFloat(property.findChildElement('Float')!.innerText));
+                }
+            }
+        }
+        const point = (offset: string, value: string) =>
+            `${Math.round(values.get(offset)!)}:${Math.round(values.get(value)!)}`;
+        return [
+            point('originOffset', 'originValue'),
+            point('middleOffset1', 'middleValue'),
+            point('middleOffset2', 'middleValue'),
+            point('destinationOffset', 'destinationValue')
+        ].join(' ');
+    }
+
+    function testBend(points: string, type: BendType, model: string, guitarPro: string) {
+        const score = ScoreLoader.loadAlphaTex(`3.3{be (${points})}.1`);
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.bendType, points).toBe(type);
+        expect(curveText(note.bendPoints!), points).toBe(model);
+        expect(readGuitarProCurve(exportGp7(score)), points).toBe(guitarPro);
+    }
+
+    function testWhammy(points: string, type: WhammyType, model: string, guitarPro: string) {
+        const score = ScoreLoader.loadAlphaTex(`3.3.1{tbe (${points})}`);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        expect(beat.whammyBarType, points).toBe(type);
+        expect(curveText(beat.whammyBarPoints!), points).toBe(model);
+        expect(readGuitarProCurve(exportGp7(score)), points).toBe(guitarPro);
+    }
+
+    it('bend-curves', () => {
+        // the standard bend and bend/release of Guitar Pro 5
+        testBend('0 0 15 4 60 4', BendType.Bend, '0:0 15:4', '0:0 13:50 13:50 25:100');
+        testBend('0 0 10 4 20 4 30 0 60 0', BendType.BendRelease, '0:0 10:4 20:4 30:0', '0:0 17:100 33:100 50:0');
+        testBend('0 0 20 4 40 0 60 0', BendType.BendRelease, '0:0 20:4 20:4 40:0', '0:0 33:100 33:100 67:0');
+        testBend('0 4 30 0 60 0', BendType.PrebendRelease, '0:4 30:0', '0:100 25:50 25:50 50:0');
+        // more points than Guitar Pro stores
+        testBend(
+            '0 0 10 4 20 4 30 0 40 0 50 4 60 4',
+            BendType.Custom,
+            '0:0 10:4 20:4 30:0 40:0 50:4',
+            '0:0 17:100 33:100 83:100'
+        );
+        testBend('0 0 10 4 20 2 30 6 60 0', BendType.Custom, '0:0 10:4 20:2 30:6 60:0', '0:0 50:150 50:150 100:0');
+        testBend('0 0 15 8 30 4 60 0', BendType.Custom, '0:0 15:8 30:4 60:0', '0:0 25:200 25:200 100:0');
+        // a flat curve holds until the end
+        testBend('0 4 30 4 60 4', BendType.Prebend, '0:4 60:4', '0:100 50:100 50:100 100:100');
+    });
+
+    it('whammy-curves', () => {
+        testWhammy('0 0 45 -4 60 -4', WhammyType.Dive, '0:0 45:-4', '0:0 38:-50 38:-50 75:-100');
+        testWhammy('0 0 10 -4 20 -4 30 0 60 0', WhammyType.Dip, '0:0 10:-4 20:-4 30:0', '0:0 17:-100 33:-100 50:0');
+        testWhammy(
+            '0 0 10 -4 20 -2 30 -6 60 0',
+            WhammyType.Custom,
+            '0:0 10:-4 20:-2 30:-6 60:0',
+            '0:0 50:-150 50:-150 100:0'
+        );
+        testWhammy('0 -4 30 -4 60 -4', WhammyType.Predive, '0:-4 60:-4', '0:-100 50:-100 50:-100 100:-100');
     });
 
     it('all-alternate-endings', () => {

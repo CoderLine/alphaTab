@@ -1107,6 +1107,7 @@ export class Note {
         }
 
         if (hasBend && this.bendType === BendType.Custom) {
+            ModelUtils.trimHeldCurveEnd(points!);
             if (points!.length === 4) {
                 const origin: BendPoint = points[0];
                 const middle1: BendPoint = points[1];

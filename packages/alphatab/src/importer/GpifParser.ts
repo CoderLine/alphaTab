@@ -2025,16 +2025,18 @@ export class GpifParser {
                     );
                     beat.addWhammyBarPoint(whammyOrigin);
                     const whammyMiddle1: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle1.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle1.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle1.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset1'), 0)
                     );
                     beat.addWhammyBarPoint(whammyMiddle1);
                     const whammyMiddle2: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle2.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle2.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle2.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset2'), 0)
@@ -2313,9 +2315,7 @@ export class GpifParser {
                             );
                             break;
                         case 'WhammyBarMiddleValue':
-                            whammyMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            whammyMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'WhammyBarMiddleOffset1':
                             whammyMiddleOffset1 = this._toBendOffset(
@@ -2426,14 +2426,17 @@ export class GpifParser {
                 whammyDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             beat.addWhammyBarPoint(whammyOrigin);
-            if (whammyMiddleOffset1 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, whammyMiddleValue));
-            }
-            if (whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, whammyMiddleValue));
-            }
-            if (!whammyMiddleOffset1 && !whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, whammyMiddleValue));
+            if (whammyMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(whammyMiddleValue, whammyOrigin);
+                if (whammyMiddleOffset1) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, middle));
+                }
+                if (whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, middle));
+                }
+                if (!whammyMiddleOffset1 && !whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             beat.addWhammyBarPoint(whammyDestination);
         }
@@ -2728,9 +2731,7 @@ export class GpifParser {
                             );
                             break;
                         case 'BendMiddleValue':
-                            bendMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            bendMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'BendMiddleOffset1':
                             bendMiddleOffset1 = this._toBendOffset(
@@ -2808,14 +2809,17 @@ export class GpifParser {
                 bendDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             note.addBendPoint(bendOrigin);
-            if (bendMiddleOffset1 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset1, bendMiddleValue));
-            }
-            if (bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset2, bendMiddleValue));
-            }
-            if (!bendMiddleOffset1 && !bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, bendMiddleValue));
+            if (bendMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(bendMiddleValue, bendOrigin);
+                if (bendMiddleOffset1) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset1, middle));
+                }
+                if (bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset2, middle));
+                }
+                if (!bendMiddleOffset1 && !bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             note.addBendPoint(bendDestination);
         }
@@ -2848,6 +2852,15 @@ export class GpifParser {
 
     private _toBendValue(gpxValue: number): number {
         return (gpxValue * GpifParser._bendPointValueFactor) | 0;
+    }
+
+    /**
+     * The middle value of a curve in whole quarter tones. A value between two of them becomes the one closer to the
+     * origin: it must not look like the destination value, which a curve reaches where it is first held.
+     */
+    private _toBendMiddleValue(gpxValue: number, origin: BendPoint): number {
+        const value = gpxValue * GpifParser._bendPointValueFactor;
+        return (value > origin.value ? Math.floor(value) : Math.ceil(value)) | 0;
     }
 
     private _toBendOffset(gpxOffset: number): number {
@@ -2959,8 +2972,7 @@ export class GpifParser {
                 if (isPercussion) {
                     staff.stringTuning.tunings = [0, 0, 0, 0, 0, 0];
                 } else {
-                    const fallback =
-                        staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
+                    const fallback = staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
                     if (fallback !== null) {
                         staff.stringTuning.tunings = fallback.tunings.slice();
                         staff.stringTuning.name = fallback.name;

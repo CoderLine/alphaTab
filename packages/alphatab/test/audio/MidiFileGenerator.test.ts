@@ -863,6 +863,46 @@ describe('MidiFileGeneratorTest', () => {
         assertEvents(handler.midiEvents, expectedEvents);
     });
 
+    function noteBends(score: Score, settings: Settings, barIndex: number): FlatNoteBendEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, settings, handler).generate();
+        const beat = score.tracks[0].staves[0].bars[barIndex].voices[0].beats[0];
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends: FlatNoteBendEvent[] = [];
+        for (const e of handler.midiEvents) {
+            if (e instanceof FlatNoteBendEvent && e.tick >= beat.absolutePlaybackStart && e.tick <= end) {
+                bends.push(e);
+            }
+        }
+        return bends;
+    }
+
+    it('bend-with-hold-reaches-target-early', async () => {
+        // the first bend of the file is up within the first quarter of the note, then held
+        const data = await TestPlatform.loadFile('test-data/guitarpro5/bends.gp5');
+        const settings = new Settings();
+        const score = ScoreLoader.loadScoreFromBytes(data, settings);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        const target = MidiFileGenerator.getPitchWheel(4);
+
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends = noteBends(score, settings, 0).filter(e => e.tick < end);
+        const first = bends.find(e => e.value === target)!;
+        expect(first.tick).toBe(beat.absolutePlaybackStart + beat.playbackDuration / 4);
+        expect(bends[bends.length - 1].value).toBe(target);
+    });
+
+    it('bend-release-songbook-returns', () => {
+        const settings = new Settings();
+        settings.setSongBookModeSettings();
+        for (const points of ['0 0 15 4 45 4 60 0', '0 0 10 4 20 4 30 0 60 0']) {
+            const score = ScoreLoader.loadAlphaTex(`3.3{be (${points})}.1`, settings);
+            const bends = noteBends(score, settings, 0);
+            expect(bends.some(e => e.value === MidiFileGenerator.getPitchWheel(4))).toBe(true);
+            expect(bends[bends.length - 1].value).toBe(MidiFileGenerator.getPitchWheel(0));
+        }
+    });
+
     it('bend-multi-point', () => {
         const tex: string = ':4 15.6{b(0 4 0)} 15.6';
         const score: Score = parseTex(tex);

@@ -546,7 +546,7 @@ export class GpifWriter {
         }
 
         if (note.hasBend) {
-            this._writeBend(properties, note);
+            this._writeBend(properties, note.bendPoints!);
         }
 
         if (note.isHammerPullOrigin) {
@@ -655,83 +655,50 @@ export class GpifWriter {
         pitch.addElement('Octave').innerText = octave;
     }
 
-    private _writeBend(properties: XmlNode, note: Note) {
-        if (note.hasBend && note.bendPoints!.length <= 4) {
-            this._writeStandardBend(properties, note.bendPoints!);
-        }
-    }
-
-    private _writeStandardBend(properties: XmlNode, bendPoints: BendPoint[]) {
+    private _writeBend(properties: XmlNode, bendPoints: BendPoint[]) {
         this._writeSimplePropertyNode(properties, 'Bended', 'Enable', null);
 
-        const bendOrigin = bendPoints[0];
-        const bendDestination = bendPoints[bendPoints.length - 1];
-        let bendMiddle1: BendPoint;
-        let bendMiddle2: BendPoint;
+        const curve = GpifWriter._toGuitarProCurve(bendPoints);
+        this._writeBendProperty(properties, 'BendDestinationOffset', this._toBendOffset(curve[3].offset));
+        this._writeBendProperty(properties, 'BendDestinationValue', this._toBendValue(curve[3].value));
+        this._writeBendProperty(properties, 'BendMiddleOffset1', this._toBendOffset(curve[1].offset));
+        this._writeBendProperty(properties, 'BendMiddleOffset2', this._toBendOffset(curve[2].offset));
+        this._writeBendProperty(properties, 'BendMiddleValue', this._toBendValue(curve[1].value));
+        this._writeBendProperty(properties, 'BendOriginOffset', this._toBendOffset(curve[0].offset));
+        this._writeBendProperty(properties, 'BendOriginValue', this._toBendValue(curve[0].value));
+    }
 
-        switch (bendPoints.length) {
-            case 4:
-                bendMiddle1 = bendPoints[1];
-                bendMiddle2 = bendPoints[2];
-                break;
-            case 3:
-                bendMiddle1 = bendPoints[1];
-                bendMiddle2 = bendPoints[1];
-                break;
-            // case 2:
-            default:
-                bendMiddle1 = new BendPoint(
-                    (bendOrigin.offset + bendDestination.offset) / 2,
-                    (bendOrigin.value + bendDestination.value) / 2
-                );
-                bendMiddle2 = bendMiddle1;
-                break;
+    private _writeBendProperty(properties: XmlNode, name: string, value: number) {
+        this._writeSimplePropertyNode(properties, name, 'Float', value.toString());
+    }
+
+    /**
+     * Reduces a bend or whammy curve to the points Guitar Pro stores: origin, start and end of one held value and
+     * destination. The held value is the one farthest from the origin, as Guitar Pro converts the curves of older files.
+     */
+    private static _toGuitarProCurve(points: BendPoint[]): BendPoint[] {
+        const origin = points[0];
+        const destination = points[points.length - 1];
+        if (points.length < 3) {
+            const middle = new BendPoint(
+                (origin.offset + destination.offset) / 2,
+                (origin.value + destination.value) / 2
+            );
+            return [origin, middle, middle, destination];
         }
 
-        this._writeSimplePropertyNode(
-            properties,
-            'BendDestinationOffset',
-            'Float',
-            this._toBendOffset(bendDestination.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendDestinationValue',
-            'Float',
-            this._toBendValue(bendDestination.value).toString()
-        );
-
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleOffset1',
-            'Float',
-            this._toBendOffset(bendMiddle1.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleOffset2',
-            'Float',
-            this._toBendOffset(bendMiddle2.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleValue',
-            'Float',
-            this._toBendValue(bendMiddle1.value).toString()
-        );
-
-        this._writeSimplePropertyNode(
-            properties,
-            'BendOriginOffset',
-            'Float',
-            this._toBendOffset(bendOrigin.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendOriginValue',
-            'Float',
-            this._toBendValue(bendOrigin.value).toString()
-        );
+        let holdStart = points[1];
+        let holdEnd = points[1];
+        for (let i = 2; i < points.length - 1; i++) {
+            const point = points[i];
+            if (Math.abs(point.value - origin.value) > Math.abs(holdStart.value - origin.value)) {
+                holdStart = point;
+                holdEnd = point;
+            } else if (point.value === holdStart.value) {
+                holdEnd = point;
+            }
+        }
+        return [origin, holdStart, holdEnd, destination];
     }
 
     private _toBendValue(value: number) {
@@ -793,7 +760,7 @@ export class GpifWriter {
             beatNode.addElement('Ottavia').innerText = Ottavia[beat.ottava].substr(1);
         }
         if (beat.hasWhammyBar) {
-            this._writeWhammyNode(beatNode, beat);
+            this._writeWhammyNode(beatNode, beat.whammyBarPoints!);
         }
 
         if (beat.isLegatoOrigin || beat.isLegatoDestination) {
@@ -1085,47 +1052,19 @@ export class GpifWriter {
         parent.addElement('Rhythm').attributes.set('ref', rhythm);
     }
 
-    private _writeWhammyNode(parent: XmlNode, beat: Beat) {
-        if (beat.hasWhammyBar && beat.whammyBarPoints!.length <= 4) {
-            this._writeStandardWhammy(parent, beat.whammyBarPoints!);
-        }
-    }
-
-    private _writeStandardWhammy(parent: XmlNode, whammyBarPoints: BendPoint[]) {
+    private _writeWhammyNode(parent: XmlNode, whammyBarPoints: BendPoint[]) {
         const whammyNode = parent.addElement('Whammy');
-        const whammyOrigin = whammyBarPoints[0];
-        const whammyDestination = whammyBarPoints[whammyBarPoints.length - 1];
-        let whammyMiddle1: BendPoint;
-        let whammyMiddle2: BendPoint;
+        const curve = GpifWriter._toGuitarProCurve(whammyBarPoints);
 
-        switch (whammyBarPoints.length) {
-            case 4:
-                whammyMiddle1 = whammyBarPoints[1];
-                whammyMiddle2 = whammyBarPoints[2];
-                break;
-            case 3:
-                whammyMiddle1 = whammyBarPoints[1];
-                whammyMiddle2 = whammyBarPoints[1];
-                break;
-            // case 2:
-            default:
-                whammyMiddle1 = new BendPoint(
-                    (whammyOrigin.offset + whammyDestination.offset) / 2,
-                    (whammyOrigin.value + whammyDestination.value) / 2
-                );
-                whammyMiddle2 = whammyMiddle1;
-                break;
-        }
+        whammyNode.attributes.set('destinationOffset', this._toBendOffset(curve[3].offset).toString());
+        whammyNode.attributes.set('destinationValue', this._toBendValue(curve[3].value).toString());
 
-        whammyNode.attributes.set('destinationOffset', this._toBendOffset(whammyDestination.offset).toString());
-        whammyNode.attributes.set('destinationValue', this._toBendValue(whammyDestination.value).toString());
+        whammyNode.attributes.set('middleOffset1', this._toBendOffset(curve[1].offset).toString());
+        whammyNode.attributes.set('middleOffset2', this._toBendOffset(curve[2].offset).toString());
+        whammyNode.attributes.set('middleValue', this._toBendValue(curve[1].value).toString());
 
-        whammyNode.attributes.set('middleOffset1', this._toBendOffset(whammyMiddle1.offset).toString());
-        whammyNode.attributes.set('middleOffset2', this._toBendOffset(whammyMiddle2.offset).toString());
-        whammyNode.attributes.set('middleValue', this._toBendValue(whammyMiddle1.value).toString());
-
-        whammyNode.attributes.set('originOffset', this._toBendOffset(whammyOrigin.offset).toString());
-        whammyNode.attributes.set('originValue', this._toBendValue(whammyOrigin.value).toString());
+        whammyNode.attributes.set('originOffset', this._toBendOffset(curve[0].offset).toString());
+        whammyNode.attributes.set('originValue', this._toBendValue(curve[0].value).toString());
     }
 
     private _writeScoreNode(parent: XmlNode, score: Score) {

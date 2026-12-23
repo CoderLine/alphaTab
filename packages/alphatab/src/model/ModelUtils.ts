@@ -2,6 +2,7 @@ import { AccidentalType } from '@coderline/alphatab/model/AccidentalType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
@@ -313,6 +314,23 @@ export class ModelUtils {
             }
         }
         return endings;
+    }
+
+    /**
+     * Removes the points at the end of a bend or whammy curve that only hold the value before them.
+     * A curve with one value throughout is left unchanged.
+     * @param points The points to shorten.
+     * @internal
+     */
+    public static trimHeldCurveEnd(points: BendPoint[]): void {
+        const value = points[points.length - 1].value;
+        let last = points.length - 1;
+        while (last > 0 && points[last - 1].value === value) {
+            last--;
+        }
+        if (last > 0) {
+            points.splice(last + 1, points.length - last - 1);
+        }
     }
 
     public static deltaFretToHarmonicValue(deltaFret: number): number {

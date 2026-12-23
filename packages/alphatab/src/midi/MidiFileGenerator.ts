@@ -1879,14 +1879,16 @@ export class MidiFileGenerator {
                         playedBendPoints.push(
                             new BendPoint((BendPoint.MaxPosition / 2) | 0, note.bendPoints![1].value)
                         );
-                        playedBendPoints.push(new BendPoint(BendPoint.MaxPosition, note.bendPoints![2].value));
+                        playedBendPoints.push(
+                            new BendPoint(BendPoint.MaxPosition, bendPoints[bendPoints.length - 1].value)
+                        );
                         break;
                     case BendStyle.Fast:
                         this._generateSongBookWhammyOrBend(
                             noteStart,
                             duration,
                             false,
-                            [note.bendPoints![0].value, note.bendPoints![1].value, note.bendPoints![2].value],
+                            [bendPoints[0].value, bendPoints[1].value, bendPoints[bendPoints.length - 1].value],
                             bendDuration,
                             tempoOnBeatStart,
                             addBend
