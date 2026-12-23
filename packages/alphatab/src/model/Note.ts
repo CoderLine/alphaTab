@@ -1468,6 +1468,15 @@ export class Note {
                     this.slurOrigin.slurDestination = this;
                 }
             }
+            // the destination of a slur on an earlier staff or bar is chained before its origin
+            if (links.slurDestinationLink !== -1 && linkLookup.has(links.slurDestinationLink)) {
+                const destination = linkLookup.get(links.slurDestinationLink)!;
+                if (destination.slurOrigin === null) {
+                    destination.slurOrigin = this;
+                    destination.isSlurDestination = true;
+                    this.slurDestination = destination;
+                }
+            }
             if (links.slideOriginLink !== -1) {
                 this.slideOrigin = this._linkedNote(linkLookup, links.slideOriginLink);
                 if (this.slideOrigin !== null) {
