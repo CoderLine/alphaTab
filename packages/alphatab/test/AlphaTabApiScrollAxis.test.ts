@@ -243,6 +243,29 @@ describe('AlphaTabApiScrollAxisTests', () => {
         api.destroy();
     });
 
+    it('overflow-horizontal-smooth-without-resize', async () => {
+        const api = await createApi(LayoutMode.Horizontal, ScrollMode.Smooth);
+        expect(overflowX(api)).toBe(viewportWidth + scrollOffsetX);
+        expect(overflowY(api)).toBe(0);
+        api.destroy();
+    });
+
+    it('overflow-page-smooth-without-resize', async () => {
+        const api = await createApi(LayoutMode.Page, ScrollMode.Smooth);
+        expect(overflowY(api)).toBe(viewportHeight + scrollOffsetY);
+        expect(overflowX(api)).toBe(0);
+        api.destroy();
+    });
+
+    it('overflow-when-smooth-is-switched-on', async () => {
+        const api = await createApi(LayoutMode.Page, ScrollMode.Continuous);
+        api.settings.player.scrollMode = ScrollMode.Smooth;
+        api.updateSettings();
+        expect(overflowY(api)).toBe(viewportHeight + scrollOffsetY);
+        expect(overflowX(api)).toBe(0);
+        api.destroy();
+    });
+
     it('no-overflow-without-smooth-scrolling', async () => {
         const api = await createApi(LayoutMode.Page, ScrollMode.Continuous);
 

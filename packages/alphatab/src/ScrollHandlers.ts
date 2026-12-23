@@ -163,16 +163,16 @@ export class VerticalSmoothScrollHandler<TSettings> implements IScrollHandler {
     public constructor(api: AlphaTabApiBase<TSettings>) {
         this._api = api;
         // we need a resize listener for the overflow calculation
-        this._viewportResizeUnregister = api.surface.viewportResized.on(() => {
-            const overflowNeeded = api.settings.player.scrollOffsetY;
-            const viewPortSize = api.surface.viewportHeight;
+        this._viewportResizeUnregister = api.surface.viewportResized.on(() => this._updateOverflow());
+        this._updateOverflow();
+    }
 
-            // the content needs to shift out of screen (and back into screen with the offset)
-            // that's why we need the whole height as additional overflow
-            const overflowNeededAbsolute = viewPortSize + overflowNeeded;
-
-            api.surface.renderSurface.setOverflow(overflowNeededAbsolute, true);
-        });
+    private _updateOverflow(): void {
+        const surface = this._api.surface;
+        // the content needs to shift out of screen (and back into screen with the offset)
+        // that's why we need the whole height as additional overflow
+        const overflow = surface.viewportHeight + this._api.settings.player.scrollOffsetY;
+        surface.renderSurface.setOverflow(Math.max(0, overflow), true);
     }
 
     [Symbol.dispose]() {
@@ -310,16 +310,16 @@ export class HorizontalSmoothScrollHandler<TSettings> implements IScrollHandler 
     public constructor(api: AlphaTabApiBase<TSettings>) {
         this._api = api;
         // we need a resize listener for the overflow calculation
-        this._viewportResizeUnregister = api.surface.viewportResized.on(() => {
-            const overflowNeeded = api.settings.player.scrollOffsetX;
-            const viewPortSize = api.surface.viewportWidth;
+        this._viewportResizeUnregister = api.surface.viewportResized.on(() => this._updateOverflow());
+        this._updateOverflow();
+    }
 
-            // the content needs to shift out of screen (and back into screen with the offset)
-            // that's why we need the whole width as additional overflow
-            const overflowNeededAbsolute = viewPortSize + overflowNeeded;
-
-            api.surface.renderSurface.setOverflow(overflowNeededAbsolute, false);
-        });
+    private _updateOverflow(): void {
+        const surface = this._api.surface;
+        // the content needs to shift out of screen (and back into screen with the offset)
+        // that's why we need the whole width as additional overflow
+        const overflow = surface.viewportWidth + this._api.settings.player.scrollOffsetX;
+        surface.renderSurface.setOverflow(Math.max(0, overflow), false);
     }
 
     [Symbol.dispose]() {
