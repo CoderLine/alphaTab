@@ -169,11 +169,7 @@ The [horizontal layout](./horizontal-layout) has no system breaks, but renders t
 
 When the automatic direction does not fit, set it on the curve. The direction applies to every piece of the curve. Without it, alphaTab decides as described in [Direction](#direction).
 
-- [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection) sets the direction of the tie that ends at the note.
-- [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) sets the direction of the slur that starts at the note.
-- [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection) sets the direction of the legato slur that starts at the beat.
-
-Each takes [`BeamDirection.Up`](/docs/reference/types/rendering/beamdirection) for above the notes, `BeamDirection.Down` for below them, or `null` for the automatic direction. The arcs of hammer-ons, pull-offs and taps always take the automatic direction.
+MusicXML files can set it with the `orientation` and `placement` of `<tied>` and `<slur>`. The arcs of hammer-ons, pull-offs and taps always take the automatic direction.
 
 In alphaTex the direction is an optional `up` or `down` argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) on the note where the tie ends, [`slur`](/docs/alphatex/note-properties#slur) on the note where the slur starts, and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin) on the beat where the legato slur starts. A `-` in place of the fret takes no argument; write `-.3{t up}` instead. The alphaTex exporter writes the argument only where a direction is set.
 

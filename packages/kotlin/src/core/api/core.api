@@ -4253,7 +4253,6 @@ public final class alphaTab/model/Beat {
 	public final fun getId ()D
 	public final fun getIndex ()D
 	public final fun getInvertBeamDirection ()Z
-	public final fun getLegatoDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getMaxNote ()LalphaTab/model/Note;
 	public final fun getMaxStringNote ()LalphaTab/model/Note;
@@ -4345,7 +4344,6 @@ public final class alphaTab/model/Beat {
 	public final fun setId (D)V
 	public final fun setIndex (D)V
 	public final fun setInvertBeamDirection (Z)V
-	public final fun setLegatoDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setLegatoOrigin (Z)V
 	public final fun setLetRing (Z)V
 	public final fun setLyrics (LalphaTab/collections/List;)V
@@ -5645,7 +5643,6 @@ public final class alphaTab/model/Note {
 	public final fun getSlideOutType ()LalphaTab/model/SlideOutType;
 	public final fun getSlideTarget ()LalphaTab/model/Note;
 	public final fun getSlurDestination ()LalphaTab/model/Note;
-	public final fun getSlurDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getSlurOrigin ()LalphaTab/model/Note;
 	public final fun getStaccato ()LalphaTab/model/StaccatoType;
 	public final fun getString ()D
@@ -5653,7 +5650,6 @@ public final class alphaTab/model/Note {
 	public static final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun getStyle ()LalphaTab/model/NoteStyle;
 	public final fun getTieDestination ()LalphaTab/model/Note;
-	public final fun getTieDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getTieOrigin ()LalphaTab/model/Note;
 	public final fun getTone ()D
 	public final fun getTrillFret ()D
@@ -5731,7 +5727,6 @@ public final class alphaTab/model/Note {
 	public final fun setSlideTarget (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (Z)V
-	public final fun setSlurDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setSlurOrigin (LalphaTab/model/Note;)V
 	public final fun setStaccato (LalphaTab/model/StaccatoType;)V
 	public final fun setStaccato (Z)V
@@ -5739,7 +5734,6 @@ public final class alphaTab/model/Note {
 	public final fun setStyle (LalphaTab/model/NoteStyle;)V
 	public final fun setTieDestination (LalphaTab/model/Note;)V
 	public final fun setTieDestination (Z)V
-	public final fun setTieDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setTieOrigin (LalphaTab/model/Note;)V
 	public final fun setTone (D)V
 	public final fun setTrillSpeed (LalphaTab/model/Duration;)V

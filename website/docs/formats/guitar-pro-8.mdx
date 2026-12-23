@@ -19,7 +19,7 @@ Guitar Pro stores one offset that moves both the attack and release of a note. W
 
 Guitar Pro stores the volume and balance changes of a track with the values of its mixer. alphaTab reads them since 1.10.0 and adds them to the beats at their positions; a change between two beats belongs to the next one. Like Guitar Pro, it ignores a single change and otherwise starts the track with the value at the start of bar 1. When exporting, it writes the changes of all staves and voices with the starting value in front, and nothing when the volume or balance does not change. A change marked as a glide (`Automation.isLinear`) keeps the mark in both directions, alphaTab plays it as a step.
 
-Guitar Pro files have no direction for ties, slurs and legato slurs, and Guitar Pro 8 offers no way to flip one. alphaTab places the curves of a Guitar Pro file automatically, see [Ties and slurs](/docs/features/render/ties-and-slurs). The exporter does not write a direction set in alphaTab with [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection), [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) or [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection); the curves of the exported file take Guitar Pro's automatic direction.
+Guitar Pro files have no direction for ties, slurs and legato slurs, and Guitar Pro 8 offers no way to flip one. alphaTab places the curves of a Guitar Pro file automatically, see [Ties and slurs](/docs/features/render/ties-and-slurs). The exporter does not write a direction that comes from alphaTex or MusicXML; the curves of the exported file take Guitar Pro's automatic direction.
 
 ## Feature Table
 

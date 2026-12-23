@@ -457,7 +457,7 @@ export class Note {
 
     /**
      * The direction of the slur starting at this note, or null to decide it automatically.
-     * @since 1.10.0
+     * @internal
      */
     public slurDirection: BeamDirection | null = null;
 
@@ -586,7 +586,7 @@ export class Note {
 
     /**
      * The direction of the tie ending at this note, or null to decide it automatically.
-     * @since 1.10.0
+     * @internal
      */
     public tieDirection: BeamDirection | null = null;
 

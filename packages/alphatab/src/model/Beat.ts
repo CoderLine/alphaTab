@@ -344,7 +344,7 @@ export class Beat {
 
     /**
      * The direction of the legato slur starting at this beat, or null to decide it automatically.
-     * @since 1.10.0
+     * @internal
      */
     public legatoDirection: BeamDirection | null = null;
 
