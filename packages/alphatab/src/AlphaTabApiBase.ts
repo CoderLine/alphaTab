@@ -69,7 +69,7 @@ import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
-import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
+import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
@@ -422,7 +422,7 @@ export class AlphaTabApiBase<TSettings> {
             this._useWorkerRenderer() ? platform.createWorkerRenderer() : new ScoreRenderer(this.settings)
         );
         surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
-        surface.renderSurface.lazyLoading = this.settings.core.enableLazyLoading;
+        surface.renderSurface.lazyLoading = () => this.settings.core.enableLazyLoading;
         surface.renderSurface.cannotDraw = () => {
             this.onError(
                 new AlphaTabError(
@@ -498,7 +498,7 @@ export class AlphaTabApiBase<TSettings> {
         }
         this._isRenderScaleChanged = false;
         const model = this.surface.renderSurface;
-        if (model.lazyLoading) {
+        if (model.lazyLoading()) {
             const isRelayout =
                 isResize &&
                 this.surface.isVisible &&
@@ -523,7 +523,6 @@ export class AlphaTabApiBase<TSettings> {
             this._onUi(() => {
                 this._startTime = Date.now();
                 const engine = this.settings.core.engine;
-                model.lazyLoading = this.settings.core.enableLazyLoading;
                 model.isRenderScaleSensitive = Environment.getRenderEngineFactory(engine).isRenderScaleSensitive;
                 model.setEngine(engine);
                 model.beginLayout(sessionId);
@@ -1105,6 +1104,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Lays out again at the current root width. A root without width keeps its layout until it has one again.
      * @internal
      */
     public triggerResize(): void {
@@ -1114,7 +1114,7 @@ export class AlphaTabApiBase<TSettings> {
                 'AlphaTab container was invisible while autosizing, waiting for element to become visible'
             );
             this.surface.whenVisible(this._resizeOnceVisible);
-        } else {
+        } else if (this.surface.rootWidth > 0) {
             const resizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
             resizeEventInfo.oldWidth = this._renderer.width;
             resizeEventInfo.newWidth = this.surface.rootWidth;
@@ -1461,11 +1461,12 @@ export class AlphaTabApiBase<TSettings> {
      *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, currentBeatBounds.barBounds.masterBarBounds.realBounds.y, 0);
      *   },
-     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, relativePosition, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
+     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
      *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, startBeat.barBounds.masterBarBounds.realBounds.y, 0);
-     *   }
-     * }
+     *   },
+     *   [Symbol.dispose]() {}
+     * };
      * ```
      *
      * @example
@@ -1841,7 +1842,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The position within the song in midi ticks.
+     * The position within the song in midi ticks. A quarter note has 960 ticks, at every tempo.
      * @remarks
      * Setting it seeks: a backing track or external media is sent the media time the sync points map the
      * tick to, and the synthesizer continues at the tick.
@@ -3124,11 +3125,7 @@ export class AlphaTabApiBase<TSettings> {
                 this._defaultScrollHandler = undefined;
                 break;
             case ScrollMode.Continuous:
-                if (isVertical) {
-                    this._defaultScrollHandler = new VerticalContinuousScrollHandler<TSettings>(this);
-                } else {
-                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler<TSettings>(this);
-                }
+                this._defaultScrollHandler = this._createContinuousScrollHandler();
                 break;
             case ScrollMode.OffScreen:
                 if (isVertical) {
@@ -3146,6 +3143,13 @@ export class AlphaTabApiBase<TSettings> {
                 }
                 break;
         }
+    }
+
+    private _createContinuousScrollHandler(): IScrollHandler {
+        if (this._scrollHandlerVertical) {
+            return new VerticalContinuousScrollHandler<TSettings>(this);
+        }
+        return new HorizontalContinuousScrollHandler<TSettings>(this);
     }
 
     /**
@@ -3240,17 +3244,105 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Initiates a scroll to the cursor.
+     * @remarks
+     * The cursor follows a seek a moment later. To show a place right after a seek, use {@link scrollToBeat}.
+     *
+     * With {@link ScrollMode.Off} and no {@link customScrollHandler} nothing scrolls.
      * @since 1.2.3
      * @category Methods - Player
      */
     public scrollToCursor() {
-        const beatBounds = this._currentBeatBounds;
+        // the bounds of the cursor are those of the previous layout until it is placed again
+        const currentBeat = this._currentBeat;
+        const currentBounds = currentBeat ? this.boundsLookup?.findBeat(currentBeat.beat) : null;
+        const beatBounds = currentBounds ?? this._currentBeatBounds;
         if (beatBounds) {
             const handler = this.customScrollHandler ?? this._defaultScrollHandler;
             if (handler) {
                 handler.forceScrollTo(beatBounds);
             }
         }
+    }
+
+    /**
+     * Scrolls to a beat, independent of the player, the playback position and the cursor.
+     * @param beat The beat to show.
+     * @returns `true` if the beat or its bar is displayed, `false` if there is nothing to scroll to: the score is not
+     * rendered yet or the bar is outside of {@link DisplaySettings.startBar} and {@link DisplaySettings.barCount}.
+     * @remarks
+     * The beat is shown where the {@link PlayerSettings.scrollMode} shows the played beat, including
+     * {@link PlayerSettings.scrollOffsetX} and {@link PlayerSettings.scrollOffsetY}. {@link ScrollMode.OffScreen}
+     * scrolls only if the bar is not fully visible, {@link ScrollMode.Off} scrolls like {@link ScrollMode.Continuous}.
+     * A {@link customScrollHandler} gets a call of `forceScrollTo` instead.
+     *
+     * A beat which is not displayed itself, because its track is not shown or a multi-bar rest contains it, scrolls to
+     * its bar. While the song plays, the next played beat scrolls back to the cursor.
+     * @since 1.10.0
+     * @category Methods - Player
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * // the first beat of bar 17
+     * api.scrollToBeat(api.tracks[0].staves[0].bars[16].voices[0].beats[0]);
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * // the first beat of bar 17
+     * api.ScrollToBeat(api.Tracks[0].Staves[0].Bars[16].Voices[0].Beats[0]);
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * // the first beat of bar 17
+     * api.scrollToBeat(api.tracks[0].staves[0].bars[16].voices[0].beats[0])
+     * ```
+     */
+    public scrollToBeat(beat: Beat): boolean {
+        const beatBounds = this.boundsLookup?.findBeat(beat) ?? this._barAsBeatBounds(beat);
+        if (!beatBounds) {
+            return false;
+        }
+        const handler = this.customScrollHandler ?? this._defaultScrollHandler ?? this._createContinuousScrollHandler();
+        handler.forceScrollTo(beatBounds);
+        return true;
+    }
+
+    /**
+     * The bounds of the displayed bar, or multi-bar rest, containing `beat`.
+     */
+    private _barAsBeatBounds(beat: Beat): BeatBounds | null {
+        const cache = this.boundsLookup;
+        if (!cache) {
+            return null;
+        }
+        const barIndex = beat.voice.bar.index;
+        let masterBarBounds = cache.findMasterBarByIndex(barIndex);
+        const multiBarRestInfo = this._tickCache?.multiBarRestInfo;
+        if (!masterBarBounds && multiBarRestInfo) {
+            for (const [firstIndex, additionalIndexes] of multiBarRestInfo) {
+                if (barIndex > firstIndex && barIndex <= firstIndex + additionalIndexes.length) {
+                    masterBarBounds = cache.findMasterBarByIndex(firstIndex);
+                }
+            }
+        }
+        if (!masterBarBounds || masterBarBounds.bars.length === 0) {
+            return null;
+        }
+
+        const barBounds = masterBarBounds.bars[0];
+        const beatBounds = new BeatBounds();
+        beatBounds.beat = beat;
+        beatBounds.barBounds = barBounds;
+        beatBounds.visualBounds = barBounds.visualBounds;
+        beatBounds.realBounds = barBounds.realBounds;
+        beatBounds.onNotesX = barBounds.realBounds.x;
+        return beatBounds;
     }
 
     private _internalCursorUpdateBeat(

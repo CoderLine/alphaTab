@@ -153,6 +153,7 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public ignoredInitialStaff = false;
     public ignoredInitialTrack = false;
     public currentDuration = Duration.Quarter;
+    public hasGraceDuration = false;
     public articulationUniqueIdToIndex = new Map<string, number>();
 
     public hasAnyProperData = false;
@@ -611,6 +612,16 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         noteNodes.set(repeated.notes[n], noteNodes.get(beat.notes[n])!);
                     }
                 }
+            }
+        }
+
+        if (beat.graceType !== GraceType.None) {
+            // only a duration written on a grace beat is meant for it, it counts for the rest of its group
+            const startsGroup = beat.index === 0 || voice.beats[beat.index - 1].graceType === GraceType.None;
+            const hasDuration = node.durationValue !== undefined;
+            this._state.hasGraceDuration = hasDuration || (!startsGroup && this._state.hasGraceDuration);
+            if (!this._state.hasGraceDuration) {
+                voice.setDefaultGraceDurations();
             }
         }
     }

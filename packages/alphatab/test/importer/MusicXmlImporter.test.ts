@@ -5,19 +5,24 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
-import type { Beat } from '@coderline/alphatab/model/Beat';
+import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
@@ -26,9 +31,13 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
+import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -86,6 +95,30 @@ describe('MusicXmlImporterTests', () => {
         expect(score.tracks[0].isPercussion).toBe(true);
         // the program of a percussion part selects the drum kit
         expect(score.tracks[0].playbackInfo.program).toBe(25);
+    });
+
+    it('percussion-pitched-note-unknown-key', () => {
+        // a pitched note on a percussion staff plays its pitch as drum key, the default kit has none for C1
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Drums</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+        <note><pitch><step>C</step><octave>1</octave></pitch><duration>1</duration><type>quarter</type></note>
+        <note><pitch><step>C</step><octave>2</octave></pitch><duration>1</duration><type>quarter</type></note>
+    </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const check = (s: Score) => {
+            const beats = s.tracks[0].staves[0].bars[0].voices[0].beats;
+            const unknown = beats[0].notes[0].getPercussionArticulation()!;
+            expect(unknown.outputMidiNumber).toBe(24);
+            expect(unknown.noteHeadDefault).toBe(MusicFontSymbol.NoteheadBlack);
+            expect(unknown.staffLine).toBe(31);
+            expect(beats[1].notes[0].getPercussionArticulation()!.outputMidiNumber).toBe(36);
+        };
+        check(score);
+        check(ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score)));
     });
 
     it('midi-instrument-volume-pan', async () => {
@@ -1024,6 +1057,791 @@ describe('MusicXmlImporterTests', () => {
         });
     });
 
+    describe('tempo-sources', () => {
+        function metronome(perMinute: number): string {
+            return `<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${perMinute}</per-minute></metronome></direction-type></direction>`;
+        }
+
+        function directionSound(tempo: number): string {
+            return `<direction><direction-type><words>Andante</words></direction-type><sound tempo="${tempo}"/></direction>`;
+        }
+
+        function measureSound(tempo: number): string {
+            return `<sound tempo="${tempo}"/>`;
+        }
+
+        function quarters(count: number): string {
+            return '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>'.repeat(
+                count
+            );
+        }
+
+        // parts of 4/4 measures
+        function load(parts: string[][]): Score {
+            let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<score-part id="P${i + 1}"><part-name>P${i + 1}</part-name></score-part>`;
+            }
+            xml += '</part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<part id="P${i + 1}">`;
+                for (let j = 0; j < parts[i].length; j++) {
+                    const attributes =
+                        j === 0
+                            ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+                            : '';
+                    xml += `<measure number="${j + 1}">${attributes}${parts[i][j]}</measure>`;
+                }
+                xml += '</part>';
+            }
+            xml += '</score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        function tempos(score: Score, barIndex: number = 0): string {
+            return score.masterBars[barIndex].tempoAutomations
+                .map(a => `${a.ratioPosition}=${a.value}${a.isVisible ? '' : ' hidden'}`)
+                .join(', ');
+        }
+
+        it('measure-sound', () => {
+            const score = load([[measureSound(90) + quarters(4), measureSound(63.5) + quarters(4)]]);
+            expect(tempos(score, 0)).toBe('0=90 hidden');
+            expect(tempos(score, 1)).toBe('0=63.5 hidden');
+            expect(score.tempo).toBe(90);
+        });
+
+        it('measure-sound-within-the-bar', () => {
+            const score = load([
+                [measureSound(90) + quarters(1) + measureSound(60) + quarters(2) + measureSound(70) + quarters(1)]
+            ]);
+            expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
+        });
+
+        it('same-tempo-of-every-part', () => {
+            const bars = [measureSound(90) + quarters(4), quarters(2) + measureSound(60) + quarters(2)];
+            const score = load([bars, bars, bars]);
+            expect(tempos(score, 0)).toBe('0=90 hidden');
+            expect(tempos(score, 1)).toBe('0.5=60 hidden');
+        });
+
+        it('sound-wins-over-a-separate-metronome', () => {
+            expect(tempos(load([[metronome(120) + measureSound(90) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[measureSound(90) + metronome(120) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[metronome(120) + directionSound(90) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[directionSound(90) + metronome(120) + quarters(4)]]))).toBe('0=90');
+            // also over the one of another part
+            expect(tempos(load([[measureSound(90) + quarters(4)], [metronome(120) + quarters(4)]]))).toBe('0=90');
+        });
+
+        it('several-tempos-of-one-kind', () => {
+            expect(tempos(load([[measureSound(90) + measureSound(60) + quarters(4)]]))).toBe('0=60 hidden');
+            expect(tempos(load([[metronome(90) + metronome(60) + quarters(4)]]))).toBe('0=90');
+        });
+
+        it('direction-and-measure-sound', () => {
+            const score = load([[directionSound(90) + measureSound(90) + quarters(4)]]);
+            expect(tempos(score)).toBe('0=90');
+        });
+
+        it('sorted-by-position', () => {
+            const score = load([
+                [measureSound(90) + quarters(3) + measureSound(70) + quarters(1), quarters(4)],
+                [quarters(1) + measureSound(60) + quarters(3), quarters(4)]
+            ]);
+            expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
+        });
+
+        it('first-tempo-within-the-first-bar', () => {
+            const score = load([
+                [quarters(1) + measureSound(60) + quarters(1) + measureSound(180) + quarters(2), quarters(4)]
+            ]);
+            // the first tempo applies from the start of the song
+            expect(tempos(score)).toBe('0=60 hidden, 0.25=60 hidden, 0.5=180 hidden');
+            expect(score.tempo).toBe(60);
+
+            const generator = new MidiFileGenerator(score, null, new FlatMidiEventGenerator());
+            generator.generate();
+            expect(generator.tickLookup.getMasterBarStartTime(score.masterBars[1])).toBeCloseTo(2666.67, 1);
+        });
+
+        it('playback', () => {
+            const score = load([[measureSound(90) + quarters(2) + measureSound(60) + quarters(2), quarters(4)]]);
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generate();
+            const tempoChanges = handler.midiEvents
+                .filter(e => e instanceof FlatTempoEvent)
+                .map(e => `${e.tick}=${(e as FlatTempoEvent).tempo}`);
+            expect(tempoChanges.join(', ')).toBe('0=90, 1920=60');
+        });
+    });
+
+    describe('grace-type', () => {
+        function grace(attributes: string = '', chord: string = ''): string {
+            return `<note><grace${attributes}/>${chord}<pitch><step>D</step><octave>5</octave></pitch><voice>1</voice><type>eighth</type></note>`;
+        }
+
+        function half(staff: number = 1): string {
+            return `<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>half</type><staff>${staff}</staff></note>`;
+        }
+
+        const rest = '<note><rest/><duration>2</duration><voice>1</voice><type>half</type></note>';
+
+        function load(measures: string[]): Score {
+            let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">`;
+            for (let i = 0; i < measures.length; i++) {
+                const attributes =
+                    i === 0
+                        ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+                        : '';
+                xml += `<measure number="${i + 1}">${attributes}${measures[i]}</measure>`;
+            }
+            xml += '</part></score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        // the type (n = none, o = on beat, b = before beat, / = with a slash), playback start and duration of the beats
+        function beats(score: Score, barIndex: number, staffIndex: number = 0): string {
+            return score.tracks[0].staves[staffIndex].bars[barIndex].voices[0].beats
+                .map(
+                    b =>
+                        `${b.graceType === GraceType.None ? 'n' : b.graceType === GraceType.OnBeat ? 'o' : 'b'}${b.graceSlash ? '/' : ''}${b.playbackStart}+${b.playbackDuration}`
+                )
+                .join(' ');
+        }
+
+        it('before-a-note', () => {
+            const score = load([half() + grace() + half(), grace() + half() + grace(' slash="yes"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+            expect(beats(score, 1)).toBe('o0+120 n120+1680 b/1800+120 n1920+1920');
+        });
+
+        it('before-a-rest', () => {
+            expect(beats(load([half() + grace() + rest]), 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+
+        it('end-of-the-bar', () => {
+            const score = load([half() + half() + grace(), half() + half() + grace() + grace(), half() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+            expect(beats(score, 1)).toBe('n0+1920 n1920+1800 b3720+60 b3780+60');
+            expect(beats(score, 2)).toBe('n0+1920 n1920+1920');
+        });
+
+        it('end-of-the-bar-chord', () => {
+            const score = load([half() + half() + grace() + grace('', '<chord/>')]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+        });
+
+        it('end-of-the-bar-of-a-staff', () => {
+            const score = load([
+                `${half() + half() + grace()}<backup><duration>4</duration></backup>${half(2)}${half(2)}`
+            ]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+            expect(beats(score, 0, 1)).toBe('n0+1920 n1920+1920');
+        });
+
+        it('before-a-note-of-another-staff', () => {
+            const score = load([half() + grace() + half(2)]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120');
+        });
+
+        it('only-graces-in-the-bar', () => {
+            const score = load([half() + half(), grace(), half() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1920');
+            expect(beats(score, 1)).toBe('o0+120');
+        });
+
+        it('steal-time-previous', () => {
+            const score = load([half() + grace(' steal-time-previous="25"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1800 b1800+120 n1920+1920');
+        });
+
+        it('steal-time-following', () => {
+            const score = load([half() + grace(' steal-time-following="25"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+
+        it('after-grace-followed-by-graces-of-the-next-note', () => {
+            const score = load([
+                half() + grace(' steal-time-previous="20"') + grace(' steal-time-following="20"') + grace() + half()
+            ]);
+            // the first one ends the previous note, the others belong to the next note
+            expect(beats(score, 0)).toBe('n0+1880 b1880+40 o1920+40 o1960+40 n2000+1840');
+        });
+
+        it('written-values', () => {
+            const durations = (measure: string) =>
+                load([measure]).tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.duration);
+            const typed = (type: string) => grace().replace('eighth', type);
+            expect(durations(half() + typed('16th') + half())).toEqual([
+                Duration.Half,
+                Duration.Sixteenth,
+                Duration.Half
+            ]);
+            expect(durations(half() + typed('quarter') + typed('64th') + half())).toEqual([
+                Duration.Half,
+                Duration.Quarter,
+                Duration.SixtyFourth,
+                Duration.Half
+            ]);
+            // without a value
+            const untyped = grace().replace('<type>eighth</type>', '');
+            expect(durations(half() + untyped + half())).toEqual([Duration.Half, Duration.Eighth, Duration.Half]);
+            expect(durations(half() + untyped + untyped + half())).toEqual([
+                Duration.Half,
+                Duration.Sixteenth,
+                Duration.Sixteenth,
+                Duration.Half
+            ]);
+        });
+
+        it('beams', () => {
+            const beamed = (value: string) =>
+                grace().replace('</note>', value === '' ? '</note>' : `<beam number="1">${value}</beam></note>`);
+            const eighth = (value: string) =>
+                `<note><pitch><step>C</step><octave>5</octave></pitch><duration>0.5</duration><voice>1</voice><type>eighth</type><beam number="1">${value}</beam></note>`;
+            // whether each beat is joined with the next one: + yes, - no, ? not defined by the file
+            const joins = (measure: string) =>
+                load([measure])
+                    .tracks[0].staves[0].bars[0].voices[0].beats.map(b =>
+                        b.beamingMode === BeatBeamingMode.Auto
+                            ? '?'
+                            : b.beamingMode === BeatBeamingMode.ForceMergeWithNext
+                              ? '+'
+                              : '-'
+                    )
+                    .join('');
+            // without beams
+            expect(joins(half() + beamed('') + beamed('') + half())).toBe('????');
+            // beams of other notes say nothing about grace notes
+            expect(joins(eighth('begin') + eighth('end') + beamed('') + beamed('') + half())).toBe('+-??-');
+            // beams on earlier grace notes do
+            expect(joins(beamed('begin') + beamed('end') + half() + beamed('') + beamed('') + half())).toBe('+-----');
+            // a beam starts at its first note
+            expect(joins(half() + beamed('') + beamed('begin') + beamed('end') + half())).toBe('?-+--');
+        });
+
+        it('one-slash-within-a-group', () => {
+            const score = load([half() + grace() + grace(' slash="yes"') + grace() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+40 o/1960+40 o2000+40 n2040+1800');
+        });
+
+        it('slash-is-independent-of-the-time', () => {
+            const following = load([half() + grace(' slash="yes" steal-time-following="25"') + half()]);
+            expect(beats(following, 0)).toBe('n0+1920 o/1920+120 n2040+1800');
+            const previous = load([half() + grace(' slash="yes" steal-time-previous="25"') + half()]);
+            expect(beats(previous, 0)).toBe('n0+1800 b/1800+120 n1920+1920');
+            const endOfBar = load([half() + half() + grace(' slash="yes"')]);
+            expect(beats(endOfBar, 0)).toBe('n0+1920 n1920+1800 b/3720+120');
+        });
+    });
+
+    describe('articulations', () => {
+        function note(step: string, isChord: boolean, notations: string = ''): string {
+            return `<note>${isChord ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${notations.length > 0 ? `<notations>${notations}</notations>` : ''}</note>`;
+        }
+
+        function articulationsXml(names: string[]): string {
+            return `<articulations>${names.map(n => `<${n}/>`).join('')}</articulations>`;
+        }
+
+        // the first beat of a 4/4 measure
+        function load(content: string): Beat {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${content}
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore()
+                .tracks[0].staves[0].bars[0].voices[0].beats[0];
+        }
+
+        it('chord-first-note-only', () => {
+            const beat = load(
+                note('C', false, articulationsXml(['staccato', 'accent'])) +
+                    note('E', true) +
+                    note('G', true) +
+                    note('C', false)
+            );
+            expect(beat.notes.map(n => n.staccato)).toEqual([
+                StaccatoType.Staccato,
+                StaccatoType.Staccato,
+                StaccatoType.Staccato
+            ]);
+            expect(beat.notes.map(n => n.accentuated)).toEqual([
+                AccentuationType.Normal,
+                AccentuationType.Normal,
+                AccentuationType.Normal
+            ]);
+            expect(beat.nextBeat!.notes[0].staccato).toBe(StaccatoType.None);
+        });
+
+        it('chord-at-the-end-of-the-measure', () => {
+            const beat = load(note('C', false, articulationsXml(['tenuto'])) + note('E', true));
+            expect(beat.notes.map(n => n.accentuated)).toEqual([AccentuationType.Tenuto, AccentuationType.Tenuto]);
+        });
+
+        it('chord-several-notes', () => {
+            const beat = load(
+                note('C', false, articulationsXml(['staccato', 'accent'])) +
+                    note('E', true) +
+                    note('G', true, articulationsXml(['staccatissimo']))
+            );
+            expect(beat.notes.map(n => n.accentuated)).toEqual([
+                AccentuationType.Normal,
+                AccentuationType.Normal,
+                AccentuationType.Normal
+            ]);
+            expect(beat.notes.map(n => n.staccato)).toEqual([
+                StaccatoType.Staccato,
+                StaccatoType.Staccato,
+                StaccatoType.Staccatissimo
+            ]);
+        });
+
+        it('chord-not-the-first-note', () => {
+            const beat = load(note('C', false) + note('E', true, articulationsXml(['staccato'])));
+            expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.None, StaccatoType.Staccato]);
+        });
+
+        it('detached-legato', () => {
+            const beat = load(note('C', false, articulationsXml(['detached-legato'])));
+            expect(beat.notes[0].accentuated).toBe(AccentuationType.Tenuto);
+            expect(beat.notes[0].staccato).toBe(StaccatoType.Staccato);
+        });
+
+        it('slides', () => {
+            expect(load(note('C', false, articulationsXml(['scoop']))).notes[0].slideInType).toBe(
+                SlideInType.IntoFromBelow
+            );
+            expect(load(note('C', false, articulationsXml(['plop']))).notes[0].slideInType).toBe(
+                SlideInType.IntoFromAbove
+            );
+            expect(load(note('C', false, articulationsXml(['doit']))).notes[0].slideOutType).toBe(SlideOutType.OutUp);
+            expect(load(note('C', false, articulationsXml(['falloff']))).notes[0].slideOutType).toBe(
+                SlideOutType.OutDown
+            );
+        });
+
+        it('slide-to-the-next-note-wins', () => {
+            const beat = load(
+                note('C', false, `<slide type="start"/>${articulationsXml(['doit'])}`) +
+                    note('E', false, '<slide type="stop"/>')
+            );
+            expect(beat.notes[0].slideOutType).toBe(SlideOutType.Shift);
+            expect(beat.notes[0].slideTarget).toBe(beat.nextBeat!.notes[0]);
+        });
+
+        it('arpeggio-direction', () => {
+            const arpeggio = (direction: string) =>
+                load(note('C', false, `<arpeggiate${direction}/>`) + note('E', true, `<arpeggiate${direction}/>`))
+                    .brushType;
+            // the down stroke starts with the lowest note
+            expect(arpeggio('')).toBe(BrushType.ArpeggioDown);
+            expect(arpeggio(' direction="up"')).toBe(BrushType.ArpeggioDown);
+            expect(arpeggio(' direction="down"')).toBe(BrushType.ArpeggioUp);
+        });
+
+        it('direction-sound', () => {
+            const sound = (content: string, attributes: string) =>
+                `<direction><direction-type><words>Text</words></direction-type><sound${attributes}>${content}</sound></direction>`;
+            const beat = load(
+                sound(
+                    '<midi-instrument id="P1-I1"><midi-program>25</midi-program></midi-instrument><swing><first>2</first><second>1</second></swing>',
+                    ''
+                ) +
+                    note('C', false) +
+                    sound(
+                        '<midi-instrument id="P1-I1"><midi-program>31</midi-program><volume>50</volume></midi-instrument>',
+                        ' pan="-90"'
+                    ) +
+                    note('D', false)
+            );
+            expect(beat.voice.bar.masterBar.tripletFeel).toBe(TripletFeel.Triplet8th);
+            expect(beat.voice.bar.staff.track.playbackInfo.program).toBe(24);
+            expect(beat.automations.length).toBe(0);
+            const automations = beat.nextBeat!.automations;
+            expect(automations.map(a => a.type)).toEqual([
+                AutomationType.Instrument,
+                AutomationType.Volume,
+                AutomationType.Balance
+            ]);
+            expect(automations.map(a => a.value)).toEqual([30, 8, 0]);
+        });
+    });
+
+    describe('texts-and-chords', () => {
+        function note(staff: number = 1, quarters: number = 1): string {
+            return `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${quarters}</duration><voice>${staff}</voice><type>${quarters === 4 ? 'whole' : 'quarter'}</type><staff>${staff}</staff></note>`;
+        }
+
+        function text(words: string[], extra: string = ''): string {
+            return `<direction>${words.map(w => `<direction-type><words xml:space="preserve">${w}</words></direction-type>`).join('')}${extra}</direction>`;
+        }
+
+        function staff(index: number): string {
+            return `<staff>${index}</staff>`;
+        }
+
+        function backup(quarters: number): string {
+            return `<backup><duration>${quarters}</duration></backup>`;
+        }
+
+        function harmony(content: string, step: string = 'C'): string {
+            return `<harmony><root><root-step>${step}</root-step></root>${content}</harmony>`;
+        }
+
+        // parts of 4/4 measures on two staves
+        function load(parts: string[][]): Score {
+            let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<score-part id="P${i + 1}"><part-name>Part  No ${i + 1}</part-name></score-part>`;
+            }
+            xml += '</part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<part id="P${i + 1}">`;
+                for (let j = 0; j < parts[i].length; j++) {
+                    const attributes =
+                        j === 0
+                            ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>'
+                            : '';
+                    xml += `<measure number="${j + 1}">${attributes}${parts[i][j]}</measure>`;
+                }
+                xml += '</part>';
+            }
+            xml += '</score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        // position and text or chord of all beats of a part
+        function labels(score: Score, trackIndex: number = 0): string {
+            const all: string[] = [];
+            for (const s of score.tracks[trackIndex].staves) {
+                for (const b of s.bars) {
+                    for (const beat of b.voices[0].beats) {
+                        const position = `${s.index}.${b.index}.${beat.index}`;
+                        if (beat.text) {
+                            all.push(`${position}=${beat.text}`);
+                        }
+                        if (beat.chord !== null) {
+                            all.push(`${position}=[${beat.chord.name}]`);
+                        }
+                    }
+                }
+            }
+            return all.join(' | ');
+        }
+
+        function chordName(content: string): string {
+            return load([[harmony(content) + note(1, 4)]]).tracks[0].staves[0].bars[0].voices[0].beats[0].chord!.name;
+        }
+
+        it('words-of-one-direction', () => {
+            expect(labels(load([[text(['Tempo ', '1', 'o']) + note(1, 4)]]))).toBe('0.0.0=Tempo 1o');
+        });
+
+        it('words-after-an-empty-direction-type', () => {
+            const score = load([
+                [
+                    `<direction><direction-type></direction-type><direction-type><words>dolce</words></direction-type></direction>${note(1, 4)}`
+                ]
+            ]);
+            expect(labels(score)).toBe('0.0.0=dolce');
+        });
+
+        it('words-around-a-metronome', () => {
+            const metronome =
+                '<direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome></direction-type>';
+            const direction = (before: string, after: string) =>
+                `<direction><direction-type><words>${before}</words></direction-type>${metronome}<direction-type><words>${after}</words></direction-type></direction>`;
+            expect(labels(load([[direction('Allegro (', ')') + note(1, 4)]]))).toBe('0.0.0=Allegro ()');
+            expect(labels(load([[direction('( poco più mosso ', ')') + note(1, 4)]]))).toBe('0.0.0=( poco più mosso )');
+        });
+
+        it('several-directions', () => {
+            expect(labels(load([[text(['Allegro']) + text(['con brio']) + note() + text(['rit.']) + note()]]))).toBe(
+                '0.0.0=Allegro con brio | 0.0.1=rit.'
+            );
+        });
+
+        it('repeated-direction', () => {
+            expect(labels(load([[text(['solo']) + text(['dolce']) + text(['solo']) + note(1, 4)]]))).toBe(
+                '0.0.0=solo dolce'
+            );
+        });
+
+        it('staff-of-the-direction', () => {
+            const score = load([
+                [text(['lower'], staff(2)) + text(['upper'], staff(1)) + note(1, 4) + backup(4) + note(2, 4)]
+            ]);
+            expect(labels(score)).toBe('0.0.0=upper | 1.0.0=lower');
+        });
+
+        it('direction-after-its-notes', () => {
+            // belongs to the next note in document order
+            const score = load([
+                [
+                    note() + note() + note() + note() + backup(3) + text(['upper'], staff(1)) + backup(1) + note(2, 4),
+                    note(1, 4)
+                ]
+            ]);
+            expect(labels(score)).toBe('0.1.0=upper');
+        });
+
+        it('direction-at-the-end-of-the-measure', () => {
+            // a staff keeps the text for its next note, also if another staff follows
+            const score = load([[note(1, 4) + text(['next'], staff(1)) + backup(4) + note(2, 4), note(1, 4)]]);
+            expect(labels(score)).toBe('0.1.0=next');
+        });
+
+        it('end-of-the-part', () => {
+            const score = load([
+                [note(1, 4), note() + note() + text(['Fine']) + harmony('<kind>minor</kind>')],
+                [note(1, 4), note(1, 4)]
+            ]);
+            expect(labels(score)).toBe('');
+            expect(labels(score, 1)).toBe('');
+        });
+
+        it('sound-at-the-end-of-the-part', () => {
+            const score = load([
+                [
+                    note(1, 4) +
+                        '<sound><midi-instrument id="P1-I1"><midi-program>31</midi-program></midi-instrument></sound>'
+                ],
+                [note(1, 4)]
+            ]);
+            expect(score.tracks[1].playbackInfo.program).toBe(0);
+        });
+
+        it('chord-of-a-staff', () => {
+            const score = load([[harmony('<kind>major</kind><staff>2</staff>') + note(1, 4) + backup(4) + note(2, 4)]]);
+            expect(labels(score)).toBe('1.0.0=[C]');
+        });
+
+        it('chord-bass', () => {
+            expect(chordName('<kind>major</kind><bass><bass-step>G</bass-step></bass>')).toBe('C/G');
+            expect(
+                chordName('<kind>minor-seventh</kind><bass><bass-step>E</bass-step><bass-alter>-1</bass-alter></bass>')
+            ).toBe('Cm7/Eb');
+            expect(
+                chordName(
+                    '<kind text="7">dominant</kind><bass><bass-step>B</bass-step></bass><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree>'
+                )
+            ).toBe('C7♭9/B');
+            // the text already names the bass
+            expect(chordName('<kind text="m/E">minor</kind><bass><bass-step>E</bass-step></bass>')).toBe('Cm/E');
+        });
+
+        it('chord-kinds', () => {
+            expect(chordName('<kind>none</kind>')).toBe('N.C.');
+            expect(chordName('<kind text="NC">none</kind>')).toBe('NC');
+            expect(chordName('<kind>other</kind>')).toBe('C');
+            expect(chordName('<kind>power</kind>')).toBe('C5');
+            expect(chordName('<kind>German</kind>')).toBe('CGer⁺⁶');
+            expect(
+                chordName(
+                    '<kind>dominant</kind><degree><degree-value>3</degree-value><degree-alter>0</degree-alter><degree-type>subtract</degree-type></degree>'
+                )
+            ).toBe('C7no3');
+        });
+
+        it('rehearsal-mark-in-several-fonts', () => {
+            const score = load([
+                [
+                    `<direction><direction-type>
+                        <rehearsal>12</rehearsal>
+                        <rehearsal font-style="italic">bis</rehearsal>
+                    </direction-type></direction>${note(1, 4)}`,
+                    `<direction><direction-type><rehearsal>B</rehearsal></direction-type></direction>${text(['Fine'])}${note(1, 4)}`
+                ]
+            ]);
+            expect(score.masterBars.map(m => m.section!.marker)).toEqual(['12bis', 'B']);
+            expect(labels(score)).toBe('0.1.0=Fine');
+        });
+
+        it('chord-hidden-degree', () => {
+            const degree = '<degree-value>7</degree-value><degree-alter>0</degree-alter><degree-type>add</degree-type>';
+            const kind = '<kind text="7sus4">suspended-fourth</kind>';
+            expect(chordName(`${kind}<degree print-object="no">${degree}</degree>`)).toBe('C7sus4');
+            expect(chordName(`${kind}<degree print-object="yes">${degree}</degree>`)).toBe('C7sus47');
+        });
+
+        it('names-with-spaces', () => {
+            const score = load([[note(1, 4)]]);
+            expect(score.tracks[0].name).toBe('Part  No 1');
+        });
+    });
+
+    describe('rest-positions', () => {
+        const gClef = '<clef><sign>G</sign><line>2</line></clef>';
+
+        // a 4/4 measure with one rest at the given position
+        function load(position: string, type: string, clef: string = '', attributes: string = ''): Beat {
+            const display =
+                position.length > 0
+                    ? `<display-step>${position[0]}</display-step><display-octave>${position[1]}</display-octave>`
+                    : '';
+            const duration = type.length === 0 || type === 'whole' ? 4 : type === 'half' ? 2 : 1;
+            const rest = type.length === 0 ? `<rest measure="yes">${display}</rest>` : `<rest>${display}</rest>`;
+            const typeElement = type.length === 0 ? '' : `<type>${type}</type>`;
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions>${attributes}<time><beats>4</beats><beat-type>4</beat-type></time>${clef.length > 0 ? clef : gClef}</attributes>
+      <note>${rest}<duration>${duration}</duration>${typeElement}</note>
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore()
+                .tracks[0].staves[0].bars[0].voices[0].beats[0];
+        }
+
+        // the staff step of the rest, 4 is the middle line, smaller is higher
+        function steps(beat: Beat): number {
+            return AccidentalHelper.calculateRestDisplaySteps(
+                beat.voice.bar,
+                beat.restDisplayTone,
+                beat.restDisplayOctave
+            );
+        }
+
+        it('without-position', () => {
+            expect(Number.isNaN(load('', 'quarter').restDisplayTone)).toBe(true);
+            expect(Number.isNaN(load('', 'quarter').restDisplayOctave)).toBe(true);
+        });
+
+        it('durations', () => {
+            const beat = load('D5', 'quarter');
+            expect(beat.restDisplayTone).toBe(2);
+            expect(beat.restDisplayOctave).toBe(5);
+            expect(steps(load('B4', 'quarter'))).toBe(4);
+            expect(steps(load('B4', 'half'))).toBe(4);
+            expect(steps(load('D5', 'eighth'))).toBe(2);
+        });
+
+        it('whole-and-measure-rests', () => {
+            // the file counts from the middle line, the rest hangs from the line above
+            expect(steps(load('B4', 'whole'))).toBe(2);
+            expect(steps(load('B4', ''))).toBe(2);
+            expect(steps(load('G4', ''))).toBe(4);
+            expect(steps(load('A3', ''))).toBe(10);
+        });
+
+        it('clefs', () => {
+            expect(steps(load('D3', 'quarter', '<clef><sign>F</sign><line>4</line></clef>'))).toBe(4);
+            expect(steps(load('C4', 'quarter', '<clef><sign>C</sign><line>3</line></clef>'))).toBe(4);
+            expect(steps(load('B4', 'quarter', '<clef><sign>percussion</sign></clef>'))).toBe(4);
+            expect(
+                steps(
+                    load(
+                        'B3',
+                        'quarter',
+                        '<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>'
+                    )
+                )
+            ).toBe(4);
+        });
+
+        it('keys', () => {
+            const key = (fifths: number) => `<key><fifths>${fifths}</fifths></key>`;
+            expect(steps(load('C5', 'quarter', gClef, key(7)))).toBe(3);
+            expect(steps(load('B4', 'quarter', gClef, key(-7)))).toBe(4);
+        });
+
+        it('hidden-rest', () => {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <note print-object="no"><rest><display-step>C</display-step><display-octave>7</display-octave></rest><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            expect(Number.isNaN(score.tracks[0].staves[0].bars[0].voices[0].beats[0].restDisplayTone)).toBe(true);
+        });
+
+        it('transposing-part', () => {
+            const beat = load('B4', 'quarter', `${gClef}<transpose><chromatic>-2</chromatic></transpose>`);
+            expect(steps(beat)).toBe(4);
+        });
+    });
+
+    describe('percussion-staves', () => {
+        // a drum part with a G clef, and a part mixing drums and pitched notes
+        function load(clef: string, notes: string): Score {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1">
+      <part-name>Drums</part-name>
+      <score-instrument id="P1-I39"><instrument-name>Snare</instrument-name></score-instrument>
+      <midi-instrument id="P1-I39"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>${clef}</sign><line>2</line></clef></attributes>
+      ${notes}
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        const drum =
+            '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><instrument id="P1-I39"/><type>quarter</type></note>';
+        const pitched =
+            '<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>';
+        const rest = '<note><rest/><duration>1</duration><type>quarter</type></note>';
+
+        it('g-clef', () => {
+            const staff = load('G', drum + rest).tracks[0].staves[0];
+            expect(staff.isPercussion).toBe(true);
+            expect(staff.bars[0].clef).toBe(Clef.G2);
+            expect(staff.bars[0].voices[0].beats[0].notes[0].isPercussion).toBe(true);
+        });
+
+        it('mixed-with-pitched-notes', () => {
+            expect(load('G', drum + pitched).tracks[0].staves[0].isPercussion).toBe(false);
+        });
+
+        it('note-heads', () => {
+            const drumWithHead = (notehead: string) =>
+                drum.replace('</type>', `</type><notehead>${notehead}</notehead>`);
+            const staff = load('percussion', drum + drumWithHead('x') + drumWithHead('none') + drumWithHead('normal'))
+                .tracks[0].staves[0];
+            // one sound at one position, the head is part of the note
+            const articulations = staff.track.percussionArticulations;
+            expect(articulations.length).toBe(1);
+            expect(articulations[0].noteHeadDefault).toBe(MusicFontSymbol.NoteheadBlack);
+            expect(articulations[0].noteHeadHalf).toBe(MusicFontSymbol.NoteheadHalf);
+            expect(articulations[0].noteHeadWhole).toBe(MusicFontSymbol.NoteheadWhole);
+            const heads = staff.bars[0].voices[0].beats.map(b => b.notes[0].style?.noteHead);
+            expect(heads[0]).toBeUndefined();
+            expect(heads[1]).toBe(MusicFontSymbol.NoteheadXBlack);
+            expect(heads[2]).toBe(MusicFontSymbol.NoteheadNull);
+            expect(heads[3]).toBe(MusicFontSymbol.NoteheadBlack);
+        });
+
+        it('only-rests', () => {
+            expect(load('G', rest + rest).tracks[0].staves[0].isPercussion).toBe(false);
+        });
+    });
+
     describe('sound-directions', () => {
         function loadMeasures(measures: string[]): Score {
             let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -1161,7 +1979,7 @@ describe('MusicXmlImporterTests', () => {
         const tuning = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
         // parts of 4/4 measures on a single tablature staff, or on the given number of notation staves
-        function load(parts: string[][], staves: number = 1, divisions: number = 1, software: string = ''): Score {
+        function load(parts: string[][], staves: number = 1, divisions: number = 1): Score {
             let attributes = `<attributes><divisions>${divisions}</divisions><time><beats>4</beats><beat-type>4</beat-type></time>`;
             if (staves === 1) {
                 attributes += '<clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>';
@@ -1175,9 +1993,6 @@ describe('MusicXmlImporterTests', () => {
             attributes += '</attributes>';
 
             let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">';
-            if (software.length > 0) {
-                xml += `<identification><encoding><software>${software}</software></encoding></identification>`;
-            }
             xml += '<part-list>';
             for (let i = 0; i < parts.length; i++) {
                 xml += `<score-part id="P${i + 1}"><part-name>P${i + 1}</part-name></score-part>`;
@@ -1960,36 +2775,29 @@ describe('MusicXmlImporterTests', () => {
                 ]);
             });
 
-            it('stop-conventions', () => {
-                // Finale writes the stop before the last shifted note, MuseScore after it (see MusicXML test suite 33da/33db)
-                const shifted = (software: string) =>
-                    load(
-                        [
+            it('stop-before-a-note', () => {
+                // an offset moves the stop into the following note (see MusicXML test suite 33da)
+                const shifted = (offset: number) =>
+                    beatsOf(
+                        load(
                             [
-                                shift('down', 8, '1', '') +
-                                    note('C6', 1, 0, '', 4) +
-                                    note('C6', 1, 0, '', 4) +
-                                    shift('stop', 8, '1', '<offset>1</offset>') +
-                                    note('C6', 1, 0, '', 4) +
-                                    note('C6', 1, 0, '', 4)
-                            ]
-                        ],
-                        2,
-                        4,
-                        software
-                    );
-                expect(beatsOf(shifted('Finale 2011 for Windows')).map(b => b.ottava)).toEqual([
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia.Regular
-                ]);
-                expect(beatsOf(shifted('MuseScore 4.3.0')).map(b => b.ottava)).toEqual([
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia.Regular,
-                    Ottavia.Regular
-                ]);
+                                [
+                                    shift('down', 8, '1', '') +
+                                        note('C6', 1, 0, '', 4) +
+                                        note('C6', 1, 0, '', 4) +
+                                        shift('stop', 8, '1', `<offset>${offset}</offset>`) +
+                                        note('C6', 1, 0, '', 4) +
+                                        note('C6', 1, 0, '', 4)
+                                ]
+                            ],
+                            2,
+                            4
+                        )
+                    ).map(b => b.ottava);
+                const two = [Ottavia._8va, Ottavia._8va, Ottavia.Regular, Ottavia.Regular];
+                expect(shifted(-1)).toEqual(two);
+                expect(shifted(0)).toEqual(two);
+                expect(shifted(1)).toEqual([Ottavia._8va, Ottavia._8va, Ottavia._8va, Ottavia.Regular]);
             });
         });
 
@@ -2116,6 +2924,34 @@ describe('MusicXmlImporterTests', () => {
                 );
                 expect(beatsOf(score, 1).map(b => b.slashed)).toEqual([true, true, true, true]);
                 expect(beatsOf(score, 0, 0, 0, 1).map(b => b.slashed)).toEqual([false, false, false, false]);
+            });
+
+            it('measure-repeat-length', () => {
+                // the text is the length of the repeated pattern, the slashes are only its drawing
+                const similes = (start: string) =>
+                    load([
+                        [
+                            quarters(4),
+                            quarters(4),
+                            style(start) + quarters(4),
+                            quarters(4),
+                            style('<measure-repeat type="stop"/>') + quarters(4)
+                        ]
+                    ]).tracks[0].staves[0].bars.map(b => b.simileMark);
+                expect(similes('<measure-repeat type="start">2</measure-repeat>')).toEqual([
+                    SimileMark.None,
+                    SimileMark.None,
+                    SimileMark.FirstOfDouble,
+                    SimileMark.SecondOfDouble,
+                    SimileMark.None
+                ]);
+                expect(similes('<measure-repeat type="start" slashes="2">1</measure-repeat>')).toEqual([
+                    SimileMark.None,
+                    SimileMark.None,
+                    SimileMark.Simple,
+                    SimileMark.Simple,
+                    SimileMark.None
+                ]);
             });
 
             it('measure-repeat', () => {
@@ -2275,7 +3111,7 @@ describe('MusicXmlImporterTests', () => {
                     ],
                     2
                 );
-                return score.masterBars[0].tempoAutomations.filter(a => a.value === 90)[0].ratioPosition;
+                return score.masterBars[0].tempoAutomations.filter(a => a.isVisible)[0].ratioPosition;
             };
             expect(tempoPosition('')).toBe(0.25);
             expect(tempoPosition(' sound="yes"')).toBe(0.5);
@@ -2519,6 +3355,57 @@ describe('MusicXmlImporterTests', () => {
                     }
                 }
             }
+        });
+    });
+
+    describe('beams', () => {
+        function eighth(beam: string, staff: number = 1, content: string = ''): string {
+            const pitch = content === '<rest/>' ? '' : '<pitch><step>C</step><octave>4</octave></pitch>';
+            const duration = content === '<grace/>' ? '' : '<duration>1</duration>';
+            const beams = beam.length > 0 ? `<beam number="1">${beam}</beam>` : '';
+            return `<note>${content}${pitch}${duration}<voice>1</voice><type>eighth</type><staff>${staff}</staff>${beams}</note>`;
+        }
+
+        // the modes of the notes in one 4/4 measure on two staves
+        function modes(notes: string, staff: number = 0): BeatBeamingMode[] {
+            const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>
+        ${notes}
+    </measure></part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            return score.tracks[0].staves[staff].bars[0].voices[0].beats
+                .filter(b => !b.isEmpty && !b.isRest && b.graceType === GraceType.None)
+                .map(b => b.beamingMode);
+        }
+
+        const merge = BeatBeamingMode.ForceMergeWithNext;
+        const split = BeatBeamingMode.ForceSplitToNext;
+
+        it('end-on-other-staff', () => {
+            const notes = eighth('begin') + eighth('continue') + eighth('end', 2) + eighth('');
+            expect(modes(notes)).toEqual([merge, split, split]);
+            expect(modes(notes, 1)).toEqual([split]);
+        });
+
+        it('returns-from-other-staff', () => {
+            const notes = eighth('begin') + eighth('continue', 2) + eighth('end') + eighth('');
+            expect(modes(notes)).toEqual([merge, split, split]);
+        });
+
+        it('without-end', () => {
+            const notes = eighth('begin') + eighth('continue') + eighth('begin') + eighth('continue') + eighth('');
+            expect(modes(notes)).toEqual([merge, split, merge, split, split]);
+        });
+
+        it('over-rests-and-grace-notes', () => {
+            const rest = eighth('', 1, '<rest/>');
+            const grace = eighth('', 1, '<grace/>');
+            const notes = eighth('begin') + rest + eighth('continue') + grace + eighth('end');
+            expect(modes(notes)).toEqual([merge, merge, split]);
         });
     });
 

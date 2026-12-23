@@ -30,6 +30,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -1613,7 +1614,6 @@ describe('TablEditImporterTest', () => {
                 expect(single(main).fret).toBe(5);
                 expect(single(main).realValue).toBe(64);
             }
-            // the grace duration is alphaTab's own (D4)
             for (const grace of graces) {
                 expect(single(grace).string).toBe(5);
                 expect(single(grace).fret).toBe(3);
@@ -1642,7 +1642,14 @@ describe('TablEditImporterTest', () => {
                 GraceType.None,
                 GraceType.None
             ]);
-            // own grace duration 1/16 (D4: not representable)
+            // the third duration of the grace dialog, 1/16; the other grace notes have none
+            expect(bar2[0].duration).toBe(Duration.Sixteenth);
+            expect(graces.map(g => g.duration)).toEqual([
+                Duration.Eighth,
+                Duration.Eighth,
+                Duration.Eighth,
+                Duration.Eighth
+            ]);
             expect(single(bar2[0]).fret).toBe(3);
             expect(single(bar2[0]).isHammerPullOrigin).toBe(true);
             // grace from string row 2: its fret is the fret on that string, slurred to the main note
@@ -1656,6 +1663,24 @@ describe('TablEditImporterTest', () => {
                 expect(single(main).fret).toBe(5);
             }
             expect(bar2[4].notes[0].isHammerPullOrigin).toBe(false);
+        });
+
+        it('grace-durations', async () => {
+            // the six entries of the grace dialog in TablEdit 3.06, drawn as: none (an eighth), 1/32, 1/16, 1/8, 1/4, 1/2
+            const data = await loadData('grace');
+            const durations: Duration[] = [];
+            for (let code = 1; code <= 6; code++) {
+                data[cellData(data, 64 + 1, 1) + 1] = code;
+                durations.push(beats(readBytes(data), 1)[0].duration);
+            }
+            expect(durations).toEqual([
+                Duration.Eighth,
+                Duration.ThirtySecond,
+                Duration.Sixteenth,
+                Duration.Eighth,
+                Duration.Quarter,
+                Duration.Half
+            ]);
         });
 
         it('grace-from-string', async () => {
@@ -2051,8 +2076,26 @@ describe('TablEditImporterTest', () => {
         const score = readBytes(data);
         const grace = beats(score, 0)[0];
         expect(grace.graceType).toBe(GraceType.OnBeat);
+        expect(grace.graceSlash).toBe(false);
         const note = single(grace);
         expect(score.tracks[0].percussionArticulations[note.percussionArticulation].outputMidiNumber).toBe(pitch + 2);
+    });
+
+    it('drums-unknown-key', async () => {
+        // drums.tef with the tuning of all drum lines raised by 40 keys, below the keys of the default kit
+        const data = await loadData('drums');
+        const tuning = u32(data, instrumentsPointer) + 4 + 20;
+        const original = beats(readBytes(data), 0);
+        const key = (b: Beat) => single(b).getPercussionArticulation()!.outputMidiNumber;
+        const expected = original.slice(0, 3).map(b => key(b) - 40);
+        for (let i = 0; i < 8; i++) {
+            data[tuning + i] += 40;
+        }
+        const score = readBytes(data);
+        expect(beats(score, 0).slice(0, 3).map(key)).toEqual(expected);
+        expect(single(beats(score, 0)[0]).getPercussionArticulation()!.noteHeadDefault).toBe(
+            MusicFontSymbol.NoteheadBlack
+        );
     });
 
     describe('bars', () => {

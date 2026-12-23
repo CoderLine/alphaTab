@@ -8,11 +8,12 @@ export enum GraceType {
      */
     None = 0,
     /**
-     * The beat contains on-beat grace notes.
+     * The grace notes start on the beat and take their time from the following beat.
      */
     OnBeat = 1,
     /**
-     * The beat contains before-beat grace notes.
+     * The grace notes end where the following beat starts and take their time from the previous beat.
+     * At the end of a bar they end at the bar line.
      */
     BeforeBeat = 2,
     /**

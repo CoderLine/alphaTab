@@ -902,6 +902,8 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         if (voice !== null) {
             voice.addBeat(newBeat);
+            // tied drum notes look for their origin while reading, before the beats of the voice are linked
+            newBeat.previousBeat = newBeat.index > 0 ? voice.beats[newBeat.index - 1] : null;
         }
         const duration: number = IOHelper.readSInt8(this.data);
         switch (duration) {
@@ -1544,7 +1546,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
 
         if (bar.staff.isPercussion) {
-            Gp3To5Importer._fretToPercussionArticulation(bar.staff, newNote);
+            Gp3To5Importer._assignPercussionArticulation(bar.staff, newNote);
         }
         if (swapAccidentals) {
             const accidental = ModelUtils.computeAccidental(
@@ -1655,11 +1657,31 @@ export class Gp3To5Importer extends ScoreImporter {
         const midi = Gp3To5Importer._gp5PercussionInstrumentMap.has(note.fret)
             ? Gp3To5Importer._gp5PercussionInstrumentMap.get(note.fret)!
             : note.fret;
-        const knownArticulation = PercussionMapper.getArticulationById(midi);
-        if (knownArticulation !== null) {
-            note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(knownArticulation);
-        }
+        // Guitar Pro 4 shows notes with a key it does not know on the middle line
+        const articulation = PercussionMapper.getOrCreateArticulationById(midi, 4);
+        note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(articulation);
         note.fret = Number.NaN;
+    }
+
+    /**
+     * Tied drum notes continue the drum of the previous note on their string. The key stored for them has no meaning:
+     * it is 0 or left over from the note the tie has replaced. Without a drum to continue, the note is neither
+     * shown nor played.
+     */
+    private static _assignPercussionArticulation(staff: Staff, note: Note): void {
+        if (note.isTieDestination) {
+            const origin = Note.findTieOrigin(note);
+            if (origin !== null && origin.playbackVelocity !== 0) {
+                note.tieOrigin = origin;
+                note.percussionArticulation = origin.percussionArticulation;
+                note.fret = Number.NaN;
+                return;
+            }
+            note.isTieDestination = false;
+            note.isVisible = false;
+            note.playbackVelocity = 0;
+        }
+        Gp3To5Importer._fretToPercussionArticulation(staff, note);
     }
 
     private _readFret(staff: Staff, note: Note): void {
@@ -1719,9 +1741,10 @@ export class Gp3To5Importer extends ScoreImporter {
         const isNewChord = previous === null || previous.graceType === GraceType.None;
         const graceBeat: Beat = isNewChord ? new Beat() : previous!;
         if (isNewChord) {
-            graceBeat.duration = Duration.ThirtySecond;
+            graceBeat.duration = Duration.Eighth;
             graceBeat.dynamics = dynamics;
             graceBeat.graceType = graceType;
+            graceBeat.graceSlash = graceType === GraceType.BeforeBeat;
             voice.addGraceBeat(graceBeat);
         }
         graceBeat.addNote(graceNote);

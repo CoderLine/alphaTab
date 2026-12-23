@@ -160,7 +160,12 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             this._prepareFontCollection(true);
         }
 
-        const host = new WebHost(element, `at${this._webFont.fontSuffix}`, () => api.settings.player);
+        const host = new WebHost(
+            element,
+            `at${this._webFont.fontSuffix}`,
+            () => api.settings.player,
+            () => Environment.getLayoutEngineFactory(api.settings.display.layoutMode).supportsResize
+        );
         this._host = host;
         host.attach(api.surface);
     }
@@ -377,9 +382,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     }
 
     public beginInvoke(action: () => void): void {
-        window.requestAnimationFrame(() => {
-            action();
-        });
+        window.requestAnimationFrame(action);
     }
 
     public throttle(action: () => void, delay: number): () => void {
@@ -460,6 +463,11 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
                     cursor: default;
                     vertical-align: top;
                     overflow: visible;
+                }
+                .at-surface::before {
+                    content: '';
+                    display: grid;
+                    grid-template-columns: inherit;
                 }
                 .at-surface-svg text {
                     dominant-baseline: alphabetic;

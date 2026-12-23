@@ -45,6 +45,10 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is the placeholder for the render target — on Web that is the `<div>` alphaTab attaches to. Canvas is only available on the Web runtime; passing `engine: 'html5'` from .NET or Kotlin falls back to the platform default.
 
+## Colors from CSS {#css-colors}
+
+Since 1.10 [the colors you set](./score-wide-palette) can be CSS variables and all other CSS colors. alphaTab resolves them at every render with the styles of its container element. A canvas keeps its colors, so call [`api.render()`](/docs/reference/api/render) after a theme switch. See [CSS colors and dark mode](./score-wide-palette#css-colors).
+
 ## Where to look next
 
 - [SVG rendering](svg-output) — the vector default, better for print and accessibility.

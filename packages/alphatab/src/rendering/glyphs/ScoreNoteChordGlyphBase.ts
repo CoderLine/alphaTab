@@ -659,10 +659,14 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     }
 
     private static _hasCollision(infos: NoteHeadGlyphBase[], info: NoteHeadGlyphBase) {
+        // empty note heads (e.g. of drum keys without a note head) leave the others in place
+        if (info.width === 0) {
+            return false;
+        }
         const steps = info.steps;
         for (let i = 0, j = infos.length; i < j; i++) {
             const s = infos[i].steps;
-            if (s === steps || s === steps + 1 || s === steps - 1) {
+            if (infos[i].width > 0 && (s === steps || s === steps + 1 || s === steps - 1)) {
                 return true;
             }
         }

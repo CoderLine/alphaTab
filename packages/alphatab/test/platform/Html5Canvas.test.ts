@@ -5,6 +5,7 @@
  * @target web
  */
 
+import { Color } from '@coderline/alphatab/model/Color';
 import { Font } from '@coderline/alphatab/model/Font';
 import { TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
@@ -21,6 +22,8 @@ class FakeContext {
     public textBaseline = 'alphabetic';
     public textAlign = 'left';
     public lineWidth = 1;
+    public fillStyle = '#000000';
+    public strokeStyle = '#000000';
     public readonly drawnY: number[] = [];
     private readonly _hangingMetrics: FakeMetrics;
 
@@ -72,5 +75,111 @@ describe('Html5CanvasTests', () => {
 
     it('top-text-without-font-metrics-unchanged', () => {
         expect(drawTopText({ alphabeticBaseline: undefined, fontBoundingBoxAscent: undefined })).toBe(10);
+    });
+
+    interface FakeProbe {
+        style: { display?: string; fill?: string };
+        remove(): void;
+    }
+
+    /** A page where `computedFill` gives the computed `fill` of an element with the given `fill` style. */
+    function stubPage(computedFill: (fill: string) => string) {
+        const page = {
+            contexts: [] as FakeContext[],
+            probes: 0,
+            probesInPage: 0
+        };
+        const appendChild = () => {
+            page.probes++;
+            page.probesInPage++;
+        };
+        vi.stubGlobal('document', {
+            createElement: () => ({
+                style: {},
+                getContext: () => {
+                    const context = new FakeContext({
+                        alphabeticBaseline: undefined,
+                        fontBoundingBoxAscent: undefined
+                    });
+                    page.contexts.push(context);
+                    return context;
+                },
+                remove: () => {
+                    page.probesInPage--;
+                }
+            }),
+            documentElement: { appendChild }
+        });
+        vi.stubGlobal('getComputedStyle', (probe: FakeProbe) => ({ fill: computedFill(probe.style.fill!) }));
+        return page;
+    }
+
+    function createCanvas(): Html5Canvas {
+        const canvas = new Html5Canvas();
+        const settings = new Settings();
+        settings.display.resources.smuflFontFamilyName = 'Bravura';
+        canvas.settings = settings;
+        return canvas;
+    }
+
+    it('new-canvas-starts-with-the-current-color', () => {
+        const page = stubPage(fill => fill);
+        const canvas = createCanvas();
+        page.contexts.length = 0;
+        for (let i = 0; i < 3; i++) {
+            canvas.beginRender(100, 100);
+            canvas.color = new Color(255, 255, 255);
+            canvas.endRender();
+        }
+        expect(page.contexts.map(c => c.fillStyle)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+        expect(page.contexts.map(c => c.strokeStyle)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+        expect(page.probes).toBe(0);
+    });
+
+    it('css-colors-are-resolved-once-per-render', () => {
+        let ink = '#111111';
+        const page = stubPage(fill => (fill === 'var(--ink)' ? ink : 'rgb(1, 2, 3)'));
+        const canvas = createCanvas();
+        const parts = () => {
+            page.contexts.length = 0;
+            for (let i = 0; i < 2; i++) {
+                canvas.beginRender(100, 100);
+                canvas.color = Color.fromJson('var(--other)')!;
+                canvas.color = Color.fromJson('var(--ink)')!;
+                canvas.endRender();
+            }
+            return page.contexts.map(c => c.fillStyle);
+        };
+
+        expect(parts()).toEqual(['#111111', '#111111']);
+        expect(page.probes).toBe(2);
+
+        // parts loaded later look like the first ones
+        ink = '#EEEEEE';
+        expect(parts()).toEqual(['#111111', '#111111']);
+        expect(page.probes).toBe(2);
+
+        // the renderer sets the settings at every render
+        canvas.settings = new Settings();
+        canvas.settings.display.resources.smuflFontFamilyName = 'Bravura';
+        expect(parts()).toEqual(['#EEEEEE', '#EEEEEE']);
+        expect(page.probes).toBe(4);
+        expect(page.probesInPage).toBe(0);
+    });
+
+    it('css-colors-are-resolved-in-the-container', () => {
+        const page = stubPage(() => '#123456');
+        let probes = 0;
+        const canvas = createCanvas();
+        canvas.container = {
+            appendChild: () => {
+                probes++;
+            }
+        } as unknown as HTMLElement;
+        canvas.beginRender(100, 100);
+        canvas.color = Color.fromJson('var(--ink)')!;
+        expect(page.contexts[page.contexts.length - 1].fillStyle).toBe('#123456');
+        expect(probes).toBe(1);
+        expect(page.probes).toBe(0);
     });
 });

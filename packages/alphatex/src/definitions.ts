@@ -80,6 +80,7 @@ import { fo } from '@coderline/alphatab-alphatex//properties/beat/fo';
 import { glpf } from '@coderline/alphatab-alphatex//properties/beat/glpf';
 import { glpt } from '@coderline/alphatab-alphatex//properties/beat/glpt';
 import { gr } from '@coderline/alphatab-alphatex//properties/beat/gr';
+import { graceSlash } from '@coderline/alphatab-alphatex/properties/beat/graceSlash';
 import { size } from '@coderline/alphatab-alphatex/properties/beat/size';
 import { instrument } from '@coderline/alphatab-alphatex//properties/beat/instrument';
 import { legatoOrigin } from '@coderline/alphatab-alphatex//properties/beat/legatoOrigin';
@@ -306,6 +307,7 @@ export const beatProperties = properties(
     ad,
     ch,
     gr,
+    graceSlash,
     size,
     dy,
     beatTempo,

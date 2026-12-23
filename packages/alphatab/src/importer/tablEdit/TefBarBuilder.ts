@@ -260,6 +260,17 @@ export class TefBarBuilder {
     ];
     private static readonly _acciaccaturaFlag = 0x40;
     private static readonly _graceDurationMask = 0x07;
+    /** The grace note values by their duration code, 0 and 1 stand for no chosen value. */
+    private static readonly _graceDurations = [
+        Duration.Eighth,
+        Duration.Eighth,
+        Duration.ThirtySecond,
+        Duration.Sixteenth,
+        Duration.Eighth,
+        Duration.Quarter,
+        Duration.Half,
+        Duration.Eighth
+    ];
     private static readonly _extensionParameterFlag = 0x20;
     private static readonly _fromStringFlag = 0x80;
     private static readonly _wideFretFlag = 0x80;
@@ -1746,10 +1757,9 @@ export class TefBarBuilder {
      */
     private static _setPosition(info: TefTrackInfo, note: Note, stringIndex: number, fret: number): void {
         if (info.isPercussion) {
-            const articulation = PercussionMapper.getArticulationById(info.openPitches[stringIndex] + fret);
-            if (articulation) {
-                note.percussionArticulation = info.track.getOrRegisterPercussionArticulation(articulation);
-            }
+            const key = info.openPitches[stringIndex] + fret;
+            const articulation = PercussionMapper.getOrCreateArticulationById(key, 4);
+            note.percussionArticulation = info.track.getOrRegisterPercussionArticulation(articulation);
             note.fret = Number.NaN;
         } else {
             note.string = info.stringCount - stringIndex;
@@ -1779,17 +1789,18 @@ export class TefBarBuilder {
                 }
             }
             // a grace on the main note's fret without its own duration is neither shown nor played
-            const hasDuration = extension !== null && (extension[1] & TefBarBuilder._graceDurationMask) > 1;
-            if (fret === e.fret && stringIndex === e.stringIndex && !hasDuration) {
+            const durationCode = extension !== null ? extension[1] & TefBarBuilder._graceDurationMask : 0;
+            if (fret === e.fret && stringIndex === e.stringIndex && durationCode <= 1) {
                 continue;
             }
             if (!grace) {
                 grace = new Beat();
-                grace.duration = Duration.ThirtySecond;
+                grace.duration = TefBarBuilder._graceDurations[durationCode];
                 grace.graceType =
                     extension && (extension[7] & TefBarBuilder._acciaccaturaFlag) !== 0
                         ? GraceType.BeforeBeat
                         : GraceType.OnBeat;
+                grace.graceSlash = grace.graceType === GraceType.BeforeBeat;
                 voice.addBeat(grace);
             }
             const note = new Note();

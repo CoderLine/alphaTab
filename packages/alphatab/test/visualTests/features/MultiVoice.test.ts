@@ -724,4 +724,31 @@ describe('MultiVoiceTests', () => {
         // * Bar 63 Beat 4: Displace logic breaks
         // * Bar 63 Beat 5: Displace logic breaks
     });
+
+    it('rests-above-lower-voice', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score}
+            \\voice
+            r.4 E5.4 r.2 | r.1 | C5.16 r.16 C5.16 C5.16 r.8 {tu 3} C5.8 {tu 3} C5.8 {tu 3} C5.2 | r.2 E5.2
+            \\voice
+            B4.4 B4.4 A5.2 | B4.4 B4.4 B4.2 | B4.16 B4.16 B4.16 B4.16 B4.4 B4.2 | r.4 D4.4 D4.2
+            `,
+            'test-data/visual-tests/multivoice/rests-above-lower-voice.png'
+        );
+    });
+
+    it('rests-above-lower-voice-percussion', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score}
+            \\instrument percussion \\clef neutral \\articulation defaults
+            \\voice
+            "Crash high (hit)".4 r.4 r.2 | r.8 "Hi-Hat (closed)".8 r.8 "Hi-Hat (closed)".8 r.8 "Hi-Hat (closed)".8 r.4 | "Hi-Hat (closed)".8 *8
+            \\voice
+            "Snare (hit)".4 "Snare (hit)".4 "Snare (hit)".2 | "Snare (hit)".4 *4 | r.4 "Kick (hit)".4 r.4 "Kick (hit)".4
+            `,
+            'test-data/visual-tests/multivoice/rests-above-lower-voice-percussion.png'
+        );
+    });
 });

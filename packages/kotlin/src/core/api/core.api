@@ -89,6 +89,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun renderTracks (LalphaTab/collections/List;LalphaTab/rendering/RenderHints;)V
 	public static synthetic fun renderTracks$default (LalphaTab/AlphaTabApiBase;LalphaTab/collections/List;LalphaTab/rendering/RenderHints;ILjava/lang/Object;)V
 	public final fun resetSoundFonts ()V
+	public final fun scrollToBeat (LalphaTab/model/Beat;)Z
 	public final fun scrollToCursor ()V
 	public final fun setActiveBeatsChanged (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseDown (LalphaTab/IEventEmitterOfT;)V
@@ -4244,6 +4245,7 @@ public final class alphaTab/model/Beat {
 	public final fun getGolpe ()LalphaTab/model/GolpeType;
 	public final fun getGraceGroup ()LalphaTab/model/GraceGroup;
 	public final fun getGraceIndex ()D
+	public final fun getGraceSlash ()Z
 	public final fun getGraceType ()LalphaTab/model/GraceType;
 	public final fun getHasChord ()Z
 	public final fun getHasRasgueado ()Z
@@ -4252,7 +4254,6 @@ public final class alphaTab/model/Beat {
 	public final fun getId ()D
 	public final fun getIndex ()D
 	public final fun getInvertBeamDirection ()Z
-	public final fun getLegatoDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getMaxNote ()LalphaTab/model/Note;
 	public final fun getMaxStringNote ()LalphaTab/model/Note;
@@ -4340,11 +4341,11 @@ public final class alphaTab/model/Beat {
 	public final fun setGolpe (LalphaTab/model/GolpeType;)V
 	public final fun setGraceGroup (LalphaTab/model/GraceGroup;)V
 	public final fun setGraceIndex (D)V
+	public final fun setGraceSlash (Z)V
 	public final fun setGraceType (LalphaTab/model/GraceType;)V
 	public final fun setId (D)V
 	public final fun setIndex (D)V
 	public final fun setInvertBeamDirection (Z)V
-	public final fun setLegatoDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setLegatoOrigin (Z)V
 	public final fun setLetRing (Z)V
 	public final fun setLyrics (LalphaTab/collections/List;)V
@@ -4623,6 +4624,7 @@ public final class alphaTab/model/Color {
 	public final fun getA ()D
 	public final fun getB ()D
 	public static final fun getBlackRgb ()Ljava/lang/String;
+	public final fun getCss ()Ljava/lang/String;
 	public final fun getG ()D
 	public final fun getR ()D
 	public final fun getRaw ()D
@@ -4630,7 +4632,7 @@ public final class alphaTab/model/Color {
 	public static final fun random (D)LalphaTab/model/Color;
 	public final fun setRaw (D)V
 	public final fun setRgba (Ljava/lang/String;)V
-	public static final fun toJson (LalphaTab/model/Color;)Ljava/lang/Double;
+	public static final fun toJson (LalphaTab/model/Color;)Ljava/lang/Object;
 	public final fun updateRgba ()V
 }
 
@@ -4639,7 +4641,7 @@ public final class alphaTab/model/Color$Companion {
 	public final fun getBlackRgb ()Ljava/lang/String;
 	public final fun random (D)LalphaTab/model/Color;
 	public static synthetic fun random$default (LalphaTab/model/Color$Companion;DILjava/lang/Object;)LalphaTab/model/Color;
-	public final fun toJson (LalphaTab/model/Color;)Ljava/lang/Double;
+	public final fun toJson (LalphaTab/model/Color;)Ljava/lang/Object;
 }
 
 public final class alphaTab/model/CrescendoType : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
@@ -5511,13 +5513,16 @@ public final class alphaTab/model/MusicFontSymbol : java/lang/Enum, alphaTab/cor
 	public static final field Rest64th LalphaTab/model/MusicFontSymbol;
 	public static final field Rest8th LalphaTab/model/MusicFontSymbol;
 	public static final field RestDoubleWhole LalphaTab/model/MusicFontSymbol;
+	public static final field RestDoubleWholeLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarLeft LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarMiddle LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarRight LalphaTab/model/MusicFontSymbol;
 	public static final field RestHalf LalphaTab/model/MusicFontSymbol;
+	public static final field RestHalfLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field RestLonga LalphaTab/model/MusicFontSymbol;
 	public static final field RestQuarter LalphaTab/model/MusicFontSymbol;
 	public static final field RestWhole LalphaTab/model/MusicFontSymbol;
+	public static final field RestWholeLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field Segno LalphaTab/model/MusicFontSymbol;
 	public static final field SixStringTabClef LalphaTab/model/MusicFontSymbol;
 	public static final field Space LalphaTab/model/MusicFontSymbol;
@@ -5640,7 +5645,6 @@ public final class alphaTab/model/Note {
 	public final fun getSlideOutType ()LalphaTab/model/SlideOutType;
 	public final fun getSlideTarget ()LalphaTab/model/Note;
 	public final fun getSlurDestination ()LalphaTab/model/Note;
-	public final fun getSlurDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getSlurOrigin ()LalphaTab/model/Note;
 	public final fun getStaccato ()LalphaTab/model/StaccatoType;
 	public final fun getString ()D
@@ -5648,7 +5652,6 @@ public final class alphaTab/model/Note {
 	public static final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun getStyle ()LalphaTab/model/NoteStyle;
 	public final fun getTieDestination ()LalphaTab/model/Note;
-	public final fun getTieDirection ()LalphaTab/rendering/utils/BeamDirection;
 	public final fun getTieOrigin ()LalphaTab/model/Note;
 	public final fun getTone ()D
 	public final fun getTrillFret ()D
@@ -5726,7 +5729,6 @@ public final class alphaTab/model/Note {
 	public final fun setSlideTarget (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (LalphaTab/model/Note;)V
 	public final fun setSlurDestination (Z)V
-	public final fun setSlurDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setSlurOrigin (LalphaTab/model/Note;)V
 	public final fun setStaccato (LalphaTab/model/StaccatoType;)V
 	public final fun setStaccato (Z)V
@@ -5734,7 +5736,6 @@ public final class alphaTab/model/Note {
 	public final fun setStyle (LalphaTab/model/NoteStyle;)V
 	public final fun setTieDestination (LalphaTab/model/Note;)V
 	public final fun setTieDestination (Z)V
-	public final fun setTieDirection (LalphaTab/rendering/utils/BeamDirection;)V
 	public final fun setTieOrigin (LalphaTab/model/Note;)V
 	public final fun setTone (D)V
 	public final fun setTrillSpeed (LalphaTab/model/Duration;)V
@@ -6504,6 +6505,7 @@ public final class alphaTab/model/Track {
 	public final fun getSystemsLayout ()LalphaTab/collections/DoubleList;
 	public final fun isPercussion ()Z
 	public final fun isVisibleOnMultiTrack ()Z
+	public final fun registerDefaultPercussionArticulations ()V
 	public final fun setColor (LalphaTab/model/Color;)V
 	public final fun setDefaultSystemsLayout (D)V
 	public final fun setIndex (D)V

@@ -48,21 +48,18 @@ export class MusicXmlSpanApplier {
     private _beats: Beat[];
     private _beatSequence: Map<Beat, number> = new Map<Beat, number>();
     private _voiceIndexOf: (staff: Staff, voice: string) => number;
-    private _octaveStopInLastNote: boolean;
     private _barLengths: number[] = [];
     private _pedalBars: Bar[] = [];
 
     /**
      * @param beats All beats in document order (see {@link MusicXmlSpanPosition.sequence}).
      * @param voiceIndexOf Resolves a raw MusicXML voice to the index of the voice on the staff, -1 if not existing.
-     * @param octaveStopInLastNote Whether octave shift stops are written within the last shifted note (e.g. Finale).
      */
     public constructor(
         track: Track,
         masterBars: MasterBar[],
         beats: Beat[],
-        voiceIndexOf: (staff: Staff, voice: string) => number,
-        octaveStopInLastNote: boolean
+        voiceIndexOf: (staff: Staff, voice: string) => number
     ) {
         this._track = track;
         this._masterBars = masterBars;
@@ -73,7 +70,6 @@ export class MusicXmlSpanApplier {
             }
         }
         this._voiceIndexOf = voiceIndexOf;
-        this._octaveStopInLastNote = octaveStopInLastNote;
 
         // bars can be fuller or emptier than their time signature (e.g. anacrusis, cadenza)
         for (const masterBar of masterBars) {
@@ -152,7 +148,7 @@ export class MusicXmlSpanApplier {
             }
 
             let end: MusicXmlSpanBound | null = span.end !== null ? this._bound(span.end!) : null;
-            if (end !== null && this._octaveStopInLastNote && MusicXmlSpanApplier._isOttava(span.kind)) {
+            if (end !== null && span.end!.position.offset > 0 && MusicXmlSpanApplier._isOttava(span.kind)) {
                 end = this._endOfBeatAt(staff, voiceIndex, end!);
             }
 
@@ -256,7 +252,8 @@ export class MusicXmlSpanApplier {
     }
 
     /**
-     * The end of the beats containing the exact position (stops written within the last covered note).
+     * The end of the beats containing the exact position: an octave shift applies to whole notes, also if its offset
+     * moves the stop only just behind the start of the note.
      */
     private _endOfBeatAt(staff: Staff, voiceIndex: number, bound: MusicXmlSpanBound): MusicXmlSpanBound {
         if (bound.exactBarIndex >= staff.bars.length) {

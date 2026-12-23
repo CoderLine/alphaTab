@@ -79,17 +79,17 @@ Match the note syntax to the staff. Guitar tab uses `fret.string`; pitched stave
 
 ### Bad color format (AT213)
 
-Colors accept `#RRGGBB`, `#RRGGBBAA`, `rgb(...)`, `rgba(...)`, or a named color. Anything else fails.
+The color of a track is an RGB color: `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` or `rgba(r,g,b,a)`. Anything else fails, also color names like `red` and CSS variables.
 
 ```plain title="Broken"
-\track "Lead" { color "bright-red" }
+\track "Lead" { color "red" }
 ```
 
 ```plain title="Fixed"
 \track "Lead" { color "#ff3333" }
 ```
 
-Convert your color to hex or use one of the [named CSS colors](https://developer.mozilla.org/en-US/docs/Web/CSS/named-color).
+Convert your color to hex. MDN lists the hex values of the [named CSS colors](https://developer.mozilla.org/en-US/docs/Web/CSS/named-color).
 
 ### Legacy argument shapes (AT301 / AT303)
 

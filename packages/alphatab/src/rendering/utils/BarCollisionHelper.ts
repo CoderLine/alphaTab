@@ -1,10 +1,13 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
-import { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
+import type { ScoreRestGlyph } from '@coderline/alphatab/rendering/glyphs/ScoreRestGlyph';
 
 /**
  * @internal
  */
 export class ReservedLayoutArea {
+    /** Keeps the rounding of the positions from turning a touch into an overlap. */
+    private static readonly _touchTolerance: number = 0.01;
+
     public beat: Beat;
     public topY: number = -1000;
     public bottomY: number = -1000;
@@ -12,6 +15,8 @@ export class ReservedLayoutArea {
      * The reserved slots in insertion order as interleaved pairs: `[top0, bottom0, top1, bottom1, ...]`.
      */
     public slots: number[] = [];
+    /** The rests drawn at the time of this area. */
+    public rests: ScoreRestGlyph[] | null = null;
 
     public constructor(beat: Beat) {
         this.beat = beat;
@@ -36,6 +41,28 @@ export class ReservedLayoutArea {
             sorted[j + 1] = bottomY;
         }
         return sorted;
+    }
+
+    /** The first offset from `startOffset` on, in multiples of `step`, at which the range is free of the slots. */
+    public moveClear(topY: number, bottomY: number, startOffset: number, step: number): number {
+        let offset = startOffset;
+        while (this._overlapsSlot(topY + offset, bottomY + offset)) {
+            offset += step;
+        }
+        return offset;
+    }
+
+    /** Whether the range reaches into a reserved slot. A range that only touches a slot does not. */
+    private _overlapsSlot(topY: number, bottomY: number): boolean {
+        const top = topY + ReservedLayoutArea._touchTolerance;
+        const bottom = bottomY - ReservedLayoutArea._touchTolerance;
+        const slots = this.slots;
+        for (let i = 0; i < slots.length; i += 2) {
+            if (top < slots[i + 1] && bottom > slots[i]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public addSlot(topY: number, bottomY: number) {
@@ -66,7 +93,6 @@ export class ReservedLayoutArea {
  */
 export class BarCollisionHelper {
     public reservedLayoutAreasByDisplayTime: Map<number, ReservedLayoutArea> | null = null;
-    public restDurationsByDisplayTime: Map<number /*start*/, Map<number /*duration*/, Beat>> | null = null;
 
     public getBeatMinMaxY(): number[] {
         let minY = -1000;
@@ -98,6 +124,10 @@ export class BarCollisionHelper {
         if (topY === bottomY) {
             return;
         }
+        this._areaOf(beat).addSlot(topY, bottomY);
+    }
+
+    private _areaOf(beat: Beat): ReservedLayoutArea {
         let reservedAreas = this.reservedLayoutAreasByDisplayTime;
         if (!reservedAreas) {
             reservedAreas = new Map<number, ReservedLayoutArea>();
@@ -106,88 +136,51 @@ export class BarCollisionHelper {
         if (!reservedAreas.has(beat.displayStart)) {
             reservedAreas.set(beat.displayStart, new ReservedLayoutArea(beat));
         }
-        reservedAreas.get(beat.displayStart)!.addSlot(topY, bottomY);
-        if (beat.isRest) {
-            this.registerRest(beat);
-        }
-    }
-
-    public registerRest(beat: Beat) {
-        let restDurations = this.restDurationsByDisplayTime;
-        if (!restDurations) {
-            restDurations = new Map<number, Map<number, Beat>>();
-            this.restDurationsByDisplayTime = restDurations;
-        }
-        if (!restDurations.has(beat.displayStart)) {
-            restDurations.set(beat.displayStart, new Map<number, Beat>());
-        }
-        if (!restDurations.get(beat.displayStart)!.has(beat.displayDuration)) {
-            restDurations.get(beat.displayStart)!.set(beat.displayDuration, beat);
-        }
+        return reservedAreas.get(beat.displayStart)!;
     }
 
     /**
-     * The vertical offset that moves the rest of a secondary voice clear of the slots reserved at its time, in whole
-     * stave spaces towards the side of its voice (Behind Bars pp. 36-37: upper-part rests above, lower-part rests
-     * below), and reserves the moved rest. 0 if the rest is free or belongs to the first voice.
-     * @param scale The scale the rest is drawn at.
-     * @param up whether the rest moves above the reserved slots, the stem side of its voice.
+     * Registers a rest that is about to be drawn.
+     * @returns `false` if another voice already draws a rest of the same duration and size at the same position.
      */
-    public applyRestCollisionOffset(
-        beat: Beat,
-        currentY: number,
-        linesToPixel: number,
-        scale: number,
-        up: boolean
-    ): number {
-        // for the first voice we do not need collision detection on rests
-        // we just place it normally
-        if (beat.voice.index > 0) {
-            // From the Spring-Rod poisitioning we have the guarantee
-            // that 2 timewise subsequent elements can never collide
-            // on the horizontal axis. So we only need to check for collisions
-            // of elements at the current time position
-            // if there are none, we can just use the line
-            const reservedAreas = this.reservedLayoutAreasByDisplayTime;
-            if (reservedAreas !== null && reservedAreas.has(beat.displayStart)) {
-                // do check for collisions we need to obtain the range on which the
-                // restglyph is placed
-                // rest glyphs have their ancor
-                const restSizes = BeamingHelper.computeLineHeightsForRest(beat.duration).map(
-                    i => i * linesToPixel * scale
-                );
-                const oldRestTopY = currentY - restSizes[0];
-                const oldRestBottomY = currentY + restSizes[1];
-
-                const reservedSlots = reservedAreas.get(beat.displayStart)!;
-                const slots = reservedSlots.slots;
-                let hasCollision = false;
-                for (let i = 0; i < slots.length; i += 2) {
-                    const slotTopY = slots[i];
-                    const slotBottomY = slots[i + 1];
-                    if (
-                        (oldRestTopY >= slotTopY && oldRestTopY <= slotBottomY) ||
-                        (oldRestBottomY >= slotTopY && oldRestBottomY <= slotBottomY)
-                    ) {
-                        hasCollision = true;
-                        break;
-                    }
-                }
-
-                if (hasCollision) {
-                    const restHeight = restSizes[0] + restSizes[1];
-                    const distance = up
-                        ? oldRestTopY - (reservedSlots.topY - restHeight)
-                        : reservedSlots.bottomY - oldRestTopY;
-                    // whole stave spaces keep the rest on its lines and spaces
-                    const staveSpace = linesToPixel * 2;
-                    const offset = Math.ceil(Math.max(0, distance) / staveSpace) * staveSpace * (up ? -1 : 1);
-                    reservedSlots.addSlot(oldRestTopY + offset, oldRestBottomY + offset);
-                    return offset;
-                }
+    public registerRest(rest: ScoreRestGlyph): boolean {
+        const beat = rest.beat!;
+        const area = this._areaOf(beat);
+        if (area.rests === null) {
+            area.rests = [rest];
+            return true;
+        }
+        for (const other of area.rests!) {
+            if (
+                other.beat!.displayDuration === beat.displayDuration &&
+                other.glyphScale === rest.glyphScale &&
+                other.y === rest.y
+            ) {
+                return false;
             }
         }
+        area.rests!.push(rest);
+        return true;
+    }
 
-        return 0;
+    /**
+     * The smallest multiple of `step` by which the rest has to move so that its range is free of the slots reserved
+     * at its time. A bar rest is centered in its bar and has to be free of the slots of the whole bar. Other beats
+     * never share their horizontal space with beats at other times.
+     */
+    public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
+        if (!rest.isFullBarRest) {
+            return this._areaOf(rest).moveClear(topY, bottomY, 0, step);
+        }
+        let offset = 0;
+        let previousOffset: number;
+        do {
+            previousOffset = offset;
+            for (const area of this.reservedLayoutAreasByDisplayTime!.values()) {
+                offset = area.moveClear(topY, bottomY, offset, step);
+            }
+            // a move can reach into the slots of an earlier time
+        } while (offset !== previousOffset);
+        return offset;
     }
 }

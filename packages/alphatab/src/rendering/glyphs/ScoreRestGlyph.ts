@@ -47,6 +47,35 @@ export class ScoreRestGlyph extends MusicFontGlyph {
         }
     }
 
+    private get _legerLineSymbol(): MusicFontSymbol {
+        switch (this.symbol) {
+            case MusicFontSymbol.RestDoubleWhole:
+                return MusicFontSymbol.RestDoubleWholeLegerLine;
+            case MusicFontSymbol.RestWhole:
+                return MusicFontSymbol.RestWholeLegerLine;
+            case MusicFontSymbol.RestHalf:
+                return MusicFontSymbol.RestHalfLegerLine;
+            default:
+                return MusicFontSymbol.None;
+        }
+    }
+
+    /**
+     * Draws the laid out rest with its leger line. The rest itself keeps its place and its width.
+     */
+    public addLegerLine(): void {
+        const symbol = this._legerLineSymbol;
+        const metrics = this.renderer.smuflMetrics;
+        if (symbol === MusicFontSymbol.None || !metrics.hasSymbol(symbol)) {
+            return;
+        }
+        if (symbol === MusicFontSymbol.RestDoubleWholeLegerLine) {
+            // the only one of these symbols which starts with the leger line instead of the rest
+            this.offsetX = (this.width - metrics.glyphWidths.get(symbol)! * this.glyphScale) / 2;
+        }
+        this.symbol = symbol;
+    }
+
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
         this.internalPaint(cx, cy, canvas, BeatSubElement.StandardNotationRests);
     }

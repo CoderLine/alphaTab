@@ -105,8 +105,11 @@ export class BeamingHelper {
     }
 
     public static beatHasFlag(beat: Beat) {
+        // bend grace beats keep the room of a flag, they are drawn without one
         return (
-            !beat.deadSlapped && !beat.isRest && (beat.duration > Duration.Quarter || beat.graceType !== GraceType.None)
+            !beat.deadSlapped &&
+            !beat.isRest &&
+            (beat.duration > Duration.Quarter || beat.graceType === GraceType.BendGrace)
         );
     }
 
@@ -128,34 +131,6 @@ export class BeamingHelper {
 
     public finish(): void {
         this._renderer.completeBeamingHelper(this);
-    }
-
-    public static computeLineHeightsForRest(duration: Duration): number[] {
-        switch (duration) {
-            case Duration.QuadrupleWhole:
-                return [2, 2];
-            case Duration.DoubleWhole:
-                return [2, 2];
-            case Duration.Whole:
-                return [0, 1];
-            case Duration.Half:
-                return [1, 0];
-            case Duration.Quarter:
-                return [3, 3];
-            case Duration.Eighth:
-                return [2, 2];
-            case Duration.Sixteenth:
-                return [2, 4];
-            case Duration.ThirtySecond:
-                return [4, 4];
-            case Duration.SixtyFourth:
-                return [4, 6];
-            case Duration.OneHundredTwentyEighth:
-                return [6, 6];
-            case Duration.TwoHundredFiftySixth:
-                return [6, 8];
-        }
-        return [0, 0];
     }
 
     public checkBeat(beat: Beat): boolean {
@@ -285,8 +260,8 @@ export class BeamingHelper {
         ) {
             return false;
         }
-        if (b1.graceType !== GraceType.None && b2.graceType !== GraceType.None) {
-            return true;
+        if (b1.graceType !== GraceType.None) {
+            return BeamingHelper._canJoinDuration(b1.duration) && BeamingHelper._canJoinDuration(b2.duration);
         }
         const m1: Bar = b1.voice.bar;
         const m2: Bar = b2.voice.bar;

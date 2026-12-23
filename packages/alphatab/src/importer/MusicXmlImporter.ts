@@ -37,7 +37,7 @@ import { InstrumentArticulationCloner } from '@coderline/alphatab/generated/mode
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
-import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { ModelUtils, type PitchParseResult } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note, NoteStyle } from '@coderline/alphatab/model/Note';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
@@ -50,6 +50,8 @@ import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/Ren
 import { Score } from '@coderline/alphatab/model/Score';
 import { Section } from '@coderline/alphatab/model/Section';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import { StaffRole } from '@coderline/alphatab/model/StaffRole';
@@ -114,6 +116,29 @@ interface MusicXmlLyric {
 }
 
 /**
+ * The texts and the chord of directions and harmonies, shown on the next beat.
+ * @internal
+ */
+class MusicXmlPendingLabels {
+    public texts: string[] = [];
+    public chord: Chord | null = null;
+
+    public applyTo(beat: Beat, staff: Staff) {
+        if (this.texts.length > 0) {
+            const text = this.texts.join(' ');
+            beat.text = beat.text === null ? text : `${beat.text} ${text}`;
+            this.texts = [];
+        }
+        const chord = this.chord;
+        if (chord !== null) {
+            beat.chordId = chord.uniqueId;
+            staff.addChord(chord.uniqueId, chord);
+            this.chord = null;
+        }
+    }
+}
+
+/**
  * @internal
  */
 class StaffContext {
@@ -122,9 +147,14 @@ class StaffContext {
      */
     public pendingDynamics: DynamicValue | null = null;
     public pendingDynamicsVoice: string = '';
+    public pendingLabels: MusicXmlPendingLabels = new MusicXmlPendingLabels();
     public lastDynamics: DynamicValue | null = null;
     public transpose: number = 0;
     public isExplicitlyBeamed = false;
+    /** Some programs write the beams of normal notes only, missing beams of grace notes are then not known. */
+    public isGraceExplicitlyBeamed = false;
+    public hasPercussionNotes = false;
+    public hasPitchedNotes = false;
 }
 
 /**
@@ -180,6 +210,14 @@ class TrackInfo {
      */
     public spans: MusicXmlSpanTracker = new MusicXmlSpanTracker();
     public noteLinks: MusicXmlNoteLinks = new MusicXmlNoteLinks();
+    /**
+     * The labels without a staff.
+     */
+    public pendingLabels: MusicXmlPendingLabels = new MusicXmlPendingLabels();
+    /**
+     * The sound changes which start with the next beat of the part.
+     */
+    public pendingSoundChanges: Automation[] = [];
     /**
      * The alternate endings started but not stopped yet.
      */
@@ -300,10 +338,6 @@ export class MusicXmlImporter extends ScoreImporter {
     private _lyricsLineCount: number = 0;
 
     private _divisionsPerQuarterNote: number = 1;
-    /**
-     * Whether the exporter writes the stop of octave shifts before the last shifted note instead of after it.
-     */
-    private _octaveShiftEndsBeforeLastNote: boolean = false;
 
     // the systems layout data of the file, see _applySystemsLayout. Values in tenths, NaN if not written.
     private _isBeforeVersion2: boolean = false;
@@ -358,6 +392,7 @@ export class MusicXmlImporter extends ScoreImporter {
         this._score.stylesheet.hideDynamics = true;
 
         this._parseDom(dom);
+        this._applyPercussionStaves();
         this._applySpans();
         this._applyDynamics();
         this._applyLyricsPlacement();
@@ -368,6 +403,18 @@ export class MusicXmlImporter extends ScoreImporter {
         this._score.rebuildRepeatGroups();
 
         return this._score;
+    }
+
+    /**
+     * Drum parts can have any clef.
+     */
+    private _applyPercussionStaves() {
+        for (const [staff, context] of this._staffToContext) {
+            if (context.hasPercussionNotes && !context.hasPitchedNotes) {
+                staff.isPercussion = true;
+                staff.showTablature = false;
+            }
+        }
     }
 
     /**
@@ -390,8 +437,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 info.track,
                 this._score.masterBars,
                 this._beats,
-                voiceIndexOf,
-                this._octaveShiftEndsBeforeLastNote
+                voiceIndexOf
             ).apply(info.spans.finish());
             info.noteLinks.apply(this.settings);
         }
@@ -913,8 +959,7 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private static _sanitizeDisplay(text: string): string {
-        // no newlines or tabs, and non-breaking spaces
-        return text.replaceAll('\r', '').replaceAll('\n', ' ').replaceAll('\t', '\xA0\xA0').replaceAll(' ', '\xA0');
+        return text.replaceAll('\r', '').replaceAll('\n', ' ').replaceAll('\t', '  ');
     }
 
     // visual aspects of credits are ignored
@@ -1046,18 +1091,7 @@ export class MusicXmlImporter extends ScoreImporter {
                         this._score.tab += ` (${c.attributes.get('type')})`;
                     }
                     break;
-                case 'software':
-                    // Finale and Sibelius write the end of octave shifts before the last shifted note
-                    // (see MusicXML test suite 33da, MuseScore import)
-                    const software = c.innerText.toLowerCase();
-                    if (
-                        software.indexOf('finale') >= 0 ||
-                        software.indexOf('sibelius') >= 0 ||
-                        software.indexOf('dolet') >= 0
-                    ) {
-                        this._octaveShiftEndsBeforeLastNote = true;
-                    }
-                    break;
+                // case 'software': Ignored
                 case 'encoding-description':
                     this._score.notices += MusicXmlImporter._sanitizeDisplay(c.innerText);
                     break;
@@ -1173,6 +1207,9 @@ export class MusicXmlImporter extends ScoreImporter {
     private _parseScoreInstrument(element: XmlNode, trackInfo: TrackInfo) {
         const articulation = new InstrumentArticulationWithPlaybackInfo();
         articulation.name = element.findChildElement('instrument-name')?.innerText ?? '';
+        articulation.noteHeadDefault = MusicFontSymbol.NoteheadBlack;
+        articulation.noteHeadHalf = MusicFontSymbol.NoteheadHalf;
+        articulation.noteHeadWhole = MusicFontSymbol.NoteheadWhole;
         if (!trackInfo.firstArticulation) {
             trackInfo.firstArticulation = articulation;
         }
@@ -1478,6 +1515,11 @@ export class MusicXmlImporter extends ScoreImporter {
     private _lastBeat: Beat | null = null;
 
     /**
+     * The grace beats which are not followed by a note yet.
+     */
+    private _openGraceBeats: Beat[] = [];
+
+    /**
      * The harmonic groups of the last created beat, by their group number.
      */
     private _harmonicGroups = new Map<string, MusicXmlHarmonicGroup>();
@@ -1528,6 +1570,8 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'bookmark': Not supported
             }
         }
+
+        this._finishOpenGraceBeats();
 
         // parse barline at end of bar (to apply style to all bars of all staves)
         for (const barLine of barLines) {
@@ -1716,13 +1760,28 @@ export class MusicXmlImporter extends ScoreImporter {
         }
     }
 
-    private _parseSound(element: XmlNode, masterBar: MasterBar, _track: Track) {
+    private _parseSound(element: XmlNode, masterBar: MasterBar, track: Track) {
+        this._parseSoundPlayback(element, masterBar, track);
+        this._parseSoundDirections(element, masterBar);
+
+        // no marking is written in the measure for such a tempo
+        const tempo = Number.parseFloat(element.getAttribute('tempo', ''));
+        if (tempo > 0) {
+            const ratioPosition = this._musicalPosition / masterBar.calculateDuration(false);
+            this._addTempo(masterBar, ratioPosition, tempo, false, false);
+        }
+    }
+
+    /**
+     * Applies the instrument, swing and balance changes of a `<sound>` (measure or direction level).
+     */
+    private _parseSoundPlayback(element: XmlNode, masterBar: MasterBar, track: Track) {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 // case 'instrument-change': Ignored
                 // case 'midi-device': Ignored
                 case 'midi-instrument':
-                    this._parseSoundMidiInstrument(c, masterBar);
+                    this._parseSoundMidiInstrument(c, track);
                     break;
                 // case 'play': Ignored
                 case 'swing':
@@ -1732,8 +1791,6 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
             }
         }
-
-        this._parseSoundDirections(element, masterBar);
 
         // damper-pedal="" Ignored -> Handled via pedal direction
         // dynamics="" Ignored -> Handled via dynamics direction
@@ -1746,27 +1803,11 @@ export class MusicXmlImporter extends ScoreImporter {
         // time-only="" Ignored
 
         if (element.attributes.has('pan')) {
-            if (!this._nextBeatAutomations) {
-                this._nextBeatAutomations = [];
-            }
-
-            const automation = new Automation();
-            automation.type = AutomationType.Balance;
-            automation.value = MusicXmlImporter._interpolatePan(Number.parseFloat(element.attributes.get('pan')!));
-            this._nextBeatAutomations.push(automation);
-        }
-
-        if (element.attributes.has('tempo')) {
-            if (!this._nextBeatAutomations) {
-                this._nextBeatAutomations = [];
-            }
-
-            const automation = new Automation();
-            automation.type = AutomationType.Tempo;
-            automation.value = MusicXmlImporter._interpolatePercent(
-                Number.parseFloat(element.attributes.get('tempo')!)
+            this._addSoundChange(
+                track,
+                AutomationType.Balance,
+                MusicXmlImporter._interpolatePan(Number.parseFloat(element.attributes.get('pan')!))
             );
-            this._nextBeatAutomations.push(automation);
         }
     }
 
@@ -1910,15 +1951,6 @@ export class MusicXmlImporter extends ScoreImporter {
         }
     }
 
-    private _nextBeatAutomations: Automation[] | null = null;
-    private _nextBeatChord: Chord | null = null;
-    private _nextBeatText: string | null = null;
-    /**
-     * Where the pending beat text is written, it can be the label of a following line (e.g. music21).
-     */
-    private _nextBeatTextTrackIndex: number = -1;
-    private _nextBeatTextBarIndex: number = -1;
-    private _nextBeatTextTicks: number = -1;
     /**
      * All beats in document order (see {@link MusicXmlSpanPosition.sequence}).
      */
@@ -1940,71 +1972,75 @@ export class MusicXmlImporter extends ScoreImporter {
         };
     }
 
-    private _parseSoundMidiInstrument(element: XmlNode, _masterBar: MasterBar) {
-        let automation: Automation;
+    /**
+     * Changes the sound of the part with its next beat.
+     */
+    private _addSoundChange(track: Track, type: AutomationType, value: number) {
+        const automation = new Automation();
+        automation.type = type;
+        automation.value = value;
+        this._indexToTrackInfo.get(track.index)!.pendingSoundChanges.push(automation);
+    }
+
+    private _parseSoundMidiInstrument(element: XmlNode, track: Track) {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 // case 'midi-channel': Ignored
                 // case 'midi-name': Ignored
                 case 'midi-bank':
-                    if (!this._nextBeatAutomations) {
-                        this._nextBeatAutomations = [];
-                    }
-
-                    automation = new Automation();
-                    automation.type = AutomationType.Bank;
-                    automation.value = Number.parseInt(c.innerText, 10) - 1;
-                    this._nextBeatAutomations!.push(automation);
+                    this._addSoundChange(track, AutomationType.Bank, Number.parseInt(c.innerText, 10) - 1);
                     break;
                 case 'midi-program':
-                    if (!this._nextBeatAutomations) {
-                        this._nextBeatAutomations = [];
-                    }
-
-                    automation = new Automation();
-                    automation.type = AutomationType.Instrument;
-                    automation.value = Number.parseInt(c.innerText, 10) - 1;
-                    this._nextBeatAutomations!.push(automation);
-
+                    this._addSoundChange(track, AutomationType.Instrument, Number.parseInt(c.innerText, 10) - 1);
                     break;
                 // case 'midi-unpitched': Ignored
                 case 'volume':
-                    if (!this._nextBeatAutomations) {
-                        this._nextBeatAutomations = [];
-                    }
-
-                    automation = new Automation();
-                    automation.type = AutomationType.Volume;
-                    automation.value = MusicXmlImporter._interpolatePercent(Number.parseFloat(c.innerText));
-                    this._nextBeatAutomations!.push(automation);
-
+                    this._addSoundChange(
+                        track,
+                        AutomationType.Volume,
+                        MusicXmlImporter._interpolatePercent(Number.parseFloat(c.innerText))
+                    );
                     break;
                 case 'pan':
-                    if (!this._nextBeatAutomations) {
-                        this._nextBeatAutomations = [];
-                    }
-
-                    automation = new Automation();
-                    automation.type = AutomationType.Balance;
-                    automation.value = MusicXmlImporter._interpolatePan(Number.parseFloat(c.innerText));
-                    this._nextBeatAutomations!.push(automation);
+                    this._addSoundChange(
+                        track,
+                        AutomationType.Balance,
+                        MusicXmlImporter._interpolatePan(Number.parseFloat(c.innerText))
+                    );
                     break;
                 // case 'elevation': Ignored
             }
         }
     }
 
-    private _parseHarmony(element: XmlNode, _track: Track) {
+    private _getPendingLabels(track: Track, staffIndex: number): MusicXmlPendingLabels {
+        return staffIndex >= 0
+            ? this._getStaffContext(this._getOrCreateStaff(track, staffIndex)).pendingLabels
+            : this._indexToTrackInfo.get(track.index)!.pendingLabels;
+    }
+
+    private _parseHarmony(element: XmlNode, track: Track) {
         const chord = new Chord();
+        let hasRoot = true;
+        let bass = '';
+        let staffIndex = -1;
         let degreeParenthesis = false;
         let degree = '';
         for (const childNode of element.childElements()) {
             switch (childNode.localName) {
                 case 'root':
-                    chord.name = this._parseHarmonyRoot(childNode);
+                    chord.name = this._parseHarmonyPitch(childNode, 'root');
+                    break;
+                case 'bass':
+                    bass = this._parseHarmonyPitch(childNode, 'bass');
+                    break;
+                case 'staff':
+                    staffIndex = Number.parseInt(childNode.innerText, 10) - 1;
                     break;
                 case 'kind':
-                    chord.name = chord.name + this._parseHarmonyKind(childNode);
+                    const kind = this._parseHarmonyKind(childNode);
+                    hasRoot = childNode.innerText !== 'none';
+                    chord.name = hasRoot ? chord.name + kind : kind;
                     if (childNode.getAttribute('parentheses-degrees', 'no') === 'yes') {
                         degreeParenthesis = true;
                     }
@@ -2013,13 +2049,19 @@ export class MusicXmlImporter extends ScoreImporter {
                     this._parseHarmonyFrame(childNode, chord);
                     break;
                 case 'degree':
-                    degree += this._parseDegree(childNode);
+                    // hidden degrees are already part of the kind text
+                    if (childNode.getAttribute('print-object', 'yes') !== 'no') {
+                        degree += this._parseDegree(childNode);
+                    }
                     break;
             }
         }
 
         if (degree) {
             chord.name += degreeParenthesis ? `(${degree})` : degree;
+        }
+        if (hasRoot && bass && chord.name.indexOf('/') < 0) {
+            chord.name += `/${bass}`;
         }
 
         if (element.getAttribute('print-frame', 'no') === 'yes') {
@@ -2031,8 +2073,9 @@ export class MusicXmlImporter extends ScoreImporter {
             chord.showDiagram = true;
         }
 
-        if (this._nextBeatChord === null) {
-            this._nextBeatChord = chord;
+        const labels = this._getPendingLabels(track, staffIndex);
+        if (labels.chord === null) {
+            labels.chord = chord;
         }
     }
 
@@ -2056,7 +2099,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     break;
                 case 'degree-type':
-                    type += c.getAttribute('text', '');
+                    type += c.getAttribute('text', c.innerText === 'subtract' ? 'no' : '');
                     break;
             }
         }
@@ -2064,32 +2107,16 @@ export class MusicXmlImporter extends ScoreImporter {
         return `${type}${alter}${value}`;
     }
 
-    private _parseHarmonyRoot(element: XmlNode): string {
+    private _parseHarmonyPitch(element: XmlNode, prefix: string): string {
         let rootStep: string = '';
         let rootAlter: string = '';
         for (const c of element.childElements()) {
-            switch (c.localName) {
-                case 'root-step':
+            switch (c.localName.substring(prefix.length)) {
+                case '-step':
                     rootStep = c.innerText;
                     break;
-                case 'root-alter':
-                    switch (Number.parseFloat(c.innerText)) {
-                        case -2:
-                            rootAlter = 'bb';
-                            break;
-                        case -1:
-                            rootAlter = 'b';
-                            break;
-                        case 0:
-                            rootAlter = '';
-                            break;
-                        case 1:
-                            rootAlter = '#';
-                            break;
-                        case 2:
-                            rootAlter = '##';
-                            break;
-                    }
+                case '-alter':
+                    rootAlter = SpelledPitch.accidentalText(Number.parseFloat(c.innerText));
                     break;
             }
         }
@@ -2194,7 +2221,16 @@ export class MusicXmlImporter extends ScoreImporter {
                     resultKind = 'Fr⁺⁶';
                     break;
                 case 'German':
-                    resultKind = 'Fr⁺⁶';
+                    resultKind = 'Ger⁺⁶';
+                    break;
+                case 'power':
+                    resultKind = '5';
+                    break;
+                case 'none':
+                    resultKind = 'N.C.';
+                    break;
+                case 'other':
+                    resultKind = '';
                     break;
                 default:
                     resultKind = kindContent;
@@ -2632,25 +2668,14 @@ export class MusicXmlImporter extends ScoreImporter {
         let tempo = -1;
         let sound: XmlNode | null = null;
         let hasSoundDirections = false;
-        // all words of the direction, also split ones like "D.S. al " + "Coda"
-        let allWords = '';
 
         for (const c of element.childElements()) {
             switch (c.localName) {
-                case 'direction-type': {
-                    // See https://github.com/CoderLine/alphaTab/issues/2102
-                    // only one type per direction-type is handled, the last one wins
-                    const types = c.childElements();
-                    if (types.length > 0) {
-                        directionTypes.push(types[types.length - 1]);
-                    }
-                    for (const t of types) {
-                        if (t.localName === 'words') {
-                            allWords += t.innerText;
-                        }
+                case 'direction-type':
+                    if (c.childElements().length > 0) {
+                        directionTypes.push(c);
                     }
                     break;
-                }
                 case 'offset':
                     offset = Number.parseFloat(c.innerText);
                     offsetAffectsSound = c.getAttribute('sound', 'no') === 'yes';
@@ -2668,6 +2693,7 @@ export class MusicXmlImporter extends ScoreImporter {
                         tempo = Number.parseFloat(c.attributes.get('tempo')!);
                     }
                     sound = c;
+                    this._parseSoundPlayback(c, masterBar, track);
                     hasSoundDirections = this._parseSoundDirections(c, masterBar);
                     break;
                 // case 'listening': Ignored
@@ -2692,25 +2718,32 @@ export class MusicXmlImporter extends ScoreImporter {
         const soundRatioPosition = offsetAffectsSound ? displayRatioPosition : this._musicalPosition / totalDuration;
 
         if (tempo > 0) {
-            const tempoAutomation = new Automation();
-            tempoAutomation.type = AutomationType.Tempo;
-            tempoAutomation.value = tempo;
-            tempoAutomation.ratioPosition = soundRatioPosition;
-
-            if (!this._hasSameTempo(masterBar, tempoAutomation)) {
-                masterBar.tempoAutomations.push(tempoAutomation);
-            }
+            this._addTempo(masterBar, soundRatioPosition, tempo, true, false);
         }
 
-        let previousWords: string = '';
+        // the words of one direction are one text, also split ones like "D.S. al " + "Coda"
+        let words = '';
+        let isPreviousTrimmed = false;
+        const labels = this._getPendingLabels(track, staffIndex);
         const spanEvents: MusicXmlSpanEvent[] = [];
         const pedalEvents: MusicXmlSpanEvent[] = [];
 
-        for (const direction of directionTypes) {
+        for (const directionType of directionTypes) {
+            const types = directionType.childElements();
+            for (const t of types) {
+                if (t.localName === 'words') {
+                    words += isPreviousTrimmed || t.isTextTrimmed ? ` ${t.innerText}` : t.innerText;
+                    isPreviousTrimmed = t.isTextTrimmed;
+                }
+            }
+
+            // See https://github.com/CoderLine/alphaTab/issues/2102
+            // only one type per direction-type is handled, the last one wins
+            const direction = types[types.length - 1];
             switch (direction.localName) {
                 case 'rehearsal':
                     masterBar.section = new Section();
-                    masterBar.section.marker = direction.innerText;
+                    masterBar.section.marker = directionType.innerText;
                     break;
                 // <sound> jump attributes are the authoritative directions, the symbols are only their visual counterpart
                 // (e.g. a coda symbol printed next to "To Coda")
@@ -2724,9 +2757,7 @@ export class MusicXmlImporter extends ScoreImporter {
                         masterBar.addDirection(Direction.TargetCoda);
                     }
                     break;
-                case 'words':
-                    previousWords = direction.innerText;
-                    break;
+                // case 'words': handled above
                 // case 'symbol': Not supported
                 case 'wedge':
                     MusicXmlSpanReader.readWedge(direction, spanEvents);
@@ -2742,9 +2773,9 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'dashes':
                 case 'bracket':
-                    if (this._parseLine(direction, previousWords, track, masterBar.index, spanEvents)) {
+                    if (MusicXmlImporter._parseLine(direction, words, labels, spanEvents)) {
                         // the words are the label of the line, unknown lines keep their words as text
-                        previousWords = '';
+                        words = '';
                     }
                     break;
                 case 'pedal':
@@ -2783,12 +2814,15 @@ export class MusicXmlImporter extends ScoreImporter {
             spans.process(pedalEvents, this._placement(masterBar, staff.index, voice, offsetTicks));
         }
 
+        words = words.trim();
         // words printing the label of a <sound> direction are not repeated as text, the direction renders it
-        if (previousWords && !(hasSoundDirections && MusicXmlImporter._isSoundDirectionLabel(allWords, sound!))) {
-            this._nextBeatText = previousWords;
-            this._nextBeatTextTrackIndex = track.index;
-            this._nextBeatTextBarIndex = masterBar.index;
-            this._nextBeatTextTicks = this._musicalPosition;
+        if (
+            words.length > 0 &&
+            !(hasSoundDirections && MusicXmlImporter._isSoundDirectionLabel(words, sound!)) &&
+            // some files write the same text once per player of the staff
+            labels.texts.indexOf(words) < 0
+        ) {
+            labels.texts.push(words);
         }
     }
 
@@ -2796,29 +2830,22 @@ export class MusicXmlImporter extends ScoreImporter {
      * Reads a `<dashes>` or `<bracket>` line.
      * @returns Whether the words were used as the label of the line.
      */
-    private _parseLine(
+    private static _parseLine(
         element: XmlNode,
         words: string,
-        track: Track,
-        barIndex: number,
+        labels: MusicXmlPendingLabels,
         spanEvents: MusicXmlSpanEvent[]
     ): boolean {
-        // the label can be a separate direction at the same position (e.g. music21)
+        // the label can be a separate direction before the line (e.g. music21)
         const usesPendingText =
-            words.length === 0 &&
-            this._nextBeatText !== null &&
-            this._nextBeatTextTrackIndex === track.index &&
-            this._nextBeatTextBarIndex === barIndex &&
-            this._nextBeatTextTicks === this._musicalPosition &&
-            element.getAttribute('type', 'start') === 'start';
-        const label = usesPendingText ? this._nextBeatText! : words;
+            words.length === 0 && labels.texts.length > 0 && element.getAttribute('type', 'start') === 'start';
+        const label = usesPendingText ? labels.texts[labels.texts.length - 1] : words;
+        MusicXmlSpanReader.readLine(element, label, spanEvents);
         if (MusicXmlSpanReader.lineKind(label) === MusicXmlSpanKind.None) {
-            MusicXmlSpanReader.readLine(element, '', spanEvents);
             return false;
         }
-        MusicXmlSpanReader.readLine(element, label, spanEvents);
         if (usesPendingText) {
-            this._nextBeatText = null;
+            labels.texts.pop();
         }
         return true;
     }
@@ -2846,26 +2873,40 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         if (unit !== null && perMinute > 0) {
-            const tempoAutomation: Automation = new Automation();
-            tempoAutomation.type = AutomationType.Tempo;
             // alphaTab tempos are quarter notes per minute
             const quartersPerUnit = (MidiUtils.toTicks(unit) / MidiUtils.QuarterTime) * (2 - Math.pow(0.5, dots));
-            tempoAutomation.value = perMinute * quartersPerUnit;
-            tempoAutomation.ratioPosition = ratioPosition;
-
-            if (!this._hasSameTempo(masterBar, tempoAutomation)) {
-                masterBar.tempoAutomations.push(tempoAutomation);
-            }
+            this._addTempo(masterBar, ratioPosition, perMinute * quartersPerUnit, true, true);
         }
     }
 
-    private _hasSameTempo(masterBar: MasterBar, tempoAutomation: Automation) {
-        for (const existing of masterBar.tempoAutomations) {
-            if (tempoAutomation.ratioPosition === existing.ratioPosition && tempoAutomation.value === existing.value) {
-                return true;
-            }
+    /**
+     * Adds a tempo to the master bar: there is one tempo per position, a `<metronome>` does not change a tempo
+     * which is already there, a `<sound tempo>` does.
+     */
+    private _addTempo(
+        masterBar: MasterBar,
+        ratioPosition: number,
+        value: number,
+        isVisible: boolean,
+        isMetronome: boolean
+    ) {
+        const tempos = masterBar.tempoAutomations;
+        let index = 0;
+        while (index < tempos.length && tempos[index].ratioPosition < ratioPosition) {
+            index++;
         }
-        return false;
+
+        if (index === tempos.length || tempos[index].ratioPosition !== ratioPosition) {
+            const automation = Automation.buildTempoAutomation(false, ratioPosition, value, 2, isVisible);
+            tempos.splice(index, 0, automation);
+            return;
+        }
+
+        const existing = tempos[index];
+        existing.isVisible = existing.isVisible || isVisible;
+        if (!isMetronome) {
+            existing.value = value;
+        }
     }
 
     private _parseDynamics(element: XmlNode) {
@@ -2921,7 +2962,20 @@ export class MusicXmlImporter extends ScoreImporter {
         }
     }
 
+    /**
+     * Grace notes without any following note belong to the end of the previous note.
+     */
+    private _finishOpenGraceBeats() {
+        for (const beat of this._openGraceBeats) {
+            if (beat.voice.beats.some(b => b.graceType === GraceType.None)) {
+                beat.graceType = GraceType.BeforeBeat;
+            }
+        }
+        this._openGraceBeats = [];
+    }
+
     private _parseBackup(element: XmlNode) {
+        this._finishOpenGraceBeats();
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'duration':
@@ -3111,6 +3165,9 @@ export class MusicXmlImporter extends ScoreImporter {
         if (isChord) {
             beat = this._lastBeat!;
             beat.addNote(note!);
+            // the notations of the first note can apply to the whole chord
+            note!.staccato = beat.notes[0].staccato;
+            note!.accentuated = beat.notes[0].accentuated;
         } else {
             beat = this._createBeat(staff, masterBar, voiceRaw, note);
             const context = this._getStaffContext(staff);
@@ -3143,6 +3200,12 @@ export class MusicXmlImporter extends ScoreImporter {
                 note.playbackEndOffset = this._musicXmlDivisionsToAlphaTabTicks(release);
             }
             this._resolveAttachedNote(note, instrumentId, isPitched);
+            const noteContext = this._getStaffContext(staff);
+            if (note.isPercussion) {
+                noteContext.hasPercussionNotes = true;
+            } else {
+                noteContext.hasPitchedNotes = true;
+            }
             if (harmonic !== null && harmonic.pitch !== MusicXmlHarmonicPitch.None) {
                 this._harmonicGroups.set(harmonic.group, {
                     note,
@@ -3155,10 +3218,9 @@ export class MusicXmlImporter extends ScoreImporter {
 
         // Pass 2: interpret all other children with the note attached
         let graceType = GraceType.None;
-        let graceDurationInDivisions = 0;
+        let graceSlash = false;
         let beamMode: BeatBeamingMode | null = null;
-        // let graceTimeStealPrevious = 0;
-        // let graceTimeStealFollowing = 0;
+        let continuesBeam = false;
 
         let durationInTicks = -1;
         let beatDuration: Duration | null = null;
@@ -3169,25 +3231,27 @@ export class MusicXmlImporter extends ScoreImporter {
 
         let preferredBeamDirection: BeamDirection | null = null;
         let isMeasureRest = false;
+        let restPosition: PitchParseResult | null = null;
         let typeSize = '';
 
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'grace':
-                    const makeTime = Number.parseFloat(c.getAttribute('make-time', '-1'));
-                    if (makeTime >= 0) {
-                        graceDurationInDivisions = this._musicXmlDivisionsToAlphaTabTicks(makeTime);
+                    graceSlash = c.getAttribute('slash') === 'yes';
+                    if (
+                        Number.parseFloat(c.getAttribute('make-time', '-1')) >= 0 ||
+                        Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0
+                    ) {
                         graceType = GraceType.BeforeBeat;
-                    } else {
+                    } else if (Number.parseFloat(c.getAttribute('steal-time-following', '0')) > 0) {
                         graceType = GraceType.OnBeat;
+                    } else if (this._openGraceBeats.length > 0) {
+                        // without a time of its own, a grace note continues its group
+                        graceType = this._openGraceBeats[this._openGraceBeats.length - 1].graceType;
+                    } else {
+                        // most files name no time, slashed grace notes are then commonly played before the beat
+                        graceType = graceSlash ? GraceType.BeforeBeat : GraceType.OnBeat;
                     }
-
-                    if (c.getAttribute('slash') === 'yes') {
-                        graceType = GraceType.BeforeBeat;
-                    }
-
-                    // graceTimeStealPrevious = parseInt(c.getAttribute('steal-time-following', '0')) / 100.0;
-                    // graceTimeStealFollowing = parseInt(c.getAttribute('steal-time-previous', '0')) / 100.0;
                     break;
 
                 // case 'cue': handled in pass 1
@@ -3199,6 +3263,12 @@ export class MusicXmlImporter extends ScoreImporter {
                         beatDuration = Duration.Whole;
                     }
                     isMeasureRest = c.getAttribute('measure', 'no') === 'yes';
+                    // the position of a hidden rest is not made for being seen
+                    if (element.getAttribute('print-object', 'yes') !== 'no') {
+                        const displayStep = c.findChildElement('display-step')?.innerText ?? '';
+                        const displayOctave = c.findChildElement('display-octave')?.innerText ?? '';
+                        restPosition = ModelUtils.parsePitch(displayStep + displayOctave);
+                    }
                     break;
 
                 case 'duration':
@@ -3270,9 +3340,11 @@ export class MusicXmlImporter extends ScoreImporter {
                                 break;
                             case 'continue':
                                 beamMode = BeatBeamingMode.ForceMergeWithNext;
+                                continuesBeam = true;
                                 break;
                             case 'end':
                                 beamMode = BeatBeamingMode.ForceSplitToNext;
+                                continuesBeam = true;
                                 break;
                         }
                     }
@@ -3301,13 +3373,15 @@ export class MusicXmlImporter extends ScoreImporter {
 
         // a chord note joins the already completed beat of the previous note
         if (!isChord) {
+            const isGrace = graceType !== GraceType.None;
+            const context = this._getStaffContext(staff);
             if (beamMode === null) {
-                beat.beamingMode = this._getStaffContext(staff).isExplicitlyBeamed
-                    ? BeatBeamingMode.ForceSplitToNext
-                    : BeatBeamingMode.Auto;
+                const isExplicitlyBeamed = isGrace ? context.isGraceExplicitlyBeamed : context.isExplicitlyBeamed;
+                beat.beamingMode = isExplicitlyBeamed ? BeatBeamingMode.ForceSplitToNext : BeatBeamingMode.Auto;
             } else {
                 beat.beamingMode = beamMode;
-                this._getStaffContext(staff).isExplicitlyBeamed = true;
+                context.isExplicitlyBeamed = true;
+                context.isGraceExplicitlyBeamed = context.isGraceExplicitlyBeamed || isGrace;
             }
 
             if (durationInTicks < 0 && beatDuration !== null) {
@@ -3317,18 +3391,42 @@ export class MusicXmlImporter extends ScoreImporter {
                 }
             }
 
-            beat.size = MusicXmlImporter._resolveBeatSize(typeSize, isCue, graceType !== GraceType.None);
+            beat.size = MusicXmlImporter._resolveBeatSize(typeSize, isCue, isGrace);
 
             // duration only after we added it into the tree
-            if (graceType !== GraceType.None) {
+            if (isGrace) {
+                const previous = beat.previousBeat;
+                // the grace note before the first note of a beam is not part of it
+                if (beamMode !== null && !continuesBeam && previous !== null && previous.graceType !== GraceType.None) {
+                    previous.beamingMode = BeatBeamingMode.ForceSplitToNext;
+                }
                 beat.graceType = graceType;
-                this._applyBeatDurationFromTicks(beat, graceDurationInDivisions, null, false);
+                beat.graceSlash = graceSlash;
+                this._openGraceBeats.push(beat);
+                if (beatDuration !== null) {
+                    beat.duration = beatDuration;
+                    beat.dots = dots;
+                } else {
+                    beat.voice.setDefaultGraceDurations();
+                }
+                beat.updateDurations();
             } else {
+                this._openGraceBeats = [];
+                if (!continuesBeam && !beat.isRest) {
+                    MusicXmlImporter._endBeamBefore(beat);
+                }
                 beat.tupletNumerator = tupletNumerator;
                 beat.tupletDenominator = tupletDenominator;
                 beat.dots = dots;
                 beat.preferredBeamDirection = preferredBeamDirection;
-                this._applyBeatDurationFromTicks(beat, durationInTicks, beatDuration, true);
+                this._applyBeatDurationFromTicks(beat, durationInTicks, beatDuration);
+            }
+
+            if (restPosition !== null) {
+                // the file positions the middle of the rest, a whole rest hangs from the line above
+                const step = restPosition.pitch.step + (beat.duration === Duration.Whole ? 2 : 0);
+                beat.restDisplayTone = SpelledPitch.stepSemitones(step % 7);
+                beat.restDisplayOctave = restPosition.pitch.octave + ((step / 7) | 0);
             }
 
             this._musicalPosition = beat.displayEnd;
@@ -3346,6 +3444,22 @@ export class MusicXmlImporter extends ScoreImporter {
             ) {
                 note.harmonicType = HarmonicType.Natural;
                 note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
+            }
+        }
+    }
+
+    /**
+     * Ends the beam of the note before the given beat in its voice, for beams whose end is on another staff or missing.
+     */
+    private static _endBeamBefore(beat: Beat) {
+        const beats = beat.voice.beats;
+        for (let i = beats.length - 2; i >= 0; i--) {
+            const previous = beats[i];
+            if (!previous.isRest && previous.graceType === GraceType.None) {
+                if (previous.beamingMode === BeatBeamingMode.ForceMergeWithNext) {
+                    previous.beamingMode = BeatBeamingMode.ForceSplitToNext;
+                }
+                break;
             }
         }
     }
@@ -3513,9 +3627,10 @@ export class MusicXmlImporter extends ScoreImporter {
         this._harmonicGroups.clear();
         newBeat.isEmpty = false;
 
-        const automations = this._nextBeatAutomations;
-        this._nextBeatAutomations = null;
-        if (automations !== null) {
+        const info = this._indexToTrackInfo.get(staff.track.index)!;
+        const automations = info.pendingSoundChanges;
+        if (automations.length > 0) {
+            info.pendingSoundChanges = [];
             // a sound on the first beat of a part is the sound the part starts with
             const isPartStart = voice.bar.index === 0 && voice.beats.length === 0;
             const playbackInfo = voice.bar.staff.track.playbackInfo;
@@ -3530,19 +3645,8 @@ export class MusicXmlImporter extends ScoreImporter {
             }
         }
 
-        const chord = this._nextBeatChord;
-        this._nextBeatChord = null;
-        if (chord !== null) {
-            newBeat.chordId = chord.uniqueId;
-            if (!voice.bar.staff.hasChord(chord.uniqueId)) {
-                voice.bar.staff.addChord(newBeat.chordId!, chord);
-            }
-        }
-
-        if (this._nextBeatText) {
-            newBeat.text = this._nextBeatText;
-            this._nextBeatText = null;
-        }
+        info.pendingLabels.applyTo(newBeat, staff);
+        this._getStaffContext(staff).pendingLabels.applyTo(newBeat, staff);
 
         // the note needs to be added before inserting (voice checks for rests)
         if (note !== null) {
@@ -3654,10 +3758,11 @@ export class MusicXmlImporter extends ScoreImporter {
         if (instrumentId !== null && trackInfo.isUnpitchedInstrument(instrumentId)) {
             note.percussionArticulation = trackInfo.getOrCreateArticulation(instrumentId, note);
         } else if (staff.isPercussion) {
-            const knownArticulation = PercussionMapper.getArticulationById(note.displayValue);
-            if (knownArticulation) {
-                note.percussionArticulation = track.getOrRegisterPercussionArticulation(knownArticulation);
-            }
+            const articulation = PercussionMapper.getOrCreateArticulationById(
+                note.displayValue,
+                AccidentalHelper.computeStepsWithoutAccidentals(note.beat.voice.bar, note)
+            );
+            note.percussionArticulation = track.getOrRegisterPercussionArticulation(articulation);
         }
     }
 
@@ -4144,12 +4249,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
     private static _allDurationTicks = MusicXmlImporter._allDurations.map(d => MidiUtils.toTicks(d));
 
-    private _applyBeatDurationFromTicks(
-        newBeat: Beat,
-        ticks: number,
-        beatDuration: Duration | null,
-        applyDisplayDuration: boolean
-    ) {
+    private _applyBeatDurationFromTicks(newBeat: Beat, ticks: number, beatDuration: Duration | null) {
         if (!beatDuration) {
             for (let i = 0; i < MusicXmlImporter._allDurations.length; i++) {
                 const dt = MusicXmlImporter._allDurationTicks[i];
@@ -4162,10 +4262,7 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         newBeat.duration = beatDuration ?? Duration.Sixteenth;
-        if (applyDisplayDuration) {
-            newBeat.overrideDisplayDuration = ticks;
-        }
-
+        newBeat.overrideDisplayDuration = ticks;
         newBeat.updateDurations();
     }
 
@@ -4486,12 +4583,12 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parseArpeggiate(element: XmlNode, beat: Beat) {
-        const direction = element.getAttribute('direction', 'down');
-        switch (direction) {
-            case 'down':
+        // the file names the direction of the pitches, the model the one of the stroke: down starts with the lowest string
+        switch (element.getAttribute('direction', 'up')) {
+            case 'up':
                 beat.brushType = BrushType.ArpeggioDown;
                 break;
-            case 'up':
+            case 'down':
                 beat.brushType = BrushType.ArpeggioUp;
                 break;
         }
@@ -4541,12 +4638,23 @@ export class MusicXmlImporter extends ScoreImporter {
                 case 'tenuto':
                     note.accentuated = AccentuationType.Tenuto;
                     break;
-                // case 'detached-legato': Not Supported
+                case 'detached-legato':
+                    note.accentuated = AccentuationType.Tenuto;
+                    note.staccato = StaccatoType.Staccato;
+                    break;
                 // case 'spiccato': Not Supported
-                // case 'scoop': Not Supported
-                // case 'plop': Not Supported
-                // case 'doit': Not Supported
-                // case 'falloff': Not Supported
+                case 'scoop':
+                    note.slideInType = SlideInType.IntoFromBelow;
+                    break;
+                case 'plop':
+                    note.slideInType = SlideInType.IntoFromAbove;
+                    break;
+                case 'doit':
+                    note.slideOutType = SlideOutType.OutUp;
+                    break;
+                case 'falloff':
+                    note.slideOutType = SlideOutType.OutDown;
+                    break;
                 // case 'breath-mark': Not Supported
                 // case 'caesura': Not Supported
                 // case 'stress': Not Supported
@@ -4556,6 +4664,7 @@ export class MusicXmlImporter extends ScoreImporter {
             }
         }
     }
+
     private _parseTechnical(element: XmlNode, note: Note | null, beat: Beat, voice: string) {
         const bends: XmlNode[] = [];
 

@@ -206,6 +206,7 @@ describe('Gp4ImporterTest', () => {
 
         // flam: the grace note stores the drum key as fret like the main note
         expect(beats[4].graceType).toBe(GraceType.BeforeBeat);
+        expect(beats[4].graceSlash).toBe(true);
         expect(beats[4].notes.length).toBe(1);
         expect(beats[4].notes[0].isPercussion).toBe(true);
         expect(beats[4].notes[0].isStringed).toBe(false);

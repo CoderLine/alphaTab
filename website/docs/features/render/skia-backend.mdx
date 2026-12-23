@@ -47,6 +47,10 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 For a Node.js pipeline that renders to PNG on the server, see [Node.js headless rendering](nodejs-headless-rendering). For the JVM, see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
 
+## Colors
+
+Skia supports hex, `rgb(r,g,b)` and `rgba(r,g,b,a)` colors. It draws other [CSS colors](./score-wide-palette#css-colors), such as variables and color names, in black and logs a warning.
+
 ## Where to look next
 
 - [Node.js headless rendering](nodejs-headless-rendering) — Skia in a Node.js pipeline.

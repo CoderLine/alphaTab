@@ -45,6 +45,10 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
+## Colors from CSS {#css-colors}
+
+The SVG contains [the colors you set](./score-wide-palette) as they are. Since 1.10 they can be CSS variables and all other CSS colors, and the score follows a theme switch of the page without a new render. In SVG files and other places outside the page, the variables are unknown, so give them a fallback: `var(--ink, #000)`. See [CSS colors and dark mode](./score-wide-palette#css-colors).
+
 ## How SVG measures text {#text-measurement}
 
 The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to whatever displays the SVG. To lay out the score, alphaTab still needs the size of every title, lyric syllable and chord name. Since 1.10 it measures with real text engines in this order:

@@ -1,10 +1,14 @@
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { Settings } from '@coderline/alphatab/Settings';
+import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
+import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { GpBinaryHelpers } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { EndOfReaderError, OverflowError } from '@coderline/alphatab/io/IReadable';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Clef } from '@coderline/alphatab/model/Clef';
@@ -13,6 +17,7 @@ import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
@@ -21,6 +26,7 @@ import { WahPedal } from '@coderline/alphatab/model/WahPedal';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { TestPlatform } from 'test/TestPlatform';
+import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 
@@ -107,6 +113,7 @@ describe('Gp5ImporterTest', () => {
         const slideGrace = bars[0].voices[0].beats[0];
         const slideMain = bars[0].voices[0].beats[1];
         expect(slideGrace.graceType).toBe(GraceType.BeforeBeat);
+        expect(slideGrace.graceSlash).toBe(true);
         expect(slideGrace.notes.map(n => n.string)).toEqual([4, 3]);
         expect(slideMain.graceType).toBe(GraceType.None);
         for (const graceNote of slideGrace.notes) {
@@ -833,6 +840,125 @@ describe('Gp5ImporterTest', () => {
                 beat = beat.nextBeat;
             }
         }
+    });
+
+    it('percussion-unknown-keys', async () => {
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/percussion-all.gp5');
+        // the notes of the first bar take 9 bytes each: flags, note type, key, flags, then the next beat
+        const firstNote = 1506;
+        const data = ByteBuffer.empty();
+        data.write(file, 0, firstNote);
+        // key 0, then key 20 with a grace note of key 0
+        data.write(new Uint8Array([0x20, 1, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x28, 1, 20, 0, 0x10, 0, 0, 6, 0, 1, 0, 0, 0, 0, 0, 0x40]), 0, 16);
+        // two notes tied to key 20 with the keys 0 and 30 stored
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 2, 30, 0]), 0, 4);
+        data.write(file, firstNote + 31, file.length - firstNote - 31);
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
+        const readNotes = (s: Score) => s.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+        const check = (s: Score) => {
+            const notes = readNotes(s);
+            expect(notes.map(n => n.getPercussionArticulation()!.outputMidiNumber)).toEqual([0, 0, 20, 20, 20]);
+            expect(notes.map(n => n.getPercussionArticulation()!.id)).toEqual([0, 0, 20, 20, 20]);
+            // Guitar Pro 5 draws them with a normal note head
+            expect(notes.map(n => n.getPercussionArticulation()!.noteHeadDefault)).toEqual([
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadBlack
+            ]);
+            expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, true, true]);
+            // on the middle line
+            expect(notes.map(n => n.getPercussionArticulation()!.staffLine)).toEqual([4, 4, 4, 4, 4]);
+        };
+        check(score);
+        expect(readNotes(score)[1].beat.graceType).toBe(GraceType.BeforeBeat);
+
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const keys: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.tick < 3 * MidiUtils.QuarterTime) {
+                keys.push(event.key);
+            }
+        }
+        expect(keys).toEqual([0, 0, 20]);
+
+        check(ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score)));
+
+        const tex = new AlphaTexExporter().exportToString(score);
+        const texScore = ScoreLoader.loadAlphaTex(tex);
+        expect(readNotes(texScore).length).toBe(5);
+    });
+
+    it('percussion-ties', async () => {
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/percussion-all.gp5');
+        // the notes of the first bar take 9 bytes each: flags, note type, key, flags, then the next beat
+        const firstNote = 1506;
+        const data = ByteBuffer.empty();
+        data.write(file, 0, firstNote);
+        // a snare, two notes tied to it with the keys 0 and 42 stored, and a hi-hat
+        data.write(new Uint8Array([0x20, 1, 38, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 2, 42, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 1, 42, 0]), 0, 4);
+        data.write(file, firstNote + 31, file.length - firstNote - 31);
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
+        const check = (s: Score) => {
+            const notes = s.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+            expect(notes.map(n => n.getPercussionArticulation()!.id)).toEqual([38, 38, 38, 42]);
+            expect(notes.map(n => n.isTieDestination)).toEqual([false, true, true, false]);
+            expect(notes[1].tieOrigin).toBe(notes[0]);
+            expect(notes[2].tieOrigin).toBe(notes[1]);
+        };
+        check(score);
+        check(ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score)));
+        check(ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(score)));
+
+        // the snare is held, the tied notes are no new hits
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const hits: string[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.tick < 4 * MidiUtils.QuarterTime) {
+                hits.push(`${event.key}@${event.tick}+${event.length}`);
+            }
+        }
+        expect(hits).toEqual(['38@0+2880', '42@2880+960']);
+    });
+
+    it('percussion-ties-without-origin', async () => {
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/percussion-all.gp5');
+        // the notes of the first bar take 9 bytes each: flags, note type, key, flags, then the next beat
+        const firstNote = 1506;
+        const data = ByteBuffer.empty();
+        data.write(file, 0, firstNote);
+        // two tied notes without a drum before them, a snare and a hi-hat
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 1, 38, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 1, 42, 0]), 0, 4);
+        data.write(file, firstNote + 31, file.length - firstNote - 31);
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
+        // Guitar Pro plays nothing and draws no note heads for them
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+        expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, false]);
+        expect(notes.map(n => n.isVisible)).toEqual([false, false, true, true]);
+
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const hits: string[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.tick < 4 * MidiUtils.QuarterTime) {
+                hits.push(`${event.key}@${event.tick}+${event.length}`);
+            }
+        }
+        expect(hits).toEqual(['38@1920+960', '42@2880+960']);
     });
 
     it('chord-name-overflow', async () => {

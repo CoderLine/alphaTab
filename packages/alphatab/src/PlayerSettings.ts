@@ -251,7 +251,7 @@ export class PlayerSettings {
      * @remarks
      * When the player is active, it by default automatically scrolls the browser window to the currently played bar. This setting
      * defines which elements should be scrolled to bring the played bar into the view port. By default scrolling happens on the `html,body`
-     * selector.
+     * selector. A changed value applies from the next scroll on.
      */
     public scrollElement: string | HTMLElement = 'html,body';
 

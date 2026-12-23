@@ -445,6 +445,7 @@ export interface EngravingSettingsJson {
      * The minimum horizontal padding between the content of two adjacent beats
      * (e.g. a notehead and the accidental or grace notes of the following beat).
      * Additional space is only added between beats where their content would come closer than this.
+     * Behind the flag or the numbers of a grace note it applies at the size of the grace note.
      * @remarks
      * Behind Bars: where space is limited, characters should not be closer than 1/2 stave-space and never collide.
      * @since 1.9.0

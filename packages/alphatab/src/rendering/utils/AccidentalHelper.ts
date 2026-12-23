@@ -318,7 +318,7 @@ export class AccidentalHelper {
                 break;
         }
 
-        const spelling = ModelUtils.resolveSpelling(bar.keySignature, noteValue, NoteAccidentalMode.Default);
+        const spelling = ModelUtils.resolveSpelling(bar.keySignature, noteValue, NoteAccidentalMode.ForceNatural);
         return AccidentalHelper.calculateNoteSteps(bar.clef, spelling);
     }
 

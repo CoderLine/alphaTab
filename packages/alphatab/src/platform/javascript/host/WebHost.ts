@@ -32,6 +32,7 @@ export class WebHost {
     public readonly cursors: WebCursorPainter;
 
     private readonly _window: Window & typeof globalThis;
+    private readonly _fitsWidth: () => boolean;
     private readonly _input: WebPointerInput;
     private readonly _connection: SurfaceConnection;
     private _feeder: WebVisibilityFeeder | null = null;
@@ -40,9 +41,16 @@ export class WebHost {
     /**
      * @param surfaceClassName The class of the music font added to `.at-surface` (`at` plus the font suffix).
      * @param player The current player settings.
+     * @param fitsWidth Whether the current layout fits the width of the root.
      */
-    public constructor(rootElement: HTMLElement, surfaceClassName: string, player: () => PlayerSettings) {
+    public constructor(
+        rootElement: HTMLElement,
+        surfaceClassName: string,
+        player: () => PlayerSettings,
+        fitsWidth: () => boolean
+    ) {
         this.rootElement = rootElement;
+        this._fitsWidth = fitsWidth;
         this._window = rootElement.ownerDocument.defaultView as Window & typeof globalThis;
 
         const surfaceElement = rootElement.ownerDocument.createElement('div');
@@ -133,7 +141,7 @@ export class WebHost {
      */
     private _layoutFinished(): void {
         const surface = this._connection.surface!;
-        this.painter.layoutFinished();
+        this.painter.layoutFinished(this._fitsWidth());
         const model = surface.renderSurface;
         this.cursors.setSize(model.totalWidth * model.coordinateScale, model.totalHeight * model.coordinateScale);
     }

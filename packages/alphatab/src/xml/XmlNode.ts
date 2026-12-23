@@ -100,6 +100,11 @@ export class XmlNode {
     }
 
     /**
+     * Whether whitespace around the text was removed while reading it.
+     */
+    public isTextTrimmed: boolean = false;
+
+    /**
      * Whether the text of this node was written as CDATA section.
      */
     public get isCData(): boolean {

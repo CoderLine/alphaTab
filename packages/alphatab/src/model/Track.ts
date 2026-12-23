@@ -1,5 +1,6 @@
 import { Color } from '@coderline/alphatab/model/Color';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Staff } from '@coderline/alphatab/model/Staff';
@@ -77,6 +78,10 @@ export class Track {
 
     /**
      * Gets or sets the display color defined for this track.
+     * @remarks
+     * Apps can use it to mark the track in their UI, the notation is not drawn in it. The Guitar Pro and alphaTex formats
+     * hold an RGB color here: with a CSS color ({@link Color.css}) the Guitar Pro export writes the default color, and
+     * the alphaTex export leaves the color out.
      */
     public color: Color = new Color(200, 0, 0, 255);
 
@@ -164,7 +169,7 @@ export class Track {
      * Callers store the returned index in {@link Note.percussionArticulation}.
      * @remarks
      * The track owns its articulations: changing a registered articulation affects only this track,
-     * never `articulation` or the default drum kit ({@link PercussionMapper.instrumentArticulations}) it may come from.
+     * never `articulation` or the default drum kit it may come from.
      * @since 1.9.0
      */
     public getOrRegisterPercussionArticulation(articulation: InstrumentArticulation): number {
@@ -177,6 +182,28 @@ export class Track {
         const index = this.percussionArticulations.length;
         this.percussionArticulations.push(InstrumentArticulationCloner.clone(articulation));
         return index;
+    }
+
+    /**
+     * Adds every articulation of the default Guitar Pro drum kit to {@link percussionArticulations}. Articulations
+     * the track has already are kept with their positions, only the missing ones are added at the end.
+     * @remarks
+     * Call it before you add notes: once the track has articulations, {@link Note.percussionArticulation} is a position
+     * in this list. Notes which were given the id of a sound before then show and play another sound; the method does
+     * not convert them.
+     * @example
+     * JavaScript
+     * ```js
+     * track.registerDefaultPercussionArticulations();
+     * const kit = track.percussionArticulations;
+     * note.percussionArticulation = kit.findIndex(a => a.id === 42); // closed hi-hat
+     * ```
+     * @since 1.10.0
+     */
+    public registerDefaultPercussionArticulations(): void {
+        for (const articulation of PercussionMapper.instrumentArticulations.values()) {
+            this.getOrRegisterPercussionArticulation(articulation);
+        }
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {

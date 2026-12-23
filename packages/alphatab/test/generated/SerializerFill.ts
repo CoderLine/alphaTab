@@ -1264,6 +1264,7 @@ export class SerializerFill {
         obj.vibrato = SerializerFill.otherEnumValue(VibratoType, obj.vibrato) as VibratoType;
         obj.chordId = 'x ä€𝄞';
         obj.graceType = SerializerFill.otherEnumValue(GraceType, obj.graceType) as GraceType;
+        obj.graceSlash = !obj.graceSlash;
         obj.size = SerializerFill.otherEnumValue(BeatSize, obj.size) as BeatSize;
         obj.pickStroke = SerializerFill.otherEnumValue(PickStroke, obj.pickStroke) as PickStroke;
         {

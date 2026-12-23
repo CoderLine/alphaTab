@@ -25,14 +25,18 @@ A sticky toolbar above the score, a chord chart docked to the top, a lyrics rail
 
 `player.scrollElement` names the element alphaTab scrolls. Two forms:
 
-- A **CSS selector string** — resolved once, at API construction time. Default is `html,body` so the browser window scrolls.
+- A **CSS selector string** — the first matching element scrolls. Default is `html,body` so the browser window scrolls.
 - An **`HTMLElement`** — the direct reference. Use this when the container sits inside a scrollable panel: pass the panel, not the container.
 
 Point it at whichever ancestor actually has `overflow: auto`. Point it at the wrong element and the score stays put.
 
+You can change the setting later. The next scroll uses the new element.
+
 ## Offsets
 
-`player.scrollOffsetX` and `player.scrollOffsetY` add padding between the played bar and the edge of the scroll container. Positive values push the bar away from the top-left corner. Use them to leave room for a sticky toolbar, a chord chart, or a lyrics rail.
+`player.scrollOffsetX` and `player.scrollOffsetY` are added to the scroll position. Negative values leave room between the edge of the scroll container and the played bar: `scrollOffsetY: -80` shows the bar 80 pixels below the top edge. Use them for a sticky toolbar, a chord chart, or a lyrics rail that covers part of the container.
+
+Content that scrolls together with the score, such as a page header or a title above it, needs no offset. alphaTab adds its size in every scroll mode.
 
 ## Native vs custom smoothing
 

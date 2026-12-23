@@ -78,6 +78,36 @@ describe('Gp7ImporterTest', () => {
         GpImporterTestHelper.checkDead(score);
     });
 
+    it('grace-values-by-number', () => {
+        // Guitar Pro 8 stores the playback time of the whole group and draws the values by the number of grace beats
+        const source = ScoreLoader.loadAlphaTex(
+            'C4.2 D4 {gr} C4.2 | C4.2 D4 {gr} E4 {gr} C4.2 | C4.2 D4 {gr} E4 {gr} F4 {gr} C4.2 | C4.2 D4 {gr ob} C4.2'
+        );
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const root = doc.firstElement!;
+        const rhythms = root.findChildElement('Rhythms')!;
+        const rhythm = rhythms.addElement('Rhythm');
+        rhythm.attributes.set('id', '1000');
+        rhythm.addElement('NoteValue').innerText = 'Quarter';
+        rhythm.addElement('AugmentationDot').attributes.set('count', '1');
+        for (const beat of root.findChildElement('Beats')!.getElementsByTagName('Beat')) {
+            if (beat.findChildElement('GraceNotes') !== null) {
+                beat.findChildElement('Rhythm')!.attributes.set('ref', '1000');
+            }
+        }
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const values = parser.score.tracks[0].staves[0].bars.map(b =>
+            b.voices[0].beats
+                .filter(beat => beat.graceType !== GraceType.None)
+                .map(beat => `${beat.duration as number}${'.'.repeat(beat.dots)}`)
+                .join(' ')
+        );
+        expect(values).toEqual(['8', '16 16', '32 32 32', '8']);
+    });
+
     it('grace', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/grace.gp');
         const score: Score = reader.readScore();
@@ -341,6 +371,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 12
         note = score.tracks[0].staves[0].bars[11].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.BeforeBeat);
+        expect(note.beat.graceSlash).toBe(true);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);
@@ -370,6 +401,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 14
         note = score.tracks[0].staves[0].bars[13].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.OnBeat);
+        expect(note.beat.graceSlash).toBe(false);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);

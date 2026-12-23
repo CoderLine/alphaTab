@@ -582,4 +582,38 @@ describe('JsonConverterTest', () => {
         const tuning = tuningFromJson(new Map<string, unknown>([['tunings', values]]));
         expect(tuning.pitches.map(p => p.toString())).toEqual(['Eb4', 'Bb3', 'Gb3']);
     });
+
+    function createScoreWithCssColors(): Score {
+        const score = ScoreLoader.loadAlphaTex('3.3.4');
+        const track = score.tracks[0];
+        track.color = Color.fromJson('var(--track)')!;
+        const note = track.staves[0].bars[0].voices[0].beats[0].notes[0];
+        note.style = new NoteStyle();
+        note.style!.colors.set(NoteSubElement.GuitarTabFretNumber, Color.fromJson('light-dark(#000, #fff)'));
+        return score;
+    }
+
+    function expectCssColors(score: Score) {
+        const track = score.tracks[0];
+        expect(track.color.css).toBe('var(--track)');
+        const note = track.staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.style!.colors.get(NoteSubElement.GuitarTabFretNumber)!.css).toBe('light-dark(#000, #fff)');
+    }
+
+    it('css-colors-js-object', () => {
+        expectCssColors(JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(createScoreWithCssColors())));
+    });
+
+    /*@target web*/
+    it('css-colors-json', () => {
+        expectCssColors(JsonConverter.jsonToScore(JsonConverter.scoreToJson(createScoreWithCssColors())));
+    });
+
+    /*@target web*/
+    it('css-colors-settings', () => {
+        const settings = new Settings();
+        settings.fillFromJson({ display: { resources: { mainGlyphColor: 'var(--ink)' } } });
+        const actual = JsonConverter.jsObjectToSettings(JsonConverter.settingsToJsObject(settings));
+        expect(actual.display.resources.mainGlyphColor.css).toBe('var(--ink)');
+    });
 });

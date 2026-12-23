@@ -145,70 +145,22 @@ export class MultiVoiceContainerGlyph extends Glyph {
                         currentBeatGlyph.x = positions[currentBeatGlyph.spring!.index] - currentBeatGlyph.onTimeX;
                         break;
                     default:
-                        const firstGraceBeat = currentBeatGlyph.graceGroup!.beats[0];
+                        const graceGroup = currentBeatGlyph.graceGroup!;
+                        const firstGraceBeat = graceGroup.beats[0];
                         const graceTargetSpring = layoutingInfo.springs.get(firstGraceBeat.absoluteDisplayStart);
-                        // placement for proper grace notes which have a following note
-                        if (currentBeatGlyph.graceGroup!.isComplete && graceTargetSpring !== undefined) {
-                            currentBeatGlyph.x = positions[graceTargetSpring.index] - currentBeatGlyph.onTimeX;
-
-                            const graceSprings = this.renderer.layoutingInfo.allGraceRods.get(firstGraceBeat)!;
-
+                        // a group ending the bar stands right before the bar line in all voices and staves
+                        let graceEnd = this.width;
+                        if (graceTargetSpring !== undefined) {
                             // get the pre beat stretch of this voice/staff, not the
                             // shared space. This way we use the potentially empty space (see discussions/1092).
-                            const afterGraceBeat =
-                                currentBeatGlyph.graceGroup!.beats[currentBeatGlyph.graceGroup!.beats.length - 1]
-                                    .nextBeat;
-                            const preBeatStretch = afterGraceBeat
-                                ? this.renderer.layoutingInfo.getPreBeatSize(afterGraceBeat)
-                                : 0;
-
-                            // move right in front to the note
-                            currentBeatGlyph.x -= preBeatStretch;
-                            // respect the post beat width of the grace note
-                            currentBeatGlyph.x -= graceSprings[currentBeatGlyph.graceIndex].postSpringWidth;
-                            // shift to right position of the particular grace note
-
-                            currentBeatGlyph.x += graceSprings[currentBeatGlyph.graceIndex].graceBeatWidth;
-                            // move the whole group again forward for cases where another track has e.g. 3 beats and here we have only 2.
-                            // so we shift the whole group of this voice to stick to the end of the group.
-                            const lastGraceSpring = graceSprings[currentBeatGlyph.graceGroup!.beats.length - 1];
-                            currentBeatGlyph.x -= lastGraceSpring.graceBeatWidth;
-                        } else {
-                            // placement for improper grace beats where no beat in the same bar follows
-                            const graceSpring = this.renderer.layoutingInfo.incompleteGraceRods.get(firstGraceBeat)!;
-                            const ownPreBeatWidth = graceSpring[currentBeatGlyph.graceIndex].preBeatWidth;
-
-                            if (i > 0) {
-                                if (currentBeatGlyph.graceIndex === 0) {
-                                    // we place the grace beat directly after the content of the previous one
-                                    // (its on-time position plus the post-beat size the spacing reserves for it).
-                                    // the previous beat width is not used as it is resized to this gap below
-                                    // which would cause flickers on resizing
-                                    const previous = beatGlyphs[i - 1];
-                                    const previousSpring = this.renderer.layoutingInfo.springs.get(
-                                        previous.absoluteDisplayStart
-                                    );
-                                    currentBeatGlyph.x =
-                                        previous.graceType === GraceType.None && previousSpring
-                                            ? previous.x +
-                                              previous.onTimeX +
-                                              previousSpring.postSpringWidth +
-                                              this.renderer.layoutingInfo.beatContentPadding
-                                            : previous.x + previous.width;
-                                } else {
-                                    // the following grace beats are placed by their rods, after the previous grace beat
-                                    const previous = beatGlyphs[i - 1];
-                                    currentBeatGlyph.x =
-                                        previous.x +
-                                        previous.onTimeX +
-                                        graceSpring[currentBeatGlyph.graceIndex - 1].postSpringWidth +
-                                        ownPreBeatWidth -
-                                        currentBeatGlyph.onTimeX;
-                                }
-                            } else {
-                                currentBeatGlyph.x = ownPreBeatWidth - currentBeatGlyph.onTimeX;
-                            }
+                            const preBeatStretch = graceGroup.isComplete
+                                ? layoutingInfo.getPreBeatSize(graceGroup.beats[graceGroup.beats.length - 1].nextBeat!)
+                                : graceTargetSpring.preBeatWidth;
+                            graceEnd = positions[graceTargetSpring.index] - preBeatStretch;
                         }
+
+                        const graceRod = layoutingInfo.getGraceRod(graceGroup.beats[currentBeatGlyph.graceIndex]);
+                        currentBeatGlyph.x = graceEnd - graceRod.graceBeatWidth - currentBeatGlyph.onTimeX;
                         break;
                 }
 

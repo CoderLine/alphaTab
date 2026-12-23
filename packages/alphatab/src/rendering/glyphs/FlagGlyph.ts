@@ -10,7 +10,6 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 export class FlagGlyph {
     /**
      * Paints the flag symbol of a beat with the given properties.
-     * @param isGrace Whether the beat is a grace beat, which always shows a single flag.
      * @param scale The factor the flag is drawn at.
      * @returns The width of the flag.
      */
@@ -21,11 +20,10 @@ export class FlagGlyph {
         y: number,
         duration: Duration,
         direction: BeamDirection,
-        isGrace: boolean,
         scale: number
     ): number {
-        const symbol = FlagGlyph.getSymbol(duration, direction, isGrace);
-        const width = FlagGlyph.getWidth(metrics, duration, direction, isGrace, scale);
+        const symbol = FlagGlyph.getSymbol(duration, direction);
+        const width = FlagGlyph.getWidth(metrics, duration, direction, scale);
         const height = metrics.glyphHeights.get(symbol)! * scale;
         if (width !== 0 || height !== 0) {
             canvas.fillMusicFontSymbol(x, y, scale, symbol, false);
@@ -38,16 +36,12 @@ export class FlagGlyph {
         metrics: EngravingSettings,
         duration: Duration,
         direction: BeamDirection,
-        isGrace: boolean,
         scale: number
     ): number {
-        return metrics.glyphWidths.get(FlagGlyph.getSymbol(duration, direction, isGrace))! * scale;
+        return metrics.glyphWidths.get(FlagGlyph.getSymbol(duration, direction))! * scale;
     }
 
-    public static getSymbol(duration: Duration, direction: BeamDirection, isGrace: boolean): MusicFontSymbol {
-        if (isGrace) {
-            duration = Duration.Eighth;
-        }
+    public static getSymbol(duration: Duration, direction: BeamDirection): MusicFontSymbol {
         if (direction === BeamDirection.Up) {
             switch (duration) {
                 case Duration.Eighth:

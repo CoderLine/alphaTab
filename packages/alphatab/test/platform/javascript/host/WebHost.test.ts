@@ -7,6 +7,8 @@
 import { PlayerMode, PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import type { IHtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
 import { WebHost } from '@coderline/alphatab/platform/javascript/host/WebHost';
 import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -47,6 +49,8 @@ class HostFixture {
     public readonly root: FakeElement;
     public readonly player: PlayerSettings = new PlayerSettings();
     public readonly clock = { now: 1000 };
+    /** Whether the layouts are made for the width of the root. */
+    public fitsWidth: boolean = false;
     public readonly requested: string[] = [];
     /** The indexes of the placeholders whose image is kept but not shown, from the change deltas. */
     public readonly retained: Set<number> = new Set<number>();
@@ -73,7 +77,12 @@ class HostFixture {
                 this.retained.delete(index);
             }
         });
-        this.host = new WebHost(this.rootElement, 'at', () => this.player);
+        this.host = new WebHost(
+            this.rootElement,
+            'at',
+            () => this.player,
+            () => this.fitsWidth
+        );
         this.host.attach(this.surface);
     }
 
@@ -230,6 +239,21 @@ describe('WebSurfacePainter', () => {
         expect(cursors.style.height).toBe('750px');
     });
 
+    it('a-layout-fitting-the-width-lets-the-container-shrink', () => {
+        const f = new HostFixture();
+        const style = f.surfaceElement.style;
+        f.fitsWidth = true;
+        f.layout(partials(2));
+        expect(style.width).toBe('calc(1000px + 0%)');
+        expect(style.gridTemplateColumns).toBe('minmax(0, 1000px)');
+        expect(style.height).toBe('500px');
+
+        f.fitsWidth = false;
+        f.layout(partials(2));
+        expect(style.width).toBe('1000px');
+        expect(style.gridTemplateColumns).toBe('');
+    });
+
     it('paints-the-scroll-mode-overflow-at-once', () => {
         const f = new HostFixture();
         f.layout(partials(2));
@@ -315,7 +339,7 @@ describe('WebVisibilityFeeder', () => {
 
     it('does-not-observe-without-lazy-loading', () => {
         const f = new HostFixture();
-        f.surface.renderSurface.lazyLoading = false;
+        f.surface.renderSurface.lazyLoading = () => false;
         f.layout(partials(1));
         expect(() => f.window.intersectionObserverOf(f.placeholder(0))).toThrow();
     });
@@ -651,10 +675,30 @@ describe('WebScrollPort', () => {
         expect(WebScrollPort.resolveScrollElement(doc, custom as unknown as HTMLElement)).toBe(custom);
     });
 
+    it('resolves-html-body-to-a-body-scrolling-inside-of-the-page', () => {
+        const f = new HostFixture();
+        const document = f.window.document;
+        document.scrollingElement = null;
+        document.body.scrollTop = 100;
+        f.root.rect = { left: 0, top: -20, width: 1000, height: 3000 };
+        const port = new WebScrollPort(
+            f.rootElement,
+            f.host.window,
+            () => f.player,
+            () => {}
+        );
+        expect(port.element).toBe(document.body);
+        expect(port.contentTop).toBe(80);
+    });
+
     it('measures-the-content-offset-on-every-read', () => {
         const f = new HostFixture();
         const scroller = f.window.document.createElement('div');
-        scroller.rect = { left: 10, top: 50, width: 400, height: 300 };
+        scroller.rect = { left: 10, top: 50, width: 415, height: 315 };
+        scroller.offsetWidth = 415;
+        scroller.offsetHeight = 315;
+        scroller.clientWidth = 400;
+        scroller.clientHeight = 300;
         scroller.scrollTop = 100;
         f.window.document.selectors.set('#scroller', scroller);
         f.player.scrollElement = '#scroller';
@@ -676,7 +720,103 @@ describe('WebScrollPort', () => {
         // a layout shift above the score without resize or scroll
         f.root.rect = { left: 30, top: 0, width: 1000, height: 600 };
         expect(port.contentTop).toBe(0 + 20 + 100 - 70);
+
+        // the content scrolls inside of the border
+        scroller.clientTop = 3;
+        scroller.clientLeft = 4;
+        expect(port.contentTop).toBe(0 + 20 + 100 - 70 - 3);
+        expect(port.contentLeft).toBe(30 - 10 - 4);
         port.stop();
+    });
+
+    it('content-starts-at-the-origin-of-an-alphatab-element-scrolling-itself', () => {
+        const f = new HostFixture();
+        f.root.rect = { left: 30, top: 80, width: 1000, height: 600 };
+        f.root.scrollLeft = 50;
+        f.root.scrollTop = 100;
+        f.player.scrollElement = f.rootElement;
+        const port = new WebScrollPort(
+            f.rootElement,
+            f.host.window,
+            () => f.player,
+            () => {}
+        );
+        expect(port.contentTop).toBe(0);
+        expect(port.contentLeft).toBe(0);
+    });
+
+    it('measures-the-window-as-the-viewport-of-the-page', () => {
+        const window = new FakeWindow();
+        const page = window.document.scrollingElement!;
+        page.rect = { left: 0, top: 0, width: 1000, height: 2930 };
+        page.clientWidth = 1000;
+        page.clientHeight = 600;
+        const f = new HostFixture(window);
+        const sizes: string[] = [];
+        f.surface.viewportResized.on(() => sizes.push(`${f.surface.viewportWidth}x${f.surface.viewportHeight}`));
+
+        // the page grows with its content
+        page.rect = { left: 0, top: 0, width: 1000, height: 3530 };
+        window.resizeObserverOf(page).callback();
+        expect(sizes).toEqual([]);
+
+        // the box of the page stays when only the height of the window changes
+        window.innerHeight = 800;
+        page.clientHeight = 800;
+        window.listeners.fire('resize', {});
+        expect(sizes).toEqual(['1000x800']);
+
+        f.host.detach();
+        expect(window.listeners.count('resize')).toBe(0);
+    });
+
+    it('limits-the-viewport-of-an-element-to-the-window', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.clientWidth = 3000;
+        scroller.clientHeight = 1500;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        expect(f.host.port.viewportWidth).toBe(1000);
+        expect(f.host.port.viewportHeight).toBe(600);
+    });
+
+    it('smooth-scroll-space-does-not-enlarge-an-element-without-a-fixed-height', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.clientHeight = 400;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        const sizes: number[] = [];
+        // the element is as high as its content
+        f.surface.viewportResized.on(() => {
+            sizes.push(f.surface.viewportHeight);
+            scroller.clientHeight = 400 + f.surface.viewportHeight;
+        });
+        for (let i = 0; i < 4; i++) {
+            f.window.listeners.fire('resize', {});
+        }
+        expect(sizes).toEqual([400, 600]);
+    });
+
+    it('measures-the-content-offset-in-the-pixels-of-a-scaled-element', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.rect = { left: 10, top: 50, width: 250, height: 200 };
+        scroller.offsetWidth = 500;
+        scroller.offsetHeight = 400;
+        scroller.scrollLeft = 60;
+        scroller.scrollTop = 1000;
+        // 30 and 80 pixels before the score, shown at half the size
+        f.root.rect = { left: 10 + (30 - 60) / 2, top: 50 + (80 - 1000) / 2, width: 500, height: 3000 };
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        expect(f.host.port.contentLeft).toBe(30);
+        expect(f.host.port.contentTop).toBe(80);
+
+        // the layout size is rounded, which is no scale
+        scroller.rect = { left: 10, top: 50, width: 500, height: 400.6 };
+        scroller.offsetHeight = 401;
+        f.root.rect = { left: 10 + 30 - 60, top: 50 + 80 - 1000, width: 1000, height: 6000 };
+        expect(f.host.port.contentLeft).toBe(30);
+        expect(f.host.port.contentTop).toBe(80);
     });
 
     it('tweens-on-animation-frames-and-cancels', () => {
@@ -723,6 +863,46 @@ describe('WebScrollPort', () => {
         f.surface.scrollToX(400, 300);
         expect(element.scrollToCalls.length).toBe(1);
         expect(f.window.frames.length).toBe(1);
+    });
+
+    it('follows-a-changed-scroll-element', () => {
+        const f = new HostFixture();
+        const port = f.host.port;
+        const page = port.element as unknown as FakeElement;
+        f.surface.scrollToY(500, 100);
+        f.window.runFrame(1000);
+
+        const scroller = f.window.document.createElement('div');
+        scroller.clientWidth = 400;
+        scroller.clientHeight = 300;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        f.surface.scrollToY(200, 0);
+        f.window.runFrame(1050);
+        expect(scroller.scrollTop).toBe(200);
+        expect(page.scrollTop).toBe(0);
+
+        const observer = f.window.resizeObserverOf(scroller);
+        expect(observer.targets).toEqual([scroller]);
+        observer.callback();
+        expect(f.surface.viewportHeight).toBe(300);
+
+        f.host.detach();
+        expect(observer.targets).toEqual([]);
+    });
+
+    it('the-ui-facade-scrolls-a-changed-scroll-element', () => {
+        const f = new HostFixture();
+        // the constructor requires a browser
+        const facade = Object.create(BrowserUiFacade.prototype) as BrowserUiFacade;
+        (facade as unknown as Record<string, unknown>).browser = { host: f.host };
+        const page = facade.getScrollContainer();
+        expect((page as IHtmlElementContainer).element).toBe(f.window.document.scrollingElement);
+        expect(facade.getScrollContainer()).toBe(page);
+
+        const scroller = f.window.document.createElement('div');
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        facade.scrollToY(facade.getScrollContainer(), 200, 0);
+        expect(scroller.scrollTop).toBe(200);
     });
 
     it('stops-the-tween-when-detached', () => {
@@ -1120,7 +1300,12 @@ describe('WebPointerInputTouch', () => {
         view.maxScrollTop = 1000;
         f.host.detach();
         f.player.scrollElement = '#view';
-        const host = new WebHost(f.rootElement, 'at', () => f.player);
+        const host = new WebHost(
+            f.rootElement,
+            'at',
+            () => f.player,
+            () => false
+        );
         host.attach(f.surface);
         const surface = host.surfaceElement as unknown as FakeElement;
         const doc = f.window.document;
@@ -1244,7 +1429,12 @@ describe('WebHost', () => {
         const other = new FakeWindow();
         const otherRoot = other.document.createElement('div');
         otherRoot.offsetWidth = 500;
-        const second = new WebHost(otherRoot as unknown as HTMLElement, 'at', () => f.player);
+        const second = new WebHost(
+            otherRoot as unknown as HTMLElement,
+            'at',
+            () => f.player,
+            () => false
+        );
         second.attach(f.surface);
 
         expect(f.host.isAttached).toBe(false);

@@ -77,7 +77,12 @@ export class HorizontalScreenLayout extends ScoreLayout {
         endBarIndex = Math.min(score.masterBars.length - 1, Math.max(0, endBarIndex));
         this._system = this.createEmptyStaffSystem(0);
         this._systems.splice(0, this._systems.length);
-        this._systems.push(this._system);
+        if (this._system.allStaves.length > 0) {
+            this._systems.push(this._system);
+        } else {
+            // no visible staff: no bars to lay out
+            endBarIndex = -1;
+        }
         // Each bar in horizontal layout is sized independently (by bar.displayWidth or the bar's
         // intrinsic width), so there is no shared staff width to distribute across bars. Keep each
         // bar's spring constants referenced against its own local minimum-duration so rendering
@@ -140,7 +145,9 @@ export class HorizontalScreenLayout extends ScoreLayout {
                 partial.width += result.width;
             }
         }
-        this._finalizeStaffSystem();
+        if (partials.length > 0) {
+            this._finalizeStaffSystem();
+        }
 
         this.height = Math.floor(this._system.y + this._system.height);
         this.width =
@@ -174,7 +181,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
             const partialBarIndex = currentBarIndex;
             const partialIndex = i;
             this.registerPartial(e, canvas => {
-                let renderX: number = this._system!.getBarX(partial.masterBars[0].index) + this._system!.accoladeWidth;
+                let renderX: number = partial.results[0].renderers[0].x + this._system!.accoladeWidth;
                 if (partialIndex === 0) {
                     renderX -= this._system!.x + this._system!.accoladeWidth;
                 }

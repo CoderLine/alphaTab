@@ -6,6 +6,7 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -18,6 +19,7 @@ import { Track } from '@coderline/alphatab/model/Track';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Voice } from '@coderline/alphatab/model/Voice';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -429,6 +431,209 @@ describe('VoiceTests', () => {
 
         it('dynamics-after-pause', async () => {
             expect(await countDynamicsAfterPause(DynamicValue.PP)).toBe(1);
+        });
+    });
+
+    describe('grace-ticks', () => {
+        // the playback start and duration of every beat of the first voice of a bar
+        function ticks(score: Score, barIndex: number): string {
+            return score.tracks[0].staves[0].bars[barIndex].voices[0].beats
+                .map(b => `${b.playbackStart}+${b.playbackDuration}`)
+                .join(' ');
+        }
+
+        function load(tex: string): Score {
+            return ScoreLoader.loadAlphaTex(tex, new Settings());
+        }
+
+        it('before-beat-within-the-bar', () => {
+            const score = load('3.3.2 1.1{gr} 3.3.2');
+            expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
+        });
+
+        it('groups-share-the-time-of-one-grace-note', () => {
+            expect(ticks(load('3.3.2 1.1{gr} 2.1{gr} 3.1{gr} 3.3.2'), 0)).toBe(
+                '0+1800 1800+40 1840+40 1880+40 1920+1920'
+            );
+            expect(ticks(load('3.3.2 1.1{gr} 2.1{gr} 3.1{gr} 4.1{gr} 3.3.2'), 0)).toBe(
+                '0+1800 1800+30 1830+30 1860+30 1890+30 1920+1920'
+            );
+        });
+
+        it('written-values-do-not-change-the-time', () => {
+            const score = load('3.3.2 1.1{gr} 3.3.2');
+            const grace = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+            grace.duration = Duration.SixtyFourth;
+            score.finish(new Settings());
+            expect(grace.duration).toBe(Duration.SixtyFourth);
+            expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
+        });
+
+        it('written-values-of-bent-grace-notes-in-the-songbook', () => {
+            const settings = new Settings();
+            settings.notation.notationMode = NotationMode.SongBook;
+            const score = ScoreLoader.loadAlphaTex('3.3.2 1.1{b (0 4)}.16{gr} 2.1.16{gr} 3.3.2', settings);
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            const values = () => beats.map(b => `${GraceType[b.graceType]} ${b.duration as number}`).join(', ');
+            const expected = 'None 2, BendGrace 16, BeforeBeat 16, BeforeBeat 16, None 2';
+            expect(values()).toBe(expected);
+            score.finish(settings);
+            expect(values()).toBe(expected);
+        });
+
+        describe('songbook-bends', () => {
+            // a bend adds a beat, `~` marks the beat it starts on; both share the time of the bent beat
+            function songBookTicks(tex: string): string {
+                const settings = new Settings();
+                settings.notation.notationMode = NotationMode.SongBook;
+                const score = ScoreLoader.loadAlphaTex(tex, settings);
+                const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+                const read = () => {
+                    // one group of all grace beats, known by the beat after them
+                    const graces = beats.filter(b => b.graceType !== GraceType.None);
+                    const indices = graces.map(b => b.index).join(' ');
+                    for (let i = 0; i < graces.length; i++) {
+                        expect(graces[i].graceIndex).toBe(i);
+                        expect(graces[i].graceGroup!.beats.map(b => b.index).join(' ')).toBe(indices);
+                    }
+                    return beats
+                        .map(b => {
+                            const bend = b.graceType === GraceType.BendGrace ? '~' : '';
+                            return `${bend}${b.playbackStart}+${b.playbackDuration}`;
+                        })
+                        .join(' ');
+                };
+                const first = read();
+                score.finish(settings);
+                expect(read()).toBe(first);
+                return first;
+            }
+            const bent = '6.3{b (0 4)}';
+
+            it('grace-beat', () => {
+                expect(songBookTicks(`3.3.2 ${bent} {gr} 3.3.2`)).toBe('0+1800 ~1800+60 1860+60 1920+1920');
+                expect(songBookTicks(`3.3.2 ${bent} {gr ob} 3.3.2`)).toBe('0+1920 ~1920+60 1980+60 2040+1800');
+            });
+
+            it('beat-after-a-grace-beat', () => {
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent}.2`)).toBe('0+1800 1800+120 ~1920+960 2880+960');
+                expect(songBookTicks(`3.3.2 5.3 {gr ob} ${bent}.2`)).toBe('0+1920 1920+120 ~2040+900 2940+900');
+                expect(songBookTicks(`3.3.2 ${bent} {gr} ${bent}.2`)).toBe(
+                    '0+1800 ~1800+60 1860+60 ~1920+960 2880+960'
+                );
+            });
+
+            it('several-grace-beats', () => {
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent} {gr} 3.3.2`)).toBe(
+                    '0+1800 1800+60 ~1860+30 1890+30 1920+1920'
+                );
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent} {gr} 5.3 {gr} 3.3.2`)).toBe(
+                    '0+1800 1800+40 ~1840+20 1860+20 1880+40 1920+1920'
+                );
+                expect(songBookTicks(`3.3.2 ${bent} {gr ob} ${bent} {gr ob} ${bent} {gr ob} 3.3.2`)).toBe(
+                    '0+1920 ~1920+20 1940+20 ~1960+20 1980+20 ~2000+20 2020+20 2040+1800'
+                );
+                // the first one ends the previous beat
+                expect(songBookTicks(`3.3.2 ${bent} {gr} 5.3 {gr ob} 3.3.2`)).toBe(
+                    '0+1860 ~1860+30 1890+30 1920+60 1980+1860'
+                );
+            });
+
+            it('end-of-the-bar', () => {
+                expect(songBookTicks(`3.3.2 3.3.2 ${bent} {gr} | 3.3.1`)).toBe('0+1920 1920+1800 ~3720+60 3780+60');
+                expect(songBookTicks(`3.3.2 3.3.2 5.3 {gr} ${bent} {gr} | 3.3.1`)).toBe(
+                    '0+1920 1920+1800 3720+60 ~3780+30 3810+30'
+                );
+            });
+
+            it('midi', () => {
+                const settings = new Settings();
+                settings.notation.notationMode = NotationMode.SongBook;
+                const score = ScoreLoader.loadAlphaTex(`3.3.2 ${bent} {gr} 5.3.2 | ${bent}.1`, settings);
+                const handler = new FlatMidiEventGenerator();
+                new MidiFileGenerator(score, settings, handler).generate();
+                const notes = handler.midiEvents
+                    .filter(e => e instanceof FlatNoteEvent)
+                    .map(e => `${e.tick}+${(e as FlatNoteEvent).length}`);
+                // the added beats are tied, a bent note sounds once
+                expect(notes.join(' ')).toBe('0+1800 1800+120 1920+1920 3840+3840');
+            });
+        });
+
+        it('before-beat-first-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 | 1.1{gr} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800');
+            expect(ticks(score, 1)).toBe('-120+120 0+3840');
+        });
+
+        it('on-beat-within-the-bar', () => {
+            const score = load('3.3.2 1.1{gr ob} 3.3.2');
+            expect(ticks(score, 0)).toBe('0+1920 1920+120 2040+1800');
+        });
+
+        it('on-beat-first-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 | 1.1{gr ob} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1920');
+            expect(ticks(score, 1)).toBe('0+120 120+3720');
+        });
+
+        it('on-beat-last-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr ob} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1920 3840+120');
+            expect(ticks(score, 1)).toBe('0+3840');
+        });
+
+        it('before-beat-last-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr} | 3.3.2 3.3.2 1.1{gr} 2.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+            expect(ticks(score, 1)).toBe('0+1920 1920+1800 3720+60 3780+60');
+            expect(ticks(score, 2)).toBe('0+3840');
+            // the displayed positions stay
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            expect(beats.map(b => b.displayStart)).toEqual([0, 1920, 3840]);
+        });
+
+        it('before-beat-last-after-a-rest', () => {
+            const score = load('3.3.2 r.2 1.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+        });
+
+        it('before-beat-last-takes-half-of-a-short-beat', () => {
+            const score = load('3.3.2{d} 3.3.8 3.3.16 3.3.32 3.3.64 3.3.64 1.1{gr} 2.1{gr} | 3.3.1');
+            const beats = ticks(score, 0).split(' ');
+            expect(beats.slice(5).join(' ')).toBe('3780+30 3810+15 3825+15');
+        });
+
+        it('before-beat-only-in-the-bar', () => {
+            const score = load('3.3.1 | 1.1{gr} 2.1{gr} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+3840');
+            expect(ticks(score, 1)).toBe('0+60 60+60');
+            expect(ticks(score, 2)).toBe('0+3840');
+        });
+
+        it('before-beat-last-and-first-in-the-next-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr} 2.1{gr} | 4.1{gr} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1680 3600+60 3660+60');
+            expect(ticks(score, 1)).toBe('-120+120 0+3840');
+        });
+
+        it('before-beat-last-in-one-voice', () => {
+            const score = load('\\voice 3.3.2 3.3.2 1.1{gr} | 3.3.1 \\voice 5.5.4 5.5.2{d} | 5.5.1');
+            const bar = score.tracks[0].staves[0].bars[0];
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800 3720+120');
+            expect(bar.voices[1].beats.map(b => b.playbackStart)).toEqual([0, 960]);
+            expect(bar.voices[1].beats.map(b => b.playbackDuration)).toEqual([960, 2880]);
+            expect(bar.calculateDuration()).toBe(3840);
+        });
+
+        it('before-beat-last-in-a-repeated-bar', () => {
+            const score = load('\\ro \\rc 2 3.3.2 3.3.2 1.1{gr} | 4.1{gr} 3.3.1');
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, new Settings(), handler).generate();
+            const notes = handler.midiEvents
+                .filter(e => e instanceof FlatNoteEvent)
+                .map(e => `${e.tick}+${(e as FlatNoteEvent).length}`);
+            expect(notes.join(' ')).toBe('0+1920 1920+1680 3600+120 3840+1920 5760+1680 7440+120 7560+120 7680+3840');
         });
     });
 });

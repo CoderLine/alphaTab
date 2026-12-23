@@ -1,5 +1,6 @@
 import type * as alphaSkia from '@coderline/alphaskia';
 import { Environment } from '@coderline/alphatab/Environment';
+import { Logger } from '@coderline/alphatab/Logger';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -83,6 +84,7 @@ export class SkiaCanvas extends RenderScaleCanvas implements ICanvas {
 
     private _canvas: alphaSkia.AlphaSkiaCanvas;
     private _color: Color = new Color(0, 0, 0, 0);
+    private _isCssColorReported: boolean = false;
     private _lineWidth: number = 0;
     private _textStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
     private _scale = 1;
@@ -165,6 +167,13 @@ export class SkiaCanvas extends RenderScaleCanvas implements ICanvas {
             return;
         }
         this._color = value;
+        if (value.css !== null && !this._isCssColorReported) {
+            this._isCssColorReported = true;
+            Logger.warning(
+                'Rendering',
+                `The skia engine draws CSS colors like "${value.css}" in black, it supports only hex, rgb() and rgba() colors`
+            );
+        }
         this._canvas.color = SkiaCanvas.alphaSkia.AlphaSkiaCanvas.rgbaToColor(value.r, value.g, value.b, value.a);
     }
 

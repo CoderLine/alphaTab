@@ -181,7 +181,7 @@ class SimilarInstrumentSystemBracket extends SingleTrackSystemBracket {
 export class StaffSystem {
     // Single-slot memo for the track-name (measureText-driven) component of
     // `accoladeWidth`. -1 means "not yet computed"; >=0 is the cached value.
-    // The track-name component is determined by inputs (tracks array, stylesheet,
+    // The track-name component is determined by inputs (track groups, stylesheet,
     // track-name font, padding) that are stable across a system's lifetime.
     private _trackNamesAccoladeContribution: number = -1;
 
@@ -451,7 +451,7 @@ export class StaffSystem {
         }
 
         this.firstVisibleStaff = firstVisibleStaff;
-        this._calculateAccoladeSpacing(tracks);
+        this._calculateAccoladeSpacing();
 
         this._applyLayoutAndUpdateWidth();
         return renderers;
@@ -594,7 +594,7 @@ export class StaffSystem {
 
         this.firstVisibleStaff = firstVisibleStaff;
 
-        this._calculateAccoladeSpacing(tracks);
+        this._calculateAccoladeSpacing();
 
         barLayoutingInfo.finish();
 
@@ -657,7 +657,7 @@ export class StaffSystem {
             // Re-run accolade spacing now that visibility has settled. The
             // brace contribution may shrink if a visible staff is no longer
             // visible after this revert.
-            this._calculateAccoladeSpacing(this.layout.renderer.tracks!);
+            this._calculateAccoladeSpacing();
 
             return toRemove;
         }
@@ -704,7 +704,7 @@ export class StaffSystem {
         return realWidth;
     }
 
-    private _calculateAccoladeSpacing(tracks: Track[]): void {
+    private _calculateAccoladeSpacing(): void {
         const settings = this.layout.renderer.settings;
 
         // Full recompute only when visibility changes (initial call,
@@ -734,7 +734,7 @@ export class StaffSystem {
         const hasTrackName = settings.notation.isNotationElementVisible(NotationElement.TrackNames);
 
         if (hasTrackName) {
-            // The track-name component is determined by the tracks array, the
+            // The track-name component is determined by the track groups, the
             // stylesheet, the track-name font and padding settings — all stable
             // within a system's lifetime. Memoize the computed contribution so
             // measureText doesn't run on every addBars/revertLastBar invocation.
@@ -773,14 +773,15 @@ export class StaffSystem {
                     const canvas: ICanvas = this.layout.renderer.canvas!;
                     const res: Font = settings.display.resources.elementFonts.get(NotationElement.TrackNames)!;
                     canvas.font = res;
-                    for (const t of tracks) {
+                    // tracks the user hid have no group, tracks hidden by hideEmptyStaves keep their room in every system
+                    for (const g of this.staves) {
                         let trackNameText = '';
                         switch (trackNameMode) {
                             case TrackNameMode.FullName:
-                                trackNameText = t.name;
+                                trackNameText = g.track.name;
                                 break;
                             case TrackNameMode.ShortName:
-                                trackNameText = t.shortName;
+                                trackNameText = g.track.shortName;
                                 break;
                         }
 
@@ -1581,14 +1582,5 @@ export class StaffSystem {
         }
 
         writer.endStaffSystem();
-    }
-
-    public getBarX(index: number): number {
-        if (this.allStaves.length === 0 || this.layout.renderer.tracks!.length === 0) {
-            return 0;
-        }
-        const bar: Bar = this.layout.renderer.tracks![0].staves[0].bars[index];
-        const renderer: BarRendererBase = this.layout.getRendererForBar(this.allStaves[0].staffId, bar)!;
-        return renderer.x;
     }
 }

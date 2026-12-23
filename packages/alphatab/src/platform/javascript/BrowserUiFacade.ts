@@ -52,6 +52,7 @@ class BrowserCursorContainer extends CursorModelContainer implements IHtmlElemen
  */
 export class BrowserUiFacade extends PlatformBinding<SettingsJson | Settings> implements IBrowserUiFacade {
     public readonly browser: BrowserPlatformFacade;
+    private _scrollContainer: HtmlElementContainer | null = null;
 
     public constructor(rootElement: HTMLElement) {
         const browser = new BrowserPlatformFacade(rootElement);
@@ -62,6 +63,16 @@ export class BrowserUiFacade extends PlatformBinding<SettingsJson | Settings> im
     public getBeatElements(beat: Beat): Iterable<Element> {
         const index = this.surface.renderSurface.shownIndexOf(beat.voice.bar.index);
         return index >= 0 ? this.browser.host.painter.elementsOf(index, BeatContainerGlyph.getGroupId(beat)) : [];
+    }
+
+    public override getScrollContainer(): IContainer {
+        const element = this.browser.host.port.element;
+        let container = this._scrollContainer;
+        if (container?.element !== element) {
+            container = new HtmlElementContainer(element);
+            this._scrollContainer = container;
+        }
+        return container;
     }
 
     public override getOffset(scrollElement: IContainer | null, container: IContainer): Bounds {
@@ -89,10 +100,6 @@ export class BrowserUiFacade extends PlatformBinding<SettingsJson | Settings> im
 
     protected override createCanvasContainer(): IContainer {
         return new HtmlElementContainer(this.browser.host.surfaceElement);
-    }
-
-    protected override createScrollContainer(): IContainer {
-        return new HtmlElementContainer(this.browser.host.port.element);
     }
 
     protected override createCursors(): Cursors {

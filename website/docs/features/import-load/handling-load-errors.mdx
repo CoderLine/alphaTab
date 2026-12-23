@@ -18,14 +18,18 @@ A user pastes a link that 404s, uploads a `.zip` instead of a `.gp`, or types al
 
 ## The error types
 
-alphaTab surfaces four error classes, all extending the base `AlphaTabError`:
+alphaTab surfaces these error classes, all extending the base `AlphaTabError`:
 
-- **`FileLoadError`** — the download of a score or a SoundFont failed. The message names the URL and the HTTP status, and `error.xhr` carries the `XMLHttpRequest`. Wrong URL, offline, CORS denied — all land here. Web-only.
-- **`UnsupportedFormatError`** — the fetched bytes did not match any importer alphaTab knows. Wrong file type, or a corrupted header that no sniffer recognised.
-- **`FormatError`** — the format was recognised but the content is malformed. Truncated GP archive, invalid MusicXML, malformed alphaTex, a protected TablEdit file or one saved by TablEdit before version 3.
-- **`AlphaTabError`** — everything else, including render-side failures and API misuse (for example, calling `renderTracks()` with tracks from different scores).
+- `FileLoadError` — the download of a score or a SoundFont failed. The message names the URL and the HTTP status, and `error.xhr` carries the `XMLHttpRequest`. Wrong URL, offline, CORS denied — all land here. Web-only.
+- `UnsupportedFormatError` — no importer could read the data. Wrong file type, a damaged header, malformed XML in a MusicXML file, a truncated Guitar Pro 6 file, or alphaTex with errors.
+- `EndOfReaderError` — the data ended too early: a truncated Guitar Pro 3–5, 7 or 8 file, or an empty file.
+- `OverflowError` — a size in the file is larger than alphaTab accepts, usually because the file is damaged.
+- `FormatError` — the format was recognised but the content cannot be read, for example a protected TablEdit file or one saved by TablEdit before version 3.
+- `AlphaTabError` — everything else, including render-side failures and API misuse (for example, calling `renderTracks()` with tracks from different scores).
 
-Every emitted value has a `type` field with an `AlphaTabErrorType` enum (`General`, `Format`, `AlphaTex`) — handy when you cannot rely on `instanceof` (workers, cross-realm bundles).
+Every `AlphaTabError` has a `type` field with an `AlphaTabErrorType` enum (`General`, `Format`, `AlphaTex`) — handy when you cannot rely on `instanceof` (workers, cross-realm bundles). `UnsupportedFormatError`, `EndOfReaderError`, `OverflowError` and `FormatError` all have the type `Format`, so check for it to catch every file alphaTab cannot read. Do not check for `FormatError` alone: a truncated file is no `FormatError`.
+
+An error is no complete check for damaged files. A Guitar Pro file which misses only a small part at the end can still load.
 
 The event fires for **any** error alphaTab raises, not only loading errors. Rendering exceptions, worker crashes, and playback synth failures all come through the same channel. Filter by type or class inside the handler if you want to show different UI per source.
 
@@ -44,7 +48,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 api.error.on((error) => {
   if (error instanceof alphaTab.importer.UnsupportedFormatError) {
     showBanner('That file type is not supported.');
-  } else if (error instanceof alphaTab.FormatError) {
+  } else if (error.type === alphaTab.AlphaTabErrorType.Format) {
     showBanner('The file is corrupted or malformed.');
   } else if (error instanceof alphaTab.FileLoadError) {
     // a score or a SoundFont, for example: Could not load /scores/song.gp: HTTP 404 Not Found
@@ -67,4 +71,4 @@ A SoundFont that does not load also raises `error`: as a `FileLoadError` when th
 - [Load from URL](./load-from-url) — the network path that raises `FileLoadError` on failure.
 - [Direct importer use](./direct-importer-use) — when you invoke importers yourself, errors surface as thrown exceptions instead of an event.
 - [`api.error`](/docs/reference/api/error) in the reference.
-- [`AlphaTabError`](/docs/reference/types/alphataberror), [`FormatError`](/docs/reference/types/formaterror), [`FileLoadError`](/docs/reference/types/fileloaderror), [`UnsupportedFormatError`](/docs/reference/types/importer/unsupportedformaterror), and [`AlphaTabErrorType`](/docs/reference/types/alphataberrortype) — the error classes and enum shown above.
+- [`AlphaTabError`](/docs/reference/types/alphataberror), [`FormatError`](/docs/reference/types/formaterror), [`FileLoadError`](/docs/reference/types/fileloaderror), [`UnsupportedFormatError`](/docs/reference/types/importer/unsupportedformaterror), [`EndOfReaderError`](/docs/reference/types/io/endofreadererror), [`OverflowError`](/docs/reference/types/io/overflowerror), and [`AlphaTabErrorType`](/docs/reference/types/alphataberrortype) — the error classes and enum shown above.

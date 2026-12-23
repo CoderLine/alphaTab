@@ -27,7 +27,7 @@ Server-side rendering, headless conversion pipelines, bulk model transforms — 
 
 `ScoreLoader` is the public entry point for these cases. It exposes three static methods that cover every input:
 
-- `ScoreLoader.loadScoreFromBytes(bytes, settings?)` — synchronous, format-detected, throws `UnsupportedFormatError` on failure.
+- `ScoreLoader.loadScoreFromBytes(bytes, settings?)` — synchronous, format-detected. It throws an `UnsupportedFormatError` when no importer can read the bytes, or the error of the importer when the file is damaged, for example an `alphaTab.io.EndOfReaderError` for a truncated file.
 - `ScoreLoader.loadAlphaTex(text, settings?)` — synchronous, parses alphaTex directly.
 - `ScoreLoader.loadScoreAsync(url, success, error, settings?)` — the browser fetch path, callback-based.
 

@@ -231,6 +231,9 @@ export enum MusicFontSymbol {
     Rest64th = 0xe4e9,
     Rest128th = 0xe4ea,
     Rest256th = 0xe4eb,
+    RestDoubleWholeLegerLine = 0xe4f3,
+    RestWholeLegerLine = 0xe4f4,
+    RestHalfLegerLine = 0xe4f5,
 
     RestHBarLeft = 0xe4ef,
     RestHBarMiddle = 0xe4f0,

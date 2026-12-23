@@ -184,11 +184,6 @@ class CountingUiFacade extends TestUiFacade {
         return super.createCanvasContainer();
     }
 
-    protected override createScrollContainer(): IContainer {
-        this.created.push('scroll');
-        return super.createScrollContainer();
-    }
-
     protected override createCursors(): Cursors {
         this.created.push('cursors');
         return super.createCursors();
@@ -630,6 +625,38 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
+    it('ignores-a-collapse-to-width-zero', async () => {
+        const platform = new ManualThrottlePlatform();
+        const api = TestUiFacade.createTestApi(platform, workerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        let resizes = 0;
+        api.resize.on(() => {
+            resizes++;
+        });
+
+        platform.host.width = 0;
+        platform.throttled.runAll();
+        expect(resizes).toBe(0);
+        expect(renderer.resizeRenders).toBe(0);
+        expect(renderer.width).toBe(800);
+
+        platform.host.width = 800;
+        platform.throttled.runAll();
+        expect(resizes).toBe(0);
+        expect(renderer.resizeRenders).toBe(0);
+
+        platform.host.width = 0;
+        platform.throttled.runAll();
+        platform.host.width = 600;
+        platform.throttled.runAll();
+        expect(resizes).toBe(1);
+        expect(renderer.resizeRenders).toBe(1);
+        expect(renderer.width).toBe(600);
+
+        api.destroy();
+    });
+
     it('requests-the-visible-images-on-a-scale-change-with-a-resize-the-layout-ignores', async () => {
         const platform = new ManualThrottlePlatform();
         const settings = rasterWorkerSettings();
@@ -675,6 +702,29 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(renderer.renders).toBe(renders + 1);
         expect(renderer.requested.length).toBe(0);
         expect(resizes).toBe(0);
+
+        api.destroy();
+    });
+
+    it('applies-lazy-loading-changes-without-a-render', async () => {
+        const platform = new ManualRendererPlatform();
+        const api = TestUiFacade.createTestApi(platform, workerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+        const model = api.surface.renderSurface;
+        expect(model.imageAt(0)).not.toBe(null);
+
+        api.settings.core.enableLazyLoading = false;
+        model.setVisibleAt(0, false);
+        expect(model.imageAt(0)).not.toBe(null);
+
+        api.settings.core.enableLazyLoading = true;
+        model.setVisibleAt(0, false);
+        expect(model.imageAt(0)).toBe(null);
 
         api.destroy();
     });

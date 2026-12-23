@@ -102,7 +102,7 @@ export class FingeringGroupGlyph extends GlyphGroup {
         if (
             settings.notation.fingeringMode === FingeringMode.ScoreForcePiano ||
             settings.notation.fingeringMode === FingeringMode.SingleNoteEffectBandForcePiano ||
-            GeneralMidi.isPiano(beat.voice.bar.staff.track.playbackInfo.program)
+            (leftHand && GeneralMidi.isPiano(beat.voice.bar.staff.track.playbackInfo.program))
         ) {
             switch (finger) {
                 case Fingers.Unknown:

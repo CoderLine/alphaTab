@@ -7,7 +7,9 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { MessagePackObjectWriter } from '@coderline/alphatab/io/MessagePackObjectWriter';
 import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
+import { Color } from '@coderline/alphatab/model/Color';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { NoteStyle, NoteSubElement } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
 import type {
@@ -198,5 +200,22 @@ describe('WorkerBinaryScoreTests', () => {
             expectOtherBuildError(error!.error);
             expect(received.some(m => m.cmd === 'alphaTab.renderFinished')).toBe(false);
         }
+    });
+
+    it('css-colors-reach-the-svg-of-the-worker', () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.core.enableLazyLoading = false;
+        settings.core.logLevel = LogLevel.None;
+        settings.display.resources.mainGlyphColor = Color.fromJson('var(--ink)')!;
+        const score = ScoreLoader.loadAlphaTex('C4 D4 E4 F4', settings);
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        note.style = new NoteStyle();
+        note.style.colors.set(NoteSubElement.StandardNotationNoteHead, Color.fromJson('oklch(0.7 0.2 30)'));
+
+        const messages = runWorker(postFromMainThread(settings, score));
+        const svg = JSON.stringify(messages.filter(m => m.cmd === 'alphaTab.partialRenderFinished'));
+        expect(svg).toContain('fill=\\"var(--ink)\\"');
+        expect(svg).toContain('fill=\\"oklch(0.7 0.2 30)\\"');
     });
 });

@@ -5,7 +5,10 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 /**
  * The scroll viewport of the web host: the element of `player.scrollElement` (CSS pixels).
  * @remarks
- * The element is resolved on first use and kept; `html` and `body` resolve to the document's scrolling element.
+ * The element is resolved on first use and kept until the setting changes; `html` and `body` resolve to the
+ * document's scrolling element, whose viewport is the window. The viewport of another element is at most as large as
+ * the window: the space the smooth scroll modes add after the score follows the viewport, and would enlarge an
+ * element as high or wide as its content without end.
  * The content offset is the position of the alphaTab element inside the scrolled content, measured on every read
  * so layout shifts around the element are followed.
  *
@@ -21,6 +24,8 @@ export class WebScrollPort implements IScrollPort {
     private readonly _player: () => PlayerSettings;
     private readonly _resized: () => void;
     private _element: HTMLElement | null = null;
+    /** The setting {@link _element} was resolved from. */
+    private _scrollElement: string | HTMLElement = '';
     private _resizeObserver: ResizeObserver | null = null;
     private _animationId: number = 0;
     private _activeAnimations: Map<HTMLElement, number> = new Map<HTMLElement, number>();
@@ -28,7 +33,7 @@ export class WebScrollPort implements IScrollPort {
     /**
      * @param root The alphaTab element.
      * @param player The current player settings.
-     * @param resized Called when the scroll element resized.
+     * @param resized Called when the scroll element or the window resized.
      */
     public constructor(
         root: HTMLElement,
@@ -43,10 +48,18 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get element(): HTMLElement {
-        let element = this._element;
-        if (element === null) {
-            element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, this._player().scrollElement);
-            this._element = element;
+        const scrollElement = this._player().scrollElement;
+        const current = this._element;
+        if (current !== null && this._scrollElement === scrollElement) {
+            return current;
+        }
+        const element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, scrollElement);
+        this._element = element;
+        this._scrollElement = scrollElement;
+        if (current !== null) {
+            this.stopScrollingElement(current);
+            this._resizeObserver?.unobserve(current);
+            this._resizeObserver?.observe(element);
         }
         return element;
     }
@@ -56,11 +69,11 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get viewportWidth(): number {
-        return this.element.getBoundingClientRect().width;
+        return Math.min(this.element.clientWidth, this._window.innerWidth);
     }
 
     public get viewportHeight(): number {
-        return this.element.getBoundingClientRect().height;
+        return Math.min(this.element.clientHeight, this._window.innerHeight);
     }
 
     public get scrollX(): number {
@@ -85,12 +98,15 @@ export class WebScrollPort implements IScrollPort {
             this._resized();
         });
         this._resizeObserver.observe(this.element);
+        // the box of the page has the height of its content and does not follow the height of the window
+        this._window.addEventListener('resize', this._resized);
     }
 
     public stop(): void {
         this._activeAnimations.clear();
         this._resizeObserver?.disconnect();
         this._resizeObserver = null;
+        this._window.removeEventListener('resize', this._resized);
     }
 
     public scrollToX(offset: number, durationMs: number): void {
@@ -151,36 +167,49 @@ export class WebScrollPort implements IScrollPort {
         if (nodeName === 'html' || nodeName === 'body') {
             // https://github.com/CoderLine/alphaTab/issues/205
             // https://github.com/CoderLine/alphaTab/issues/354
-            // https://dev.opera.com/articles/fixing-the-scrolltop-bug/
-            if ('scrollingElement' in document) {
-                element = document.scrollingElement as HTMLElement;
-            } else {
-                const legacy = document as Document;
-                const userAgent = legacy.defaultView!.navigator.userAgent;
-                element = userAgent.indexOf('WebKit') !== -1 ? legacy.body : legacy.documentElement;
-            }
+            // in quirks mode there is no scrolling element when the body scrolls inside of the page
+            element = (document.scrollingElement as HTMLElement | null) ?? document.body;
         }
         return element;
     }
 
     /**
      * The position of `element` in the coordinates of the content scrolled by `scrollElement`, or of the page
-     * when `scrollElement` is `null` or the document's own scrolling element.
+     * when `scrollElement` is `null` or the document's own scrolling element. The content of an element scrolling
+     * itself starts at the origin.
      */
     public static offsetOf(scrollElement: HTMLElement | null, element: HTMLElement): Bounds {
         const bounds: DOMRect = element.getBoundingClientRect();
-        const view = element.ownerDocument.defaultView!;
-        let top: number = bounds.top + view.pageYOffset;
-        let left: number = bounds.left + view.pageXOffset;
-        if (scrollElement) {
-            const nodeName: string = scrollElement.nodeName.toLowerCase();
-            if (nodeName !== 'html' && nodeName !== 'body') {
-                const scrollElementOffset: Bounds = WebScrollPort.offsetOf(null, scrollElement);
-                top = top + scrollElement.scrollTop - scrollElementOffset.y;
-                left = left + scrollElement.scrollLeft - scrollElementOffset.x;
-            }
+        if (scrollElement === element) {
+            return new Bounds(0, 0, bounds.width, bounds.height);
         }
-        return new Bounds(left, top, bounds.width, bounds.height);
+        const document = element.ownerDocument;
+        if (scrollElement && scrollElement !== document.scrollingElement) {
+            // client rects contain the transforms and the zoom of the scroll element, its scroll offsets do not
+            const view: DOMRect = scrollElement.getBoundingClientRect();
+            const x = (bounds.left - view.left) / WebScrollPort._scaleOf(view.width, scrollElement.offsetWidth);
+            const y = (bounds.top - view.top) / WebScrollPort._scaleOf(view.height, scrollElement.offsetHeight);
+            return new Bounds(
+                x - scrollElement.clientLeft + scrollElement.scrollLeft,
+                y - scrollElement.clientTop + scrollElement.scrollTop,
+                bounds.width,
+                bounds.height
+            );
+        }
+        const window = document.defaultView!;
+        return new Bounds(
+            bounds.left + window.pageXOffset,
+            bounds.top + window.pageYOffset,
+            bounds.width,
+            bounds.height
+        );
+    }
+
+    /**
+     * The scale of an element from its size in the window and its layout size, which browsers round.
+     */
+    private static _scaleOf(shown: number, laidOut: number): number {
+        return Math.abs(shown - laidOut) < 1 ? 1 : shown / laidOut;
     }
 
     private get _isNativeSmoothScroll(): boolean {

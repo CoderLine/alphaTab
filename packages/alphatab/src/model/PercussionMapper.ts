@@ -1206,6 +1206,25 @@ export class PercussionMapper {
         return lookup.has(id) ? lookup.get(id)! : null;
     }
 
+    /**
+     * The articulation of the default kit, or a new one on the given staff line which plays the ID as MIDI key.
+     */
+    public static getOrCreateArticulationById(id: number, staffLine: number): InstrumentArticulation {
+        return (
+            PercussionMapper.getArticulationById(id) ??
+            InstrumentArticulation.create(
+                id,
+                'Percussion',
+                '',
+                staffLine,
+                id,
+                MusicFontSymbol.NoteheadBlack,
+                MusicFontSymbol.NoteheadHalf,
+                MusicFontSymbol.NoteheadWhole
+            )
+        );
+    }
+
     public static getElementAndVariation(n: Note): number[] {
         const articulation = PercussionMapper.getArticulation(n);
         if (!articulation) {

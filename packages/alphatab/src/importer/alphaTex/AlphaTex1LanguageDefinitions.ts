@@ -819,6 +819,7 @@ export class AlphaTex1LanguageDefinitions {
         ['ad', [[[[106], 1]]]],
         ['ch', [[[[107, 100], 0]]]],
         ['gr', [[[[100, 107], 1, ['onbeat', 'beforebeat', 'bendgrace', 'ob', 'bb', 'b']]]]],
+        ['graceslash', [[[[100], 1, ['true', 'false']]]]],
         ['size', [[[[100, 107], 0, ['full', 'cue']]]]],
         [
             'dy',

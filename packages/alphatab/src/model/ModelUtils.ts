@@ -758,7 +758,7 @@ export class ModelUtils {
                 tempoAutomation.value = score.tempo;
                 tempoAutomation.text = score.tempoLabel;
                 tempoAutomation.isVisible = false;
-                score.masterBars[0].tempoAutomations.push(tempoAutomation);
+                score.masterBars[0].tempoAutomations.splice(0, 0, tempoAutomation);
             }
         }
     }

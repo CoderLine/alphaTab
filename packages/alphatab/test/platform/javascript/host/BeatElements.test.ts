@@ -40,7 +40,12 @@ describe('BeatElementsTests', () => {
                 () => 0,
                 () => {}
             );
-            this._host = new WebHost(root as unknown as HTMLElement, 'at', () => player);
+            this._host = new WebHost(
+                root as unknown as HTMLElement,
+                'at',
+                () => player,
+                () => false
+            );
             this._host.attach(this.surface);
 
             // the constructor requires a browser

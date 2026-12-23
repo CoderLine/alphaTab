@@ -1,5 +1,9 @@
-import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
+import {
+    type InstrumentArticulation,
+    TechniqueSymbolPlacement
+} from '@coderline/alphatab/model/InstrumentArticulation';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import type { Note } from '@coderline/alphatab/model/Note';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Track } from '@coderline/alphatab/model/Track';
@@ -65,6 +69,11 @@ export class GpifInstrumentSet {
     public name: string = '';
     public type: string = '';
     public elements: GpifInstrumentElement[] = [];
+    /**
+     * The model articulations the elements were built from in the order of the file, empty for pitched instruments.
+     * Notes reference them by their position.
+     */
+    public articulations: InstrumentArticulation[] = [];
 
     public static create(name: string, type: string, lineCount: number, elements: GpifInstrumentElement[]) {
         const insturmentSet = new GpifInstrumentSet();
@@ -731,55 +740,99 @@ export class GpifSoundMapper {
                 ? track.percussionArticulations
                 : Array.from(PercussionMapper.instrumentArticulations.values());
 
-        // NOTE: GP files are very sensitive in terms of articulation and element order.
-        // notes reference articulations index based within the overall file.
-        let element: GpifInstrumentElement | undefined = undefined;
         for (const articulation of articulations) {
-            // main info from own articulation
-            const gpifArticulation = new GpifInstrumentArticulation(
-                articulation.name.length > 0 ? articulation.name : articulation.elementType,
-                articulation.staffLine,
-                [articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole],
-                articulation.techniqueSymbol,
-                articulation.techniqueSymbolPlacement,
-                [articulation.id],
-                articulation.outputMidiNumber,
-                ''
-            );
-
-            // additional details we try to lookup from the known templates
-            const gpId = articulation.uniqueId;
-            if (GpifSoundMapper._articulationsById!.has(gpId)) {
-                const knownArticulation = GpifSoundMapper._articulationsById!.get(gpId)!;
-                gpifArticulation.inputMidiNumbers = knownArticulation.inputMidiNumbers;
-                if (articulation.name.length === 0) {
-                    gpifArticulation.name = knownArticulation.name;
-                }
-                gpifArticulation.outputRSESound = knownArticulation.outputRSESound;
-            }
-
-            // check for element change
-            if (GpifSoundMapper._elementByArticulation!.has(gpId)) {
-                const knownElement = GpifSoundMapper._elementByArticulation!.get(gpId)!;
-                if (!element || element.name !== articulation.elementType) {
-                    element = new GpifInstrumentElement(
-                        knownElement.name,
-                        knownElement.type,
-                        knownElement.soundbankName,
-                        []
-                    );
-                    instrumentSet.elements.push(element);
-                }
-            } else {
-                if (!element || element.name !== articulation.elementType) {
-                    element = new GpifInstrumentElement(articulation.elementType, articulation.elementType, '', []);
-                    instrumentSet.elements.push(element);
-                }
-            }
-
-            element.articulations.push(gpifArticulation);
+            GpifSoundMapper._addPercussionArticulation(instrumentSet, articulation);
         }
 
         return instrumentSet;
+    }
+
+    /**
+     * The position of the sound of the given note in the instrument set of its track. A sound of the default kit which
+     * is missing in the set is added at its end. Numbers without a sound are kept.
+     */
+    public static getArticulationIndex(instrumentSet: GpifInstrumentSet, note: Note): number {
+        const articulationIndex = note.percussionArticulation;
+        if (Number.isNaN(articulationIndex) || articulationIndex < 0) {
+            return 0;
+        }
+
+        const articulations = instrumentSet.articulations;
+        if (
+            articulations.length === 0 ||
+            articulationIndex < note.beat.voice.bar.staff.track.percussionArticulations.length
+        ) {
+            return articulationIndex;
+        }
+
+        const articulation = PercussionMapper.getArticulationById(articulationIndex);
+        if (articulation === null) {
+            return articulationIndex;
+        }
+
+        for (let i = 0; i < articulations.length; i++) {
+            if (articulations[i].id === articulation.id && articulations[i].elementType === articulation.elementType) {
+                return i;
+            }
+        }
+
+        GpifSoundMapper._addPercussionArticulation(instrumentSet, articulation);
+        return articulations.length - 1;
+    }
+
+    private static _addPercussionArticulation(
+        instrumentSet: GpifInstrumentSet,
+        articulation: InstrumentArticulation
+    ): void {
+        // main info from own articulation
+        const gpifArticulation = new GpifInstrumentArticulation(
+            articulation.name.length > 0 ? articulation.name : articulation.elementType,
+            articulation.staffLine,
+            [articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole],
+            articulation.techniqueSymbol,
+            articulation.techniqueSymbolPlacement,
+            [articulation.id],
+            articulation.outputMidiNumber,
+            ''
+        );
+
+        // additional details we try to lookup from the known templates
+        const gpId = articulation.uniqueId;
+        if (GpifSoundMapper._articulationsById!.has(gpId)) {
+            const knownArticulation = GpifSoundMapper._articulationsById!.get(gpId)!;
+            gpifArticulation.inputMidiNumbers = knownArticulation.inputMidiNumbers;
+            if (articulation.name.length === 0) {
+                gpifArticulation.name = knownArticulation.name;
+            }
+            gpifArticulation.outputRSESound = knownArticulation.outputRSESound;
+        }
+
+        // NOTE: GP files are very sensitive in terms of articulation and element order.
+        // notes reference articulations index based within the overall file.
+        const elements = instrumentSet.elements;
+        let element: GpifInstrumentElement | undefined =
+            elements.length > 0 ? elements[elements.length - 1] : undefined;
+
+        // check for element change
+        if (GpifSoundMapper._elementByArticulation!.has(gpId)) {
+            const knownElement = GpifSoundMapper._elementByArticulation!.get(gpId)!;
+            if (!element || element.name !== articulation.elementType) {
+                element = new GpifInstrumentElement(
+                    knownElement.name,
+                    knownElement.type,
+                    knownElement.soundbankName,
+                    []
+                );
+                elements.push(element);
+            }
+        } else {
+            if (!element || element.name !== articulation.elementType) {
+                element = new GpifInstrumentElement(articulation.elementType, articulation.elementType, '', []);
+                elements.push(element);
+            }
+        }
+
+        element.articulations.push(gpifArticulation);
+        instrumentSet.articulations.push(articulation);
     }
 }

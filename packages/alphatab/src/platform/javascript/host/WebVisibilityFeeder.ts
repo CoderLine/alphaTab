@@ -26,7 +26,7 @@ export class WebVisibilityFeeder {
     }
 
     public observe(element: HTMLElement, index: number): void {
-        if (!this._model.lazyLoading) {
+        if (!this._model.lazyLoading()) {
             return;
         }
         let observer = this._observer;

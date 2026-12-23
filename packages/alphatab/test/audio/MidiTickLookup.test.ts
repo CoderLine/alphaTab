@@ -671,6 +671,43 @@ describe('MidiTickLookupTest', () => {
         expect(current!.duration).toBe(60);
     });
 
+    function describeBeats(lookup: MidiTickLookup, barIndex: number): string {
+        const slices: string[] = [];
+        let current = lookup.masterBars[barIndex].firstBeat;
+        while (current) {
+            const frets = current.highlightedBeats.map(b => b.beat.notes[0].fret).join(',');
+            slices.push(`${frets}@${current.start}+${current.duration}`);
+            current = current.nextBeat;
+        }
+        return slices.join(' ');
+    }
+
+    it('before-beat-grace-last-in-bar', () => {
+        const settings = new Settings();
+        const score = ScoreLoader.loadAlphaTex(
+            '\\ts 2 4 1.1.4 2.1.4 3.1{gr} 4.1{gr} | 5.1.2 | 6.1.4 7.1.4 8.1{gr} | 9.1{gr} 10.1.2',
+            settings
+        );
+        const lookup = buildLookup(score, settings);
+
+        expect(describeBeats(lookup, 0)).toBe('1@0+960 2@960+840 3@1800+60 4@1860+60');
+        expect(describeBeats(lookup, 1)).toBe('5@0+1920');
+        expect(describeBeats(lookup, 2)).toBe('6@0+960 7@960+720 8@1680+120 9@1800+120');
+        expect(describeBeats(lookup, 3)).toBe('10@0+1920');
+    });
+
+    it('before-beat-grace-last-in-bar-with-second-voice', () => {
+        const settings = new Settings();
+        const score = ScoreLoader.loadAlphaTex(
+            '\\ts 2 4 \\voice 1.1.4 2.1.4 3.1{gr} | 5.1.2 \\voice 11.1.2 | 12.1.2',
+            settings
+        );
+        const lookup = buildLookup(score, settings);
+
+        expect(describeBeats(lookup, 0)).toBe('1,11@0+960 2,11@960+840 3,11@1800+120');
+        expect(describeBeats(lookup, 1)).toBe('5,12@0+1920');
+    });
+
     function lookupTest(
         tex: string,
         ticks: number[],

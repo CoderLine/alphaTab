@@ -135,6 +135,7 @@ describe('XmlParseTest', () => {
         expect(root.childElements()[1].innerText).toBe('');
         // character references are not formatting whitespace
         expect(root.childElements()[2].innerText).toBe(' x ');
+        expect(root.childElements().map(c => c.isTextTrimmed)).toEqual([true, false, false]);
     });
 
     it('parseCData', () => {

@@ -431,6 +431,9 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
                 system.reset();
             } else {
                 system = this.createEmptyStaffSystem(systemIndex);
+                if (system.allStaves.length === 0) {
+                    break;
+                }
                 fill = new SystemFill();
                 pool.push(system);
                 fills.push(fill);

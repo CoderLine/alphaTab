@@ -821,6 +821,7 @@ export class EngravingSettings {
      * The minimum horizontal padding between the content of two adjacent beats
      * (e.g. a notehead and the accidental or grace notes of the following beat).
      * Additional space is only added between beats where their content would come closer than this.
+     * Behind the flag or the numbers of a grace note it applies at the size of the grace note.
      * @remarks
      * Behind Bars: where space is limited, characters should not be closer than 1/2 stave-space and never collide.
      * @since 1.9.0
@@ -1811,6 +1812,10 @@ export class EngravingSettings {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, 0]
                 },
+                restDoubleWholeLegerLine: {
+                    bBoxNE: [1.176, 1.056],
+                    bBoxSW: [0, -0.1]
+                },
                 restHBarLeft: {
                     bBoxNE: [1.5, 1.048],
                     bBoxSW: [0, -1.08]
@@ -1827,6 +1832,10 @@ export class EngravingSettings {
                     bBoxNE: [1.128, 0.568],
                     bBoxSW: [0, -0.008]
                 },
+                restHalfLegerLine: {
+                    bBoxNE: [1.596, 0.568],
+                    bBoxSW: [-0.468, -0.052]
+                },
                 restLonga: {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, -0.996]
@@ -1838,6 +1847,10 @@ export class EngravingSettings {
                 restWhole: {
                     bBoxNE: [1.128, 0.036],
                     bBoxSW: [0, -0.54]
+                },
+                restWholeLegerLine: {
+                    bBoxNE: [1.596, 0.08],
+                    bBoxSW: [-0.468, -0.54]
                 },
                 segno: {
                     bBoxNE: [2.2, 3.036],

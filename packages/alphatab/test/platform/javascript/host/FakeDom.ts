@@ -100,6 +100,8 @@ export class FakeElement extends FakeNode {
     public offsetHeight: number = 0;
     public scrollTop: number = 0;
     public scrollLeft: number = 0;
+    public clientTop: number = 0;
+    public clientLeft: number = 0;
     public clientWidth: number = 0;
     public clientHeight: number = 0;
     /** The last positions {@link scrollBy} reaches. */
@@ -264,7 +266,7 @@ export class FakeDocument {
     public readonly documentElement: FakeElement;
     public readonly body: FakeElement;
     public readonly head: FakeElement;
-    public scrollingElement: FakeElement;
+    public scrollingElement: FakeElement | null;
     public readonly listeners: ListenerList = new ListenerList();
     public readonly selectors: Map<string, FakeElement> = new Map<string, FakeElement>();
 
@@ -456,6 +458,7 @@ export class FakeWindow {
     >();
     private _timeoutId: number = 0;
     public readonly navigator = { userAgent: 'Fake' };
+    public readonly listeners: ListenerList = new ListenerList();
     public frames: ((time: number) => void)[] = [];
     private _firstFrameId: number = 1;
     public readonly intersectionObservers: FakeIntersectionObserver[] = [];
@@ -486,6 +489,14 @@ export class FakeWindow {
                 window.resizeObservers.push(this);
             }
         };
+    }
+
+    public addEventListener(type: string, listener: Listener): void {
+        this.listeners.add(type, listener);
+    }
+
+    public removeEventListener(type: string, listener: Listener): void {
+        this.listeners.remove(type, listener);
     }
 
     public requestAnimationFrame(callback: (time: number) => void): number {

@@ -40,7 +40,7 @@ The `Track.percussionArticulations` list tells alphaTab which notehead, staff po
 
 Every articulation carries the display name of its sound in `InstrumentArticulation.name`, like `Snare (side stick)` or `Hi-Hat (open)`. Guitar Pro files store a name for each articulation, and alphaTab keeps it on import and writes it back in the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7). MusicXML files give the name of the unpitched instrument, `<instrument-name>`. Several articulations can share a name, like the two kick drums of the default kit; alphaTex identifiers such as `KickHit` stay the names you write in alphaTex.
 
-Tracks hold their own copies of the articulations they use in `Track.percussionArticulations`: changing one there affects only that track. A drum note references its articulation by `Note.percussionArticulation`, an index into the articulations of its track or, beyond them, the id of an articulation of the default Guitar Pro drum kit. `Note.getPercussionArticulation()` resolves both:
+Tracks hold their own copies of the articulations they use in `Track.percussionArticulations`: changing one there affects only that track. A drum note references its articulation by `Note.percussionArticulation`, a position in the articulations of its track or, beyond them, the id of an articulation of the default Guitar Pro drum kit. `Note.getPercussionArticulation()` resolves both:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -62,6 +62,28 @@ api.scoreLoaded.on((score) => {
   }
 });
 ```
+
+## Build drum notes in code *(new in 1.10)* {#build-drum-notes}
+
+For a score built in code, load the default drum kit into the track with [`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations). `track.percussionArticulations` then lists all sounds of the kit with their `id`, `name`, `staffLine` and `outputMidiNumber`, for example for the palette of an editor. A note takes the position of its sound in this list:
+
+```js
+const track = new alphaTab.model.Track();
+track.ensureStaveCount(1);
+track.staves[0].isPercussion = true;
+track.registerDefaultPercussionArticulations();
+
+const kit = track.percussionArticulations;
+const note = new alphaTab.model.Note();
+note.percussionArticulation = kit.findIndex(a => a.id === 42); // closed hi-hat
+```
+
+Load the kit right after you create the track, before you add notes. [`Note.percussionArticulation`](/docs/reference/types/model/note#percussionarticulation) has two meanings:
+
+- In a track with articulations, it is the position in `track.percussionArticulations`.
+- In a track without articulations, and for numbers beyond the end of the list, it is the id of a sound in the default kit: 36 for a kick drum, 38 for the snare, 42 for the closed hi-hat. The [reference](/docs/reference/types/model/note#percussionarticulation) lists all ids.
+
+So you can also leave the list empty and set the ids. But when you load the kit afterwards, the ids become positions and the notes show other drums; alphaTab does not convert them. Display, playback and all exports support both ways.
 
 ## Drum tablature *(new in 1.9)* {#drum-tablature}
 

@@ -28,7 +28,7 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
         const scale = this.scale;
         if (sr.hasFlag(beat)) {
             const direction = sr.getBeatDirection(beat);
-            const symbol = FlagGlyph.getSymbol(beat.duration, direction, isGrace);
+            const symbol = FlagGlyph.getSymbol(beat.duration, direction);
             const flagWidth = sr.smuflMetrics.glyphWidths.get(symbol)! * scale;
             this._flagStretch = flagWidth;
         } else if (isGrace) {
@@ -67,6 +67,12 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
 
     protected override get postBeatStretch(): number {
         return super.postBeatStretch + this._flagStretch;
+    }
+
+    /** A grace beat drawn without a flag has the width of one as its room, see {@link postBeatStretch}. */
+    protected override get graceRoom(): number {
+        const sr = this.renderer as SlashBarRenderer;
+        return sr.hasFlag(this.beat) && sr.drawsStem(this.beat) ? super.graceRoom : 0;
     }
 
     protected override updateWidth(): void {

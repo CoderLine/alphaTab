@@ -344,7 +344,7 @@ export class Beat {
 
     /**
      * The direction of the legato slur starting at this beat, or null to decide it automatically.
-     * @since 1.10.0
+     * @internal
      */
     public legatoDirection: BeamDirection | null = null;
 
@@ -382,6 +382,9 @@ export class Beat {
 
     /**
      * Gets or sets the duration of this beat.
+     * @remarks
+     * On grace beats it is the note value they are drawn with. The grace beats of a group share the playback time of a
+     * 32nd note, whatever values they have.
      */
     public duration: Duration = Duration.Quarter;
 
@@ -695,9 +698,20 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the grace style of this beat.
+     * Gets or sets when this beat is played if it is a grace beat, see {@link graceSlash} for the notation.
      */
     public graceType: GraceType = GraceType.None;
+
+    /**
+     * Whether this grace beat is notated with a slash through its stem or beam. The first beat of a beamed group
+     * decides for the group.
+     * @remarks
+     * The slash does not define when the grace notes are played, see {@link graceType}. Guitar Pro always writes it for
+     * {@link GraceType.BeforeBeat} and never for {@link GraceType.OnBeat}, other formats like MusicXML allow every
+     * combination.
+     * @since 1.10.0
+     */
+    public graceSlash: boolean = false;
 
     /**
      * How large the noteheads, stems, flags, beams, rests and dots of this beat are drawn.
@@ -712,6 +726,14 @@ export class Beat {
      */
     public get isCueSized(): boolean {
         return this.size === BeatSize.Cue || (this.size === BeatSize.Auto && this.graceType !== GraceType.None);
+    }
+
+    /**
+     * When this beat is played. A bend grace beat is played in the time of the next beat, the one it bends to.
+     * @internal
+     */
+    public get playedGraceType(): GraceType {
+        return this.graceType === GraceType.BendGrace && this.nextBeat ? this.nextBeat.graceType : this.graceType;
     }
 
     /**
@@ -815,7 +837,7 @@ export class Beat {
 
     /**
      * The timeline position of the voice within the current bar as it is played. (unit: midi ticks)
-     * This might differ from the actual playback time due to special grace types.
+     * This might differ from the actual playback time due to special grace types. A quarter note has 960 ticks.
      */
     public playbackStart: number = 0;
 
@@ -826,7 +848,8 @@ export class Beat {
     public displayDuration: number = 0;
 
     /**
-     * Gets or sets the duration that the note is played during the audio generation.
+     * Gets or sets the duration that the note is played during the audio generation. (unit: midi ticks, 960 per quarter
+     * note)
      */
     public playbackDuration: number = 0;
 
@@ -848,6 +871,10 @@ export class Beat {
         return this.voice.bar.masterBar.start + this.displayStart;
     }
 
+    /**
+     * The position of this beat within the song as it is played, without repeats and jumps. (unit: midi ticks, 960 per
+     * quarter note)
+     */
     public get absolutePlaybackStart(): number {
         return this.voice.bar.masterBar.start + this.playbackStart;
     }
@@ -1117,36 +1144,22 @@ export class Beat {
      * @internal
      */
     public updateDurationsForTicks(displayTicks: number, playbackTicks: number): void {
-        this.playbackDuration = playbackTicks;
-
-        switch (this.graceType) {
-            case GraceType.BeforeBeat:
-            case GraceType.OnBeat:
-                switch (this.duration) {
-                    case Duration.Sixteenth:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.SixtyFourth);
-                        break;
-                    case Duration.ThirtySecond:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.OneHundredTwentyEighth);
-                        break;
-                    default:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.ThirtySecond);
-                        break;
-                }
-                this.displayDuration = 0;
-                break;
-            case GraceType.BendGrace:
-                this.playbackDuration = (playbackTicks / 2) | 0;
-                this.displayDuration = 0;
-                break;
-            default:
-                this.displayDuration = displayTicks;
-                const previous: Beat | null = this.previousBeat;
-                if (previous && previous.graceType === GraceType.BendGrace) {
-                    this.playbackDuration = playbackTicks - previous.playbackDuration;
-                }
-                break;
+        const playedGraceType: GraceType = this.playedGraceType;
+        if (playedGraceType === GraceType.BeforeBeat || playedGraceType === GraceType.OnBeat) {
+            // the grace beats of a group share the time of a 32nd note, whatever values they are written with
+            const groupSize: number = this.graceGroup !== null ? this.graceGroup.timedBeatCount : 0;
+            playbackTicks = (MidiUtils.toTicks(Duration.ThirtySecond) / Math.max(1, groupSize)) | 0;
         }
+
+        const previous: Beat | null = this.previousBeat;
+        if (this.graceType === GraceType.BendGrace) {
+            this.playbackDuration = (playbackTicks / 2) | 0;
+        } else if (previous && previous.graceType === GraceType.BendGrace) {
+            this.playbackDuration = playbackTicks - previous.playbackDuration;
+        } else {
+            this.playbackDuration = playbackTicks;
+        }
+        this.displayDuration = this.graceType === GraceType.None ? displayTicks : 0;
     }
 
     public finishTuplet(): void {
@@ -1179,21 +1192,6 @@ export class Beat {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        switch (this.graceType) {
-            case GraceType.OnBeat:
-            case GraceType.BeforeBeat:
-                const numberOfGraceBeats: number = this.graceGroup!.beats.length;
-                // set right duration for beaming/display
-                if (numberOfGraceBeats === 1) {
-                    this.duration = Duration.Eighth;
-                } else if (numberOfGraceBeats === 2) {
-                    this.duration = Duration.Sixteenth;
-                } else {
-                    this.duration = Duration.ThirtySecond;
-                }
-                break;
-        }
-
         if (this.brushType === BrushType.None) {
             this.brushDuration = 0;
         }
@@ -1454,20 +1452,17 @@ export class Beat {
                 cloneNote.tieOrigin = note;
                 cloneNote.isTieDestination = true;
             }
+            // the grace group holds this beat and its bend target like any other grace beats, see Voice.chain
+            const graceGroup: GraceGroup = this.graceGroup ?? new GraceGroup();
+            if (this.graceType === GraceType.None) {
+                graceGroup.addBeat(this);
+                graceGroup.isComplete = true;
+                cloneBeat.graceGroup = graceGroup;
+            } else {
+                graceGroup.insertBeat(this, cloneBeat);
+            }
             this.graceType = GraceType.BendGrace;
-            this.graceGroup = new GraceGroup();
-            this.graceGroup.addBeat(this);
-            this.graceGroup.isComplete = true;
-            this.graceGroup.finish();
             this.voice.insertBeat(this, cloneBeat);
-
-            // ensure cloned beat has also a grace simple grace group for itself
-            // (see Voice.finish where every beat gets one)
-            // this ensures later that grace rods are assigned correctly to this beat.
-            cloneBeat.graceGroup = new GraceGroup();
-            cloneBeat.graceGroup.addBeat(this);
-            cloneBeat.graceGroup.isComplete = true;
-            cloneBeat.graceGroup.finish();
         }
     }
 

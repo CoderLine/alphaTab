@@ -1,4 +1,5 @@
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
@@ -7,8 +8,11 @@ import type { IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
 import type { IBrowserUiFacade } from '@coderline/alphatab/platform/javascript/IBrowserUiFacade';
 import type { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
@@ -39,6 +43,13 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
     public constructor(element: HTMLElement, options: SettingsJson | Settings) {
         super(new BrowserUiFacade(element), options);
         this.soundFontLoad = (this.platform as BrowserPlatformFacade).soundFontLoad;
+        // the canvas is recreated when the render engine changes
+        this.renderer.preRender.on(() => {
+            const renderer = (this.renderer as ScoreRendererWrapper).instance;
+            if (renderer instanceof ScoreRenderer && renderer.canvas instanceof Html5Canvas) {
+                renderer.canvas.container = element;
+            }
+        });
     }
 
     /**
@@ -62,6 +73,10 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * * The stretch force is reduced to 0.8
      * * The width is optimized to A4. Portrait if the page-layout is used, landscape if the horizontal-layout is used.
      *
+     * Browsers open the window only in response to a user action like a click. If it is blocked, the {@link error} event
+     * is raised. To print the page itself instead, follow the
+     * [related guide](https://www.alphatab.net/docs/features/interact/lazy-loading#print-pdf-and-screenshots).
+     *
      * @category Methods - Core
      * @since 0.9.4
      * @example
@@ -74,7 +89,16 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      */
     public print(width?: string, additionalSettings: unknown = null): void {
         // prepare a popup window for printing (a4 width, window height, centered)
-        const preview: Window = window.open('', '', 'width=0,height=0')!;
+        const preview = window.open('', '', 'width=0,height=0');
+        if (!preview) {
+            this.onError(
+                new AlphaTabError(
+                    AlphaTabErrorType.General,
+                    'The print window was blocked. Call print() from a click handler and allow popups for this page.'
+                )
+            );
+            return;
+        }
         const a4: HTMLElement = preview.document.createElement('div');
         if (width) {
             a4.style.width = width;
