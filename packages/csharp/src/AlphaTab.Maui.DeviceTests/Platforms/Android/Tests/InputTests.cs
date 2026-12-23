@@ -62,4 +62,23 @@ public class InputTests
         await Ui.WaitFor(() => api, () => api.Surface.Cursors.SelectionCount > 0, "a playback range selection");
         await Ui.Run(() => Assert.AreEqual(0, clicks.Count));
     }
+
+    [TestMethod]
+    public async Task TheHoldTimeOfTheSettingsStartsTheSelection()
+    {
+        var (view, api, clicks) = await Show();
+        var (x, y) = await BeatOnScreen(view, api, 0);
+        var (toX, toY) = await BeatOnScreen(view, api, 3);
+        await Ui.Run(() => api.Settings.Player.TouchHoldTimeInMilliseconds = 3000);
+        Input.LongPressDrag(x, y, toX, toY, 900);
+        await Task.Delay(500);
+        await Ui.Run(() => Assert.AreEqual(0, (int)api.Surface.Cursors.SelectionCount));
+
+        await Ui.Run(() => api.Settings.Player.TouchHoldTimeInMilliseconds = 100);
+        (x, y) = await BeatOnScreen(view, api, 0);
+        (toX, toY) = await BeatOnScreen(view, api, 3);
+        Input.LongPressDrag(x, y, toX, toY, 250);
+        await Ui.WaitFor(() => api, () => api.Surface.Cursors.SelectionCount > 0, "a playback range selection");
+        await Ui.Run(() => Assert.AreEqual(0, clicks.Count));
+    }
 }

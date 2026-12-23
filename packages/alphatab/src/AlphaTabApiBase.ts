@@ -374,6 +374,7 @@ export class AlphaTabApiBase<TSettings> {
             () => platform.now(),
             result => platform.discardRenderResult(result)
         );
+        this.surface.touchHoldTime = platformTime => this.settings.player.touchHoldTimeInMilliseconds ?? platformTime;
         binding.bindSurface(this.surface);
         this.container = binding.rootContainer;
 

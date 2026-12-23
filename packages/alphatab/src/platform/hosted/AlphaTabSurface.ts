@@ -112,6 +112,12 @@ export class AlphaTabSurface {
     public requestScheduler: ((flush: () => void) => void) | null = null;
 
     /**
+     * The time in milliseconds a finger or pen rests before dragging selects: `player.touchHoldTimeInMilliseconds`, or
+     * the given time of the platform. Hosts read it when the finger or pen touches.
+     */
+    public touchHoldTime: (platformTime: number) => number = (platformTime: number) => platformTime;
+
+    /**
      * @param clock The monotonic time in milliseconds.
      * @param discardRenderResult Disposes a raw render result which is not converted into an image.
      */
