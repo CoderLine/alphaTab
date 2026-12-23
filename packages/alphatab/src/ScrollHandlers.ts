@@ -13,8 +13,9 @@ import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/Master
  */
 export interface IScrollHandler extends Disposable {
     /**
-     * Requests a instant scrolling to the specified beat.
-     * @param currentBeatBounds The bounds and information about the current beat.
+     * Requests a instant scrolling to the specified beat: the current beat, or the one passed to
+     * {@link AlphaTabApiBase.scrollToBeat}.
+     * @param currentBeatBounds The bounds and information about the beat.
      */
     forceScrollTo(currentBeatBounds: BeatBounds): void;
 

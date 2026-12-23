@@ -89,6 +89,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun renderTracks (LalphaTab/collections/List;LalphaTab/rendering/RenderHints;)V
 	public static synthetic fun renderTracks$default (LalphaTab/AlphaTabApiBase;LalphaTab/collections/List;LalphaTab/rendering/RenderHints;ILjava/lang/Object;)V
 	public final fun resetSoundFonts ()V
+	public final fun scrollToBeat (LalphaTab/model/Beat;)Z
 	public final fun scrollToCursor ()V
 	public final fun setActiveBeatsChanged (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseDown (LalphaTab/IEventEmitterOfT;)V
