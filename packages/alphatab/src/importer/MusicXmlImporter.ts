@@ -143,6 +143,8 @@ class StaffContext {
     public lastDynamics: DynamicValue | null = null;
     public transpose: number = 0;
     public isExplicitlyBeamed = false;
+    public hasPercussionNotes = false;
+    public hasPitchedNotes = false;
 }
 
 /**
@@ -411,6 +413,14 @@ export class MusicXmlImporter extends ScoreImporter {
         };
         for (const info of this._indexToTrackInfo.values()) {
             this._applyLabelsToLastBeat(info);
+            for (const staff of info.track.staves) {
+                // drum parts can have any clef
+                const context = this._getStaffContext(staff);
+                if (context.hasPercussionNotes && !context.hasPitchedNotes) {
+                    staff.isPercussion = true;
+                    staff.showTablature = false;
+                }
+            }
             new MusicXmlSpanApplier(
                 info.track,
                 this._score.masterBars,
@@ -3297,6 +3307,12 @@ export class MusicXmlImporter extends ScoreImporter {
                 note.playbackEndOffset = this._musicXmlDivisionsToAlphaTabTicks(release);
             }
             this._resolveAttachedNote(note, instrumentId, isPitched);
+            const noteContext = this._getStaffContext(staff);
+            if (note.isPercussion) {
+                noteContext.hasPercussionNotes = true;
+            } else {
+                noteContext.hasPitchedNotes = true;
+            }
             if (harmonic !== null && harmonic.pitch !== MusicXmlHarmonicPitch.None) {
                 this._harmonicGroups.set(harmonic.group, {
                     note,

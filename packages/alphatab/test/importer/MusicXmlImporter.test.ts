@@ -1557,6 +1557,50 @@ describe('MusicXmlImporterTests', () => {
         });
     });
 
+    describe('percussion-staves', () => {
+        // a drum part with a G clef, and a part mixing drums and pitched notes
+        function load(clef: string, notes: string): Score {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1">
+      <part-name>Drums</part-name>
+      <score-instrument id="P1-I39"><instrument-name>Snare</instrument-name></score-instrument>
+      <midi-instrument id="P1-I39"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>${clef}</sign><line>2</line></clef></attributes>
+      ${notes}
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        const drum =
+            '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><instrument id="P1-I39"/><type>quarter</type></note>';
+        const pitched =
+            '<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>';
+        const rest = '<note><rest/><duration>1</duration><type>quarter</type></note>';
+
+        it('g-clef', () => {
+            const staff = load('G', drum + rest).tracks[0].staves[0];
+            expect(staff.isPercussion).toBe(true);
+            expect(staff.bars[0].clef).toBe(Clef.G2);
+            expect(staff.bars[0].voices[0].beats[0].notes[0].isPercussion).toBe(true);
+        });
+
+        it('mixed-with-pitched-notes', () => {
+            expect(load('G', drum + pitched).tracks[0].staves[0].isPercussion).toBe(false);
+        });
+
+        it('only-rests', () => {
+            expect(load('G', rest + rest).tracks[0].staves[0].isPercussion).toBe(false);
+        });
+    });
+
     describe('sound-directions', () => {
         function loadMeasures(measures: string[]): Score {
             let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -2649,6 +2693,34 @@ describe('MusicXmlImporterTests', () => {
                 );
                 expect(beatsOf(score, 1).map(b => b.slashed)).toEqual([true, true, true, true]);
                 expect(beatsOf(score, 0, 0, 0, 1).map(b => b.slashed)).toEqual([false, false, false, false]);
+            });
+
+            it('measure-repeat-length', () => {
+                // the text is the length of the repeated pattern, the slashes are only its drawing
+                const similes = (start: string) =>
+                    load([
+                        [
+                            quarters(4),
+                            quarters(4),
+                            style(start) + quarters(4),
+                            quarters(4),
+                            style('<measure-repeat type="stop"/>') + quarters(4)
+                        ]
+                    ]).tracks[0].staves[0].bars.map(b => b.simileMark);
+                expect(similes('<measure-repeat type="start">2</measure-repeat>')).toEqual([
+                    SimileMark.None,
+                    SimileMark.None,
+                    SimileMark.FirstOfDouble,
+                    SimileMark.SecondOfDouble,
+                    SimileMark.None
+                ]);
+                expect(similes('<measure-repeat type="start" slashes="2">1</measure-repeat>')).toEqual([
+                    SimileMark.None,
+                    SimileMark.None,
+                    SimileMark.Simple,
+                    SimileMark.Simple,
+                    SimileMark.None
+                ]);
             });
 
             it('measure-repeat', () => {
