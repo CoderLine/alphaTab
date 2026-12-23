@@ -4518,12 +4518,12 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parseArpeggiate(element: XmlNode, beat: Beat) {
-        const direction = element.getAttribute('direction', 'down');
-        switch (direction) {
-            case 'down':
+        // the file names the direction of the pitches, the model the one of the stroke: down starts with the lowest string
+        switch (element.getAttribute('direction', 'up')) {
+            case 'up':
                 beat.brushType = BrushType.ArpeggioDown;
                 break;
-            case 'up':
+            case 'down':
                 beat.brushType = BrushType.ArpeggioUp;
                 break;
         }
