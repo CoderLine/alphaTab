@@ -4,10 +4,10 @@ import type { Plugin } from 'vite';
 import type { AlphaTabVitePluginOptions } from './AlphaTabVitePluginOptions';
 
 // The URL alphaTab passes to `new Worker(...)` and `audioWorklet.addModule(...)`.
-// Only the standard `new URL(<literal>, import.meta.url)` form matches; the
-// `alphaTabUrl` fallback markers stay untouched.
+// Matches the standard `new URL(<literal>, import.meta.url)` form and the `new <...>.alphaTabUrl(...)` form,
+// from which alphaTab reads the origin of the worker and imports it in a blob worker for another origin.
 const alphaTabEntryUrlPattern =
-    /\bnew\s+URL\s*\(\s*(['"`])(\.\/alphaTab\.(worker|worklet)\.mjs)\1\s*,\s*import\.meta\.url\s*\)/g;
+    /\bnew\s+(URL|[\w$.]+\.alphaTabUrl)\s*\(\s*(['"`])(\.\/alphaTab\.(worker|worklet)\.mjs)\2\s*,\s*import\.meta\.url\s*\)/g;
 
 // Stands for an emitted entry until its file name is known. An identifier, not a string, so that
 // neither Vite's worker nor its asset `new URL(...)` handling claims it.
@@ -79,13 +79,13 @@ export function importMetaUrlPlugin(options: AlphaTabVitePluginOptions): Plugin 
 
             let s: MagicString | undefined;
             for (const match of code.matchAll(alphaTabEntryUrlPattern)) {
-                if (!kinds.has(match[3])) {
+                if (!kinds.has(match[4])) {
                     continue;
                 }
 
-                const resolved = await this.resolve(match[2], id);
+                const resolved = await this.resolve(match[3], id);
                 if (!resolved || resolved.external) {
-                    this.warn(`Could not resolve alphaTab ${match[3]} entry '${match[2]}' from '${id}'`);
+                    this.warn(`Could not resolve alphaTab ${match[4]} entry '${match[3]}' from '${id}'`);
                     continue;
                 }
 
@@ -94,7 +94,7 @@ export function importMetaUrlPlugin(options: AlphaTabVitePluginOptions): Plugin 
                 s.update(
                     match.index,
                     match.index + match[0].length,
-                    `new URL(${entryPlaceholderPrefix}${trackEntry(this.environment, ref)}__, import.meta.url)`
+                    `new ${match[1]}(${entryPlaceholderPrefix}${trackEntry(this.environment, ref)}__, import.meta.url)`
                 );
             }
 
