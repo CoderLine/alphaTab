@@ -935,7 +935,7 @@ The old synthesizer engine and its outputs are removed on all platforms. The 1.9
 | `new AlphaSynthWebWorkerApi(output, script, logLevel)` (web) | `AlphaSynth.createWithPlatformOutput(settings)` |
 | `new AlphaSynth(new NAudioSynthOutput())` (.NET) | `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` with the DirectSound device of `AlphaTab.Windows`. The core package `AlphaTab` has no device of its own, so `CreateWithPlatformOutput` renders silently there. |
 | `new AlphaSynth(myOutput)` (custom output, Kotlin and JavaScript) | unchanged; synthesizes in the calling thread |
-| a hidden `AlphaTabApi` that only plays sounds | `AlphaSynth.createWithPlatformOutput(settings)`; it needs no element and renders nothing, see [Single sounds without a score](/docs/features/play-sync/one-player-for-many-scores#single-sounds) |
+| a hidden `AlphaTabApi` that only plays sounds | `AlphaSynth.createWithPlatformOutput(settings)`; it needs no element and renders nothing, see [Single sounds](/docs/guides/lowlevel-apis#single-sounds) |
 | `AlphaSynth.exportAudio`, and `AlphaSynthAudioExporter` on .NET and Kotlin (headless) | unchanged; on the player's worker or thread: `player.createAudioExporter()` and `initialize(…)` |
 | `AlphaSynth.prototype.exportAudio.call(null, options, …)` (JavaScript, export without a player) | still works; use [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export), which JavaScript could not reach in 1.9 |
 | subclasses of `AlphaSynthBase` | removed, see [Removed types and hooks](#removed-types-and-hooks) |

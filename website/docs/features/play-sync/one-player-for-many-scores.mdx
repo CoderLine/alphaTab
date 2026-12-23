@@ -1,61 +1,56 @@
 ---
-title: "One player for many scores"
-description: "Show many scores on one page with a single active player, and play single sounds without a score."
+title: "Multiple scores on one page"
+description: "Show a list of playable scores on one page and let the user play one at a time."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 60
 keywords:
   - alphaTab
-  - player
-  - SoundFont
-  - memory
-  - multiple instances
+  - multiple scores
+  - multiple players
+  - song list
   - preview
-  - AlphaSynth
 ---
 
-A lesson, a songbook or a search result shows many scores on one page, but only one of them plays at a time. Render all scores without a player and give the player to the score the user starts.
+import { SongListDemo } from '@site/src/components/PlaySync';
 
-Each API object with an enabled player has a synthesizer, a worker, an audio output and a copy of the SoundFont of its own. Measured in headless Chromium with the default SoundFont, the memory of the page was:
+A lesson with ten exercises, a songbook, a search result with previews: the page shows many scores, and the user plays one at a time. Create an `AlphaTabApi` for each score, but enable the player only for the score that plays. The page stays light, and starting one song stops the previous one.
 
-| Scores on the page | 1 | 4 | 8 |
-|---|---|---|---|
-| All with a player | 175 MB | 561 MB | 1,060 MB |
-| All without a player | 82 MB | 229 MB | 431 MB |
+<SongListDemo />
 
-## Previews without a player {#previews}
+## Pick the setup for your page {#setup}
 
-A score that is never played needs no player. [`playerMode`](/docs/reference/settings/player/playermode) is `Disabled` by default: alphaTab then creates no synthesizer and loads no SoundFont.
+| Your page | Setup |
+| --- | --- |
+| shows many scores, one plays at a time | Enable the player of a score when the user starts it, as shown below. |
+| shows one score, the user picks the song from a list | Keep one `AlphaTabApi` and [load](/docs/features/import-load/load-from-url) the next song into it. |
+| shows scores that are never played | Leave the player disabled, which is the default. |
+| plays sounds, but shows no score | Create a player [without the API object](/docs/guides/lowlevel-apis#single-sounds). |
 
-```js
-import * as alphaTab from '@coderline/alphatab';
+Every enabled player keeps its own copy of the SoundFont in memory. With many scores on a page, that can be too much for a phone.
 
-const api = new alphaTab.AlphaTabApi(document.querySelector('.score'), {
-  core: { file: '/scores/song.gp' },
-  player: { playerMode: alphaTab.PlayerMode.Disabled },
-});
-```
+## Switch the player on and off
 
-## Move the player to another score {#move-the-player}
+Start with the player disabled in every score. When the user starts a song, disable the player of the previous score and enable the one of the new score:
 
-Change `playerMode` and call [`updateSettings()`](/docs/reference/api/updatesettings) to remove or create the player of a loaded score. The score is not loaded or rendered again. Switch the player of the old score off first, then switch the next one on.
+- [`player.playerMode`](/docs/reference/settings/player/playermode) enables and disables the player. Call [`updateSettings()`](/docs/reference/api/updatesettings) after the change. The score stays on screen.
+- [`playerReady`](/docs/reference/api/playerready) fires when the song and the SoundFont are loaded. Start the playback there.
 
-Every new player starts without a SoundFont. Download the file once, keep the bytes in memory and pass them to [`loadSoundFont`](/docs/reference/api/loadsoundfont) after each switch. Leave `player.soundFont` empty, otherwise alphaTab loads that file for every new player too.
-
-The example plays the scores of a page that has this element for each of them:
+## Show it in code
 
 ```html
-<div class="score-card" data-file="/scores/song.gp">
-  <button class="play">Play</button>
+<div class="song" data-file="/scores/song-1.gp">
+  <button>Play</button>
+  <div class="score"></div>
+</div>
+<div class="song" data-file="/scores/song-2.gp">
+  <button>Play</button>
   <div class="score"></div>
 </div>
 ```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
-
-// One download for all scores. The bytes stay in memory for the next player.
-const soundFont = fetch('/soundfont/default.sf3').then((response) => response.arrayBuffer());
 
 let active = null;
 
@@ -64,88 +59,47 @@ function setPlayerMode(api, playerMode) {
   api.updateSettings();
 }
 
-async function playOrPause(api) {
-  if (api === active) {
-    api.playPause();
-    return;
-  }
-
-  // The old score stops and releases its synthesizer.
-  if (active) {
-    setPlayerMode(active, alphaTab.PlayerMode.Disabled);
-  }
-
-  active = api;
-  setPlayerMode(api, alphaTab.PlayerMode.EnabledSynthesizer);
-
-  const bytes = await soundFont;
-  // During the download, another score can become the active one.
-  if (api === active) {
-    api.loadSoundFont(bytes);
-  }
-}
-
-for (const card of document.querySelectorAll('.score-card')) {
-  const api = new alphaTab.AlphaTabApi(card.querySelector('.score'), {
-    core: { file: card.dataset.file },
-    player: { playerMode: alphaTab.PlayerMode.Disabled },
+for (const song of document.querySelectorAll('.song')) {
+  const button = song.querySelector('button');
+  const api = new alphaTab.AlphaTabApi(song.querySelector('.score'), {
+    core: { file: song.dataset.file },
+    player: {
+      playerMode: alphaTab.PlayerMode.Disabled,
+      soundFont: '/soundfont/default.sf3',
+    },
   });
 
-  // Fires once the new player has the song and the SoundFont.
   api.playerReady.on(() => api.play());
+  api.playerStateChanged.on((args) => {
+    const playing = args.state === alphaTab.synth.PlayerState.Playing;
+    button.textContent = playing ? 'Pause' : 'Play';
+  });
 
-  card.querySelector('.play').addEventListener('click', () => playOrPause(api));
+  button.addEventListener('click', () => {
+    if (api === active) {
+      api.playPause();
+      return;
+    }
+    if (active) {
+      setPlayerMode(active, alphaTab.PlayerMode.Disabled);
+    }
+    active = api;
+    setPlayerMode(api, alphaTab.PlayerMode.EnabledSynthesizer);
+  });
 }
 ```
 
-With the SoundFont in memory, the next score started 0.4 to 0.8 seconds after the click, measured with three songs in headless Chromium on a desktop computer. Fast clicks on several scores are safe: `playerReady` does not fire for a player that was removed before it was ready, so only the last score plays.
+Each enabled player requests the SoundFont again. Serve the file with a `Cache-Control` header such as `max-age=86400`, so that the browser downloads it once and the next song starts quickly.
 
-What happens to the state of a score when its player is removed:
+On .NET and Android, change the same setting on the API object of each control. The controls load the default SoundFont on their own, so you leave out `soundFont`.
 
-- Volumes, speed, looping, metronome, count-in and the mute, solo and transposition of the tracks stay. The next player of this score gets them.
-- The playback position and [`playbackRange`](/docs/reference/api/playbackrange) are lost. The next player starts at the beginning. To continue, remember [`tickPosition`](/docs/reference/api/tickposition) before you disable the player, and set it in `playerReady` before `play()`.
-- The cursor disappears with the player.
+## Continue where the user stopped
 
-The same calls work in the .NET and Android controls. They load the default SoundFont of the app into every new player on their own, so `loadSoundFont` is only needed for another SoundFont.
-
-## Single sounds without a score {#single-sounds}
-
-A hidden `AlphaTabApi` for clicks, chords or ear-training notes costs a renderer and a second player. There are two ways without it.
-
-When a score with an enabled player is on the page, use this player. [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play a part of the score, and `api.player.playOneTimeMidiFile(midiFile)` plays any `MidiFile` on top of the song. See [Playing a beat or a note](playing-a-beat-or-note).
-
-Without a score, create a player with [`AlphaSynth.createWithPlatformOutput`](/docs/reference/types/synth/alphasynth#createwithplatformoutput). It has no renderer and needs no element:
-
-```js
-import * as alphaTab from '@coderline/alphatab';
-
-const settings = new alphaTab.Settings();
-settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
-
-const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
-player.ready.on(async () => {
-  const response = await fetch('/soundfont/default.sf3');
-  player.loadSoundFont(new Uint8Array(await response.arrayBuffer()), false);
-});
-
-function playTex(tex) {
-  const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, settings);
-  const midiFile = new alphaTab.midi.MidiFile();
-  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
-  new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
-  player.playOneTimeMidiFile(midiFile);
-}
-
-document.querySelector('#play-chord').addEventListener('click', () => {
-  playTex('\\instrument acousticguitarsteel . (0.6 2.5 2.4 1.3 0.2 0.1).1');
-});
-```
-
-One such player is enough for all sounds of a page. On .NET and Android, open the audio device with `createWithAudioDevice`, see [Without the API object](/docs/guides/lowlevel-apis#alphasynth).
+A song starts from the beginning when its player is enabled again. To continue instead, store [`tickPosition`](/docs/reference/api/tickposition) before you disable the player, and set it in `playerReady` before you call `play()`. Volume, speed and the track mixer of a score keep their values on their own.
 
 ## Where to look next
 
-- [Synthesizer](synthesizer) — what a player does and what the SoundFont costs in memory.
-- [Custom SoundFonts](custom-soundfonts) — load another SoundFont, with a fallback.
-- [Playing a beat or a note](playing-a-beat-or-note) — sounds on top of the song.
-- [`updateSettings`](/docs/reference/api/updatesettings), [`playerReady`](/docs/reference/api/playerready) and [`PlayerMode`](/docs/reference/types/playermode) in the API reference.
+- [Play, pause, stop](./play-pause-stop) — the transport controls of the score that plays.
+- [Lazy loading](/docs/features/interact/lazy-loading) — how alphaTab renders only the visible part of long scores.
+- [Custom SoundFonts](./custom-soundfonts) — choose the SoundFont the player loads.
+- [Playing a beat or a note](./playing-a-beat-or-note) — let the user hear a single chord of a score.

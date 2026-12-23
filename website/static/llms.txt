@@ -122,7 +122,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Synthesizer](https://alphatab.net/docs/features/play-sync/synthesizer): How alphaTab makes sound with alphaSynth: SoundFont 2 and 3, GM/GS behaviour, effects, the bundled SoundFont, the synth pipeline.
 - [Custom SoundFonts](https://alphatab.net/docs/features/play-sync/custom-soundfonts): Swap in a different SF2 or SF3 SoundFont for different instruments, live demo.
 - [Combining multiple SoundFonts](https://alphatab.net/docs/features/play-sync/combining-multiple-soundfonts): Layered SoundFonts via `append`.
-- [One player for many scores](https://alphatab.net/docs/features/play-sync/one-player-for-many-scores): Show many scores on one page with a single active player, and play single sounds without a score.
+- [Multiple scores on one page](https://alphatab.net/docs/features/play-sync/one-player-for-many-scores): Show a list of playable scores on one page and let the user play one at a time.
 - [Audio buffer size](https://alphatab.net/docs/features/play-sync/audio-buffer-size): Latency vs stability trade-off.
 - [Selecting an output device (Web)](https://alphatab.net/docs/features/play-sync/selecting-an-output-device): `enumerateOutputDevices` and `setOutputDevice` on the web platform.
 - [Web Audio and AudioWorklet](https://alphatab.net/docs/features/play-sync/web-audio-and-audioworklet): How alphaTab drives Web Audio in the browser, with AudioWorklet as the primary output and ScriptProcessor as the fallback.

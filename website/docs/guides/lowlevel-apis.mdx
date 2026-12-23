@@ -473,6 +473,37 @@ The following player has no API object. It loads `Bach_Prelude_BWV999.gp` with `
 
 Call `destroy()` when you no longer need the player; it stops the worker or threads and closes the audio device.
 
+#### Single sounds {#single-sounds}
+
+Play a click, a chord or an ear-training question without a score on the page: write it as alphaTex, generate its `MidiFile` and pass it to [`playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile). One player is enough for all sounds of a page. If the page has a score with an enabled player, use [`playBeat`](/docs/features/play-sync/playing-a-beat-or-note) or `api.player.playOneTimeMidiFile` instead.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const settings = new alphaTab.Settings();
+settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+
+const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+player.ready.on(async () => {
+    const response = await fetch('/soundfont/default.sf3');
+    player.loadSoundFont(new Uint8Array(await response.arrayBuffer()), false);
+});
+
+function playTex(tex) {
+    const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, settings);
+    const midiFile = new alphaTab.midi.MidiFile();
+    const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
+    new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
+    player.playOneTimeMidiFile(midiFile);
+}
+
+document.querySelector('#play-chord').addEventListener('click', () => {
+    playTex('\\instrument acousticguitarsteel . (0.6 2.5 2.4 1.3 0.2 0.1).1');
+});
+```
+
+On .NET and Android, create the player with `createWithAudioDevice` as shown above and read the SoundFont from your app. The other calls are the same.
+
 #### Media without the API object {#media}
 
 The player modes for a backing track and for external media work without an API object as well. `playerMode` decides what the player plays:
