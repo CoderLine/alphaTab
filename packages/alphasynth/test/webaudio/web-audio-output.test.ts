@@ -1,3 +1,4 @@
+import { Logger } from '@coderline/alphasynth/player/Logger';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { WebAudioOutput, WebOutputMode } from '@coderline/alphasynth/webaudio/WebAudioOutput';
@@ -131,6 +132,29 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         await output.init();
         expect(createWorker).not.toHaveBeenCalled();
         expect(context.node.connects).toBe(0);
+    });
+
+    it('logs nothing when destroying the output aborts the load of the worklet module', async () => {
+        const saved = Logger.log;
+        const warning = vi.fn();
+        Logger.log = { debug: vi.fn(), info: vi.fn(), warning, error: vi.fn() };
+        try {
+            for (const outputMode of [WebOutputMode.Auto, WebOutputMode.AudioWorklet]) {
+                const output = new WebAudioOutput({
+                    createWorker: () => new FakeWorker() as unknown as Worker,
+                    addWorkletModule: async () => {
+                        output.destroy();
+                        throw new Error('aborted');
+                    },
+                    context: Object.assign(new FakeContext(), { audioWorklet: {} }) as unknown as AudioContext,
+                    outputMode
+                });
+                await output.init();
+            }
+            expect(warning).not.toHaveBeenCalled();
+        } finally {
+            Logger.log = saved;
+        }
     });
 
     it('plays through a ScriptProcessor when the worklet module does not load', async () => {

@@ -226,6 +226,10 @@ export class WebAudioOutput implements ISynthRendererOutput {
             try {
                 await (addModule as (context: AudioContext) => Promise<void>)(context);
             } catch (e) {
+                // closing the context aborts the load
+                if (this._destroyed) {
+                    return;
+                }
                 if (requested === WebOutputMode.AudioWorklet) {
                     throw e;
                 }
@@ -582,7 +586,11 @@ export class WebAudioOutput implements ISynthRendererOutput {
         this._clearSuspend();
         const ctx = this._context;
         if (ctx !== null && ctx.state !== 'running' && ctx.state !== 'closed') {
-            ctx.resume().catch((e: Error) => Logger.warning('WebAudioOutput', `context resume failed: ${e.message}`));
+            ctx.resume().catch((e: Error) => {
+                if (!this._destroyed) {
+                    Logger.warning('WebAudioOutput', `context resume failed: ${e.message}`);
+                }
+            });
         }
     }
 
