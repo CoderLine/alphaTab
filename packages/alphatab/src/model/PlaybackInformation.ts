@@ -53,12 +53,18 @@ export class PlaybackInformation {
     public secondaryChannel: number = 0;
 
     /**
-     * Gets or sets whether the track is muted.
+     * Gets or sets whether the track is muted in the mixer of the file.
+     * @remarks
+     * alphaTab reads and writes this state but does not apply it to the playback. Apply it with
+     * {@link AlphaTabApiBase.changeTrackMute}.
      */
     public isMute: boolean = false;
 
     /**
-     * Gets or sets whether the track is playing alone.
+     * Gets or sets whether the track is set to play alone in the mixer of the file.
+     * @remarks
+     * alphaTab reads and writes this state but does not apply it to the playback. Apply it with
+     * {@link AlphaTabApiBase.changeTrackSolo}.
      */
     public isSolo: boolean = false;
 }

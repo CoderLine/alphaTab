@@ -229,7 +229,8 @@ export class Score {
     private _properlyOpenedRepeatGroups: number = 0;
 
     /**
-     * Resets all internal ID generators.
+     * Resets the generators of the ids of bars, voices, beats and notes.
+     * @deprecated alphaTab does not need the ids. Identify model objects by the object itself or its position.
      */
     public static resetIds() {
         Bar.resetIds();

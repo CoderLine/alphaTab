@@ -210,7 +210,9 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the unique id of this beat.
+     * Gets or sets the id of this beat.
+     * @deprecated Use the beat itself or its position (the index of the track, staff, bar, voice and beat) to identify
+     * it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Beat._globalBeatId++;
@@ -222,14 +224,37 @@ export class Beat {
     public index: number = 0;
 
     /**
-     * Gets or sets the previous beat within the whole song.
+     * Gets or sets the previous beat of the same voice, across bar lines. It is null at the start of the song and
+     * where the previous bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */
     public previousBeat: Beat | null = null;
 
     /**
-     * Gets or sets the next beat within the whole song.
+     * Gets the previous beat of this voice, also across bars in which the voice has no beats and where
+     * {@link previousBeat} is null.
+     * @internal
+     */
+    public findPreviousBeat(): Beat | null {
+        let previous = this.previousBeat;
+        const voiceIndex = this.voice.index;
+        let bar = this.voice.bar.previousBar;
+        while (previous === null && bar !== null) {
+            if (voiceIndex < bar.voices.length) {
+                const beats = bar.voices[voiceIndex].beats;
+                if (beats.length > 0) {
+                    previous = beats[beats.length - 1];
+                }
+            }
+            bar = bar.previousBar;
+        }
+        return previous;
+    }
+
+    /**
+     * Gets or sets the next beat of the same voice, across bar lines. It is null at the end of the song and
+     * where the next bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */
@@ -1259,7 +1284,7 @@ export class Beat {
         if (this.notes.length > 0 && visibleNotes === 0) {
             this.isEmpty = true;
         }
-        const previousBeat = this.previousBeat;
+        const previousBeat = this.findPreviousBeat();
         this.lyricsOrdinal =
             previousBeat !== null ? Math.max(previousBeat.lyricsOrdinal, 0) + (previousBeat.isSingable ? 1 : 0) : 0;
         if (this.pendingLyrics !== null) {

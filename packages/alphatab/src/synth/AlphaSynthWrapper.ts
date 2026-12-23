@@ -46,6 +46,10 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     private _synthesizerVolume: number = 1;
     private _isMediaEnabled: boolean = true;
     private _mediaVolume: number = 1;
+    private readonly _channelVolumes: Map<number, number> = new Map<number, number>();
+    private readonly _channelMutes: Map<number, boolean> = new Map<number, boolean>();
+    private readonly _channelSolos: Map<number, boolean> = new Map<number, boolean>();
+    private readonly _channelTranspositionPitches: Map<number, number> = new Map<number, number>();
 
     private _instance?: IAlphaSynth;
     private _instanceEventUnregister?: (() => void)[];
@@ -167,6 +171,18 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         value.playbackSpeed = this._playbackSpeed;
         value.isLooping = this._isLooping;
         value.midiEventsPlayedFilter = this._midiEventsPlayedFilter;
+        for (const [channel, volume] of this._channelVolumes) {
+            value.setChannelVolume(channel, volume);
+        }
+        for (const [channel, mute] of this._channelMutes) {
+            value.setChannelMute(channel, mute);
+        }
+        for (const [channel, solo] of this._channelSolos) {
+            value.setChannelSolo(channel, solo);
+        }
+        for (const [channel, semitones] of this._channelTranspositionPitches) {
+            value.setChannelTranspositionPitch(channel, semitones);
+        }
         (this.ready as EventEmitter).trigger();
     }
 
@@ -474,31 +490,42 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         }
     }
 
+    /** Kept across instances: applied to each instance when it is ready. */
     public setChannelTranspositionPitch(channel: number, semitones: number): void {
+        this._channelTranspositionPitches.set(channel, semitones);
         if (this._instance) {
             this._instance!.setChannelTranspositionPitch(channel, semitones);
         }
     }
 
+    /** Kept across instances: applied to each instance when it is ready. */
     public setChannelMute(channel: number, mute: boolean): void {
+        this._channelMutes.set(channel, mute);
         if (this._instance) {
             this._instance!.setChannelMute(channel, mute);
         }
     }
 
     public resetChannelStates(): void {
+        this._channelMutes.clear();
+        this._channelSolos.clear();
+        this._channelTranspositionPitches.clear();
         if (this._instance) {
             this._instance!.resetChannelStates();
         }
     }
 
+    /** Kept across instances: applied to each instance when it is ready. */
     public setChannelSolo(channel: number, solo: boolean): void {
+        this._channelSolos.set(channel, solo);
         if (this._instance) {
             this._instance!.setChannelSolo(channel, solo);
         }
     }
 
+    /** Kept across instances: applied to each instance when it is ready. */
     public setChannelVolume(channel: number, volume: number): void {
+        this._channelVolumes.set(channel, volume);
         if (this._instance) {
             this._instance!.setChannelVolume(channel, volume);
         }

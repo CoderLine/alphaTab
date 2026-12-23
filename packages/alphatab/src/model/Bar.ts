@@ -246,7 +246,9 @@ export class Bar {
     }
 
     /**
-     * Gets or sets the unique id of this bar.
+     * Gets or sets the id of this bar.
+     * @deprecated Use the bar itself or its position (the index of the track, staff and bar) to identify it. Ids can
+     * repeat after another file is loaded.
      */
     public id: number = Bar._globalBarId++;
 
@@ -286,6 +288,10 @@ export class Bar {
 
     /**
      * Gets or sets the list of voices contained in this bar.
+     * @remarks
+     * In a finished score the first voice always has a beat, which is empty if nothing is written there. The bars
+     * of a staff can have different numbers of voices: imported bars only contain the voices up to the last used one.
+     * An unused voice before a used one has no beats.
      * @json_add addVoice
      */
     public voices: Voice[] = [];

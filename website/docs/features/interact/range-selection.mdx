@@ -1,6 +1,6 @@
 ---
 title: "Range selection"
-description: "Drive the playback-range highlight programmatically with `highlightPlaybackRange`, commit it to a loop with `applyPlaybackRangeFromHighlight`, and reset with `clearPlaybackRangeHighlight`."
+description: "Drive the playback-range highlight programmatically with `highlightPlaybackRange`, commit it to a loop with `applyPlaybackRangeFromHighlight`, and cancel it with `clearPlaybackRangeHighlight`."
 sidebar_custom_props:
   feature_chapter: selection
   feature_order: 10
@@ -14,7 +14,7 @@ keywords:
 
 import { SelectionHandleDemo } from '@site/src/components/SelectionHandleDemo';
 
-Drag-select a phrase to loop it. Extend the range with keyboard arrows. Wire a "loop this section" button in a lesson toolbar. Three methods drive the highlight overlay — the translucent bar you see behind the selected range — from your own gesture code, and one convenience method turns whatever is highlighted into a real playback loop. Grab the handles in the demo below to reshape the range; release, and playback loops the newly selected span.
+Drag-select a phrase to loop it. Extend the range with keyboard arrows. Wire a "loop this section" button in a lesson toolbar. Three methods drive the highlight overlay — the translucent bar you see behind the selected range — from your own gesture code: one selects, one turns the selection into the playback range, one cancels it. Grab the handles in the demo below to reshape the range; release, and playback loops the newly selected span.
 
 <SelectionHandleDemo>{`
 \\title "Canon"
@@ -26,13 +26,39 @@ Drag-select a phrase to loop it. Extend the range with keyboard arrows. Wire a "
 15.2 17.2 15.2 17.2 |
 `}</SelectionHandleDemo>
 
-## The three methods
+## The highlight and the playback range
 
-- **`api.highlightPlaybackRange(startBeat, endBeat)`** — paints the highlight overlay between two beats. Pure visual: it does not change what plays.
-- **`api.applyPlaybackRangeFromHighlight()`** — reads the currently highlighted range, sets `api.playbackRange` to loop that span, and moves the tick position to the start.
-- **`api.clearPlaybackRangeHighlight()`** — clears the overlay. Also pure visual; it does not touch `playbackRange`.
+The highlight shows the playback range. A selection is a temporary change on top of it: it starts with `highlightPlaybackRange` or with a drag of the user, and ends when it is applied, cancelled or replaced by setting `playbackRange`.
 
-Split like this so a selection UI stays responsive during the drag (`highlightPlaybackRange` on every move), commits the loop only when the user releases (`applyPlaybackRangeFromHighlight` on drag-end), and clears cleanly (`clearPlaybackRangeHighlight` on escape or click-outside).
+| Call | Playback range | Highlight |
+| --- | --- | --- |
+| `api.playbackRange = range` | the range | the beats of the range |
+| `api.playbackRange = null` | none | none |
+| `api.highlightPlaybackRange(startBeat, endBeat)` | unchanged | the selection |
+| `api.applyPlaybackRangeFromHighlight()` | the selection | the selection |
+| `api.clearPlaybackRangeHighlight()` | unchanged | the playback range again, or none without a range |
+
+- [`highlightPlaybackRange`](/docs/reference/api/highlightplaybackrange) highlights the beats from `startBeat` to `endBeat`. Call it on every move of a drag. With the same beat twice, nothing is highlighted.
+- [`applyPlaybackRangeFromHighlight`](/docs/reference/api/applyplaybackrangefromhighlight) sets the playback range to the selection and moves the playback position to its start. Call it when the drag ends. Without a selection it does nothing.
+- [`clearPlaybackRangeHighlight`](/docs/reference/api/clearplaybackrangehighlight) cancels the selection. Without a selection it does nothing.
+
+The highlight stays when the score is rendered again, for example after a resize, and moves to the new positions of the beats. While other tracks are shown, a selection whose beats are not visible gives way to the playback range. Another score starts without a range and without a selection.
+
+## End the loop, cancel the selection, hide the highlight
+
+These are three different things, each with its own call:
+
+- To end the loop, set `api.playbackRange = null`. This removes the highlight too.
+- To cancel a selection the user has not finished, for example on the Escape key, call `api.clearPlaybackRangeHighlight()`. The loop that was active before stays. Cancelling a built-in drag also ends that drag: moving on or releasing the pointer changes nothing.
+- To hide the highlight and draw your own, style it. The playback range and the [`playbackRangeHighlightChanged`](./selection-change-events) event with all positions keep working:
+
+```css
+.at-selection {
+  display: none;
+}
+```
+
+On the other platforms, set the selection color of the control to a transparent one: `SelectionBrush` (Avalonia), `SelectionColor` (MAUI), `SelectionFill` (WPF), `SelectionFillColor` (WinForms), `selectionFillColor` (`AlphaTabView`) or `AlphaTabColors.selection` (Compose).
 
 ## The built-in drag-select
 
@@ -40,7 +66,7 @@ With `player.enablePlaybackRangeSelection` on, alphaTab drives the same overlay 
 
 ## The editor pattern
 
-Wire your drag gesture to the three methods. During the drag, keep painting the range. On release, commit it to a playback loop.
+Wire your drag gesture to the three methods, with the built-in drag-select turned off. The selection starts when the drag reaches a second beat, so a press alone does not hide the highlight of an active loop. On release, commit it to a playback loop. A release on the first beat or outside the beats cancels it, and the loop from before is highlighted again.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -59,11 +85,10 @@ let dragStart = null;
 
 api.beatMouseDown.on((beat) => {
   dragStart = beat;
-  api.highlightPlaybackRange(beat, beat);
 });
 
 api.beatMouseMove.on((beat) => {
-  if (!dragStart) {
+  if (!dragStart || beat === dragStart) {
     return;
   }
   api.highlightPlaybackRange(dragStart, beat);

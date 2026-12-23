@@ -1,4 +1,5 @@
 import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 
 /**
  * A streaming writer for the JSON-like object model of the generated serializers: records and maps (keyed
@@ -9,6 +10,10 @@ import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
  * @internal
  */
 export interface IObjectWriter {
+    /**
+     * The numbers of the linked notes within the output of this writer.
+     */
+    readonly noteLinkNumbers: NoteLinkNumbers;
     /**
      * Starts a record with static keys (a serialized class).
      * @param fields The generated fields of the record's class, which {@link field} refers to.

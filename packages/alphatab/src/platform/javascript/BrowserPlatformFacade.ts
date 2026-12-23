@@ -272,6 +272,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     public loadSoundFontFromUrl(url: string, append: boolean): void {
         const player = this._api.player;
         if (!player) {
+            Logger.warning('AlphaSynth', `The SoundFont ${url} is not loaded: no player exists.`);
             return;
         }
 

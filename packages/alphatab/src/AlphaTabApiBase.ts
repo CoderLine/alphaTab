@@ -106,9 +106,9 @@ import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayer
  * @internal
  * @record
  */
-interface SelectionInfo {
-    beat: Beat;
-    bounds?: BeatBounds;
+interface BeatRange {
+    startBeat: Beat;
+    endBeat: Beat;
 }
 
 /**
@@ -681,8 +681,9 @@ export class AlphaTabApiBase<TSettings> {
         this._currentBeat = null;
         this._currentBeatBounds = null;
         this._previousCursorCache = null;
-        this._selectionStart = undefined;
-        this._selectionEnd = undefined;
+        this._pressedBeat = undefined;
+        this._selection = undefined;
+        this._playbackRangeBeats = undefined;
     }
 
     /**
@@ -1063,6 +1064,10 @@ export class AlphaTabApiBase<TSettings> {
             }
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
             this._resetTrackMix(score);
+            this._isBeatMouseDown = false;
+            if (this._selection || this.playbackRange) {
+                this.playbackRange = null;
+            }
             let generateMidi = this._onScoreLoaded(score);
             if (generateMidi && !this._canRenderBeforeMidi(score)) {
                 this.loadMidiForScore();
@@ -1193,6 +1198,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @param append Whether to fully replace or append the data from the given soundfont.
      * @returns `true` if the passed in object is a supported format and loading was initiated, otherwise `false`.
+     * Without a {@link player} nothing is loaded and a warning is logged.
      *
      * @category Methods - Player
      * @since 0.9.4
@@ -1220,6 +1226,16 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public loadSoundFont(data: unknown, append: boolean = false): boolean {
+        if (!this.player) {
+            // a download may end after the API object was destroyed
+            if (!this._isDestroyed) {
+                Logger.warning(
+                    'AlphaSynth',
+                    'The SoundFont is not loaded: no player exists. The player is disabled, or its mode is EnabledAutomatic and no score is loaded yet.'
+                );
+            }
+            return false;
+        }
         return this.platform.loadSoundFont(data, append);
     }
 
@@ -1921,6 +1937,9 @@ export class AlphaTabApiBase<TSettings> {
      * The range of the song that should be played.
      * @remarks
      * Gets or sets the range of the song that should be played. The range is defined in midi ticks or the whole song is played if the range is set to null
+     *
+     * The beats of the range are highlighted in the score, also after it is rendered again. Setting the range ends a
+     * selection started by {@link highlightPlaybackRange} or by the user. Another score starts without a range.
      * @category Properties - Player
      * @defaultValue `null`
      * @since 0.9.4
@@ -1953,11 +1972,17 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     public set playbackRange(value: PlaybackRange | null) {
+        this._setPlaybackRange(value, undefined);
+    }
+
+    private _setPlaybackRange(value: PlaybackRange | null, beats: BeatRange | undefined): void {
         this._player.playbackRange = value;
         if (this._tickCache) {
             this._tickCache.playbackRange = value;
         }
-        this._updateSelectionCursor(value);
+        this._playbackRangeBeats = beats;
+        this._selection = undefined;
+        this._updateRangeHighlight();
     }
 
     /**
@@ -2529,12 +2554,13 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This will result in a volume change of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be changed as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
      *
      * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
-     * {@link loadMidiForScore}. A new score starts with the factor `1` for its tracks, before {@link scoreLoaded}
-     * fires, so a factor set in `scoreLoaded` applies to it. The same applies to {@link changeTrackSolo},
-     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and
-     * live transposition.
+     * {@link loadMidiForScore}, and when the player changes. It can be set before a player exists. A new score starts
+     * with the factor `1` for its tracks, before {@link scoreLoaded} fires, so a factor set in `scoreLoaded` applies to
+     * it. The same applies to {@link changeTrackSolo}, {@link changeTrackMute} and
+     * {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2578,6 +2604,10 @@ export class AlphaTabApiBase<TSettings> {
      * If any track is set to solo, all other tracks are muted, unless they are also flagged as solo.
      * This will result in a solo playback of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be played as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The solo state stored in a file ({@link PlaybackInformation.isSolo}) is not applied to the playback. A new score
+     * starts without solo; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2617,6 +2647,10 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This will result in a muting of the primary and secondary midi channel that the track uses
      * for playback. If the track shares the channels with another track, all tracks will be muted as during playback they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The mute state stored in a file ({@link PlaybackInformation.isMute}) is not applied to the playback. A new score
+     * starts without mute; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -3435,8 +3469,18 @@ export class AlphaTabApiBase<TSettings> {
 
     private _isBeatMouseDown: boolean = false;
     private _isNoteMouseDown: boolean = false;
-    private _selectionStart?: SelectionInfo;
-    private _selectionEnd?: SelectionInfo;
+    /**
+     * The beat of a press which is a click until it reaches another beat.
+     */
+    private _pressedBeat?: Beat;
+    /**
+     * The highlighted beats which are not applied as playback range.
+     */
+    private _selection?: BeatRange;
+    /**
+     * The beats the playback range was applied from, in order.
+     */
+    private _playbackRangeBeats?: BeatRange;
 
     /**
      * This event is fired whenever a the user presses the mouse button on a beat.
@@ -3687,10 +3731,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        if (this._hasCursor && this.settings.player.enablePlaybackRangeSelection) {
-            this._selectionStart = { beat };
-            this._selectionEnd = undefined;
-        }
+        this._pressedBeat = beat;
         this._isBeatMouseDown = true;
         (this.beatMouseDown as EventEmitterOfT<Beat>).trigger(beat);
         this.platform.triggerEvent('beatMouseDown', beat, originalEvent.nativeEvent);
@@ -3711,14 +3752,12 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        if (this.settings.player.enablePlaybackRangeSelection) {
-            if (!this._selectionEnd || this._selectionEnd.beat !== beat) {
-                // ensure we do not clear the selection until we have different beats
-                const hasRange = this._selectionStart?.beat !== beat;
-                if (hasRange) {
-                    this._selectionEnd = { beat };
-                    this._cursorSelectRange(this._selectionStart, this._selectionEnd);
-                }
+        if (this._hasCursor && this.settings.player.enablePlaybackRangeSelection) {
+            // without both, the selection of this press was cancelled or applied
+            const startBeat = this._pressedBeat ?? this._selection?.startBeat;
+            const isSelected = !this._pressedBeat && this._selection?.endBeat === beat;
+            if (startBeat && startBeat !== beat && !isSelected) {
+                this.highlightPlaybackRange(startBeat, beat);
             }
         }
         (this.beatMouseMove as EventEmitterOfT<Beat>).trigger(beat);
@@ -3740,15 +3779,19 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         if (this._hasCursor) {
-            let shouldSeekToBeat = beat && this.settings.player.enableSeekToClick;
+            let seekBeat: Beat | null = beat;
             if (this.settings.player.enablePlaybackRangeSelection) {
-                if (this._internalApplyPlaybackRangeFromHighlight()) {
-                    shouldSeekToBeat = false;
+                if (!this._pressedBeat) {
+                    this.applyPlaybackRangeFromHighlight();
+                    seekBeat = null;
+                } else if (this.settings.player.resetPlaybackRangeOnClick) {
+                    this.playbackRange = null;
+                    seekBeat = this._pressedBeat;
                 }
             }
 
-            if (shouldSeekToBeat) {
-                this._seekToBeat(beat!);
+            if (seekBeat && this.settings.player.enableSeekToClick) {
+                this._seekToBeat(seekBeat);
             }
         }
 
@@ -3763,12 +3806,9 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         this._currentBeat = null;
-        const realStartMasterBarStart: number = tickCache.getMasterBarStart(beat.voice.bar.masterBar);
-        const startBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(beat);
-        const startBeatPlaybackStart = startBeatPlaybackRange?.startTick ?? beat.playbackStart;
 
         // clamp to playback range
-        let beatTick = realStartMasterBarStart + startBeatPlaybackStart;
+        let beatTick = this._getBeatStart(tickCache, beat);
         const playbackRange = this.playbackRange;
         if (playbackRange) {
             if (beatTick < playbackRange.startTick) {
@@ -3784,6 +3824,11 @@ export class AlphaTabApiBase<TSettings> {
         this.tickPosition = beatTick;
     }
 
+    private _getBeatStart(tickCache: MidiTickLookup, beat: Beat): number {
+        const beatStart = tickCache.getRelativeBeatPlaybackRange(beat)?.startTick ?? beat.playbackStart;
+        return tickCache.getMasterBarStart(beat.voice.bar.masterBar) + beatStart;
+    }
+
     private _onNoteMouseUp(originalEvent: SurfacePointerEventArgs, note: Note | null): void {
         if (this._isDestroyed) {
             return;
@@ -3791,23 +3836,6 @@ export class AlphaTabApiBase<TSettings> {
 
         (this.noteMouseUp as EventEmitterOfT<Note | null>).trigger(note);
         this.platform.triggerEvent('noteMouseUp', note, originalEvent.nativeEvent);
-    }
-
-    private _updateSelectionCursor(range: PlaybackRange | null) {
-        if (!this._tickCache) {
-            return;
-        }
-        if (range) {
-            const startBeat = this._tickCache.findBeat(this._trackIndexLookup!, range.startTick);
-            const endBeat = this._tickCache.findBeat(this._trackIndexLookup!, range.endTick);
-            if (startBeat && endBeat) {
-                const selectionStart: SelectionInfo = { beat: startBeat.beat };
-                const selectionEnd: SelectionInfo = { beat: endBeat.beat };
-                this._cursorSelectRange(selectionStart, selectionEnd);
-            }
-        } else {
-            this._cursorSelectRange(undefined, undefined);
-        }
     }
 
     private _setupClickHandling(): void {
@@ -3873,27 +3901,17 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * Rebuilds the selection highlight against the current layout. A selection without an end beat yields an empty highlight.
-     */
-    private _refreshSelectionHighlight() {
-        if (!this._selectionStart) {
-            return;
-        }
-        this._selectionStart.bounds = undefined;
-        if (this._selectionEnd) {
-            this._selectionEnd.bounds = undefined;
-        }
-        this._cursorSelectRange(this._selectionStart, this._selectionEnd);
-    }
-
-    /**
      * Places the highlight markers at the specified start and end-beat range.
      * @param startBeat The start beat where the selection should start
      * @param endBeat The end beat where the selection should end.
      *
      * @remarks
-     * Unlike actually setting {@link playbackRange} this method only places the selection markers without actually
-     * changing the playback range. This method can be used when building custom selection systems (e.g. having draggable handles).
+     * This starts a selection: the markers show the given beats instead of the {@link playbackRange}, which does not
+     * change. The selection stays, also across renders, until it is applied with {@link applyPlaybackRangeFromHighlight},
+     * cancelled with {@link clearPlaybackRangeHighlight} or replaced by setting {@link playbackRange}. The markers show
+     * nothing if both beats are the same.
+     *
+     * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
      * @since 1.8.0
@@ -3928,15 +3946,18 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public highlightPlaybackRange(startBeat: Beat, endBeat: Beat) {
-        this._selectionStart = { beat: startBeat };
-        this._selectionEnd = { beat: endBeat };
-        this._cursorSelectRange(this._selectionStart, this._selectionEnd);
+        this._pressedBeat = undefined;
+        this._selection = { startBeat, endBeat };
+        this._updateRangeHighlight();
     }
 
     /**
-     * Applies the playback range from the currently highlighted range.
+     * Applies the current selection as playback range.
      *
      * @remarks
+     * Sets {@link playbackRange} to the beats selected by {@link highlightPlaybackRange}, keeps them highlighted and
+     * moves the playback position to the first one. Without a selection nothing happens.
+     *
      * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
@@ -3975,76 +3996,60 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public applyPlaybackRangeFromHighlight() {
-        this._internalApplyPlaybackRangeFromHighlight();
-    }
-
-    private _internalApplyPlaybackRangeFromHighlight() {
-        if (this._selectionEnd) {
-            const startTick: number =
-                this._tickCache?.getBeatStart(this._selectionStart!.beat) ??
-                this._selectionStart!.beat.absolutePlaybackStart;
-            const endTick: number =
-                this._tickCache?.getBeatStart(this._selectionEnd!.beat) ??
-                this._selectionEnd!.beat.absolutePlaybackStart;
-            if (endTick < startTick) {
-                const t: SelectionInfo = this._selectionStart!;
-                this._selectionStart = this._selectionEnd;
-                this._selectionEnd = t;
-            }
-        } else if (!this.settings.player.resetPlaybackRangeOnClick) {
-            // no new range selected -> do not reset playback range if respective option is set
-            return false;
+        const selection = this._selection;
+        const tickCache = this._tickCache;
+        if (!selection || !tickCache) {
+            return;
         }
 
-        if (this._selectionStart && this._tickCache) {
-            // get the start and stop ticks (which consider properly repeats)
-            const tickCache: MidiTickLookup = this._tickCache;
-            const realStartMasterBarStart: number = tickCache.getMasterBarStart(
-                this._selectionStart.beat.voice.bar.masterBar
-            );
-            const startBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(this._selectionStart.beat);
-            const startBeatPlaybackStart = startBeatPlaybackRange?.startTick ?? this._selectionStart.beat.playbackStart;
-
-            let seekToStart = this.settings.player.enableSeekToClick;
-
-            // set playback range
-            if (this._selectionEnd && this._selectionStart.beat !== this._selectionEnd.beat) {
-                seekToStart = true;
-                const realEndMasterBarStart: number = tickCache.getMasterBarStart(
-                    this._selectionEnd.beat.voice.bar.masterBar
-                );
-                const endBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(this._selectionEnd.beat);
-                const endBeatPlaybackEnd =
-                    endBeatPlaybackRange?.endTick ??
-                    this._selectionEnd.beat.playbackStart + this._selectionEnd.beat.playbackDuration;
-                const range = new PlaybackRange();
-                range.startTick = realStartMasterBarStart + startBeatPlaybackStart;
-                range.endTick = realEndMasterBarStart + endBeatPlaybackEnd - 50;
-                this.playbackRange = range;
-            } else if (this.settings.player.resetPlaybackRangeOnClick) {
-                this._selectionStart = undefined;
+        if (selection.startBeat === selection.endBeat) {
+            if (this.settings.player.resetPlaybackRangeOnClick) {
                 this.playbackRange = null;
-                this._cursorSelectRange(this._selectionStart, this._selectionEnd);
+            } else {
+                this.clearPlaybackRangeHighlight();
             }
-
-            if (seekToStart) {
-                this._currentBeat = null; // reset current beat so it is updating the cursor
-                if (this._player.state === PlayerState.Paused) {
-                    this._cursorUpdateTick(realStartMasterBarStart + startBeatPlaybackStart, false, 1);
-                }
-                this.tickPosition = realStartMasterBarStart + startBeatPlaybackStart;
+            if (this.settings.player.enableSeekToClick) {
+                this._seekToBeat(selection.startBeat);
             }
+            return;
         }
 
-        return true;
+        const beats = this._sortBeats(selection);
+        const endBeat = beats.endBeat;
+        const endBeatEnd =
+            tickCache.getRelativeBeatPlaybackRange(endBeat)?.endTick ??
+            endBeat.playbackStart + endBeat.playbackDuration;
+        const range = new PlaybackRange();
+        range.startTick = this._getBeatStart(tickCache, beats.startBeat);
+        range.endTick = tickCache.getMasterBarStart(endBeat.voice.bar.masterBar) + endBeatEnd - 50;
+        this._setPlaybackRange(range, beats);
+        this._seekToBeat(beats.startBeat);
     }
 
     /**
-     * Clears the highlight markers marking the currently selected playback range.
+     * Orders the beats by their first playback.
+     */
+    private _sortBeats(beats: BeatRange): BeatRange {
+        const startTick: number =
+            this._tickCache?.getBeatStart(beats.startBeat) ?? beats.startBeat.absolutePlaybackStart;
+        const endTick: number = this._tickCache?.getBeatStart(beats.endBeat) ?? beats.endBeat.absolutePlaybackStart;
+        if (endTick < startTick) {
+            return { startBeat: beats.endBeat, endBeat: beats.startBeat };
+        }
+        return beats;
+    }
+
+    /**
+     * Cancels the current selection.
      *
      * @remarks
-     * Unlike actually setting {@link playbackRange} this method only clears the selection markers without actually
-     * changing the playback range. This method can be used when building custom selection systems (e.g. having draggable handles).
+     * The selection is the one started by {@link highlightPlaybackRange} or by the user dragging over beats, before it is
+     * applied. The highlight markers show the {@link playbackRange} again, or nothing if there is none. Without a
+     * selection nothing happens.
+     *
+     * To remove the playback range together with its highlight, set {@link playbackRange} to `null`.
+     *
+     * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
      * @since 1.8.0
@@ -4071,14 +4076,18 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public clearPlaybackRangeHighlight() {
-        this._cursorSelectRange(undefined, undefined);
+        if (this._selection) {
+            this._selection = undefined;
+            this._updateRangeHighlight();
+        }
     }
 
     /**
-     * This event is fired the shown highlights for the selected playback range changes.
+     * This event is fired when the highlight of the playback range or of a selection changes.
      *
      * @remarks
-     * This event is fired already during selection and not only when the selection is completed.
+     * This event is fired already during selection and not only when the selection is completed. It is also fired after a
+     * render, with the new positions of the highlight. The arguments are empty when the highlight disappears.
      * This event can be used to place additional custom selection markers (like drag handles).
      *
      * @eventProperty
@@ -4117,83 +4126,98 @@ export class AlphaTabApiBase<TSettings> {
     public readonly playbackRangeHighlightChanged: IEventEmitterOfT<PlaybackHighlightChangeEventArgs> =
         new EventEmitterOfT<PlaybackHighlightChangeEventArgs>();
 
-    private _cursorSelectRange(startBeat: SelectionInfo | undefined, endBeat: SelectionInfo | undefined): void {
+    /**
+     * Finds the beats to highlight in the given layout: a selection whose beats are shown, otherwise the playback range.
+     */
+    private _findHighlightedBeats(cache: BoundsLookup): BeatRange | undefined {
+        const selection = this._selection;
+        if (selection && this._areBeatsShown(cache, selection)) {
+            return selection.startBeat !== selection.endBeat ? this._sortBeats(selection) : undefined;
+        }
+
+        const tickCache = this._tickCache;
+        const range = tickCache?.playbackRange;
+        if (!range) {
+            return undefined;
+        }
+        let beats = this._playbackRangeBeats;
+        if (!beats || !this._areBeatsShown(cache, beats)) {
+            const startBeat = tickCache!.findBeat(this._trackIndexLookup!, range.startTick)?.beat;
+            const endBeat = tickCache!.findBeat(this._trackIndexLookup!, range.endTick - 1)?.beat;
+            if (!startBeat || !endBeat) {
+                return undefined;
+            }
+            beats = this._sortBeats({ startBeat: startBeat!, endBeat: endBeat! });
+        }
+        return this._areBeatsShown(cache, beats) ? beats : undefined;
+    }
+
+    private _areBeatsShown(cache: BoundsLookup, beats: BeatRange): boolean {
+        return cache.findBeat(beats.startBeat) !== null && cache.findBeat(beats.endBeat) !== null;
+    }
+
+    private _updateRangeHighlight(): void {
         const cache: BoundsLookup | null = this._renderer.boundsLookup;
-        if (!cache) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
-            return;
-        }
         const cursors = this.surface.cursors;
-        if (!cursors.isVisible) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
+        const beats = cache && cursors.isVisible ? this._findHighlightedBeats(cache) : undefined;
+        const wasShown = cursors.selectionCount > 0;
+        if (wasShown) {
+            cursors.clearSelection();
+        }
+        if (!beats) {
+            if (wasShown) {
+                (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
+            }
             return;
         }
 
-        cursors.clearSelection();
-        if (!startBeat || !endBeat || startBeat.beat === endBeat.beat) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
-            return;
-        }
-
-        if (!startBeat.bounds) {
-            startBeat.bounds = cache.findBeat(startBeat.beat) ?? undefined;
-        }
-        if (!endBeat.bounds) {
-            endBeat.bounds = cache.findBeat(endBeat.beat) ?? undefined;
-        }
-
-        const startTick: number = this._tickCache?.getBeatStart(startBeat.beat) ?? startBeat.beat.absolutePlaybackStart;
-        const endTick: number = this._tickCache?.getBeatStart(endBeat.beat) ?? endBeat.beat.absolutePlaybackStart;
-        if (endTick < startTick) {
-            const t: SelectionInfo = startBeat;
-            startBeat = endBeat;
-            endBeat = t;
-        }
+        const startBeat = beats.startBeat;
+        const endBeat = beats.endBeat;
+        const startBounds: BeatBounds = cache!.findBeat(startBeat)!;
+        const endBounds: BeatBounds = cache!.findBeat(endBeat)!;
 
         const eventArgs: PlaybackHighlightChangeEventArgs = {
-            startBeat: startBeat.beat,
-            startBeatBounds: startBeat.bounds,
-            endBeat: endBeat.beat,
-            endBeatBounds: endBeat.bounds,
+            startBeat,
+            startBeatBounds: startBounds,
+            endBeat,
+            endBeatBounds: endBounds,
             highlightBlocks: []
         };
 
-        let startX: number = startBeat.bounds!.realBounds.x;
-        if (startBeat.beat.index === 0) {
-            startX = startBeat.bounds!.barBounds.masterBarBounds.realBounds.x;
+        let startX: number = startBounds.realBounds.x;
+        if (startBeat.index === 0) {
+            startX = startBounds.barBounds.masterBarBounds.realBounds.x;
         }
 
-        let endX: number = endBeat.bounds!.realBounds.x + endBeat.bounds!.realBounds.w;
-        if (endBeat.beat.index === endBeat.beat.voice.beats.length - 1) {
-            endX =
-                endBeat.bounds!.barBounds.masterBarBounds.realBounds.x +
-                endBeat.bounds!.barBounds.masterBarBounds.realBounds.w;
+        let endX: number = endBounds.realBounds.x + endBounds.realBounds.w;
+        if (endBeat.index === endBeat.voice.beats.length - 1) {
+            endX = endBounds.barBounds.masterBarBounds.realBounds.x + endBounds.barBounds.masterBarBounds.realBounds.w;
         }
         // if the selection goes across multiple staves, we need a special selection highlighting
         if (
-            startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds !==
-            endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds
+            startBounds.barBounds.masterBarBounds.staffSystemBounds !==
+            endBounds.barBounds.masterBarBounds.staffSystemBounds
         ) {
             // from the startbeat to the end of the staff,
             // then fill all staffs until the end-beat staff
             // then from staff-start to the end beat (or to end of bar if it's the last beat)
-            const staffStartX: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x;
+            const staffStartX: number = startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x;
             const staffEndX: number =
-                startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x +
-                startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.w;
+                startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x +
+                startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.w;
             const startSelectionBounds = new Bounds(
                 startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                startBounds.barBounds.masterBarBounds.visualBounds.y,
                 staffEndX - startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                startBounds.barBounds.masterBarBounds.visualBounds.h
             );
             cursors.addSelection(startSelectionBounds);
             eventArgs.highlightBlocks!.push(startSelectionBounds);
 
-            const staffStartIndex: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
-            const staffEndIndex: number = endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index;
+            const staffStartIndex: number = startBounds.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
+            const staffEndIndex: number = endBounds.barBounds.masterBarBounds.staffSystemBounds!.index;
             for (let staffIndex = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
-                const staffBounds: StaffSystemBounds = cache.staffSystems[staffIndex];
+                const staffBounds: StaffSystemBounds = cache!.staffSystems[staffIndex];
                 const middleSelectionBounds = new Bounds(
                     staffStartX,
                     staffBounds.visualBounds.y,
@@ -4206,9 +4230,9 @@ export class AlphaTabApiBase<TSettings> {
             }
             const endSelectionBounds = new Bounds(
                 staffStartX,
-                endBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                endBounds.barBounds.masterBarBounds.visualBounds.y,
                 endX - staffStartX,
-                endBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                endBounds.barBounds.masterBarBounds.visualBounds.h
             );
             eventArgs.highlightBlocks!.push(endSelectionBounds);
 
@@ -4217,9 +4241,9 @@ export class AlphaTabApiBase<TSettings> {
             // if the beats are on the same staff, we simply highlight from the startbeat to endbeat
             const selectionBounds = new Bounds(
                 startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                startBounds.barBounds.masterBarBounds.visualBounds.y,
                 endX - startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                startBounds.barBounds.masterBarBounds.visualBounds.h
             );
 
             cursors.addSelection(selectionBounds);
@@ -4510,7 +4534,7 @@ export class AlphaTabApiBase<TSettings> {
 
         this._currentBeat = null;
         this._cursorUpdateTick(this._previousTick, false, 1, false, true);
-        this._refreshSelectionHighlight();
+        this._updateRangeHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();
         this.platform.triggerEvent('postRenderFinished', null);

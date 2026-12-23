@@ -76,6 +76,24 @@ describe('exportWav', () => {
         expect(exporter.destroy).toHaveBeenCalledOnce();
     });
 
+    it('exports the drum channel as it is heard when one of its tracks is muted', async () => {
+        const { api, state } = setup(1);
+        const drums = scoreFromTex(
+            '\\track "Kit 1" \\instrument percussion 38 \\track "Kit 2" \\instrument percussion 36'
+        );
+        api.score = drums;
+
+        await exportWav(asApi(api), {
+            ...state,
+            tracks: drums.tracks,
+            trackMix: { 0: defaultTrackMix, 1: { ...defaultTrackMix, mute: true } }
+        });
+
+        const options = api.exportAudio.mock.calls[0][0] as alphaTab.synth.AudioExportOptions;
+        expect(options.trackVolume.get(0)).toBe(1);
+        expect(options.trackVolume.get(1)).toBe(1);
+    });
+
     it('stops at an abort and rejects with an AbortError', async () => {
         const { api, exporter, state } = setup(10);
         const abort = new AbortController();

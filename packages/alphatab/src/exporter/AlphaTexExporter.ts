@@ -30,6 +30,7 @@ import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
@@ -464,6 +465,7 @@ class AlphaTexPrinter {
  */
 export class AlphaTexExporter extends ScoreExporter {
     private _handler: IAlphaTexLanguageImportHandler = AlphaTex1LanguageHandler.instance;
+    private _linkNumbers: NoteLinkNumbers = new NoteLinkNumbers();
 
     /**
      * The settings this exporter writes with.
@@ -503,6 +505,7 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     public scoreToAlphaTexString(score: Score): string {
+        this._linkNumbers = new NoteLinkNumbers();
         const own = this.exporterSettings;
         const defaults = new AlphaTexExporterSettings();
         const deprecated = this.settings.exporter;
@@ -583,26 +586,16 @@ export class AlphaTexExporter extends ScoreExporter {
             pipe: undefined
         };
 
-        if (!data.isEmpty) {
-            const voice = data.voices[voiceIndex];
-            if (voice.isEmpty) {
-                bar.trailingComments = [
-                    {
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} no contents`
-                    }
-                ];
-            } else {
-                for (const b of voice.beats) {
-                    bar.beats.push(this._beat(b));
-                }
-                if (bar.beats.length > 0) {
-                    bar.beats[0].leadingComments ??= [];
-                    bar.beats[0].leadingComments.unshift({
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
-                    });
-                }
+        if (voiceIndex < data.voices.length && !data.voices[voiceIndex].isEmpty) {
+            for (const b of data.voices[voiceIndex].beats) {
+                bar.beats.push(this._beat(b));
+            }
+            if (bar.beats.length > 0) {
+                bar.beats[0].leadingComments ??= [];
+                bar.beats[0].leadingComments.unshift({
+                    multiLine: false,
+                    text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
+                });
             }
         } else {
             bar.trailingComments = [
@@ -747,7 +740,7 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     private _noteEffects(data: Note): AlphaTexPropertiesNode | undefined {
-        const properties = this._handler.buildNoteEffects(data, this.settings);
+        const properties = this._handler.buildNoteEffects(data, this.settings, this._linkNumbers);
         return properties.length > 0
             ? {
                   nodeType: AlphaTexNodeType.Props,

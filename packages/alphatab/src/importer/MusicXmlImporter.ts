@@ -2951,8 +2951,6 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _getOrCreateBar(staff: Staff, masterBar: MasterBar): Bar {
-        const voiceCount = staff.bars.length === 0 ? 1 : staff.bars[0].voices.length;
-
         while (staff.bars.length <= masterBar.index) {
             const newBar = new Bar();
 
@@ -2969,11 +2967,6 @@ export class MusicXmlImporter extends ScoreImporter {
                 newBar.keySignature = this._keyAllStaves![0];
                 newBar.keySignatureType = this._keyAllStaves![1];
             }
-
-            for (let i = 0; i < voiceCount; i++) {
-                const voice: Voice = new Voice();
-                newBar.addVoice(voice);
-            }
         }
 
         return staff.bars[masterBar.index];
@@ -2988,21 +2981,22 @@ export class MusicXmlImporter extends ScoreImporter {
             this._staffVoicePacking.set(staff, packing);
         }
 
-        if (packing.mapping.has(rawVoice)) {
-            return bar.voices[packing.mapping.get(rawVoice)!];
+        if (!packing.mapping.has(rawVoice)) {
+            MusicXmlImporter._insertVoice(staff, rawVoice, packing);
         }
 
+        const voiceIndex = packing.mapping.get(rawVoice)!;
+        while (bar.voices.length <= voiceIndex) {
+            bar.addVoice(new Voice());
+        }
+        return bar.voices[voiceIndex];
+    }
+
+    private static _insertVoice(staff: Staff, rawVoice: string, packing: StaffVoicePacking) {
         let newVoiceNumber = Number.parseInt(rawVoice, 10);
         if (Number.isNaN(newVoiceNumber)) {
             Logger.warning('MusicXML', 'Voices need to be specified as numbers');
             newVoiceNumber = 0;
-        }
-
-        // the first voice on the staff takes the initial voice which every bar is created with
-        if (packing.sortedRawVoices.length === 0) {
-            packing.sortedRawVoices.push(rawVoice);
-            packing.mapping.set(rawVoice, 0);
-            return bar.voices[0];
         }
 
         // find sorted-insertion position
@@ -3018,12 +3012,14 @@ export class MusicXmlImporter extends ScoreImporter {
 
         packing.sortedRawVoices.splice(insertPos, 0, rawVoice);
 
-        // insert a new Voice at insertPos in every bar of the staff, and re-index
+        // insert a new Voice at insertPos in every bar with later voices, and re-index
         for (const b of staff.bars) {
-            b.voices.splice(insertPos, 0, new Voice());
-            for (let i = insertPos; i < b.voices.length; i++) {
-                b.voices[i].index = i;
-                b.voices[i].bar = b;
+            if (insertPos < b.voices.length) {
+                b.voices.splice(insertPos, 0, new Voice());
+                for (let i = insertPos; i < b.voices.length; i++) {
+                    b.voices[i].index = i;
+                    b.voices[i].bar = b;
+                }
             }
         }
 
@@ -3032,8 +3028,6 @@ export class MusicXmlImporter extends ScoreImporter {
         for (let i = 0; i < packing.sortedRawVoices.length; i++) {
             packing.mapping.set(packing.sortedRawVoices[i], i);
         }
-
-        return bar.voices[insertPos];
     }
 
     private _parseNote(element: XmlNode, masterBar: MasterBar, track: Track) {

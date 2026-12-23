@@ -54,6 +54,7 @@ interface LazyPartial {
  * @internal
  */
 export abstract class ScoreLayout {
+    /** The renderers by {@link RenderStaff.staffId} and {@link ModelUtils.barKey}. */
     private _barRendererLookup: Map<string, Map<number, BarRendererBase>> = new Map();
 
     protected pagePadding: number[] | null = null;
@@ -704,20 +705,17 @@ export abstract class ScoreLayout {
         if (!this._barRendererLookup.has(key)) {
             this._barRendererLookup.set(key, new Map<number, BarRendererBase>());
         }
-        this._barRendererLookup.get(key)!.set(renderer.bar.id, renderer);
+        const renderers = this._barRendererLookup.get(key)!;
+        renderers.set(ModelUtils.barKey(renderer.bar), renderer);
         if (renderer.additionalMultiRestBars) {
             for (const b of renderer.additionalMultiRestBars) {
-                this._barRendererLookup.get(key)!.set(b.id, renderer);
+                renderers.set(ModelUtils.barKey(b), renderer);
             }
         }
     }
 
     public getRendererForBar(key: string, bar: Bar): BarRendererBase | null {
-        const barRendererId: number = bar.id;
-        if (this._barRendererLookup.has(key) && this._barRendererLookup.get(key)!.has(barRendererId)) {
-            return this._barRendererLookup.get(key)!.get(barRendererId)!;
-        }
-        return null;
+        return this._barRendererLookup.get(key)?.get(ModelUtils.barKey(bar)) ?? null;
     }
 
     protected layoutAndRenderBottomScoreInfo(y: number): number {

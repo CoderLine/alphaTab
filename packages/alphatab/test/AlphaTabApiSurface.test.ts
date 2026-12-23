@@ -28,6 +28,7 @@ import { InitialSource } from '@coderline/alphatab/platform/IPlatformFacade';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
+import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -256,9 +257,13 @@ describe('AlphaTabApiSurfaceTests', () => {
         await done.promise;
     }
 
-    async function renderScore(api: AlphaTabApiBase<unknown>, platform: TestPlatformFacade): Promise<void> {
+    async function renderScore(
+        api: AlphaTabApiBase<unknown>,
+        platform: TestPlatformFacade,
+        bars: number = 8
+    ): Promise<void> {
         let tex = '';
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < bars; i++) {
             tex += 'C4 D4 E4 F4 | ';
         }
         const score = ScoreLoader.loadAlphaTex(tex, api.settings);
@@ -672,6 +677,50 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(resizes).toBe(0);
 
         api.destroy();
+    });
+
+    async function testRenderInsideRenderFinished(layoutMode: LayoutMode) {
+        const platform = new TestPlatformFacade();
+        platform.host.width = 800;
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.core.useWorkers = false;
+        settings.display.layoutMode = layoutMode;
+        const api = TestUiFacade.createTestApi(platform, settings);
+        const scales = [1.25, 1.5, 1.75, 2];
+        const results: RenderFinishedEventArgs[] = [];
+        api.renderFinished.on(e => {
+            results.push(e);
+            if (results.length <= scales.length) {
+                api.settings.display.scale = scales[results.length - 1];
+                api.updateSettings();
+                api.render();
+            }
+        });
+        await renderScore(api, platform, 24);
+
+        expect(results.length).toBe(scales.length + 1);
+        const last = results[results.length - 1];
+        expect(last.totalHeight).toBeGreaterThan(results[0].totalHeight);
+        const model = api.surface.renderSurface;
+        expect(model.totalWidth).toBe(last.totalWidth);
+        expect(model.totalHeight).toBe(last.totalHeight);
+        expect(model.count).toBeGreaterThan(1);
+        const bounds = new Bounds();
+        for (let i = 0; i < model.count; i++) {
+            model.boundsInto(i, bounds);
+            expect(bounds.x + bounds.w).toBeLessThanOrEqual(model.totalWidth);
+            expect(bounds.y + bounds.h).toBeLessThanOrEqual(model.totalHeight);
+        }
+        api.destroy();
+    }
+
+    it('a-render-inside-render-finished-keeps-the-size-of-the-last-render-page', async () => {
+        await testRenderInsideRenderFinished(LayoutMode.Page);
+    });
+
+    it('a-render-inside-render-finished-keeps-the-size-of-the-last-render-horizontal', async () => {
+        await testRenderInsideRenderFinished(LayoutMode.Horizontal);
     });
 
     it('two-engines-render-at-their-own-scale', async () => {

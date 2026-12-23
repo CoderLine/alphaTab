@@ -217,14 +217,13 @@ export class EffectSystemPlacement {
         return max;
     }
 
-    private static readonly _rangeScratch: EffectBandXRange = { xStart: 0, xEnd: 0 };
-
     /** The height the placed bands add on top of the given content overflow. */
     private static _effectsHeight(bands: EffectBand[], contentOverflow: number): number {
+        const range: EffectBandXRange = { xStart: 0, xEnd: 0 };
         let max = 0;
         for (const b of bands) {
             // bands without extent (e.g. hidden bar numbers) take no part in the placement
-            if (b.computeLocalXRange(EffectSystemPlacement._rangeScratch)) {
+            if (b.computeLocalXRange(range)) {
                 const outer = b.placedMagnitude + b.height;
                 if (outer > max) {
                     max = outer;

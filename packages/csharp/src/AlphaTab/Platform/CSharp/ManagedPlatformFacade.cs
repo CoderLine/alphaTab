@@ -415,16 +415,22 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
 
     public bool LoadSoundFont(object? data, bool append)
     {
+        var player = Api.Player;
+        if (player == null)
+        {
+            return false;
+        }
+
         switch (data)
         {
             case Uint8Array bytes:
-                Api.Player.LoadSoundFont(bytes, append);
+                player.LoadSoundFont(bytes, append);
                 return true;
             case byte[] bytes:
-                Api.Player.LoadSoundFont(new Uint8Array(bytes), append);
+                player.LoadSoundFont(new Uint8Array(bytes), append);
                 return true;
             case Stream stream:
-                Api.Player.LoadSoundFont(ReadAll(stream), append);
+                player.LoadSoundFont(ReadAll(stream), append);
                 return true;
             default:
                 return false;

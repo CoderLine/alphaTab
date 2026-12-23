@@ -10,7 +10,7 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { type Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { type Bar, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
-import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Clef } from '@coderline/alphatab/model/Clef';
@@ -163,11 +163,22 @@ export class GpifWriter {
     private _rhythmIdLookup: Map<string, string> = new Map<string, string>();
     private _tuningByStaff: Map<Staff, number[]> = new Map<Staff, number[]>();
 
+    // The ids of the next elements to write. Parents are written directly before their children, so the ids of the
+    // children start at the current values.
+    private _nextBarId: number = 0;
+    private _nextVoiceId: number = 0;
+    private _nextBeatId: number = 0;
+    private _nextNoteId: number = 0;
+
     public writeXml(score: Score): string {
         const xmlDocument = new XmlDocument();
 
         this._rhythmIdLookup = new Map<string, string>();
         this._tuningByStaff = new Map<Staff, number[]>();
+        this._nextBarId = 0;
+        this._nextVoiceId = 0;
+        this._nextBeatId = 0;
+        this._nextNoteId = 0;
 
         this._writeDom(xmlDocument, score);
 
@@ -232,9 +243,10 @@ export class GpifWriter {
                             }
                         }
 
-                        this._writeVoiceNode(voices, voice);
+                        const voiceBeats = GpifWriter._fillGaps(voice);
+                        this._writeVoiceNode(voices, voiceBeats);
 
-                        for (const beat of voice.beats) {
+                        for (const beat of voiceBeats) {
                             if (assigner !== null) {
                                 assigner.assign(beat);
                             }
@@ -304,7 +316,7 @@ export class GpifWriter {
 
     private _writeNoteNode(parent: XmlNode, note: Note) {
         const noteNode = parent.addElement('Note');
-        noteNode.attributes.set('id', note.id.toString());
+        noteNode.attributes.set('id', (this._nextNoteId++).toString());
 
         this._writeNoteProperties(noteNode, note);
 
@@ -345,10 +357,12 @@ export class GpifWriter {
             noteNode.addElement('Accent').innerText = accentFlags.toString();
         }
 
-        if (note.isTieOrigin || note.isTieDestination) {
+        const isTieOrigin = GpifWriter._isInVoiceOf(note, note.tieDestination);
+        const isTieDestination = GpifWriter._isInVoiceOf(note, note.tieOrigin);
+        if (isTieOrigin || isTieDestination) {
             const tie = noteNode.addElement('Tie');
-            tie.attributes.set('origin', note.isTieOrigin ? 'true' : 'false');
-            tie.attributes.set('destination', note.isTieDestination ? 'true' : 'false');
+            tie.attributes.set('origin', isTieOrigin ? 'true' : 'false');
+            tie.attributes.set('destination', isTieDestination ? 'true' : 'false');
         }
 
         this._writeNotePlayback(noteNode, note);
@@ -444,14 +458,22 @@ export class GpifWriter {
     }
 
     /**
+     * Whether the note at the other end of a tie is in the same voice. Guitar Pro has no ties between voices, both
+     * notes are struck there.
+     */
+    private static _isInVoiceOf(note: Note, tied: Note | null): boolean {
+        return tied !== null && tied.beat.voice.index === note.beat.voice.index;
+    }
+
+    /**
      * The nominal playback length the duration ratio of the note applies to: the whole tied note for a tie origin.
      */
     private static _playbackSpan(note: Note): number {
-        if (!note.isTieOrigin || note.isTieDestination) {
+        if (GpifWriter._isInVoiceOf(note, note.tieOrigin)) {
             return note.beat.playbackDuration;
         }
         let last: Note = note;
-        while (last.tieDestination !== null) {
+        while (GpifWriter._isInVoiceOf(note, last.tieDestination)) {
             last = last.tieDestination!;
         }
         return last.beat.absolutePlaybackStart + last.beat.playbackDuration - note.beat.absolutePlaybackStart;
@@ -724,7 +746,7 @@ export class GpifWriter {
 
     private _writeBeatNode(parent: XmlNode, beat: Beat, rhythms: XmlNode) {
         const beatNode = parent.addElement('Beat');
-        beatNode.attributes.set('id', beat.id.toString());
+        beatNode.attributes.set('id', (this._nextBeatId++).toString());
 
         beatNode.addElement('Dynamic').innerText = DynamicValue[beat.dynamics];
         if (beat.fade !== FadeType.None) {
@@ -803,7 +825,7 @@ export class GpifWriter {
             beatNode.addElement('DeadSlapped');
         }
         if (beat.notes.length > 0) {
-            beatNode.addElement('Notes').innerText = beat.notes.map(n => n.id).join(' ');
+            beatNode.addElement('Notes').innerText = beat.notes.map((_, i) => this._nextNoteId + i).join(' ');
         }
 
         if (beat.golpe !== GolpeType.None) {
@@ -1836,9 +1858,11 @@ export class GpifWriter {
         }
 
         const bars: string[] = [];
+        let firstBarId = 0;
         for (const tracks of masterBar.score.tracks) {
             for (const staves of tracks.staves) {
-                bars.push(staves.bars[masterBar.index].id.toString());
+                bars.push((firstBarId + staves.bars[masterBar.index].index).toString());
+                firstBarId += staves.bars.length;
             }
         }
 
@@ -2039,7 +2063,7 @@ export class GpifWriter {
 
     private _writeBarNode(parent: XmlNode, bar: Bar): Voice[] {
         const barNode = parent.addElement('Bar');
-        barNode.attributes.set('id', bar.id.toString());
+        barNode.attributes.set('id', (this._nextBarId++).toString());
 
         // Guitar Pro's format requires exactly 4 voice slots per bar. Preserve
         // voice positions when they fit (index < 4); non-empty voices at index
@@ -2053,7 +2077,7 @@ export class GpifWriter {
             const v = bar.voices[i];
             if (i < 4) {
                 if (!v.isEmpty) {
-                    slots[i] = v.id.toString();
+                    slots[i] = (this._nextVoiceId + activeVoices.length).toString();
                     activeVoices.push(v);
                 }
             } else if (!v.isEmpty) {
@@ -2064,7 +2088,7 @@ export class GpifWriter {
         for (const v of overflowVoices) {
             const freeSlot = slots.indexOf('-1');
             if (freeSlot >= 0) {
-                slots[freeSlot] = v.id.toString();
+                slots[freeSlot] = (this._nextVoiceId + activeVoices.length).toString();
                 activeVoices.push(v);
             } else {
                 dropped++;
@@ -2073,7 +2097,7 @@ export class GpifWriter {
         if (dropped > 0) {
             Logger.warning(
                 'GpifWriter',
-                `Bar ${bar.id} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
+                `Bar ${bar.index + 1} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
             );
         }
         barNode.addElement('Voices').innerText = slots.join(' ');
@@ -2087,12 +2111,108 @@ export class GpifWriter {
         return activeVoices;
     }
 
-    private _writeVoiceNode(parent: XmlNode, voice: Voice) {
-        if (voice.isEmpty) {
-            return;
-        }
+    private _writeVoiceNode(parent: XmlNode, voiceBeats: Beat[]) {
         const voiceNode = parent.addElement('Voice');
-        voiceNode.attributes.set('id', voice.id.toString());
-        voiceNode.addElement('Beats').innerText = voice.beats.map(v => v.id).join(' ');
+        voiceNode.attributes.set('id', (this._nextVoiceId++).toString());
+        voiceNode.addElement('Beats').innerText = voiceBeats.map((_, i) => this._nextBeatId + i).join(' ');
+    }
+
+    /**
+     * The beats of the voice with rests in place of the gaps. In Guitar Pro the beats of a voice follow each other,
+     * a pause exists only as rests.
+     */
+    private static _fillGaps(voice: Voice): Beat[] {
+        const beats: Beat[] = [];
+        for (const beat of voice.beats) {
+            if (beat.isEmpty && beat.notes.length === 0 && beat.overrideDisplayDuration !== undefined) {
+                GpifWriter._addGapRests(beats, beat);
+            } else {
+                beats.push(beat);
+            }
+        }
+        return beats;
+    }
+
+    private static readonly _gapTuplets: number[][] = [
+        [1, 1],
+        [3, 2],
+        [5, 4],
+        [7, 4],
+        [9, 8],
+        [11, 8],
+        [13, 8]
+    ];
+
+    /**
+     * Fills the whole quarters of the gap with plain rests and the parts of a quarter around them with the first
+     * tuplet which has rests for both ends.
+     */
+    private static _addGapRests(beats: Beat[], gap: Beat) {
+        const quarter = MidiUtils.QuarterTime;
+        const gapEnd = Math.round(gap.displayStart + gap.displayDuration);
+        let start = Math.round(gap.displayStart);
+        while (start < gapEnd) {
+            const quarterStart = start - (start % quarter);
+            let end = gapEnd - (gapEnd % quarter);
+            if (start > quarterStart || end === start) {
+                end = Math.min(gapEnd, quarterStart + quarter);
+            }
+
+            let tuplet = GpifWriter._gapTuplets[0];
+            for (const t of GpifWriter._gapTuplets) {
+                if (
+                    GpifWriter._isRestPosition(start - quarterStart, t) &&
+                    GpifWriter._isRestPosition(end - quarterStart, t)
+                ) {
+                    tuplet = t;
+                    break;
+                }
+            }
+            const offset = tuplet[0] === 1 ? 0 : quarterStart;
+            GpifWriter._addRests(
+                beats,
+                gap,
+                GpifWriter._toRestPosition(start - offset, tuplet),
+                GpifWriter._toRestPosition(end - offset, tuplet),
+                tuplet
+            );
+            start = end;
+        }
+    }
+
+    /**
+     * The closest position on the grid of 256th notes, in the ticks the notes of the tuplet have without it.
+     */
+    private static _toRestPosition(ticks: number, tuplet: number[]): number {
+        const shortest = MidiUtils.toTicks(Duration.TwoHundredFiftySixth);
+        return Math.round((ticks * tuplet[0]) / tuplet[1] / shortest) * shortest;
+    }
+
+    private static _isRestPosition(ticks: number, tuplet: number[]): boolean {
+        // positions of tuplets are not always whole ticks
+        return Math.abs((ticks * tuplet[0]) / tuplet[1] - GpifWriter._toRestPosition(ticks, tuplet)) <= 1;
+    }
+
+    /**
+     * Adds rests from start to end, each at a multiple of its own length.
+     */
+    private static _addRests(beats: Beat[], gap: Beat, start: number, end: number, tuplet: number[]) {
+        let position = start;
+        while (position < end) {
+            let duration = Duration.Whole;
+            while (position % MidiUtils.toTicks(duration) !== 0 || position + MidiUtils.toTicks(duration) > end) {
+                duration = (duration * 2) as Duration;
+            }
+            const rest = new Beat();
+            rest.voice = gap.voice;
+            rest.dynamics = gap.dynamics;
+            rest.duration = duration;
+            if (tuplet[0] > 1) {
+                rest.tupletNumerator = tuplet[0];
+                rest.tupletDenominator = tuplet[1];
+            }
+            beats.push(rest);
+            position += MidiUtils.toTicks(duration);
+        }
     }
 }

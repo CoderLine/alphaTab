@@ -1845,7 +1845,7 @@ describe('MidiTickLookupTimeTests', () => {
                 for (const bar of staff.bars) {
                     for (const voice of bar.voices) {
                         for (const beat of voice.beats) {
-                            if (!lookup.beatLookup.has(beat.id)) {
+                            if (!lookup.beatLookup.has(beat)) {
                                 continue;
                             }
                             const time = lookup.getBeatStartTime(beat, respectSyncPoints);

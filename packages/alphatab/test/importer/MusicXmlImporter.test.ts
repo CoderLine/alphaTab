@@ -685,6 +685,29 @@ describe('MusicXmlImporterTests', () => {
         expect(notes[3].isHammerPullDestination).toBe(false);
     });
 
+    it('tie-across-bar-without-voice', () => {
+        const note = (step: string, voice: number, notations: string) =>
+            `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>4</duration><voice>${voice}</voice><type>whole</type><notations>${notations}</notations></note>`;
+        const backup = '<backup><duration>4</duration></backup>';
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${note('E', 1, '')}${backup}${note('C', 2, '<tied type="start"/>')}
+    </measure>
+    <measure number="2">${note('E', 1, '')}</measure>
+    <measure number="3">${note('E', 1, '')}${backup}${note('C', 2, '')}</measure>
+  </part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(xml));
+        const bars = score.tracks[0].staves[0].bars;
+
+        expect(bars.map(b => b.voices.length)).toEqual([2, 1, 2]);
+        expect(bars[2].voices[1].beats[0].notes[0].tieOrigin).toBe(bars[0].voices[1].beats[0].notes[0]);
+    });
+
     it('tie-and-slur-direction', () => {
         const note = (step: string, notations: string) =>
             `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>` +

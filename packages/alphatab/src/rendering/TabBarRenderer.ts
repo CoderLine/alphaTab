@@ -743,17 +743,11 @@ export class TabBarRenderer extends LineBarRenderer {
             return;
         }
         super.emitHelperSkyline(h);
-        if (h.hasTuplet) {
-            // Tuplets can span multiple helpers — emit once per group, from its first beat.
-            const group = h.beats[0].tupletGroup!;
-            if (group.beats.length > 0 && group.beats[0] === h.beats[0]) {
-                const tupletHeight = this.settings.notation.rhythmHeight + this.tupletSize;
-                const xStart = this.getBeatX(group.beats[0], BeatXPosition.PreNotes);
-                const xEnd = this.getBeatX(group.beats[group.beats.length - 1], BeatXPosition.PostNotes);
-                if (xEnd > xStart) {
-                    this.insertSkylineBottom(xStart, xEnd, tupletHeight);
-                }
-            }
+    }
+
+    protected override emitSubclassBarLocalSkyline(): void {
+        if (this.rhythmMode !== TabRhythmMode.Hidden) {
+            this.emitTupletSkyline(0, this.settings.notation.rhythmHeight + this.tupletSize);
         }
     }
 }

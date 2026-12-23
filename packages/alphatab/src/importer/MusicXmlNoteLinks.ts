@@ -308,10 +308,12 @@ export class MusicXmlNoteLinks {
                 index++;
             }
             const staff = bar.staff;
-            if (bar.index + 1 >= staff.bars.length || voice.index >= staff.bars[bar.index + 1].voices.length) {
-                return null;
-            }
-            bar = staff.bars[bar.index + 1];
+            do {
+                if (bar.index + 1 >= staff.bars.length) {
+                    return null;
+                }
+                bar = staff.bars[bar.index + 1];
+            } while (voice.index >= bar.voices.length);
             beats = bar.voices[voice.index].beats;
             index = 0;
         }

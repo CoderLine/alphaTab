@@ -21,8 +21,24 @@ class FakeWorker {
 
 class FakeNode {
     onaudioprocess: unknown = null;
-    connect(): void {}
-    disconnect(): void {}
+    /** The nodes this one plays into. */
+    targets: unknown[] = [];
+    connects = 0;
+
+    connect(target: unknown): void {
+        if (target === FakeNode.foreign) {
+            throw new Error('InvalidAccessError');
+        }
+        this.connects++;
+        this.targets.push(target);
+    }
+
+    disconnect(target?: unknown): void {
+        this.targets = target === undefined ? [] : this.targets.filter(t => t !== target);
+    }
+
+    /** A node of another context. */
+    static readonly foreign = {};
 }
 
 class FakeContext {
@@ -34,9 +50,10 @@ class FakeContext {
     sinks: string[] = [];
     suspends = 0;
     resumes = 0;
+    readonly node = new FakeNode();
 
     createScriptProcessor(): FakeNode {
-        return new FakeNode();
+        return this.node;
     }
 
     async setSinkId(id: string): Promise<void> {
@@ -101,6 +118,19 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         output.sendMessage({ cmd: 'alphasynth.play' }, []);
         output.destroy();
         expect(worker.posted.length).toBe(0);
+    });
+
+    it('starts no worker when destroyed while the worklet module loads', async () => {
+        const context = new FakeContext();
+        const createWorker = vi.fn(() => new FakeWorker() as unknown as Worker);
+        const output = new WebAudioOutput({
+            createWorker,
+            addWorkletModule: async () => output.destroy(),
+            context: Object.assign(context, { audioWorklet: {} }) as unknown as AudioContext
+        });
+        await output.init();
+        expect(createWorker).not.toHaveBeenCalled();
+        expect(context.node.connects).toBe(0);
     });
 
     it('keeps an owned context running while a one-shot plays', async () => {
@@ -366,5 +396,148 @@ describe('WebAudioOutput applies a device chosen before init', () => {
         await output.init();
         expect(context.sinks).toEqual(['speakers']);
         output.destroy();
+    });
+});
+
+describe('WebAudioOutput destination', () => {
+    const play = { cmd: 'alphasynth.play' } as const;
+
+    function node(): AudioNode {
+        return {} as AudioNode;
+    }
+
+    it('plays into the assigned node at once and into the context again after null', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        expect(output.destination).toBeNull();
+        expect(context.node.targets).toEqual([context.destination]);
+
+        const target = node();
+        output.destination = target;
+        expect(output.destination).toBe(target);
+        expect(context.node.targets.length).toBe(1);
+        expect(context.node.targets[0]).toBe(target);
+        output.sendMessage(play, []);
+        expect(context.node.targets[0]).toBe(target);
+
+        output.destination = null;
+        expect(context.node.targets.length).toBe(1);
+        expect(context.node.targets[0]).toBe(context.destination);
+        output.destroy();
+        expect(context.node.targets).toEqual([]);
+    });
+
+    it('keeps a node assigned before the audio node exists', async () => {
+        const { output, context } = makeOutput();
+        const target = node();
+        output.destination = target;
+        await output.init();
+        expect(context.node.connects).toBe(1);
+        expect(context.node.targets[0]).toBe(target);
+        output.destroy();
+    });
+
+    it('does not reconnect while the target stays the same', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        output.sendMessage(play, []);
+        output.destination = null;
+        output.sendMessage(play, []);
+        expect(context.node.connects).toBe(1);
+
+        const target = node();
+        output.destination = target;
+        output.destination = target;
+        output.sendMessage(play, []);
+        expect(context.node.connects).toBe(2);
+        output.destroy();
+    });
+
+    it('reads a redefined context.destination on every start of a song or one-shot', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        const read: AudioNode[] = [];
+        Object.defineProperty(context, 'destination', {
+            get: () => {
+                read.push(node());
+                return read[read.length - 1];
+            }
+        });
+        const starts = [
+            play,
+            { cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 } as const,
+            { cmd: 'alphasynth.transport', action: TransportAction.PlayWithCountIn, tick: 0, generation: 2 } as const,
+            { cmd: 'alphasynth.playOneShot' } as unknown as Parameters<WebAudioOutput['sendMessage']>[0]
+        ];
+        for (const start of starts) {
+            output.sendMessage(start, []);
+            expect(context.node.targets.length).toBe(1);
+            expect(context.node.targets[0]).toBe(read[read.length - 1]);
+        }
+        expect(read.length).toBe(starts.length);
+        output.sendMessage({ cmd: 'alphasynth.pause' }, []);
+        expect(read.length).toBe(starts.length);
+
+        // an assigned destination wins over the redefined one
+        const target = node();
+        output.destination = target;
+        output.sendMessage(play, []);
+        expect(context.node.targets[0]).toBe(target);
+        output.destroy();
+    });
+
+    it('keeps the connection when the assigned node cannot be connected', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        expect(() => {
+            output.destination = FakeNode.foreign as AudioNode;
+        }).toThrow('InvalidAccessError');
+        expect(output.destination).toBeNull();
+        output.sendMessage(play, []);
+        expect(context.node.targets).toEqual([context.destination]);
+        output.destroy();
+    });
+});
+
+describe('WebAudioOutput suspends an idle owned context', () => {
+    async function withOwnedContext(
+        test: (output: WebAudioOutput, context: FakeContext, pause: () => void) => void
+    ): Promise<void> {
+        vi.useFakeTimers();
+        vi.stubGlobal('AudioContext', FakeContext);
+        try {
+            const worker = new FakeWorker();
+            const output = new WebAudioOutput({
+                createWorker: () => worker as unknown as Worker,
+                outputMode: WebOutputMode.ScriptProcessor
+            });
+            await output.init();
+            test(output, output.context as unknown as FakeContext, () =>
+                worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false })
+            );
+            output.destroy();
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
+    }
+
+    it('as long as it was not handed out', async () => {
+        await withOwnedContext((_output, context, pause) => {
+            pause();
+            vi.advanceTimersByTime(1000);
+            expect(context.suspends).toBe(1);
+        });
+    });
+
+    it('not once it was handed out, also while the suspend is pending', async () => {
+        await withOwnedContext((output, context, pause) => {
+            pause();
+            expect(output.shareContext()).toBe(context);
+            vi.advanceTimersByTime(1000);
+            pause();
+            vi.advanceTimersByTime(1000);
+            expect(context.suspends).toBe(0);
+        });
     });
 });

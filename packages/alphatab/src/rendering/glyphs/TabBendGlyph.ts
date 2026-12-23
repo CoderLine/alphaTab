@@ -22,7 +22,7 @@ import type { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRendere
  */
 export class TabBendGlyph extends Glyph implements ITieGlyph {
     private _notes: Note[] = [];
-    private _renderPoints: Map<number, TabBendRenderPoint[]> = new Map();
+    private _renderPoints: Map<Note, TabBendRenderPoint[]> = new Map();
     /** Lowest arrow value per label group (index: the `_labelGroup*` constants), -1 while the group is empty. */
     private _groupMinValues: number[] = [-1, -1, -1, -1, -1, -1];
     private _maxBendValue: number = -1;
@@ -65,7 +65,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
     public addBends(note: Note): void {
         this._notes.push(note);
         const renderPoints: TabBendRenderPoint[] = this._createRenderingPoints(note);
-        this._renderPoints.set(note.id, renderPoints);
+        this._renderPoints.set(note, renderPoints);
         this._maxBendValue = Math.max(this._maxBendValue, note.maxBendPoint!.value);
         if (TabBendGlyph._hasPreBend(note)) {
             this._lowerGroupMin(TabBendGlyph._labelGroupPreBend, renderPoints[0].value);
@@ -124,7 +124,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
 
     /** Lets the arrows of each label group on this beat point to the group's common (lowest) height. */
     private _applyGroupLineValues(note: Note): void {
-        const renderPoints = this._renderPoints.get(note.id)!;
+        const renderPoints = this._renderPoints.get(note)!;
         const mins = this._groupMinValues;
         if (TabBendGlyph._hasPreBend(note)) {
             renderPoints[0].lineValue = mins[TabBendGlyph._labelGroupPreBend];
@@ -159,7 +159,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         let gapLabelWidth = 0;
         for (const note of this._notes) {
             let noteLabelWidth = 0;
-            for (const point of this._renderPoints.get(note.id)!) {
+            for (const point of this._renderPoints.get(note)!) {
                 noteLabelWidth = Math.max(noteLabelWidth, this._measureLabel(point));
             }
             gapLabelWidth = Math.max(gapLabelWidth, this._gapLabelWidth(note, noteLabelWidth));
@@ -184,7 +184,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
     private _gapLabelWidth(note: Note, labelWidth: number): number {
         return !note.isTieOrigin || this._endsBendArrow(note.tieDestination!)
             ? labelWidth
-            : this._renderPoints.get(note.id)![0].labelWidth;
+            : this._renderPoints.get(note)![0].labelWidth;
     }
 
     /** Sets the label of the point and its measured size (with the current canvas font); returns the label width. */
@@ -258,7 +258,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         const labels: TabBendLabel[] = [];
         for (let i = this._notes.length - 1; i >= 0; i--) {
             const note = this._notes[i];
-            const renderPoints = this._renderPoints.get(note.id)!;
+            const renderPoints = this._renderPoints.get(note)!;
             const endBeat = this._bendEndNote(note).beat;
             // the pre-bend arrow is not drawn on tied notes (_paintBendLines)
             if (TabBendGlyph._hasPreBend(note) && !note.isTieDestination) {
@@ -422,7 +422,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             const smufl = startNoteRenderer.smuflMetrics;
             const tabBendArrowSize = smufl.glyphWidths.get(MusicFontSymbol.ArrowheadBlackDown)!;
             const topY: number = cy + startNoteRenderer.y - smufl.tabBendStaffPadding;
-            const renderPoints = this._renderPoints.get(note.id)!;
+            const renderPoints = this._renderPoints.get(note)!;
 
             this._paintBendLines(canvas, startX, topY, endX, startNoteRenderer, note, renderPoints);
             this._paintBendVibrato(
@@ -449,7 +449,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         const smufl = startNoteRenderer.smuflMetrics;
 
         let startX = cx + startNoteRenderer.x;
-        const renderPoints = this._renderPoints.get(note.id)!;
+        const renderPoints = this._renderPoints.get(note)!;
         if (renderPoints[0].value > 0 || note.isContinuedBend) {
             startX += startNoteRenderer.getBeatX(note.beat, BeatXPosition.MiddleNotes);
         } else {

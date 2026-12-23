@@ -664,9 +664,12 @@ export class SerializerFill {
         ['NotationSettings', ['slurheight']],
         ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']],
         ['Settings', ['exporter']],
-        ['Bar', ['barnumberdisplay']],
+        ['Bar', ['id', 'barnumberdisplay']],
+        ['Beat', ['id']],
         ['MasterBar', ['isdoublebar']],
-        ['RenderStylesheet', ['barnumberdisplay']]
+        ['Note', ['id']],
+        ['RenderStylesheet', ['barnumberdisplay']],
+        ['Voice', ['id']]
     ]);
     public static otherEnumValue(enumType: Record<string, unknown>, current: unknown): number {
         const values = Object.values(enumType).filter(v => typeof v === 'number') as number[];
@@ -1087,7 +1090,6 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
-        obj.id = 7.25;
         obj.clef = SerializerFill.otherEnumValue(Clef, obj.clef) as Clef;
         obj.clefOttava = SerializerFill.otherEnumValue(Ottavia, obj.clefOttava) as Ottavia;
         {
@@ -1218,7 +1220,6 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
-        obj.id = 7.25;
         {
             const v0 = new Note();
             SerializerFill.fillNote(v0, depth + 1);
@@ -1436,7 +1437,6 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
-        obj.id = 7.25;
         obj.accentuated = SerializerFill.otherEnumValue(AccentuationType, obj.accentuated) as AccentuationType;
         obj.bendType = SerializerFill.otherEnumValue(BendType, obj.bendType) as BendType;
         obj.bendStyle = SerializerFill.otherEnumValue(BendStyle, obj.bendStyle) as BendStyle;
@@ -1882,7 +1882,6 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
-        obj.id = 7.25;
         {
             const v0 = new Beat();
             SerializerFill.fillBeat(v0, depth + 1);

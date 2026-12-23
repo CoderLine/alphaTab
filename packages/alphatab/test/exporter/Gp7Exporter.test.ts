@@ -14,10 +14,13 @@ import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { Beat } from '@coderline/alphatab/model/Beat';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
@@ -759,6 +762,227 @@ describe('Gp7ExporterTest', () => {
         }
     });
 
+    /**
+     * The struck and tied notes of the bars per voice as `position pitch`, grace notes without position.
+     */
+    function notePositions(score: Score): string[] {
+        const positions: string[] = [];
+        for (const track of score.tracks) {
+            for (const staff of track.staves) {
+                for (const bar of staff.bars) {
+                    for (const voice of bar.voices) {
+                        for (const beat of voice.beats) {
+                            const position =
+                                beat.graceType === GraceType.None
+                                    ? `${Math.round(beat.absoluteDisplayStart)} ${Math.round(beat.absolutePlaybackStart)}`
+                                    : 'grace';
+                            for (const note of beat.notes) {
+                                positions.push(
+                                    `track ${track.index} staff ${staff.index} bar ${bar.index} voice ${voice.index}: ${position} ${note.realValue}`
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return positions;
+    }
+
+    async function testNotePositions(name: string) {
+        const score = (await loadScore(name))!;
+        const expected = notePositions(score);
+        expect(expected.length).toBeGreaterThan(0);
+        expect(notePositions(ScoreLoader.loadScoreFromBytes(exportGp7(score)))).toEqual(expected);
+    }
+
+    it('voice-gaps-keep-note-positions-second-voice-starts-later', async () => {
+        await testNotePositions('musicxml-testsuite/46e-PickupMeasure-SecondVoiceStartsLater.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-forward', async () => {
+        await testNotePositions('musicxml-testsuite/03f-Rhythm-Forward.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-grace-notes', async () => {
+        await testNotePositions('musicxml-testsuite/24h-GraceNote-Simultaneous.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-brahms', async () => {
+        await testNotePositions('musicxml-samples/BrahWiMeSample.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-dichterliebe', async () => {
+        await testNotePositions('musicxml-samples/Dichterliebe01.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-staff-change', async () => {
+        await testNotePositions('musicxml4/partwise-staff-change.xml');
+    });
+
+    /**
+     * Exports a 4/4 bar with a whole note in voice 1 and the given content in voice 2 (840 divisions per quarter)
+     * and reads the beats of voice 2 back: `r` or `n`, the position, the duration, dots and tuplet numerator.
+     */
+    function exportSecondVoice(content: string): string[] {
+        const musicXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>840</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>3360</duration><voice>1</voice><type>whole</type></note>
+      <backup><duration>3360</duration></backup>
+      ${content}
+    </measure>
+  </part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(musicXml));
+        const beats: string[] = [];
+        for (const voice of ScoreLoader.loadScoreFromBytes(exportGp7(score)).tracks[0].staves[0].bars[0].voices) {
+            if (voice.index === 1 && !voice.isEmpty) {
+                for (const beat of voice.beats) {
+                    const grace = beat.graceType === GraceType.None ? '' : 'grace ';
+                    const tuplet = beat.hasTuplet ? `/${beat.tupletNumerator}` : '';
+                    beats.push(
+                        `${grace}${beat.isRest ? 'r' : 'n'} ${beat.displayStart} ${beat.duration as number}${'.'.repeat(beat.dots)}${tuplet}`
+                    );
+                }
+            }
+        }
+        return beats;
+    }
+
+    function forward(duration: number): string {
+        return `<forward><duration>${duration}</duration></forward>`;
+    }
+
+    function voice2Note(duration: number, type: string, timeModification: string = ''): string {
+        return `<note><pitch><step>E</step><octave>4</octave></pitch><duration>${duration}</duration><voice>2</voice><type>${type}</type>${timeModification}</note>`;
+    }
+
+    function timeModification(actual: number, normal: number): string {
+        return `<time-modification><actual-notes>${actual}</actual-notes><normal-notes>${normal}</normal-notes></time-modification>`;
+    }
+
+    it('voice-gap-at-start', () => {
+        expect(exportSecondVoice(forward(840) + voice2Note(840, 'quarter'))).toEqual(['r 0 4', 'n 960 4']);
+        expect(exportSecondVoice(forward(2520) + voice2Note(840, 'quarter'))).toEqual([
+            'r 0 2',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+    });
+
+    it('voice-gap-in-middle', () => {
+        const quarter = voice2Note(840, 'quarter');
+        expect(exportSecondVoice(quarter + forward(1680) + quarter)).toEqual([
+            'n 0 4',
+            'r 960 4',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+        // no single note value has this length
+        expect(exportSecondVoice(voice2Note(210, '16th') + forward(1890) + quarter)).toEqual([
+            'n 0 16',
+            'r 240 16',
+            'r 480 8',
+            'r 960 4',
+            'r 1920 8',
+            'n 2400 4'
+        ]);
+    });
+
+    it('voice-gap-at-end', () => {
+        // nothing follows which could move
+        expect(exportSecondVoice(forward(840) + voice2Note(840, 'quarter') + forward(1680))).toEqual([
+            'r 0 4',
+            'n 960 4'
+        ]);
+    });
+
+    it('voice-gap-in-tuplets', () => {
+        const triplet = voice2Note(280, 'eighth', timeModification(3, 2));
+        expect(exportSecondVoice(forward(280) + triplet + triplet)).toEqual(['r 0 8/3', 'n 320 8/3', 'n 640 8/3']);
+        expect(exportSecondVoice(triplet + forward(1120) + triplet + triplet)).toEqual([
+            'n 0 8/3',
+            'r 320 8/3',
+            'r 640 8/3',
+            'r 960 4/3',
+            'n 1600 8/3',
+            'n 1920 8/3'
+        ]);
+        // 7:4 sixteenths have no whole length in ticks
+        const septuplet = voice2Note(120, '16th', timeModification(7, 4));
+        expect(
+            exportSecondVoice(forward(120) + septuplet + septuplet + forward(480) + voice2Note(840, 'quarter')).map(
+                b => b.split(' ')[0] + b.split(' ')[2]
+            )
+        ).toEqual(['r16/7', 'n16/7', 'n16/7', 'r16/7', 'r8/7', 'r16/7', 'n4']);
+    });
+
+    it('voice-gap-next-to-grace-notes', () => {
+        const grace = `<note><grace slash="yes"/><pitch><step>D</step><octave>4</octave></pitch><voice>2</voice><type>eighth</type></note>`;
+        const quarter = voice2Note(840, 'quarter');
+        expect(exportSecondVoice(forward(840) + grace + quarter + forward(840) + quarter)).toEqual([
+            'r 0 4',
+            'grace n 960 8',
+            'n 960 4',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+    });
+
+    it('voice-of-gaps-only-is-unused', () => {
+        const hidden = voice2Note(840, 'quarter').replace('<note>', '<note print-object="no">');
+        expect(exportSecondVoice(forward(840) + hidden).length).toBe(0);
+    });
+
+    it('ties-between-voices-as-struck-notes', async () => {
+        const score = (await loadScore('tabledit/voices-ties.tef'))!;
+        const exported = exportGp7(score);
+        const actual = ScoreLoader.loadScoreFromBytes(exported);
+        expect(notePositions(actual)).toEqual(notePositions(score));
+
+        const fingering = (s: Score) => {
+            const notes: string[] = [];
+            for (const bar of s.tracks[0].staves[0].bars) {
+                for (const voice of bar.voices) {
+                    for (const beat of voice.beats) {
+                        for (const note of beat.notes) {
+                            notes.push(`${note.string} ${note.fret}`);
+                        }
+                    }
+                }
+            }
+            return notes;
+        };
+        expect(fingering(actual)).toEqual(fingering(score));
+
+        const bars = actual.tracks[0].staves[0].bars;
+        // bar 1: a tie into voice 2, bar 3: a tie into voice 1, bar 4: a chord with ties into its own and two other voices
+        expect(bars[0].voices[1].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[2].voices[0].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[3].voices[0].beats[1].notes[0].isTieDestination).toBe(true);
+        expect(bars[3].voices[1].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[3].voices[2].beats[1].notes[0].isTieDestination).toBe(false);
+
+        const xml = new XmlDocument();
+        xml.parse(GpImporterTestHelper.extractGpif(exported));
+        const ties: string[] = [];
+        for (const note of xml.findChildElement('GPIF')!.findChildElement('Notes')!.childElements()) {
+            const tie = note.findChildElement('Tie');
+            if (tie !== null) {
+                ties.push(`${tie.getAttribute('origin')} ${tie.getAttribute('destination')}`);
+            }
+        }
+        expect(ties).toEqual(['true false', 'false true']);
+    });
+
     // GP7/8 defaults an unset <Fret> to Int32.MinValue and playback breaks —
     // piano notes must carry valid String+Fret consistent with the emitted Tuning.
     it('musicxml-piano-notes-get-string-and-fret', () => {
@@ -866,6 +1090,59 @@ describe('Gp7ExporterTest', () => {
             expect(capo + tuning[tuning.length - str] + fret).toBe(midi);
         }
         expect(noteCount).toBe(4);
+    });
+
+    function fretsOf(score: Score): number[] {
+        const frets: number[] = [];
+        for (const track of score.tracks) {
+            for (const bar of track.staves[0].bars) {
+                for (const beat of bar.voices[0].beats) {
+                    for (const note of beat.notes) {
+                        frets.push(note.fret);
+                    }
+                }
+            }
+        }
+        return frets;
+    }
+
+    it('beats-added-after-loading-another-score', () => {
+        const score = ScoreLoader.loadAlphaTex(':4 1.3 2.3 3.3 4.3 | 5.3 6.3 7.3 8.3');
+        // loading restarts the ids, the added beats and notes repeat ids of the score
+        ScoreLoader.loadAlphaTex('0.3');
+        const voice = score.tracks[0].staves[0].bars[1].voices[0];
+        for (const fret of [20, 21]) {
+            const beat = new Beat();
+            const note = new Note();
+            note.string = 4;
+            note.fret = fret;
+            beat.addNote(note);
+            voice.addBeat(beat);
+        }
+        score.finish(new Settings());
+
+        const exported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(fretsOf(exported)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 20, 21]);
+    });
+
+    it('merged-scores', () => {
+        const score = ScoreLoader.loadAlphaTex(':4 1.3{h} 2.3 3.3{sl} 4.3 | 5.3 -.3 7.3 8.3');
+        const other = ScoreLoader.loadAlphaTex(':4 11.3 12.3{h} 13.3 14.3 | (15.3 15.4) (-.3 -.4) 17.3{ss} 18.3');
+        score.addTrack(other.tracks[0]);
+        score.finish(new Settings());
+
+        const exported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(fretsOf(exported)).toEqual(fretsOf(score));
+        expect(new AlphaTexExporter().exportToString(exported)).toBe(new AlphaTexExporter().exportToString(score));
+    });
+
+    it('same-file-after-loading-other-scores', async () => {
+        const score = (await loadScore('guitarpro7/serenade.gp'))!;
+        const first = GpImporterTestHelper.extractGpif(exportGp7(score));
+        ScoreLoader.loadAlphaTex('3.3 4.3 | 5.3');
+        expect(GpImporterTestHelper.extractGpif(exportGp7(score))).toBe(first);
+        const again = (await loadScore('guitarpro7/serenade.gp'))!;
+        expect(GpImporterTestHelper.extractGpif(exportGp7(again))).toBe(first);
     });
 
     it('export-keeps-score-untouched', () => {

@@ -39,7 +39,7 @@ A player without an API object, created with [`AlphaSynth.createWithPlatformOutp
 
 ## Autoplay and the resume handshake
 
-Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until playback starts again from a user gesture. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play.
+Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until playback starts again from a user gesture. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play. It stops suspending the context once your code has read it, see [Effects and own sounds](#effects-and-own-sounds).
 
 ## iOS and Safari
 
@@ -50,6 +50,58 @@ After a longer time in the background, WebKit does not always recover the contex
 On iPhone, Web Audio follows the silent switch: with the switch on silent, the synthesizer plays without sound. Where the browser supports the Audio Session API, set `navigator.audioSession.type = 'playback'` to play with the switch on silent.
 
 Backing tracks play through an `<audio>` element and external media through your own handler, so these limits do not apply to them.
+
+## Effects and own sounds {#effects-and-own-sounds}
+
+In synthesizer mode, `api.player.output` is an [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput). It gives you two things:
+
+- [`context`](/docs/reference/types/synth/iwebaudiosynthoutput#context) is the `AudioContext` alphaTab plays into. It is available as soon as the player is created, also before `playerReady`.
+- [`destination`](/docs/reference/types/synth/iwebaudiosynthoutput#destination) is the node alphaTab plays its sound into. It is `null` by default, which stands for the destination of the context.
+
+With a backing track or external media, `api.player.output` is the output of the media and has neither member.
+
+### Effects
+
+Create your effect in alphaTab's context, connect it onwards and assign its first node to `destination`. A change applies at once, also during playback; `null` removes the effect.
+
+```js
+const output = api.player.output;
+const context = output.context;
+
+const limiter = context.createDynamicsCompressor();
+limiter.connect(context.destination);
+output.destination = limiter;
+```
+
+In TypeScript, cast the output: `api.player!.output as alphaTab.synth.IWebAudioSynthOutput`.
+
+The effect gets everything the synthesizer plays: the song, the metronome, the count-in and the sounds of `playBeat` and `playNote`. There is one sound for all tracks.
+
+`context` and `destination` belong to one player. After a change of `player.playerMode`, or after you switch the synthesizer off and on with `api.isSynthesizerEnabled`, there is a new context: read it again, create your nodes in it and assign `destination` again. While the synthesizer is off, `context` is `null`.
+
+### Own sounds in the same context
+
+Play your own sounds through the nodes of the same context. Once your code has read `context`, alphaTab no longer suspends it after a pause, so your sounds are not cut off. If the context is already suspended, for example because the user has not interacted with the page yet, call `api.player.output.activate()` from a click or touch handler to resume it. Do not close the context: alphaTab closes it with the player.
+
+### Latency
+
+The browser plays audio some time after it was handed to the context. This time is the `outputLatency` plus the `baseLatency` of the context, about 130 ms in Chromium. alphaTab takes it into account: the cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) report what is heard at this moment. Do not subtract the latency again.
+
+Your own sounds have the same delay. A sound you start in the handler of a position event is heard that much later than the reported position. To play a sound in time with the song, schedule it ahead of the position at which it is to be heard and start it earlier by the latency:
+
+```js
+// Plays `buffer` so that it is heard `delayInSeconds` after the position reported last.
+// The delay must be longer than the latency.
+function playInTime(buffer, delayInSeconds) {
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  const latency = (context.outputLatency ?? 0) + context.baseLatency;
+  source.start(context.currentTime + delayInSeconds - latency);
+}
+```
+
+The delay is real time: at half the playback speed, a beat one second further in the song is heard after two seconds.
 
 ## Show it in code
 
@@ -79,4 +131,4 @@ api.playerReady.on(() => {
 - [Audio buffer size](audio-buffer-size) — the latency vs stability knob for the audio the worker renders ahead in both modes.
 - [Selecting an output device (Web)](selecting-an-output-device) — routing the resulting Web Audio stream to a specific sink.
 - [NAudio (.NET)](naudio-net) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
-- [`PlayerOutputMode`](/docs/reference/types/playeroutputmode) and [`player.outputMode`](/docs/reference/settings/player/outputmode) in the reference.
+- [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput), [`PlayerOutputMode`](/docs/reference/types/playeroutputmode) and [`player.outputMode`](/docs/reference/settings/player/outputmode) in the reference.

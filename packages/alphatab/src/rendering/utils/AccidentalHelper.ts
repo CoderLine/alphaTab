@@ -50,10 +50,10 @@ export class AccidentalHelper {
     private static readonly _diatonicSteps: number[] = [0, 1, 2, 3, 4, 5, 6];
 
     private _registeredAccidentals: Map<number, number> | null = null;
-    private _appliedScoreSteps: Map<number, number> | null = null;
+    private _appliedScoreSteps: Map<Note, number> | null = null;
     private _appliedScoreStepsByValue: Map<number, number> | null = null;
     private _notesByValue: Map<number, Note> | null = null;
-    private _beatSteps: Map<number, BeatSteps> | null = null;
+    private _beatSteps: Map<Beat, BeatSteps> | null = null;
 
     /**
      * The beat on which the highest note of this helper was added.
@@ -207,7 +207,7 @@ export class AccidentalHelper {
         }
 
         if (note) {
-            this._getAppliedScoreSteps().set(note.id, steps);
+            this._getAppliedScoreSteps().set(note, steps);
 
             let notesByValue = this._notesByValue;
             if (!notesByValue) {
@@ -243,15 +243,15 @@ export class AccidentalHelper {
     private _registerSteps(relatedBeat: Beat, steps: number, note: Note | null) {
         let allBeatSteps = this._beatSteps;
         if (!allBeatSteps) {
-            allBeatSteps = new Map<number, BeatSteps>();
+            allBeatSteps = new Map<Beat, BeatSteps>();
             this._beatSteps = allBeatSteps;
         }
         let beatSteps: BeatSteps;
-        if (allBeatSteps.has(relatedBeat.id)) {
-            beatSteps = allBeatSteps.get(relatedBeat.id)!;
+        if (allBeatSteps.has(relatedBeat)) {
+            beatSteps = allBeatSteps.get(relatedBeat)!;
         } else {
             beatSteps = new BeatSteps();
-            allBeatSteps.set(relatedBeat.id, beatSteps);
+            allBeatSteps.set(relatedBeat, beatSteps);
         }
         if (beatSteps.minSteps === -1000 || steps < beatSteps.minSteps) {
             beatSteps.minSteps = steps;
@@ -265,7 +265,7 @@ export class AccidentalHelper {
 
     private _getBeatSteps(b: Beat): BeatSteps | null {
         const allBeatSteps = this._beatSteps;
-        return allBeatSteps !== null && allBeatSteps.has(b.id) ? allBeatSteps.get(b.id)! : null;
+        return allBeatSteps !== null && allBeatSteps.has(b) ? allBeatSteps.get(b)! : null;
     }
 
     public getMaxSteps(b: Beat): number {
@@ -322,17 +322,17 @@ export class AccidentalHelper {
         return AccidentalHelper.calculateNoteSteps(bar.clef, spelling);
     }
 
-    private _getAppliedScoreSteps(): Map<number, number> {
+    private _getAppliedScoreSteps(): Map<Note, number> {
         let appliedScoreSteps = this._appliedScoreSteps;
         if (!appliedScoreSteps) {
-            appliedScoreSteps = new Map<number, number>();
+            appliedScoreSteps = new Map<Note, number>();
             this._appliedScoreSteps = appliedScoreSteps;
         }
         return appliedScoreSteps;
     }
 
     public getNoteSteps(n: Note): number {
-        return this._getAppliedScoreSteps().get(n.id)!;
+        return this._getAppliedScoreSteps().get(n)!;
     }
 
     public getNoteStepsForValue(rawValue: number, searchForNote: boolean = false): number {

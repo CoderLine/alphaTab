@@ -101,7 +101,16 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private _startsWithRenderer: boolean = false;
     private _rendererReady: boolean = false;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
+    /** The frames of the last `played` report and its generation, which starts a new count. */
+    private _playedFrames: number = 0;
+    private _playedGeneration: number = 0;
     private _destroyed: boolean = false;
+
+    /**
+     * Called with the number of frames of the song and its count-in the renderer's device played
+     * since the last call, while the renderer drives the timeline.
+     */
+    public onFramesPlayed: ((frames: number) => void) | null = null;
 
     private _renderer: ISynthRendererOutput | null = null;
     /** The renderer's id of each bank, by the timeline's id. */
@@ -118,6 +127,7 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private _releaseOnLoaded: number = 0;
     /** The last mixer message of each kind, in the order they were last sent. */
     private readonly _mixer: Map<string, AlphaSynthWorkerMessage> = new Map<string, AlphaSynthWorkerMessage>();
+    private _portCount: number = 1;
     private _song: AlphaSynthWorkerMessage | null = null;
     private _syncPoints: AlphaSynthWorkerMessage | null = null;
     private _backingTrackDuration: AlphaSynthWorkerMessage | null = null;
@@ -336,6 +346,7 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     public destroy(): void {
         this._destroyed = true;
         this._onMessage = null;
+        this.onFramesPlayed = null;
         this._clock?.stopTicking();
         this._timeline.destroy();
         this._queue.destroy();
@@ -573,7 +584,6 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
                 break;
             case 'alphasynth.setMetronome':
-            case 'alphasynth.setPortCount':
             case 'alphasynth.setMasterVolume':
             case 'alphasynth.setReverbType':
             case 'alphasynth.setChorusType':
@@ -583,6 +593,15 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.applyTranspositionPitches':
                 this._keepMixer(msg.cmd, msg);
                 break;
+            case 'alphasynth.setPortCount': {
+                const grows = msg.count > this._portCount;
+                this._portCount = msg.count;
+                this._renderer?.sendMessage(msg, []);
+                if (grows) {
+                    this._resendChannelMixer();
+                }
+                break;
+            }
             case 'alphasynth.setCountIn':
                 this._keepMixer(msg.cmd, msg);
                 this._countInVolume = msg.volume;
@@ -678,6 +697,19 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         this._mixer.delete(key);
         this._mixer.set(key, msg);
         this._renderer?.sendMessage(msg, []);
+    }
+
+    /** Sends the kept volume, mute and solo of all channels: a renderer ignores those of channels it does not have. */
+    private _resendChannelMixer(): void {
+        for (const msg of this._mixer.values()) {
+            if (
+                msg.cmd === 'alphasynth.setVolume' ||
+                msg.cmd === 'alphasynth.setMute' ||
+                msg.cmd === 'alphasynth.setSolo'
+            ) {
+                this._renderer?.sendMessage(msg, []);
+            }
+        }
     }
 
     /** Forgets the kept mute, solo and transposition state, as `resetChannelStates` resets it. */
@@ -779,6 +811,9 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             // following the media's line from the first message on, it does no work on its own transport
             this._syncRendererToInput();
         }
+        if (this._portCount > 1) {
+            renderer.sendMessage({ cmd: 'alphasynth.setPortCount', count: this._portCount }, []);
+        }
         for (const msg of this._mixer.values()) {
             renderer.sendMessage(msg, []);
         }
@@ -875,6 +910,9 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 if (played !== null && this._timeline.clockInput === played) {
                     played.rendererSampleRate = renderer.sampleRate;
                     this._timeline.handleMessage(msg);
+                    if (msg.cmd === 'alphasynth.played') {
+                        this._reportFramesPlayed(msg.generation, msg.frames);
+                    }
                 }
                 break;
             case 'alphasynth.setOutputLatency':
@@ -914,6 +952,17 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.exporter.error':
                 this._forward(msg);
                 break;
+        }
+    }
+
+    /** Every transport command makes the renderer count its played frames from 0 again. */
+    private _reportFramesPlayed(generation: number, frames: number): void {
+        const counted = generation === this._playedGeneration ? this._playedFrames : 0;
+        this._playedGeneration = generation;
+        this._playedFrames = frames;
+        const onFramesPlayed = this.onFramesPlayed;
+        if (onFramesPlayed !== null && frames > counted) {
+            onFramesPlayed(frames - counted);
         }
     }
 

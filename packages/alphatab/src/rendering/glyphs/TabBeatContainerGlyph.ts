@@ -57,8 +57,8 @@ export class TabBeatContainerGlyph extends BeatContainerGlyph {
         this.createSlurs(true, false);
     }
 
-    public override effectSlurGroup(note: Note): number {
-        return this.tieUp(note) ? 1 : 0;
+    protected override sharesEffectSlur(a: Note, b: Note): boolean {
+        return this.tieUp(a) === this.tieUp(b);
     }
 
     /** On the side of the upper strings the higher string lies beyond, on the other side the lower one. */

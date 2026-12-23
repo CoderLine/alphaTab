@@ -31,6 +31,18 @@ alphaTab tags four overlay elements with stable classes. Target them from your s
 - `.at-highlight` — applied to the SVG groups of the currently played beat when the render engine is SVG. Style both `fill` and `stroke` to catch every shape.
 - `.at-selection` — wrapper the range-selection overlay uses; a child `div` per bar area sits inside.
 
+## Hiding the range selection highlight
+
+To hide the built-in highlight of the playback range, for example because you draw your own, style the wrapper:
+
+```css
+.at-selection {
+  display: none;
+}
+```
+
+Put the rule below a class of your own to hide the highlight only in some views. [`playbackRangeHighlightChanged`](./selection-change-events) still reports the positions. `api.clearPlaybackRangeHighlight()` does not hide the highlight, it cancels a selection. See [Range selection](./range-selection#end-the-loop-cancel-the-selection-hide-the-highlight).
+
 ## Animating or ticking the beat cursor
 
 The beat cursor either slides across the beat's width or ticks from beat to beat. `player.enableAnimatedBeatCursor` picks between the two, and defaults to `true`. Turn it off for editor UIs where a hard step reads more clearly, or for accessibility surfaces that honor reduced-motion preferences. The difference shows up during playback — press play in the demo above and toggle the checkbox to watch the beat cursor switch between a smooth slide and a hard step per beat.

@@ -365,7 +365,8 @@ export class RenderSurfaceModel {
     }
 
     /**
-     * Adds the next placeholder of the layout (`partialLayoutFinished`).
+     * Adds the next placeholder of the layout (`partialLayoutFinished`). The total size only grows until
+     * {@link endLayout}, so hosts keep the scroll offset they limit to the content.
      */
     public add(result: RenderFinishedEventArgs, sessionId: number): void {
         if (this._isDestroyed || sessionId !== this._sessionId) {
@@ -396,7 +397,10 @@ export class RenderSurfaceModel {
             this._dropImage(index, p);
         }
         this._notify(RenderSurfaceChange.Added, index);
-        this._setTotalSize(result.totalWidth, result.totalHeight);
+        this._setTotalSize(
+            Math.max(this._totalWidth, result.totalWidth),
+            Math.max(this._totalHeight, result.totalHeight)
+        );
     }
 
     /**
@@ -519,16 +523,23 @@ export class RenderSurfaceModel {
     public highlight(groupId: string, masterBarIndex: number): void {
         this._highlightGroupIds.push(groupId);
         this._highlightMasterBarIndexes.push(masterBarIndex);
-        if (!this._masterBarToIndex.has(masterBarIndex)) {
-            return;
-        }
-        const index = this._masterBarToIndex.get(masterBarIndex)!;
-        const p = this._placeholders[index];
-        if (p.image !== null && !p.isRetained) {
+        const index = this.shownIndexOf(masterBarIndex);
+        if (index >= 0) {
             for (const l of this._highlightListeners.slice()) {
                 l.highlight(index, groupId);
             }
         }
+    }
+
+    /**
+     * The index of the placeholder showing an image with the given master bar, or -1 if none does.
+     */
+    public shownIndexOf(masterBarIndex: number): number {
+        if (!this._masterBarToIndex.has(masterBarIndex)) {
+            return -1;
+        }
+        const index = this._masterBarToIndex.get(masterBarIndex)!;
+        return this.imageAt(index) !== null ? index : -1;
     }
 
     public removeHighlights(): void {

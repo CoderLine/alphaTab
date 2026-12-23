@@ -33,17 +33,19 @@ import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol'
 import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 
 /**
+ * The link numbers read for a note until {@link Note.chain} connects the notes, -1 for the ones not set.
  * @internal
  */
-class NoteIdBag {
-    public tieDestinationNoteId: number = -1;
-    public tieOriginNoteId: number = -1;
-    public slurDestinationNoteId: number = -1;
-    public slurOriginNoteId: number = -1;
-    public hammerPullDestinationNoteId: number = -1;
-    public hammerPullOriginNoteId: number = -1;
-    public slideTargetNoteId: number = -1;
-    public slideOriginNoteId: number = -1;
+class NoteLinkBag {
+    public link: number = -1;
+    public tieDestinationLink: number = -1;
+    public tieOriginLink: number = -1;
+    public slurDestinationLink: number = -1;
+    public slurOriginLink: number = -1;
+    public hammerPullDestinationLink: number = -1;
+    public hammerPullOriginLink: number = -1;
+    public slideTargetLink: number = -1;
+    public slideOriginLink: number = -1;
 }
 
 /**
@@ -153,7 +155,9 @@ export class Note {
     }
 
     /**
-     * Gets or sets the unique id of this note.
+     * Gets or sets the id of this note.
+     * @deprecated Use the note itself or its position (the index of the track, staff, bar, voice, beat and note) to
+     * identify it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Note.globalNoteId++;
@@ -985,6 +989,10 @@ export class Note {
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
         const isSongBook: boolean = settings && settings.notation.notationMode === NotationMode.SongBook;
 
+        // the start of a slur can be missing, e.g. if its beat was removed before the score was serialized
+        if (this.slurOrigin === null) {
+            this.isSlurDestination = false;
+        }
         // connect ties
         if (this.isTieDestination) {
             this.chain(sharedDataBag);
@@ -1301,7 +1309,7 @@ export class Note {
     }
 
     public static findTieOrigin(note: Note): Note | null {
-        let previousBeat: Beat | null = note.beat.previousBeat;
+        let previousBeat: Beat | null = note.beat.findPreviousBeat();
         // keep searching in same bar
         while (
             previousBeat &&
@@ -1326,42 +1334,42 @@ export class Note {
                     }
                 }
             }
-            previousBeat = previousBeat.previousBeat;
+            previousBeat = previousBeat.findPreviousBeat();
         }
         return null;
     }
 
-    private static _noteIdLookupKey = 'NoteIdLookup';
+    private static _linkLookupKey = 'NoteLinkLookup';
 
     /**
-     * The origin note with the given id. Origins in earlier voices and bars are registered already, an origin
+     * The origin note with the given link number. Origins in earlier voices and bars are registered already, an origin
      * in a later voice of the same bar (e.g. a tie from another voice) is not chained yet.
      */
-    private _linkedNote(noteIdLookup: Map<number, Note>, id: number): Note {
-        if (!noteIdLookup.has(id)) {
+    private _linkedNote(linkLookup: Map<number, Note>, link: number): Note | null {
+        if (!linkLookup.has(link)) {
             for (const voice of this.beat.voice.bar.voices) {
                 for (const beat of voice.beats) {
                     for (const note of beat.notes) {
-                        if (note.id === id) {
-                            noteIdLookup.set(id, note);
+                        if (note._linkBag !== null && note._linkBag.link === link) {
+                            linkLookup.set(link, note);
                         }
                     }
                 }
             }
         }
-        return noteIdLookup.get(id)!;
+        return linkLookup.has(link) ? linkLookup.get(link)! : null;
     }
 
     /**
-     * The note with the given id in the bar of the given note or a later bar of its staff.
+     * The note with the given link number in the bar of the given note or a later bar of its staff.
      */
-    private static _laterNoteWithId(note: Note, id: number): Note | null {
+    private static _laterLinkedNote(note: Note, link: number): Note | null {
         const staff = note.beat.voice.bar.staff;
         for (let i = note.beat.voice.bar.index; i < staff.bars.length; i++) {
             for (const voice of staff.bars[i].voices) {
                 for (const beat of voice.beats) {
                     for (const n of beat.notes) {
-                        if (n.id === id) {
+                        if (n._linkBag !== null && n._linkBag.link === link) {
                             return n;
                         }
                     }
@@ -1410,65 +1418,63 @@ export class Note {
         }
     }
 
-    private _noteIdBag: NoteIdBag | null = null;
+    private _linkBag: NoteLinkBag | null = null;
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
         // mainly for backwards compat in case we reach this code from somewhere outside.
         if (sharedDataBag === null) {
             return;
         }
 
-        // if we have some IDs from a serialization flow,
+        // if we have some link numbers from a serialization flow,
         // we need to lookup/register the notes correctly
-        if (this._noteIdBag !== null) {
+        const links = this._linkBag;
+        if (links !== null) {
             // get or create lookup
-            let noteIdLookup: Map<number, Note>;
-            if (sharedDataBag.has(Note._noteIdLookupKey)) {
-                noteIdLookup = sharedDataBag.get(Note._noteIdLookupKey) as Map<number, Note>;
+            let linkLookup: Map<number, Note>;
+            if (sharedDataBag.has(Note._linkLookupKey)) {
+                linkLookup = sharedDataBag.get(Note._linkLookupKey) as Map<number, Note>;
             } else {
-                noteIdLookup = new Map<number, Note>();
-                sharedDataBag.set(Note._noteIdLookupKey, noteIdLookup);
+                linkLookup = new Map<number, Note>();
+                sharedDataBag.set(Note._linkLookupKey, linkLookup);
             }
-
-            // if this note is a source note for any effect, remember it for later
-            // the destination note will look it up for linking
-            if (
-                this._noteIdBag.hammerPullDestinationNoteId !== -1 ||
-                this._noteIdBag.tieDestinationNoteId !== -1 ||
-                this._noteIdBag.slurDestinationNoteId !== -1 ||
-                this._noteIdBag.slideTargetNoteId !== -1
-            ) {
-                noteIdLookup.set(this.id, this);
-            }
+            linkLookup.set(links.link, this);
 
             // the destinations of hammer-ons and slides are needed when the origin is finished, which can be before
             // the destination is chained (e.g. in a later bar)
-            if (this._noteIdBag.hammerPullDestinationNoteId !== -1 && !this.hammerPullDestination) {
-                this.hammerPullDestination = Note._laterNoteWithId(this, this._noteIdBag.hammerPullDestinationNoteId);
+            if (links.hammerPullDestinationLink !== -1 && !this.hammerPullDestination) {
+                this.hammerPullDestination = Note._laterLinkedNote(this, links.hammerPullDestinationLink);
             }
-            if (this._noteIdBag.slideTargetNoteId !== -1 && !this.slideTarget) {
-                this.slideTarget = Note._laterNoteWithId(this, this._noteIdBag.slideTargetNoteId);
-            }
-
-            // on any effect destiniation, lookup the origin
-            if (this._noteIdBag.hammerPullOriginNoteId !== -1) {
-                this.hammerPullOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.hammerPullOriginNoteId);
-                this.hammerPullOrigin.hammerPullDestination = this;
-            }
-            if (this._noteIdBag.tieOriginNoteId !== -1) {
-                this.tieOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.tieOriginNoteId);
-                this.tieOrigin.tieDestination = this;
-            }
-            if (this._noteIdBag.slurOriginNoteId !== -1) {
-                this.slurOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.slurOriginNoteId);
-                this.slurOrigin.slurDestination = this;
+            if (links.slideTargetLink !== -1 && !this.slideTarget) {
+                this.slideTarget = Note._laterLinkedNote(this, links.slideTargetLink);
             }
 
-            if (this._noteIdBag.slideOriginNoteId !== -1) {
-                this.slideOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.slideOriginNoteId);
-                this.slideOrigin.slideTarget = this;
+            // on any effect destination, lookup the origin
+            if (links.hammerPullOriginLink !== -1) {
+                this.hammerPullOrigin = this._linkedNote(linkLookup, links.hammerPullOriginLink);
+                if (this.hammerPullOrigin !== null) {
+                    this.hammerPullOrigin.hammerPullDestination = this;
+                }
+            }
+            if (links.tieOriginLink !== -1) {
+                this.tieOrigin = this._linkedNote(linkLookup, links.tieOriginLink);
+                if (this.tieOrigin !== null) {
+                    this.tieOrigin.tieDestination = this;
+                }
+            }
+            if (links.slurOriginLink !== -1) {
+                this.slurOrigin = this._linkedNote(linkLookup, links.slurOriginLink);
+                if (this.slurOrigin !== null) {
+                    this.slurOrigin.slurDestination = this;
+                }
+            }
+            if (links.slideOriginLink !== -1) {
+                this.slideOrigin = this._linkedNote(linkLookup, links.slideOriginLink);
+                if (this.slideOrigin !== null) {
+                    this.slideOrigin.slideTarget = this;
+                }
             }
 
-            this._noteIdBag = null; // not needed anymore
+            this._linkBag = null; // not needed anymore
         } else {
             // no tie destination at all?
             if (!this.isTieDestination && this.tieOrigin === null) {
@@ -1493,38 +1499,33 @@ export class Note {
      * @internal
      */
     public toJson(w: IObjectWriter) {
-        // inject linked note ids into JSON
-        if (this.tieDestination !== null) {
-            w.prop('tiedestinationnoteid');
-            w.writeNumber(this.tieDestination.id);
+        if (
+            this.tieDestination === null &&
+            this.tieOrigin === null &&
+            this.slurDestination === null &&
+            this.slurOrigin === null &&
+            this.hammerPullOrigin === null &&
+            this.hammerPullDestination === null &&
+            this.slideTarget === null &&
+            this.slideOrigin === null
+        ) {
+            return;
         }
-        if (this.tieOrigin !== null) {
-            w.prop('tieoriginnoteid');
-            w.writeNumber(this.tieOrigin.id);
-        }
-        if (this.slurDestination !== null) {
-            w.prop('slurdestinationnoteid');
-            w.writeNumber(this.slurDestination.id);
-        }
-        if (this.slurOrigin !== null) {
-            w.prop('sluroriginnoteid');
-            w.writeNumber(this.slurOrigin.id);
-        }
-        if (this.hammerPullOrigin !== null) {
-            w.prop('hammerpulloriginnoteid');
-            w.writeNumber(this.hammerPullOrigin.id);
-        }
-        if (this.hammerPullDestination !== null) {
-            w.prop('hammerpulldestinationnoteid');
-            w.writeNumber(this.hammerPullDestination.id);
-        }
-        if (this.slideTarget !== null) {
-            w.prop('slidetargetnoteid');
-            w.writeNumber(this.slideTarget.id);
-        }
-        if (this.slideOrigin !== null) {
-            w.prop('slideoriginnoteid');
-            w.writeNumber(this.slideOrigin.id);
+        Note._writeLink(w, 'link', this);
+        Note._writeLink(w, 'tiedestinationlink', this.tieDestination);
+        Note._writeLink(w, 'tieoriginlink', this.tieOrigin);
+        Note._writeLink(w, 'slurdestinationlink', this.slurDestination);
+        Note._writeLink(w, 'sluroriginlink', this.slurOrigin);
+        Note._writeLink(w, 'hammerpulloriginlink', this.hammerPullOrigin);
+        Note._writeLink(w, 'hammerpulldestinationlink', this.hammerPullDestination);
+        Note._writeLink(w, 'slidetargetlink', this.slideTarget);
+        Note._writeLink(w, 'slideoriginlink', this.slideOrigin);
+    }
+
+    private static _writeLink(w: IObjectWriter, key: string, note: Note | null) {
+        if (note !== null) {
+            w.prop(key);
+            w.writeNumber(w.noteLinkNumbers.numberOf(note));
         }
     }
 
@@ -1566,57 +1567,41 @@ export class Note {
      */
     public setProperty(property: string, r: IObjectReader): boolean {
         switch (property) {
-            case 'tiedestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.tieDestinationNoteId = r.readNumber();
+            case 'link':
+                this._links().link = r.readNumber();
                 return true;
-            case 'tieoriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.tieOriginNoteId = r.readNumber();
+            case 'tiedestinationlink':
+                this._links().tieDestinationLink = r.readNumber();
                 return true;
-
-            case 'slurdestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slurDestinationNoteId = r.readNumber();
+            case 'tieoriginlink':
+                this._links().tieOriginLink = r.readNumber();
                 return true;
-            case 'sluroriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slurOriginNoteId = r.readNumber();
+            case 'slurdestinationlink':
+                this._links().slurDestinationLink = r.readNumber();
                 return true;
-
-            case 'hammerpulloriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.hammerPullOriginNoteId = r.readNumber();
+            case 'sluroriginlink':
+                this._links().slurOriginLink = r.readNumber();
                 return true;
-            case 'hammerpulldestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.hammerPullDestinationNoteId = r.readNumber();
+            case 'hammerpulloriginlink':
+                this._links().hammerPullOriginLink = r.readNumber();
                 return true;
-            case 'slidetargetnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slideTargetNoteId = r.readNumber();
+            case 'hammerpulldestinationlink':
+                this._links().hammerPullDestinationLink = r.readNumber();
                 return true;
-            case 'slideoriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slideOriginNoteId = r.readNumber();
+            case 'slidetargetlink':
+                this._links().slideTargetLink = r.readNumber();
+                return true;
+            case 'slideoriginlink':
+                this._links().slideOriginLink = r.readNumber();
                 return true;
         }
         return false;
+    }
+
+    private _links(): NoteLinkBag {
+        if (this._linkBag === null) {
+            this._linkBag = new NoteLinkBag();
+        }
+        return this._linkBag!;
     }
 }

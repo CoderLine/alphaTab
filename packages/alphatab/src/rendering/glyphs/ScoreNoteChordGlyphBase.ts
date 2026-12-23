@@ -459,8 +459,7 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     public getNoteGlyph(note: Note): NoteHeadGlyphBase | null {
         const infos = this._infos;
         for (let i = 0, j = infos.length; i < j; i++) {
-            const n = infos[i].note;
-            if (n !== null && n.id === note.id) {
+            if (infos[i].note === note) {
                 return infos[i];
             }
         }

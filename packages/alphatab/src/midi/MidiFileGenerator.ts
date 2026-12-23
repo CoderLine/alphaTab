@@ -117,7 +117,7 @@ export class MidiFileGenerator {
     private _programsPerChannel: Map<number, number> = new Map<number, number>();
     private _banksPerChannel: Map<number, number> = new Map<number, number>();
 
-    private _timerBeats: Map<number, Beat> = new Map<number, Beat>();
+    private _timerBeats: Set<Beat> = new Set<Beat>();
     private _fadedVoices: Set<string> = new Set<string>();
 
     /**
@@ -202,7 +202,7 @@ export class MidiFileGenerator {
         );
 
         this.tickLookup.updateSyncPoints(this.syncPoints);
-        for (const beat of this._timerBeats.values()) {
+        for (const beat of this._timerBeats) {
             beat.timer = this.tickLookup.getBeatStartTime(beat);
         }
 
@@ -810,7 +810,7 @@ export class MidiFileGenerator {
         }
 
         // in case of simile marks where we repeat we register the empty beat for the whole bar
-        if (playbackBar.id !== bar.id) {
+        if (playbackBar !== bar) {
             this.tickLookup.addBeat(bar.voices[0].beats[0], 0, playbackBar.masterBar.calculateDuration());
             //this.tickLookup.addBeat(beat, 0, audioDuration);
         }
@@ -880,8 +880,8 @@ export class MidiFileGenerator {
             audioDuration = this._tripletFeel.audioDuration;
         }
 
-        if (beat.showTimer && !this._timerBeats.has(beat.id)) {
-            this._timerBeats.set(beat.id, beat);
+        if (beat.showTimer) {
+            this._timerBeats.add(beat);
         }
 
         // in case of normal playback register playback
@@ -2581,7 +2581,7 @@ export class MidiFileGenerator {
                     bank = automation.value;
                 }
             }
-            currentBeat = currentBeat.previousBeat;
+            currentBeat = currentBeat.findPreviousBeat();
         }
 
         // the tempo in effect: the latest tempo change up to the beat

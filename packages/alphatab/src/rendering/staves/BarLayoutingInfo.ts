@@ -318,8 +318,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPreBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const groupId = beat.graceGroup!.id;
-            const graceRod = this.allGraceRods.get(groupId)![beat.graceIndex];
+            const firstGraceBeat = beat.graceGroup!.beats[0];
+            const graceRod = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
             return graceRod.preBeatWidth;
         }
         const start: number = beat.absoluteDisplayStart;
@@ -332,8 +332,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPostBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const groupId = beat.graceGroup!.id;
-            const graceRod = this.allGraceRods.get(groupId)![beat.graceIndex];
+            const firstGraceBeat = beat.graceGroup!.beats[0];
+            const graceRod = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
             return graceRod.postSpringWidth;
         }
         const start: number = beat.absoluteDisplayStart;
@@ -345,8 +345,9 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         return spring.postSpringWidth + spring.postRoom;
     }
 
-    public incompleteGraceRods: Map<string, Spring[]> = new Map();
-    public allGraceRods: Map<string, Spring[]> = new Map();
+    // The rods are keyed by the first beat of the grace group: the groups are created again whenever the score is finished.
+    public incompleteGraceRods: Map<Beat, Spring[]> = new Map();
+    public allGraceRods: Map<Beat, Spring[]> = new Map();
     public springs: Map<number, Spring> = new Map();
 
     /**
@@ -430,17 +431,17 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             // For grace beats we just remember the the sizes required for them
             // these sizes are then considered when the target beat is added.
 
-            const groupId = beat.graceGroup!.id;
+            const firstGraceBeat = beat.graceGroup!.beats[0];
 
-            if (!this.allGraceRods.has(groupId)) {
-                this.allGraceRods.set(groupId, new Array<Spring>(beat.graceGroup!.beats.length));
+            if (!this.allGraceRods.has(firstGraceBeat)) {
+                this.allGraceRods.set(firstGraceBeat, new Array<Spring>(beat.graceGroup!.beats.length));
             }
 
-            if (!beat.graceGroup!.isComplete && !this.incompleteGraceRods.has(groupId)) {
-                this.incompleteGraceRods.set(groupId, new Array<Spring>(beat.graceGroup!.beats.length));
+            if (!beat.graceGroup!.isComplete && !this.incompleteGraceRods.has(firstGraceBeat)) {
+                this.incompleteGraceRods.set(firstGraceBeat, new Array<Spring>(beat.graceGroup!.beats.length));
             }
 
-            const existingSpring = this.allGraceRods.get(groupId)![beat.graceIndex];
+            const existingSpring = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
             if (existingSpring) {
                 if (existingSpring.postSpringWidth < gracePostBeatSize) {
                     existingSpring.postSpringWidth = gracePostBeatSize;
@@ -454,14 +455,14 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 graceSpring.postSpringWidth = gracePostBeatSize;
                 graceSpring.preBeatWidth = preBeatSize;
                 if (!beat.graceGroup!.isComplete) {
-                    this.incompleteGraceRods.get(groupId)![beat.graceIndex] = graceSpring;
+                    this.incompleteGraceRods.get(firstGraceBeat)![beat.graceIndex] = graceSpring;
                 }
-                this.allGraceRods.get(groupId)![beat.graceIndex] = graceSpring;
+                this.allGraceRods.get(firstGraceBeat)![beat.graceIndex] = graceSpring;
             }
         } else {
             let graceBeatSize = 0;
-            if (beat.graceGroup && this.allGraceRods.has(beat.graceGroup.id)) {
-                for (const graceBeat of this.allGraceRods.get(beat.graceGroup.id)!) {
+            if (beat.graceGroup && this.allGraceRods.has(beat.graceGroup.beats[0])) {
+                for (const graceBeat of this.allGraceRods.get(beat.graceGroup.beats[0])!) {
                     graceBeatSize += graceBeat.springWidth;
                 }
             }

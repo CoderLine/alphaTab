@@ -66,6 +66,21 @@ export interface TrackMix {
 
 export const defaultTrackMix: TrackMix = { mute: false, solo: false, volume: 1, transpose: 0, notationTranspose: 0, displayTranspose: 0 };
 
+/** The tracks playing on the MIDI channel of `track`, itself included: all drum tracks share one. */
+function tracksOnChannelOf(track: model.Track, tracks: readonly model.Track[]): model.Track[] {
+    return tracks.filter((t) => t.playbackInfo.primaryChannel === track.playbackInfo.primaryChannel);
+}
+
+/** The mix of `track` as its MIDI channel plays it: muted if all tracks on the channel are, solo if one of them is. */
+export function channelMix(track: model.Track, tracks: readonly model.Track[], trackMix: Record<number, TrackMix>): TrackMix {
+    const mixes = tracksOnChannelOf(track, tracks).map((t) => trackMix[t.index] ?? defaultTrackMix);
+    return {
+        ...(trackMix[track.index] ?? defaultTrackMix),
+        mute: mixes.every((m) => m.mute),
+        solo: mixes.some((m) => m.solo),
+    };
+}
+
 export interface LoadSourceOptions {
     /** Track indexes to render; `'all'` renders every track. Defaults to the first track; invalid indexes are dropped. */
     tracks?: number[] | 'all';
@@ -267,7 +282,10 @@ export class PlayerStore {
         this.updateTrackMix(track, { solo });
     }
     setTrackVolume(track: model.Track, volume: number): void {
-        this.updateTrackMix(track, { volume });
+        // A channel has one volume, so the tracks on it move together.
+        for (const t of tracksOnChannelOf(track, this.snapshot.tracks)) {
+            this.updateTrackMix(t, { volume });
+        }
     }
     setTrackTranspose(track: model.Track, semitones: number): void {
         this.updateTrackMix(track, { transpose: semitones });
@@ -662,12 +680,11 @@ export class PlayerStore {
         this.applyTrackMix([track]);
     }
 
-    /** Channel state lives in the synthesizer and is lost whenever alphaTab rebuilds the player or reloads the MIDI. */
     private applyTrackMix(tracks: model.Track[] = this.api.score?.tracks ?? []): void {
         if (!this.api.player || !this.api.score) { return; }
         const { trackMix, view } = this.snapshot;
         for (const track of tracks) {
-            const mix = trackMix[track.index] ?? defaultTrackMix;
+            const mix = channelMix(track, this.api.score.tracks, trackMix);
             this.api.changeTrackMute([track], mix.mute);
             this.api.changeTrackSolo([track], mix.solo);
             this.api.changeTrackVolume([track], mix.volume);

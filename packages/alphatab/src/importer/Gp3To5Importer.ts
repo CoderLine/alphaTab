@@ -826,45 +826,26 @@ export class Gp3To5Importer extends ScoreImporter {
             voiceCount = 2;
         }
         for (let v = 0; v < voiceCount; v++) {
-            this._readVoice(track, newBar);
+            this._readVoice(track, newBar, v);
         }
     }
 
-    private _readVoice(track: Track, bar: Bar): void {
+    private _readVoice(track: Track, bar: Bar, voiceIndex: number): void {
         const beatCount: number = IOHelper.readInt32LE(this.data);
         if (beatCount === 0) {
             return;
         }
         this._ensureLoopBoundary(beatCount, Gp3To5Importer._maxBeatCount, 'beat count');
 
-        //
-        // fast path where we know we read the full voice
-        // - its the first voice to read
-        // - we are multivoice and know we can read all voices in full extend
-        const currentVoiceCount = bar.index === 0 ? 1 : bar.previousBar!.voices.length;
-        if (bar.voices.length === 0 || currentVoiceCount === 2) {
-            this._readAndChainVoice(track, bar, beatCount);
+        // Guitar Pro writes a single empty beat for an empty second voice, TuxGuitar one per time signature numerator.
+        if (voiceIndex > 0 && this._skipEmptyVoice(track, bar, beatCount)) {
             return;
         }
 
-        //
-        // fallback to detection of empty voices we can skip.
-        // Guitar Pro writes a single empty beat, TuxGuitar one empty beat per time signature numerator.
-        if (this._skipEmptyVoice(track, bar, beatCount)) {
-            return;
+        while (bar.voices.length <= voiceIndex) {
+            bar.addVoice(new Voice());
         }
-
-        //
-        // secondary fallback: the first filled second voice for this staff.
-        // we have to backfill and read fully.
-        ModelUtils.backfillStaffVoices(bar.staff, 2);
-        this._readAndChainVoice(track, bar, beatCount);
-    }
-
-    private _readAndChainVoice(track: Track, bar: Bar, beatCount: number) {
-        const newVoice: Voice = new Voice();
-        bar.addVoice(newVoice);
-
+        const newVoice = bar.voices[voiceIndex];
         for (let i = 0; i < beatCount; i++) {
             this._readBeat(track, bar, newVoice, new Beat());
         }
@@ -876,7 +857,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
     /**
      * Guitar Pro keeps an arbitrary rhythm on the single empty beat of an empty voice.
-     * This gives it the rhythm of the placeholder beat other importers create for empty voices.
+     * This gives it the default rhythm of a beat.
      */
     private static _resetPlaceholderRhythm(beat: Beat) {
         beat.duration = Duration.Quarter;

@@ -1,5 +1,6 @@
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import type { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import {
     EventEmitter,
@@ -26,7 +27,7 @@ import {
 import { BackingTrackSyncPoint, type IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
-import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
@@ -35,7 +36,8 @@ import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/Positio
 import {
     type ISynthPlayerOutput,
     type SynthPlayerAdapter,
-    SynthPlayerOutputDevice
+    SynthPlayerOutputDevice,
+    SynthPlayerOutputView
 } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import {
     type IPlayerClock,
@@ -1575,6 +1577,10 @@ class ExternalClockTestOutputFactory implements ISynthPlayerOutputFactory {
 
     public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
         return this._create();
+    }
+
+    public createOutputView(host: TimelinePlayerOutput): ISynthOutput {
+        return new SynthPlayerOutputView(host);
     }
 
     /** Hands the messages in flight to the handlers of all outputs created. */

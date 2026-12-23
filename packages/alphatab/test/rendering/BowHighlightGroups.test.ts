@@ -1,5 +1,5 @@
 /**
- * Playback highlighting marks the SVG group `b{beat.id}` of the playing beat; a bow piece colours with the beat whose
+ * Playback highlighting marks the SVG groups of the playing beat ({@link BeatContainerGlyph.getGroupId}); a bow piece colours with the beat whose
  * group holds its path. Uses prototype monkey-patching and the SVG output, so web-only.
  *
  * @target web
@@ -8,6 +8,7 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { type Bow, BowKind, BowPiece } from '@coderline/alphatab/rendering/bows/Bow';
+import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { NumberedBarRenderer } from '@coderline/alphatab/rendering/NumberedBarRenderer';
 import { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -104,7 +105,7 @@ describe('BowHighlightGroupsTests', () => {
                         const list = painted.get(piece) ?? [];
                         list.push({
                             part,
-                            groups: stack.map(g => g.cls).filter(c => /^b\d+$/.test(c)),
+                            groups: stack.map(g => g.cls).filter(c => /^_[0-9a-z]+$/.test(c)),
                             content: svg.substring(open.start, m.index)
                         });
                         painted.set(piece, list);
@@ -145,7 +146,7 @@ describe('BowHighlightGroupsTests', () => {
     }
 
     function group(b: Beat): string[] {
-        return [`b${b.id}`];
+        return [BeatContainerGlyph.getGroupId(b)];
     }
 
     it('within-system-tie-in-origin-group', () => {

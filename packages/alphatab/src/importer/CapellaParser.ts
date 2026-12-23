@@ -169,7 +169,6 @@ export class CapellaParser {
     private _beamingMode: BeatBeamingMode = BeatBeamingMode.Auto;
     private _galleryObjects!: Map<string, DrawObject>;
 
-    private _voiceCounts!: Map<number /*track*/, number /*count*/>;
     private _isFirstSystem: boolean = true;
     private _initialTempo: number = -1;
     private _syllables: CapellaSyllable[] = [];
@@ -177,8 +176,6 @@ export class CapellaParser {
     public parseXml(xml: string, settings: Settings): void {
         this._galleryObjects = new Map<string, DrawObject>();
         this._tieStarts = [];
-        this._tieStartIds = new Map<number, boolean>();
-        this._voiceCounts = new Map<number, number>();
         this._slurs = new Map<Beat, SlurDrawObject>();
         this._crescendo = new Map<Beat, WedgeDrawObject>();
         this._isFirstSystem = true;
@@ -230,6 +227,12 @@ export class CapellaParser {
                     endBeat = endBeat.voice.beats[endBeat.index + 1];
                 } else if (endBeat.voice.bar.index + 1 < endBeat.voice.bar.staff.bars.length) {
                     const nextBar = endBeat.voice.bar.staff.bars[endBeat.voice.bar.index + 1];
+                    if (
+                        endBeat.voice.index >= nextBar.voices.length ||
+                        nextBar.voices[endBeat.voice.index].beats.length === 0
+                    ) {
+                        break;
+                    }
                     endBeat = nextBar.voices[endBeat.voice.index].beats[0];
                 } else {
                     break;
@@ -582,7 +585,7 @@ export class CapellaParser {
         this._currentVoiceState.currentBarDuration = this._currentBar.masterBar.calculateDuration(false);
         this._currentVoiceState.currentBarComplete = false;
         this._currentVoiceState.currentPosition = 0;
-        this._ensureVoice(staff, voiceIndex);
+        this._ensureVoice(voiceIndex);
     }
 
     private _parseVoice(
@@ -606,7 +609,7 @@ export class CapellaParser {
         } else {
             this._currentVoiceState = this._voiceStates.get(voiceStateKey)!;
             this._currentBar = this._getOrCreateBar(staff, this._currentVoiceState.currentBarIndex);
-            this._ensureVoice(staff, voiceIndex);
+            this._ensureVoice(voiceIndex);
         }
 
         // voice tags always start a new bar
@@ -777,16 +780,9 @@ export class CapellaParser {
         return null;
     }
 
-    private _ensureVoice(staff: Staff, voiceIndex: number) {
+    private _ensureVoice(voiceIndex: number) {
         while (this._currentBar.voices.length < voiceIndex + 1) {
             this._currentBar.addVoice(new Voice());
-        }
-
-        if (
-            !this._voiceCounts.has(staff.track.index) ||
-            this._voiceCounts.get(staff.track.index)! < this._currentBar.voices.length
-        ) {
-            this._voiceCounts.set(staff.track.index, this._currentBar.voices.length);
         }
 
         this._currentVoice = this._currentBar.voices[voiceIndex];
@@ -854,7 +850,6 @@ export class CapellaParser {
     }
 
     private _tieStarts!: Note[];
-    private _tieStartIds!: Map<number, boolean>;
     private _slurs!: Map<Beat, SlurDrawObject>;
     private _crescendo!: Map<Beat, WedgeDrawObject>;
 
@@ -879,15 +874,13 @@ export class CapellaParser {
                     break;
                 case 'tie':
                     if (c.attributes.has('begin')) {
-                        if (!this._tieStartIds.has(note.id)) {
-                            this._tieStartIds.set(note.id, true);
+                        if (!this._tieStarts.includes(note)) {
                             this._tieStarts.push(note);
                         }
                     } else if (c.attributes.has('end') && this._tieStarts.length > 0 && !note.isTieDestination) {
                         note.isTieDestination = true;
                         note.tieOrigin = this._tieStarts[0];
                         this._tieStarts.splice(0, 1);
-                        this._tieStartIds.delete(note.id);
                     }
                     break;
             }

@@ -396,6 +396,42 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         }
     });
 
+    it('reports the frames the output played, each once, from each transport command on', () => {
+        const rig = new TimelineHostRig(48000);
+        rig.renderer.start();
+        rig.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
+        rig.loadSong(96000);
+        let total = 0;
+        rig.host.onFramesPlayed = (frames: number) => {
+            expect(frames).toBeGreaterThan(0);
+            total += frames;
+        };
+
+        rig.player.play();
+        rig.renderer.play(24064);
+        // reports come with the note events and every 50 ms, so the last one is at most 2400 + 128 frames old
+        const first = total;
+        expect(first).toBeLessThanOrEqual(24064);
+        expect(first).toBeGreaterThan(24064 - 2400 - 128);
+
+        rig.player.pause();
+        rig.renderer.play(4800);
+        expect(total).toBe(first);
+
+        rig.player.play();
+        rig.renderer.play(4864);
+        expect(total - first).toBeLessThanOrEqual(4864);
+        expect(total - first).toBeGreaterThan(4864 - 2400 - 128);
+
+        rig.player.seek(72000);
+        const beforeEnd = total;
+        rig.renderer.play(48000);
+        expect(rig.finished).toBe(1);
+        // the song from the seek on, plus the ramp that ends it
+        expect(total - beforeEnd).toBeGreaterThanOrEqual(24000);
+        expect(total - beforeEnd).toBeLessThan(24000 + 0.2 * 48000);
+    });
+
     it('forwards sound-font replies and keeps transport messages from the renderer', () => {
         const rig = new TimelineHostRig(48000);
         rig.renderer.start();
@@ -788,4 +824,64 @@ describe('TimelinePlayerOutput switching during playback', () => {
         const last = rig.positions[rig.positions.length - 1];
         expect(Math.abs(last.currentTime - (last.currentTick / 48000) * 1000)).toBeLessThan(0.05);
     });
+});
+
+describe('TimelinePlayerOutput mixer of channels beyond the first port', () => {
+    /**
+     * The peak of a note on `channel` in a song with two ports, with `mix` applied before the song loads.
+     * @param restart Whether the song plays on a second renderer, created after it loaded.
+     */
+    function peakOf(channel: number, mix: (player: SynthPlayer) => void, restart: boolean): number {
+        const rig = new TimelineRuleRig(false, true, 48000, 48000);
+        mix(rig.player);
+        rig.player.setPortCount(2);
+        const events: Array<MidiEvent> = [];
+        events.push({ ticks: 0, type: 'noteOn', channel: channel, key: 60, velocity: 100 });
+        rig.player.loadMidi(
+            events,
+            [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
+            [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
+            48000,
+            480000
+        );
+        if (restart) {
+            rig.host.setSynthesizerEnabled(false);
+            rig.host.setSynthesizerEnabled(true);
+            expect(rig.renderers.length).toBe(2);
+        }
+        rig.deliver();
+        rig.player.play();
+        const samples = new Float32Array(256);
+        let peak = 0;
+        for (let done = 0; done < 9600; done += 128) {
+            rig.deliver();
+            rig.renderer.sink.consume(128, samples);
+            for (let i = 0; i < samples.length; i++) {
+                peak = Math.max(peak, Math.abs(samples[i]));
+            }
+        }
+        return peak;
+    }
+
+    function testMixer(restart: boolean): void {
+        const reference = peakOf(20, () => {}, restart);
+        expect(reference).toBeGreaterThan(0.001);
+        expect(
+            peakOf(20, p => p.setMute(20, true), restart),
+            'mute'
+        ).toBe(0);
+        expect(peakOf(20, p => p.setVolume(20, 0.25), restart) / reference, 'volume').toBeCloseTo(0.25, 2);
+        expect(
+            peakOf(4, p => p.setSolo(20, true), restart),
+            'solo of another channel'
+        ).toBe(0);
+        expect(
+            peakOf(20, p => p.setSolo(20, true), restart),
+            'solo'
+        ).toBeCloseTo(reference, 5);
+    }
+
+    it('applies mute, solo and volume set before the song adds the channel', () => testMixer(false));
+
+    it('applies them on a renderer created after the song loaded', () => testMixer(true));
 });

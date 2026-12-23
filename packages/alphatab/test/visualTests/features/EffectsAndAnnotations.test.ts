@@ -139,6 +139,23 @@ describe('EffectsAndAnnotationsTests', () => {
         await VisualTestHelper.runVisualTest('effects-and-annotations/tuplets.gp');
     });
 
+    it('tuplets-joined-beams', async () => {
+        // a plain eighth beamed into a triplet, a triplet beamed into plain eighths, two triplets under one beam,
+        // a plain rest joined with a triplet of rests
+        const bars = `:8 3.3{beam merge} 3.3{tu 3 beam merge} 3.3{tu 3} 3.3{tu 3} 3.3 r.4 |
+            :8 3.3{tu 3} 3.3{tu 3} 3.3{tu 3 beam merge} 3.3{beam merge} 3.3 r r.4 |
+            :8 3.3{tu 3} 3.3{tu 3} 3.3{tu 3 beam merge} 3.3{tu 3} 3.3{tu 3} 3.3{tu 3} r.2 |
+            :8 r{beam merge} r{tu 3} r{tu 3} r{tu 3} 3.3 r.4`;
+        await VisualTestHelper.runVisualTestTex(
+            `\\track "A" \\staff {score slash numbered} ${bars} \\track "B" \\staff {tabs} ${bars}`,
+            'test-data/visual-tests/effects-and-annotations/tuplets-joined-beams.png',
+            undefined,
+            o => {
+                o.tracks = [0, 1];
+            }
+        );
+    });
+
     it('tuplets-huge', async () => {
         await VisualTestHelper.runVisualTestTex(
             'C4 {tu 12 27} * 12',
@@ -989,8 +1006,7 @@ describe('EffectsAndAnnotationsTests', () => {
             await test('score-only', '\\track "T" \\staff {score} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 
         // Tab-only — confirms the tab arcs get their labels in isolation.
-        it('tab-only', async () =>
-            await test('tab-only', '\\track "T" \\staff {tabs} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
+        it('tab-only', async () => await test('tab-only', '\\track "T" \\staff {tabs} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 
         // Labels disabled via NotationSettings — arcs still render but
         // without H/P/sl. text above them.

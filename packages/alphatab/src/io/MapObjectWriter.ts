@@ -1,5 +1,6 @@
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 
 /**
  * Builds a tree of `Map<string, unknown>` (records and maps) and arrays. Values written with
@@ -7,6 +8,7 @@ import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
  * @internal
  */
 export class MapObjectWriter implements IObjectWriter {
+    public readonly noteLinkNumbers: NoteLinkNumbers = new NoteLinkNumbers();
     private _map: Map<string, unknown> | null = null;
     private _array: unknown[] | null = null;
     private _parentMaps: (Map<string, unknown> | null)[] = [];

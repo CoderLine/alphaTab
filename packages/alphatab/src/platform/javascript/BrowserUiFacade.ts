@@ -1,4 +1,5 @@
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
+import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
@@ -6,9 +7,11 @@ import {
     HtmlElementContainer,
     type IHtmlElementContainer
 } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
+import type { IBrowserUiFacade } from '@coderline/alphatab/platform/javascript/IBrowserUiFacade';
 import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 import { PlatformBinding, type PlatformBindingBase } from '@coderline/alphatab/platform/shim/PlatformBinding';
 import { CursorModelContainer, CursorModelContainerKind } from '@coderline/alphatab/platform/shim/SurfaceContainers';
+import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { Settings } from '@coderline/alphatab/Settings';
 
@@ -47,13 +50,18 @@ class BrowserCursorContainer extends CursorModelContainer implements IHtmlElemen
  * @target web
  * @internal
  */
-export class BrowserUiFacade extends PlatformBinding<SettingsJson | Settings> {
+export class BrowserUiFacade extends PlatformBinding<SettingsJson | Settings> implements IBrowserUiFacade {
     public readonly browser: BrowserPlatformFacade;
 
     public constructor(rootElement: HTMLElement) {
         const browser = new BrowserPlatformFacade(rootElement);
         super(browser, raw => browser.convertSettings(raw));
         this.browser = browser;
+    }
+
+    public getBeatElements(beat: Beat): Iterable<Element> {
+        const index = this.surface.renderSurface.shownIndexOf(beat.voice.bar.index);
+        return index >= 0 ? this.browser.host.painter.elementsOf(index, BeatContainerGlyph.getGroupId(beat)) : [];
     }
 
     public override getOffset(scrollElement: IContainer | null, container: IContainer): Bounds {

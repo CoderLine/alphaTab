@@ -1,6 +1,7 @@
 /** @target web */
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 
 /**
  * Builds plain objects for records and `Map`s for maps, so that map keys keep their order through a structured
@@ -9,6 +10,7 @@ import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
  * @internal
  */
 export class PlainObjectWriter implements IObjectWriter {
+    public readonly noteLinkNumbers: NoteLinkNumbers = new NoteLinkNumbers();
     private _object: Record<string, unknown> | null = null;
     private _map: Map<string, unknown> | null = null;
     private _array: unknown[] | null = null;

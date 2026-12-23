@@ -125,4 +125,46 @@ describe('SynthPlayerHostTests', () => {
             expect(tick).toBeGreaterThan(1920 - 96 - 20);
         }
     });
+
+    it('samples-played-reports-the-frames-of-the-device', async () => {
+        const rig = new SynthPlayerHostRig(44100, InProcessStart.OnConnect, true);
+        await rig.load();
+        let total = 0;
+        rig.player.output.samplesPlayed.on(frames => {
+            expect(frames).toBeGreaterThan(0);
+            total += frames;
+        });
+
+        rig.player.play();
+        rig.output.play(500);
+        // a report comes at most every 50 ms of output and one 441-frame step late
+        expect(rig.output.sink.playedFrames).toBe(22050);
+        expect(total).toBeLessThanOrEqual(22050);
+        expect(total).toBeGreaterThan(22050 - 2205 - 441);
+
+        // a seek starts a new count of the renderer
+        const beforeSeek = total;
+        rig.player.tickPosition = 13440;
+        rig.output.play(5000);
+        expect(rig.player.state).toBe(PlayerState.Paused);
+        expect(total - beforeSeek).toBe(rig.output.sink.playedFrames - 22050);
+    });
+
+    it('a-synthesizer-enabled-again-plays-on-a-new-output', async () => {
+        const rig = new SynthPlayerHostRig(44100, InProcessStart.OnConnect, true);
+        await rig.load();
+        rig.player.isSynthesizerEnabled = false;
+        expect(rig.output.destroyed).toBe(true);
+
+        rig.player.isSynthesizerEnabled = true;
+        const output = rig.outputs.last;
+        expect(rig.outputs.outputs.length).toBe(2);
+        expect(output.destroyed).toBe(false);
+        output.runPending();
+        rig.player.play();
+        output.play(500);
+        expect(output.sink.peak).toBeGreaterThan(0.01);
+        // 500 ms at 120 bpm and 960 ticks per quarter: 960 ticks, reported at most 50 ms late
+        expect(rig.player.tickPosition).toBeGreaterThan(960 - 96 - 20);
+    });
 });

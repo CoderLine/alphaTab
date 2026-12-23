@@ -1,4 +1,4 @@
-import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
+import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
 import { describe, it } from 'vitest';
 
 describe('TablEditTests', () => {
@@ -24,5 +24,15 @@ describe('TablEditTests', () => {
 
     it('voices-ties', async () => {
         await VisualTestHelper.runVisualTest('tabledit/voices-ties.tef');
+    });
+
+    it('voices-ties-slash', async () => {
+        const o = await VisualTestOptions.file('tabledit/voices-ties.tef', [
+            new VisualTestRun(1300, 'test-data/visual-tests/tabledit/voices-ties-slash.png')
+        ]);
+        const staff = o.score.tracks[0].staves[0];
+        staff.showTablature = false;
+        staff.showSlash = true;
+        await VisualTestHelper.runVisualTestFull(o);
     });
 });

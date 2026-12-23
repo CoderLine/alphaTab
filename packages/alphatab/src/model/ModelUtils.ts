@@ -84,6 +84,15 @@ export class ModelUtils {
      * The ratio is relative to the full duration of the time signature, also in pick-up bars which are shorter.
      * This matches Guitar Pro which stores e.g. 0.5 for an automation on the 3rd eighth note of a 3/8 pick-up in 2/4.
      */
+    /**
+     * The key for looking up a bar by its position: the index of its track, staff and bar. The same position in
+     * another score has the same key. Unique for up to 1024 tracks with up to 1024 staves.
+     */
+    public static barKey(bar: Bar): number {
+        const staff = bar.staff;
+        return (bar.index * 1024 + staff.track.index) * 1024 + staff.index;
+    }
+
     public static ratioPositionToTick(masterBar: MasterBar, ratioPosition: number): number {
         return masterBar.calculateDuration(false) * ratioPosition;
     }
@@ -619,22 +628,35 @@ export class ModelUtils {
         return headerFooterStyle;
     }
 
-    public static backfillStaffVoices(staff: Staff, targetVoiceCount: number): void {
-        for (let bi = 0; bi < staff.bars.length - 1; bi++) {
-            const priorBar = staff.bars[bi];
-            while (priorBar.voices.length < targetVoiceCount) {
-                ModelUtils.appendPlaceholderVoice(priorBar);
-            }
+    /**
+     * Ensures that the first voice of the bar exists and has a beat. Without content it gets one empty beat.
+     */
+    public static ensureFirstBeat(bar: Bar): void {
+        if (bar.voices.length === 0) {
+            bar.addVoice(new Voice());
+        }
+        if (bar.voices[0].beats.length === 0) {
+            const beat: Beat = new Beat();
+            beat.isEmpty = true;
+            bar.voices[0].addBeat(beat);
         }
     }
 
-    public static appendPlaceholderVoice(bar: Bar): void {
-        const voice: Voice = new Voice();
-        bar.addVoice(voice);
-        const beat: Beat = new Beat();
-        beat.isEmpty = true;
-        beat.duration = Duration.Quarter;
-        voice.addBeat(beat);
+    /**
+     * Removes the voices after the last one with content. An unused voice before it only loses its beats, so the
+     * later voices keep their index.
+     */
+    private static _removeUnusedVoices(bar: Bar): void {
+        for (let i = bar.voices.length - 1; i > 0; i--) {
+            const voice = bar.voices[i];
+            if (!voice.beats.some(b => !b.isEmpty || b.notes.length > 0)) {
+                if (i === bar.voices.length - 1) {
+                    bar.voices.pop();
+                } else {
+                    voice.beats = [];
+                }
+            }
+        }
     }
 
     /**
@@ -653,15 +675,7 @@ export class ModelUtils {
             tempoAutomation.value = score.tempo;
             master.tempoAutomations.push(tempoAutomation);
 
-            const bar: Bar = new Bar();
-            score.tracks[0].staves[0].addBar(bar);
-
-            const v = new Voice();
-            bar.addVoice(v);
-
-            const emptyBeat: Beat = new Beat();
-            emptyBeat.isEmpty = true;
-            v.addBeat(emptyBeat);
+            score.tracks[0].staves[0].addBar(new Bar());
             return;
         }
 
@@ -689,19 +703,11 @@ export class ModelUtils {
             }
 
             for (const staff of track.staves) {
-                // fill empty beats
                 for (const b of staff.bars) {
-                    for (const v of b.voices) {
-                        if (v.isEmpty && v.beats.length === 0) {
-                            const emptyBeat: Beat = new Beat();
-                            emptyBeat.isEmpty = true;
-                            v.addBeat(emptyBeat);
-                        }
-                    }
+                    ModelUtils._removeUnusedVoices(b);
                 }
 
                 // fill missing bars
-                const voiceCount = staff.bars.length === 0 ? 1 : staff.bars[0].voices.length;
                 while (staff.bars.length < score.masterBars.length) {
                     const bar: Bar = new Bar();
                     staff.addBar(bar);
@@ -711,10 +717,6 @@ export class ModelUtils {
                         bar.clefOttava = previousBar.clefOttava;
                         bar.keySignature = bar.previousBar!.keySignature;
                         bar.keySignatureType = bar.previousBar!.keySignatureType;
-                    }
-
-                    for (let i = 0; i < voiceCount; i++) {
-                        ModelUtils.appendPlaceholderVoice(bar);
                     }
                 }
             }
