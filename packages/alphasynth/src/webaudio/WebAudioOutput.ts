@@ -18,7 +18,7 @@ import type {
  * @internal
  */
 export enum WebOutputMode {
-    /** AudioWorklet when available in a secure context, else ScriptProcessor. */
+    /** AudioWorklet when available in a secure context and its module loads, else ScriptProcessor. */
     Auto = 0,
     /** AudioWorklet consumer on the audio thread. */
     AudioWorklet = 1,
@@ -222,6 +222,23 @@ export class WebAudioOutput implements ISynthRendererOutput {
             requested === WebOutputMode.ScriptProcessor || !workletAvailable
                 ? WebOutputMode.ScriptProcessor
                 : WebOutputMode.AudioWorklet;
+        if (this._mode === WebOutputMode.AudioWorklet) {
+            try {
+                await (addModule as (context: AudioContext) => Promise<void>)(context);
+            } catch (e) {
+                if (requested === WebOutputMode.AudioWorklet) {
+                    throw e;
+                }
+                Logger.warning(
+                    'WebAudioOutput',
+                    `audio worklet not loaded, the audio plays through a ScriptProcessor on the main thread: ${(e as Error).message}`
+                );
+                this._mode = WebOutputMode.ScriptProcessor;
+            }
+            if (this._destroyed) {
+                return;
+            }
+        }
 
         const chunkFrames = WebAudioOutput.ChunkFrames;
         const targetFrames = (((options.bufferTimeMs ?? 500) / 2) * sampleRate) / 1000;
@@ -232,10 +249,6 @@ export class WebAudioOutput implements ISynthRendererOutput {
 
         const channel = new MessageChannel();
         if (this._mode === WebOutputMode.AudioWorklet) {
-            await (addModule as (context: AudioContext) => Promise<void>)(context);
-            if (this._destroyed) {
-                return;
-            }
             const node = new AudioWorkletNode(context, options.processorName ?? 'alphasynth-processor', {
                 numberOfInputs: 0,
                 numberOfOutputs: 1,

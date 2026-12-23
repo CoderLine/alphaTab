@@ -133,6 +133,35 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         expect(context.node.connects).toBe(0);
     });
 
+    it('plays through a ScriptProcessor when the worklet module does not load', async () => {
+        for (const [mode, expected] of [
+            [WebOutputMode.Auto, WebOutputMode.ScriptProcessor],
+            [WebOutputMode.AudioWorklet, null]
+        ] as const) {
+            const worker = new FakeWorker();
+            const context = new FakeContext();
+            const output = new WebAudioOutput({
+                createWorker: () => worker as unknown as Worker,
+                addWorkletModule: () => Promise.reject(new Error('blocked')),
+                context: Object.assign(context, { audioWorklet: {} }) as unknown as AudioContext,
+                bufferTimeMs: 100,
+                outputMode: mode
+            });
+            if (expected === null) {
+                await expect(output.init()).rejects.toThrow('blocked');
+                expect(worker.posted).toHaveLength(0);
+                continue;
+            }
+            await output.init();
+            expect(output.mode).toBe(expected);
+            expect(context.node.targets).toEqual([context.destination]);
+            const setup = worker.posted[0];
+            // two buffers of 4096 frames and one chunk of 1024
+            expect(setup.cmd === 'alphasynth.transport.initialize' && setup.chunkCount).toBe(9);
+            output.destroy();
+        }
+    });
+
     it('keeps an owned context running while a one-shot plays', async () => {
         vi.useFakeTimers();
         const g = globalThis as { AudioContext?: unknown };

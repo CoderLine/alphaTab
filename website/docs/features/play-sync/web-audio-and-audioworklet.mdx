@@ -30,10 +30,10 @@ In both modes, the synthesizer runs in a Web Worker. The worker sends the render
 
 `PlayerOutputMode` selects which Web Audio node consumes the chunks:
 
-- **`WebAudioAudioWorklets`** (default) — the chunks travel to an `AudioWorkletProcessor` registered under the name `alphasynth`. The processor runs off the main thread, so garbage collection and UI work do not interrupt the audio. Audio Worklets need a secure context (HTTPS or `localhost`); without one, or in a browser without Audio Worklets, this mode falls back to the ScriptProcessor.
-- **`WebAudioScriptProcessor`** — a `ScriptProcessorNode` on the main thread plays the chunks. Use this when a hosting environment blocks Audio Worklets (some sandboxed extensions, some legacy WebViews). A busy main thread can then cause dropouts.
+- **`WebAudioAudioWorklets`** (default) — the chunks travel to an `AudioWorkletProcessor` registered under the name `alphasynth`. The processor runs off the main thread, so garbage collection and UI work do not interrupt the audio. Audio Worklets need a secure context (HTTPS or `localhost`); without one, or in a browser without Audio Worklets, this mode falls back to the ScriptProcessor. It also falls back when the worklet script does not load, for example because the [Content Security Policy](/docs/getting-started/installation-web#csp) blocks it, and logs a warning with the reason.
+- **`WebAudioScriptProcessor`** — a `ScriptProcessorNode` on the main thread plays the chunks. Use this when Audio Worklets load in your hosting environment but do not play correctly. A busy main thread can then cause dropouts.
 
-The default fits every modern browser. Set the ScriptProcessor mode only when a specific host forces your hand. Backing tracks and external media play through the audio element or your media handler, so the setting does not affect them.
+The default fits every modern browser. A host that blocks Audio Worklets needs no setting. Backing tracks and external media play through the audio element or your media handler, so the setting does not affect them.
 
 A player without an API object, created with [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player), uses the same Web Worker, Audio Worklet and output modes, so it needs the same worker and worklet setup.
 
@@ -114,7 +114,7 @@ const api = new alphaTab.AlphaTabApi(container, {
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
     soundFont: '/soundfont/default.sf3',
-    // Force the ScriptProcessor path only when the host blocks AudioWorklet.
+    // The default; WebAudioScriptProcessor plays on the main thread instead.
     outputMode: alphaTab.PlayerOutputMode.WebAudioAudioWorklets,
   },
 });

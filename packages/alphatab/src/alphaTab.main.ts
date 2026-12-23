@@ -89,7 +89,8 @@ if (alphaTab.Environment.isRunningInWorker) {
             return new Worker(URL.createObjectURL(blob));
         },
 
-        (context, settings) => {
+        // async: a missing script file has to reject like a failed download, so the player falls back
+        async (context, settings) => {
             if (alphaTab.Environment.webPlatform === alphaTab.WebPlatform.NodeJs) {
                 throw new alphaTab.AlphaTabError(
                     alphaTab.AlphaTabErrorType.General,

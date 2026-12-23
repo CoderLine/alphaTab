@@ -313,7 +313,7 @@ and build the URLs from it, for example ``scriptFile: `${process.env.NEXT_PUBLIC
 Limitations:
 
 - **Two copies of the core.** The page and the workers share one chunk; the worklet loads the copied, unminified `alphaTab.core.mjs` (about 2.5 MB).
-- Without `core.scriptFile`, playback fails with "Could not detect alphaTab script file, cannot initialize audio worklet"; rendering works.
+- Without `core.scriptFile`, alphaTab logs the warning "Could not detect alphaTab script file, cannot initialize audio worklet" and plays through a ScriptProcessor on the main thread instead of the Audio Worklet.
 - The copied files come from the installed package and are refreshed on every dev start and build, so they match the bundled version.
 
 Sample: [`nextjs-16-turbopack`](https://github.com/CoderLine/alphaTabSamplesWeb/tree/main/src/nextjs-16-turbopack).

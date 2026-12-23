@@ -120,7 +120,7 @@ export class SlidePlaybackSettings {
 export enum PlayerOutputMode {
     /**
      * If audio worklets are available in the browser, they will be used for playing the audio.
-     * It will fallback to the ScriptProcessor output if unavailable.
+     * It will fallback to the ScriptProcessor output if they are unavailable or alphaTab's worklet script does not load.
      */
     WebAudioAudioWorklets = 0,
     /**
@@ -266,7 +266,8 @@ export class PlayerSettings {
      * the audio in a web worker.
      *
      * * `PlayerOutputMode.WebAudioAudioWorklets` plays through an audio worklet when the browser offers audio
-     *   worklets (they need a secure context) and falls back to a ScriptProcessor otherwise.
+     *   worklets (they need a secure context) and its worklet script loads. Otherwise it falls back to a
+     *   ScriptProcessor, with a warning in the log if the script did not load.
      * * `PlayerOutputMode.WebAudioScriptProcessor` always plays through a ScriptProcessor on the UI thread.
      *
      * In backing-track and external-media mode the setting applies to the audio output of `playBeat`/`playNote`
