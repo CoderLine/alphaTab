@@ -1614,7 +1614,6 @@ describe('TablEditImporterTest', () => {
                 expect(single(main).fret).toBe(5);
                 expect(single(main).realValue).toBe(64);
             }
-            // the grace duration is alphaTab's own (D4)
             for (const grace of graces) {
                 expect(single(grace).string).toBe(5);
                 expect(single(grace).fret).toBe(3);
@@ -1643,7 +1642,14 @@ describe('TablEditImporterTest', () => {
                 GraceType.None,
                 GraceType.None
             ]);
-            // own grace duration 1/16 (D4: not representable)
+            // the third duration of the grace dialog, 1/16; the other grace notes have none
+            expect(bar2[0].duration).toBe(Duration.Sixteenth);
+            expect(graces.map(g => g.duration)).toEqual([
+                Duration.Eighth,
+                Duration.Eighth,
+                Duration.Eighth,
+                Duration.Eighth
+            ]);
             expect(single(bar2[0]).fret).toBe(3);
             expect(single(bar2[0]).isHammerPullOrigin).toBe(true);
             // grace from string row 2: its fret is the fret on that string, slurred to the main note
@@ -1657,6 +1663,24 @@ describe('TablEditImporterTest', () => {
                 expect(single(main).fret).toBe(5);
             }
             expect(bar2[4].notes[0].isHammerPullOrigin).toBe(false);
+        });
+
+        it('grace-durations', async () => {
+            // the six entries of the grace dialog in TablEdit 3.06, drawn as: none (an eighth), 1/32, 1/16, 1/8, 1/4, 1/2
+            const data = await loadData('grace');
+            const durations: Duration[] = [];
+            for (let code = 1; code <= 6; code++) {
+                data[cellData(data, 64 + 1, 1) + 1] = code;
+                durations.push(beats(readBytes(data), 1)[0].duration);
+            }
+            expect(durations).toEqual([
+                Duration.Eighth,
+                Duration.ThirtySecond,
+                Duration.Sixteenth,
+                Duration.Eighth,
+                Duration.Quarter,
+                Duration.Half
+            ]);
         });
 
         it('grace-from-string', async () => {

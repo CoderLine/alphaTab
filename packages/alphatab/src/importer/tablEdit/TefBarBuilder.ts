@@ -260,6 +260,17 @@ export class TefBarBuilder {
     ];
     private static readonly _acciaccaturaFlag = 0x40;
     private static readonly _graceDurationMask = 0x07;
+    /** The grace note values by their duration code, 0 and 1 stand for no chosen value. */
+    private static readonly _graceDurations = [
+        Duration.Eighth,
+        Duration.Eighth,
+        Duration.ThirtySecond,
+        Duration.Sixteenth,
+        Duration.Eighth,
+        Duration.Quarter,
+        Duration.Half,
+        Duration.Eighth
+    ];
     private static readonly _extensionParameterFlag = 0x20;
     private static readonly _fromStringFlag = 0x80;
     private static readonly _wideFretFlag = 0x80;
@@ -1778,13 +1789,13 @@ export class TefBarBuilder {
                 }
             }
             // a grace on the main note's fret without its own duration is neither shown nor played
-            const hasDuration = extension !== null && (extension[1] & TefBarBuilder._graceDurationMask) > 1;
-            if (fret === e.fret && stringIndex === e.stringIndex && !hasDuration) {
+            const durationCode = extension !== null ? extension[1] & TefBarBuilder._graceDurationMask : 0;
+            if (fret === e.fret && stringIndex === e.stringIndex && durationCode <= 1) {
                 continue;
             }
             if (!grace) {
                 grace = new Beat();
-                grace.duration = Duration.Eighth;
+                grace.duration = TefBarBuilder._graceDurations[durationCode];
                 grace.graceType =
                     extension && (extension[7] & TefBarBuilder._acciaccaturaFlag) !== 0
                         ? GraceType.BeforeBeat
