@@ -2047,7 +2047,10 @@ export class MusicXmlImporter extends ScoreImporter {
                     this._parseHarmonyFrame(childNode, chord);
                     break;
                 case 'degree':
-                    degree += this._parseDegree(childNode);
+                    // hidden degrees are already part of the kind text
+                    if (childNode.getAttribute('print-object', 'yes') !== 'no') {
+                        degree += this._parseDegree(childNode);
+                    }
                     break;
             }
         }

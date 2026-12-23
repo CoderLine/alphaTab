@@ -1607,6 +1607,13 @@ describe('MusicXmlImporterTests', () => {
             ).toBe('C7no3');
         });
 
+        it('chord-hidden-degree', () => {
+            const degree = '<degree-value>7</degree-value><degree-alter>0</degree-alter><degree-type>add</degree-type>';
+            const kind = '<kind text="7sus4">suspended-fourth</kind>';
+            expect(chordName(`${kind}<degree print-object="no">${degree}</degree>`)).toBe('C7sus4');
+            expect(chordName(`${kind}<degree print-object="yes">${degree}</degree>`)).toBe('C7sus47');
+        });
+
         it('names-with-spaces', () => {
             const score = load([[note(1, 4)]]);
             expect(score.tracks[0].name).toBe('Part  No 1');

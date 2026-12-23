@@ -793,7 +793,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * importer: instrument, volume, balance and swing changes in the `<sound>` of a MusicXML direction are read.
 * importer: the octave lines of MusicXML files end where the file ends them, whatever program wrote it. Before, an end without offset in files from Finale and Sibelius also shifted the note after it.
 * importer: MusicXML texts: the words of one direction are one text, several directions before a note are joined, and texts and chords stay on their staff and in their part. Before, only the last text was shown, and a text at the end of a part appeared in the next part.
-* importer: MusicXML chord names contain the bass note, like `C/G`. The kinds `none`, `power` and `German` are named `N.C.`, `5` and `Ger⁺⁶`.
+* importer: MusicXML chord names contain the bass note, like `C/G`. The kinds `none`, `power` and `German` are named `N.C.`, `5` and `Ger⁺⁶`. Degrees the file hides are not added to the name: `7sus4` stays `7sus4`.
 * importer: names, titles and other texts of MusicXML files contain normal spaces instead of no-break spaces.
 * importer: MusicXML drum parts are percussion staves with any clef, not only with a percussion clef.
 * importer: MusicXML drum notes without a `<notehead>` have a note head when the part names its instruments. Before, only the stem was drawn.
