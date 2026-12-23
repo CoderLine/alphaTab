@@ -28,7 +28,7 @@ export interface IExternalMediaHandler {
     /**
      * Instructs the output to seek to the given time position.
      * @param time The absolute time in milliseconds of the media (media time): the song position mapped
-     * through the sync points, not the song's own time.
+     * through the sync points, not the song's own time, and not scaled by the {@link playbackRate}.
      */
     seekTo(time: number): void;
 
@@ -44,6 +44,14 @@ export interface IExternalMediaHandler {
 
 /**
  * A output handling the playback via an external media.
+ * @remarks
+ * In the external media modes, {@link IAlphaSynth.output} of the API object's player is this output. JavaScript
+ * needs no cast; other languages cast it, in TypeScript
+ * `api.player!.output as alphaTab.synth.IExternalMediaSynthOutput`.
+ *
+ * The output exists once the API object is constructed or `updateSettings()` returned with such a mode, so the
+ * {@link handler} can be set right after. It belongs to one player: after a change to another kind of media, read
+ * the output again and set the handler again. A change between the two external media modes keeps it.
  * @public
  */
 export interface IExternalMediaSynthOutput extends IBackingTrackSynthOutput {
@@ -54,8 +62,9 @@ export interface IExternalMediaSynthOutput extends IBackingTrackSynthOutput {
     /**
      * Updates the playback position from the external media source. When it returns, the player's tick
      * and time position are current.
-     * @param currentTime The current time in the external media in milliseconds (media time): the sync
-     * points map it to the song tick; a jump away from the expected time is reported as a seek.
+     * @param currentTime The current time in the external media in milliseconds (media time), not scaled by the
+     * playback rate: the sync points map it to the song tick; a jump away from the expected time is reported as
+     * a seek.
      */
     updatePosition(currentTime: number): void;
 }

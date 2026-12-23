@@ -41,7 +41,9 @@ alphaTab can be integrated with any external media system but it requires some i
 Beside that, alphaTab has to be informed about the time updates on the external media (e.g. during playback and seeking). Between two updates alphaTab moves the position by itself, so any update rate works; more frequent updates notice seeks and stalls of the media sooner, less frequent ones save power and battery.
 
 The following example illustrates a full integration with a HTML Media Element like `<audio />` or `<video />`. This should be a good reference on how to implement the related sync with your media player. 
-Most things should be quite obvious like syncing volume, playback speed and providing the time and duration.
+Most things should be quite obvious like syncing volume, playback speed and providing the time and duration. The times are the media's own times in both directions, not scaled by the playback speed.
+
+The example is TypeScript: in the external media modes `api.player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput), and TypeScript needs the cast to it. JavaScript needs none. The handler is set right after the constructor, or after `updateSettings()` when you change the player mode later; the player exists by then. After a change to another kind of media, read `api.player.output` again and set the handler again.
 
 import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
 
@@ -88,7 +90,6 @@ const api = new alphaTab.AlphaTabApi('#alphaTab', {
         playerMode: alphaTab.PlayerMode.EnabledExternalMedia
     }
 });
-window.at = at;
 
 //
 // 3. Wait for the youtube API to be ready
@@ -114,6 +115,7 @@ const player = new YT.Player(playerElement, {
             // 
             switch (e.data) {
                 case YT.PlayerState.PLAYING:
+                    window.clearInterval(currentTimeInterval);
                     currentTimeInterval = window.setInterval(() => {
                         api.player.output.updatePosition(player.getCurrentTime() * 1000)
                     }, 50);
@@ -175,7 +177,9 @@ const alphaTabYoutubeHandler = {
 api.player.output.handler = alphaTabYoutubeHandler;
 ```
 
-As you can see it is again just a matter of passing the right calls and values back and forth just like with an `<audio />` element.
+As you can see it is again just a matter of passing the right calls and values back and forth just like with an `<audio />` element. In TypeScript, cast the output as in the example above.
+
+At the end of the score alphaTab stops the video and moves it back to the start. For videos that go on after the last bar see [The end of the score](/docs/features/play-sync/video-sync#end).
 
 > [!WARNING]
 > The YouTube IFrame API has a quite nasty behavior when it comes to seeking: For some strange reason `seekTo` will start the playback of the video
@@ -211,9 +215,9 @@ const alphaTabYoutubeHandler = {
             player.getPlayerState() !== YT.PlayerState.PAUSED &&
             player.getPlayerState() !== YT.PlayerState.PLAYING
         ) {
-            initialSeek = value / 1000;
+            initialSeek = time / 1000;
         } else {
-            player.seekTo(value / 1000);
+            player.seekTo(time / 1000);
         }
     },
     play() {

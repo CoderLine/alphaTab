@@ -67,6 +67,15 @@ api.scoreLoaded.on((score) => {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
 
+## The end of the score {#end}
+
+At the end of the last bar, or of the [playback range](/docs/reference/api/playbackrange), alphaTab fires [`playerFinished`](/docs/reference/api/playerfinished), stops the backing track and sends it back to the start, or starts over with [`isLooping`](/docs/reference/api/islooping). A recording that is longer than the score is therefore stopped at the last bar. There are two ways to go on:
+
+- Extend the score: add bars of rests at the end until it covers the recording, and set sync points for them, the last one at the end of the last bar (`barPosition: 1`). The cursor moves through these bars.
+- Handle it in your app: play the recording through your own audio element with `PlayerMode.EnabledExternalMedia` and ignore the stop in your handler, see [Video sync](video-sync#end). The built-in audio element always follows the stop.
+
+A recording that ends before the score stops the player, without `playerFinished` when more than 50 ms of the song are left.
+
 ## With the synthesizer {#with-the-synthesizer}
 
 `PlayerMode.EnabledBackingTrackWithSynthesizer` (since 1.10) plays the backing track and lets the synthesizer play the score together with it, for example a recording without the guitar part, or a click and a guide melody over a recording. The backing track defines the time axis as in backing-track mode, and the cursor, the positions and the events are the same. The synthesizer plays each part of the song at the moment the backing track plays it, following the backing track and the sync points; it compensates the latency of its own audio output.
@@ -120,7 +129,7 @@ function shiftSyncPoints(api, offsetMs) {
 }
 ```
 
-The sync points must reach to the end of the song: after the last sync point alphaTab maps the rest of the song onto the rest of the audio. Guitar Pro 8 files and the [Media Sync Editor](/playground) produce such sync points; a score without sync points has nothing to shift, so create them first. The synthesizer's own output latency needs no offset; alphaTab compensates it with the latency the browser or Android reports, on .NET with the configured latency of the DirectSound device.
+After the last sync point the song goes on at the media tempo between the last two sync points, or at the score's tempo if there is only one; the length of the audio plays no role. If the tempo of the recording changes there, set sync points up to the end of the song. Guitar Pro 8 files and the [Media Sync Editor](/playground) produce sync points for the whole song; a score without sync points has nothing to shift, so create them first. The synthesizer's own output latency needs no offset; alphaTab compensates it with the latency the browser or Android reports, on .NET with the configured latency of the DirectSound device.
 
 ## Where to look next
 
