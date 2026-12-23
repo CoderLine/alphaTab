@@ -3216,7 +3216,6 @@ export class MusicXmlImporter extends ScoreImporter {
 
         // Pass 2: interpret all other children with the note attached
         let graceType = GraceType.None;
-        let graceDurationInDivisions = 0;
         let graceSlash = false;
         let beamMode: BeatBeamingMode | null = null;
         let continuesBeam = false;
@@ -3236,12 +3235,11 @@ export class MusicXmlImporter extends ScoreImporter {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'grace':
-                    const makeTime = Number.parseFloat(c.getAttribute('make-time', '-1'));
-                    if (makeTime >= 0) {
-                        graceDurationInDivisions = this._musicXmlDivisionsToAlphaTabTicks(makeTime);
-                    }
                     graceSlash = c.getAttribute('slash') === 'yes';
-                    if (makeTime >= 0 || Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0) {
+                    if (
+                        Number.parseFloat(c.getAttribute('make-time', '-1')) >= 0 ||
+                        Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0
+                    ) {
                         graceType = GraceType.BeforeBeat;
                     } else if (Number.parseFloat(c.getAttribute('steal-time-following', '0')) > 0) {
                         graceType = GraceType.OnBeat;
@@ -3396,7 +3394,13 @@ export class MusicXmlImporter extends ScoreImporter {
                 beat.graceType = graceType;
                 beat.graceSlash = graceSlash;
                 this._openGraceBeats.push(beat);
-                this._applyBeatDurationFromTicks(beat, graceDurationInDivisions, null, false);
+                if (beatDuration !== null) {
+                    beat.duration = beatDuration;
+                    beat.dots = dots;
+                } else {
+                    beat.voice.setDefaultGraceDurations();
+                }
+                beat.updateDurations();
             } else {
                 this._openGraceBeats = [];
                 if (!continuesBeam && !beat.isRest) {
@@ -3406,7 +3410,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 beat.tupletDenominator = tupletDenominator;
                 beat.dots = dots;
                 beat.preferredBeamDirection = preferredBeamDirection;
-                this._applyBeatDurationFromTicks(beat, durationInTicks, beatDuration, true);
+                this._applyBeatDurationFromTicks(beat, durationInTicks, beatDuration);
             }
 
             if (restPosition !== null) {
@@ -4236,12 +4240,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
     private static _allDurationTicks = MusicXmlImporter._allDurations.map(d => MidiUtils.toTicks(d));
 
-    private _applyBeatDurationFromTicks(
-        newBeat: Beat,
-        ticks: number,
-        beatDuration: Duration | null,
-        applyDisplayDuration: boolean
-    ) {
+    private _applyBeatDurationFromTicks(newBeat: Beat, ticks: number, beatDuration: Duration | null) {
         if (!beatDuration) {
             for (let i = 0; i < MusicXmlImporter._allDurations.length; i++) {
                 const dt = MusicXmlImporter._allDurationTicks[i];
@@ -4254,10 +4253,7 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         newBeat.duration = beatDuration ?? Duration.Sixteenth;
-        if (applyDisplayDuration) {
-            newBeat.overrideDisplayDuration = ticks;
-        }
-
+        newBeat.overrideDisplayDuration = ticks;
         newBeat.updateDurations();
     }
 

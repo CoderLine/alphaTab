@@ -179,6 +179,23 @@ export class Voice {
         this._isRestOnly = false;
     }
 
+    /**
+     * Sets the value which grace beats have without a written one, for the grace beats at the end of this voice:
+     * a single one is an eighth, two are 16ths, three or more are 32nds.
+     * @internal
+     */
+    public setDefaultGraceDurations(): void {
+        let first = this.beats.length;
+        while (first > 0 && this.beats[first - 1].graceType !== GraceType.None) {
+            first--;
+        }
+        const count = this.beats.length - first;
+        const duration = count === 1 ? Duration.Eighth : count === 2 ? Duration.Sixteenth : Duration.ThirtySecond;
+        for (let i = first; i < this.beats.length; i++) {
+            this.beats[i].duration = duration;
+        }
+    }
+
     public getBeatAtPlaybackStart(playbackStart: number): Beat | null {
         if (this._beatLookup.has(playbackStart)) {
             return this._beatLookup.get(playbackStart)!;

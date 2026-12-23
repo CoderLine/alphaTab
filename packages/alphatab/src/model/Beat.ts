@@ -1138,17 +1138,9 @@ export class Beat {
         switch (this.graceType) {
             case GraceType.BeforeBeat:
             case GraceType.OnBeat:
-                switch (this.duration) {
-                    case Duration.Sixteenth:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.SixtyFourth);
-                        break;
-                    case Duration.ThirtySecond:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.OneHundredTwentyEighth);
-                        break;
-                    default:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.ThirtySecond);
-                        break;
-                }
+                // the grace beats of a group share the time of a 32nd note, whatever values they are written with
+                const groupSize: number = this.graceGroup !== null ? this.graceGroup.beats.length : 1;
+                this.playbackDuration = (MidiUtils.toTicks(Duration.ThirtySecond) / groupSize) | 0;
                 this.displayDuration = 0;
                 break;
             case GraceType.BendGrace:
@@ -1195,25 +1187,6 @@ export class Beat {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        switch (this.graceType) {
-            case GraceType.OnBeat:
-            case GraceType.BeforeBeat:
-                const endingGraceBeats: number = this.graceGroup!.endingBeatCount;
-                const numberOfGraceBeats: number =
-                    this.graceIndex < endingGraceBeats
-                        ? endingGraceBeats
-                        : this.graceGroup!.beats.length - endingGraceBeats;
-                // set right duration for beaming/display
-                if (numberOfGraceBeats === 1) {
-                    this.duration = Duration.Eighth;
-                } else if (numberOfGraceBeats === 2) {
-                    this.duration = Duration.Sixteenth;
-                } else {
-                    this.duration = Duration.ThirtySecond;
-                }
-                break;
-        }
-
         if (this.brushType === BrushType.None) {
             this.brushDuration = 0;
         }

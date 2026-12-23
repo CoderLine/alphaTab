@@ -6,6 +6,7 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -446,6 +447,24 @@ describe('VoiceTests', () => {
 
         it('before-beat-within-the-bar', () => {
             const score = load('3.3.2 1.1{gr} 3.3.2');
+            expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
+        });
+
+        it('groups-share-the-time-of-one-grace-note', () => {
+            expect(ticks(load('3.3.2 1.1{gr} 2.1{gr} 3.1{gr} 3.3.2'), 0)).toBe(
+                '0+1800 1800+40 1840+40 1880+40 1920+1920'
+            );
+            expect(ticks(load('3.3.2 1.1{gr} 2.1{gr} 3.1{gr} 4.1{gr} 3.3.2'), 0)).toBe(
+                '0+1800 1800+30 1830+30 1860+30 1890+30 1920+1920'
+            );
+        });
+
+        it('written-values-do-not-change-the-time', () => {
+            const score = load('3.3.2 1.1{gr} 3.3.2');
+            const grace = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+            grace.duration = Duration.SixtyFourth;
+            score.finish(new Settings());
+            expect(grace.duration).toBe(Duration.SixtyFourth);
             expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
         });
 

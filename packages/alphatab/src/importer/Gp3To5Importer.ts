@@ -1741,7 +1741,7 @@ export class Gp3To5Importer extends ScoreImporter {
         const isNewChord = previous === null || previous.graceType === GraceType.None;
         const graceBeat: Beat = isNewChord ? new Beat() : previous!;
         if (isNewChord) {
-            graceBeat.duration = Duration.ThirtySecond;
+            graceBeat.duration = Duration.Eighth;
             graceBeat.dynamics = dynamics;
             graceBeat.graceType = graceType;
             graceBeat.graceSlash = graceType === GraceType.BeforeBeat;

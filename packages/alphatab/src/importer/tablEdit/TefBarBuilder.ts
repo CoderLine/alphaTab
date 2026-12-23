@@ -1784,7 +1784,7 @@ export class TefBarBuilder {
             }
             if (!grace) {
                 grace = new Beat();
-                grace.duration = Duration.ThirtySecond;
+                grace.duration = Duration.Eighth;
                 grace.graceType =
                     extension && (extension[7] & TefBarBuilder._acciaccaturaFlag) !== 0
                         ? GraceType.BeforeBeat

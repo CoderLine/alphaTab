@@ -694,7 +694,6 @@ export abstract class LineBarRenderer extends BarRendererBase {
                 continue;
             }
 
-            const isGrace: boolean = beat.graceType !== GraceType.None;
             const scale = beat.isCueSized ? EngravingSettings.GraceScale : 1;
             //
             // draw line
@@ -732,12 +731,11 @@ export abstract class LineBarRenderer extends BarRendererBase {
                             flagY,
                             beat.duration,
                             direction,
-                            isGrace,
                             scale
                         ) / 2;
                 }
 
-                if (isGrace && beat.graceSlash) {
+                if (beat.graceType !== GraceType.None && beat.graceSlash) {
                     if (direction === BeamDirection.Down) {
                         CanvasHelper.fillMusicFontSymbolSafe(
                             canvas,
@@ -1214,7 +1212,6 @@ export abstract class LineBarRenderer extends BarRendererBase {
                   metrics,
                   beat.duration,
                   this.getBeatDirection(beat),
-                  beat.graceType !== GraceType.None,
                   beat.isCueSized ? EngravingSettings.GraceScale : 1
               )
             : metrics.stemThickness;
@@ -1297,11 +1294,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const flagOverflow = this.smuflMetrics.stemFlagOffsets.get(firstBeat.duration)!;
             let xEnd: number;
             if (flagOverflow !== 0) {
-                const symbol = FlagGlyph.getSymbol(
-                    firstBeat.duration,
-                    direction,
-                    firstBeat.graceType !== GraceType.None
-                );
+                const symbol = FlagGlyph.getSymbol(firstBeat.duration, direction);
                 xEnd = stemStartX + this.smuflMetrics.glyphWidths.get(symbol)!;
             } else {
                 xEnd = stemStartX + this.smuflMetrics.stemThickness;

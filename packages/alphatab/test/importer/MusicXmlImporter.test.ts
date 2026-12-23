@@ -1269,11 +1269,29 @@ describe('MusicXmlImporterTests', () => {
                 half() + grace(' steal-time-previous="20"') + grace(' steal-time-following="20"') + grace() + half()
             ]);
             // the first one ends the previous note, the others belong to the next note
-            expect(beats(score, 0)).toBe('n0+1800 b1800+120 o1920+60 o1980+60 n2040+1800');
-            const durations = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.duration);
-            expect(durations).toEqual([
+            expect(beats(score, 0)).toBe('n0+1880 b1880+40 o1920+40 o1960+40 n2000+1840');
+        });
+
+        it('written-values', () => {
+            const durations = (measure: string) =>
+                load([measure]).tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.duration);
+            const typed = (type: string) => grace().replace('eighth', type);
+            expect(durations(half() + typed('16th') + half())).toEqual([
                 Duration.Half,
-                Duration.Eighth,
+                Duration.Sixteenth,
+                Duration.Half
+            ]);
+            expect(durations(half() + typed('quarter') + typed('64th') + half())).toEqual([
+                Duration.Half,
+                Duration.Quarter,
+                Duration.SixtyFourth,
+                Duration.Half
+            ]);
+            // without a value
+            const untyped = grace().replace('<type>eighth</type>', '');
+            expect(durations(half() + untyped + half())).toEqual([Duration.Half, Duration.Eighth, Duration.Half]);
+            expect(durations(half() + untyped + untyped + half())).toEqual([
+                Duration.Half,
                 Duration.Sixteenth,
                 Duration.Sixteenth,
                 Duration.Half
@@ -1282,7 +1300,7 @@ describe('MusicXmlImporterTests', () => {
 
         it('one-slash-within-a-group', () => {
             const score = load([half() + grace() + grace(' slash="yes"') + grace() + half()]);
-            expect(beats(score, 0)).toBe('n0+1920 o1920+30 o/1950+30 o1980+30 n2010+1830');
+            expect(beats(score, 0)).toBe('n0+1920 o1920+40 o/1960+40 o2000+40 n2040+1800');
         });
 
         it('slash-is-independent-of-the-time', () => {

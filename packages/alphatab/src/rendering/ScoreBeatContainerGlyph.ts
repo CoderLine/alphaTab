@@ -78,7 +78,7 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
         this._flagInkHeight = Number.NaN;
         if (sr.hasFlag(beat)) {
             const direction = sr.getBeatDirection(beat);
-            const symbol = FlagGlyph.getSymbol(beat.duration, direction, isGrace);
+            const symbol = FlagGlyph.getSymbol(beat.duration, direction);
             const flagWidth = sr.smuflMetrics.glyphWidths.get(symbol)! * scale;
             this._flagStretch = flagWidth;
             this._flagInkWidth = flagWidth;

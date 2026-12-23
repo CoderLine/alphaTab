@@ -2215,6 +2215,11 @@ export class GpifParser {
             GpifParser._fitPercussionStrings(beat, staff.tuning.length);
         }
         voice.addBeat(beat);
+        if (beat.graceType !== GraceType.None) {
+            // the rhythm of a grace beat is the playback time of its group, Guitar Pro draws the values by the number
+            beat.dots = 0;
+            voice.setDefaultGraceDurations();
+        }
     }
 
     private _parseBeatLyrics(node: XmlNode): string[] {

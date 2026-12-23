@@ -105,8 +105,11 @@ export class BeamingHelper {
     }
 
     public static beatHasFlag(beat: Beat) {
+        // bend grace beats keep the room of a flag, they are drawn without one
         return (
-            !beat.deadSlapped && !beat.isRest && (beat.duration > Duration.Quarter || beat.graceType !== GraceType.None)
+            !beat.deadSlapped &&
+            !beat.isRest &&
+            (beat.duration > Duration.Quarter || beat.graceType === GraceType.BendGrace)
         );
     }
 
@@ -257,8 +260,8 @@ export class BeamingHelper {
         ) {
             return false;
         }
-        if (b1.graceType !== GraceType.None && b2.graceType !== GraceType.None) {
-            return true;
+        if (b1.graceType !== GraceType.None) {
+            return BeamingHelper._canJoinDuration(b1.duration) && BeamingHelper._canJoinDuration(b2.duration);
         }
         const m1: Bar = b1.voice.bar;
         const m2: Bar = b2.voice.bar;

@@ -613,6 +613,10 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                 }
             }
         }
+
+        if (beat.graceType !== GraceType.None) {
+            voice.setDefaultGraceDurations();
+        }
     }
 
     private _beatEffects(beat: Beat, node: AlphaTexPropertiesNode) {
