@@ -619,9 +619,7 @@ export class AlphaTabApiBase<TSettings> {
             this._onPlayerReady();
         });
         player.soundFontLoaded.on(this._onSoundFontLoaded.bind(this));
-        player.soundFontLoadFailed.on(e => {
-            this.onError(e);
-        });
+        player.soundFontLoadFailed.on(this._onSoundFontLoadFailed.bind(this));
         player.midiLoaded.on(this._onMidiLoaded.bind(this));
         player.midiLoadFailed.on(e => {
             this.onError(e);
@@ -4750,6 +4748,62 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         this.platform.triggerEvent('soundFontLoaded', null);
+    }
+
+    /**
+     * This event is fired when loading a SoundFont failed.
+     * @remarks
+     * The error is a failed download, data which is no SoundFont, or a SoundFont the platform cannot decode. It is also
+     * reported through {@link error}, which fires first with the same object.
+     *
+     * After a failed download the SoundFonts loaded before stay in use. Data which cannot be read removes them, unless
+     * it was loaded with `append`.
+     *
+     * A handler can load another SoundFont. If that one fails too, the event fires again: stop after a number of tries.
+     * The event is not repeated for handlers registered after the failure.
+     *
+     * @eventProperty
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.soundFontLoadFailed.on((error) => {
+     *     showSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.SoundFontLoadFailed.On(error =>
+     * {
+     *     ShowSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.soundFontLoadFailed.on { error ->
+     *     showSoundFontError(error)
+     * }
+     * ```
+     *
+     */
+    public get soundFontLoadFailed(): IEventEmitterOfT<Error> {
+        return this._player.soundFontLoadFailed;
+    }
+    private _onSoundFontLoadFailed(error: Error): void {
+        this.onError(error);
+        if (this._isDestroyed) {
+            return;
+        }
+        this.platform.triggerEvent('soundFontLoadFailed', error);
     }
 
     /**

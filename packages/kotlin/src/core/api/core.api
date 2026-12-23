@@ -57,6 +57,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun getScoreLoaded ()LalphaTab/IEventEmitterOfT;
 	public final fun getSettings ()LalphaTab/Settings;
 	public final fun getSettingsUpdated ()LalphaTab/IEventEmitter;
+	public final fun getSoundFontLoadFailed ()LalphaTab/IEventEmitterOfT;
 	public final fun getSoundFontLoaded ()LalphaTab/IEventEmitter;
 	public final fun getSynthesizerVolume ()D
 	public final fun getTickCache ()LalphaTab/midi/MidiTickLookup;

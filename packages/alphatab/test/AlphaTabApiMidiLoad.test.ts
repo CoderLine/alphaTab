@@ -361,6 +361,42 @@ describe('AlphaTabApiMidiLoadTests', () => {
         f.api.destroy();
     });
 
+    it('soundfont-load-failures-fire-after-error-in-every-player', async () => {
+        const f = await createApi(PlayerMode.Disabled);
+        const errors: Error[] = [];
+        f.api.error.on(e => errors.push(e));
+        f.api.soundFontLoadFailed.on(e => {
+            errors.push(e);
+            f.log.push('soundFontLoadFailed');
+        });
+        const triggerEvent = f.facade.triggerEvent.bind(f.facade);
+        f.facade.triggerEvent = (name, details) => {
+            f.log.push(`dom:${name}`);
+            triggerEvent(name, details);
+        };
+        expect(f.api.player).toBe(null);
+
+        for (const playerMode of [PlayerMode.EnabledSynthesizer, PlayerMode.EnabledExternalMedia]) {
+            errors.length = 0;
+            await run(f, () => {
+                f.api.settings.player.playerMode = playerMode;
+                f.api.updateSettings();
+            });
+            const events = await run(f, () => f.api.loadSoundFont(new Uint8Array([1, 2, 3, 4])));
+            expect(events.length).toBe(4);
+            expect(events[0].startsWith('error:')).toBe(true);
+            expect(events.slice(1)).toEqual(['dom:error', 'dom:soundFontLoadFailed', 'soundFontLoadFailed']);
+            expect(errors.length).toBe(2);
+            expect(errors[1]).toBe(errors[0]);
+        }
+
+        // not repeated for later handlers
+        let late = 0;
+        f.api.soundFontLoadFailed.on(() => late++);
+        expect(late).toBe(0);
+        f.api.destroy();
+    });
+
     it('player-modes-with-synthesizer-create-the-media-players', async () => {
         const f = await createApi(PlayerMode.EnabledBackingTrackWithSynthesizer);
         await render(f, () => f.api.renderScore(createScore(f.api.settings)));
