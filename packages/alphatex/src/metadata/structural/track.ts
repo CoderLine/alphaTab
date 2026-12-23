@@ -47,9 +47,9 @@ export const track: MetadataTagDefinition = {
                     parameters: [
                         {
                             name: 'colorCode',
-                            shortDescription: 'The color as CSS color',
+                            shortDescription: 'The RGB color',
                             longDescription:
-                                'The colorCode in [any supported color format](https://alphatab.net/docs/reference/settings/display/resources#colors)',
+                                'The color as `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` or `rgba(r,g,b,a)`. Other CSS colors, such as color names, are an error.',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.String,
                             parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
                         }

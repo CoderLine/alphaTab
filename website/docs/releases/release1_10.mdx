@@ -307,6 +307,16 @@ The attribution uses free space the score already reserves, also below effects t
 
 In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) returns the SVG groups showing a beat, for example to color it with CSS. It replaces the undocumented class `b{beat.id}`, see [Behaviour changes](#behaviour-changes). Details: [Styling single beats](/docs/features/interact/styling-single-beats).
 
+#### render: CSS colors and dark mode
+
+On the web, the colors in [`display.resources`](/docs/reference/settings/display/resources) and the colors of [single elements](/docs/features/render/per-element-colors) can be any CSS color, such as `var(--ink, #000)`, `currentColor`, `light-dark(#000, #fff)` or `oklch(0.7 0.2 30)`. Before, alphaTab understood only hex, `rgb(r,g,b)` and `rgba(r,g,b,a)` colors, and other colors in the settings ended in an error without a score.
+
+* With the SVG engine, the score follows a theme switch of the page at once, without a new render, also with the background worker.
+* With the HTML5 engine, the colors are resolved at every render, with the styles of the alphaTab element. Call [`api.render()`](/docs/reference/api/render) after a theme switch.
+* Skia, GDI and the Android canvas draw these colors in black. Skia logs a warning.
+
+The new property [`Color.css`](/docs/reference/types/model/color) holds the text of such a color. The score JSON and the settings JSON keep it. Details: [CSS colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
+
 ### Player
 
 #### player: a new synthesizer
@@ -755,6 +765,9 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * midi: [exported MIDI files](/docs/features/export/export-midi) are correct for songs with many tracks. Every track keeps its own channel, as long as the 16 channels of a MIDI file suffice; before, the channels above 16 were written onto the channels of other tracks. The highest possible bend is no longer written as the lowest pitch, and a repeated note no longer stops right after it starts.
 * midi: `MidiFile.toBinary()` and `writeTo()` write a standard MIDI file also when the [`AlphaSynthMidiFileHandler`](/docs/reference/types/midi/alphasynthmidifilehandler) is created without `smf1Mode`. Before, this failed for scores with notes, or gave a file other programs reject. The parameter is no longer needed for the export.
 * midi: exported files with one MIDI track per score track contain the track names, see [`MidiTrack.name`](/docs/reference/types/midi/miditrack#name).
+* render: with the HTML5 engine, every part of the score has the requested colors. Before, parts after the first could be drawn in black, for example the tuning, the tempo and the chord names on a dark page.
+* importer: an alphaTex track color that is no RGB color, such as `\track { color "red" }`, is reported as error AT213. Before, it was accepted, the track had no color, and the Guitar Pro and alphaTex exports failed.
+* model: `Color.fromJson` returns `null` for hex colors with invalid digits, such as `#gg0000`. Before, it returned black.
 
 ### Upgrade Notes
 
@@ -878,6 +891,10 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 
 #### Behaviour changes
 
+* `Color.toJson` returns text for CSS colors and a number for all others. In C# its return type changes from `double?` to `object?`, in Kotlin from `Double?` to `Any?`. In TypeScript it is `unknown`.
+* `Color.fromJson` accepts CSS colors such as `red` or `oklch(0.7 0.2 30)`, for which it returned `null`. Code like `Color.fromJson(text) ?? fallback` gets the CSS color now; an empty text still gives `null`. `r`, `g`, `b`, `a` and `raw` of a CSS color are opaque black.
+* `rgb()` and `rgba()` colors with percentages, such as `rgba(0,0,0,50%)`, are CSS colors now and shown as written. Before, the percentages were read as plain numbers. Skia, GDI and the Android canvas draw them in black; use plain numbers there.
+* alphaTex files with a track color that is no RGB color, such as `red` or `var(--x)`, no longer load and report error AT213. Use a hex, `rgb(r,g,b)` or `rgba(r,g,b,a)` color.
 * Web: the SVG groups of the beats no longer have the class `b{beat.id}`. Use [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) to get the elements of a beat, see [Styling single beats](/docs/features/interact/styling-single-beats). To find the beat at a position, use [`boundsLookup.getBeatAtPos`](/docs/features/interact/bounds-lookup#look-up-a-position). The new class names are internal.
 * Bars only contain the voices that are used. `bar.voices[1]` can be missing. Check `bar.voices.length`, or loop over `bar.voices`. `nextBeat` and `previousBeat` are null where the next or previous bar does not have the voice. See [Traversal shortcuts](/docs/features/extend/traversing-and-mutating-the-model#traversal-shortcuts).
 * The score JSON links notes by numbers of their own instead of the note ids. A note with a tie, slur, slide or hammer-on has the number `link`, and `tieoriginlink`, `tiedestinationlink`, `sluroriginlink`, `slurdestinationlink`, `hammerpulloriginlink`, `hammerpulldestinationlink`, `slideoriginlink` and `slidetargetlink` name the numbers of its partners. The numbers are counted on every write and are not stored in the score. JSON written by earlier versions loads, but its slurs and its links to notes other than the default ones are lost: store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).

@@ -206,13 +206,18 @@ export interface DisplaySettingsJson {
      *
      * Due to space reasons in the following table the common prefix of the settings are removed. Please refer to these examples to eliminate confusion on the usage:
      *
-     * | Platform   | Prefix                    | Example Usage                                                      |
-     * |------------|---------------------------|--------------------------------------------------------------------|
-     * | JavaScript | `display.resources.`      | `settings.display.resources.wordsFont = ...`                       |
-     * | JSON       | `display.resources.`      | `var settings = { display: { resources: { wordsFonts: '...'} } };` |
-     * | JSON       | `resources.`              | `var settings = { resources: { wordsFonts: '...'} };`              |
-     * | .net       | `Display.Resources.`      | `settings.Display.Resources.WordsFonts = ...`                      |
-     * | Kotlin     | `display.resources.`      | `settings.display.resources.wordsFonts = ...`                      |
+     * | Platform   | Prefix                    | Example Usage                                                                      |
+     * |------------|---------------------------|------------------------------------------------------------------------------------|
+     * | JavaScript | `display.resources.`      | `api.settings.fillFromJson({ display: { resources: { mainGlyphColor: '...' } } })` |
+     * | JSON       | `display.resources.`      | `var settings = { display: { resources: { mainGlyphColor: '...' } } };`            |
+     * | JSON       | `resources.`              | `var settings = { resources: { mainGlyphColor: '...' } };`                         |
+     * | .net       | `Display.Resources.`      | `settings.Display.Resources.MainGlyphColor = ...`                                  |
+     * | Kotlin     | `display.resources.`      | `settings.display.resources.mainGlyphColor = ...`                                  |
+     *
+     * The properties of a `Settings` object hold `Font` and `Color` objects. Assigning a text to them, as in
+     * `api.settings.display.resources.mainGlyphColor = '#fff'`, does not work. Use `fillFromJson` as above, or create
+     * the object: `alphaTab.model.Color.fromJson('#fff')`.
+     *
      * ## Types
      *
      * ### Fonts
@@ -227,9 +232,13 @@ export interface DisplaySettingsJson {
      *
      * ### Colors
      *
-     * For JavaScript you can use any CSS font property compliant string. (#RGB, #RGBA, #RRGGBB, #RRGGBBAA, rgb(r,g,b), rgba(r,g,b,a) )
+     * In JSON a color is a text in one of the formats `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` or `rgba(r,g,b,a)`.
      *
-     * On .net simply construct the `Color` object to configure your desired color.
+     * {@since 1.10.0} Every other CSS color works too, like `var(--ink, #000)`, `currentColor`, `light-dark(#000, #fff)` or `oklch(0.7 0.2 30)`.
+     * With the SVG engine, the browser resolves it where the score is shown, so the score follows a theme switch without a new render.
+     * The HTML5 engine resolves it at every render. The other engines draw such colors in black.
+     *
+     * On .net and Kotlin simply construct the `Color` object to configure your desired color.
      */
     resources?: RenderingResourcesJson;
     /**

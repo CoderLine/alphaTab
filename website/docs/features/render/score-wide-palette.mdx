@@ -10,9 +10,12 @@ keywords:
   - resources
   - color
   - theme
+  - dark mode
+  - CSS variables
 ---
 
 import { CoveragePaletteDemo } from '@site/src/components/CoveragePaletteDemo';
+import { SinceBadge } from '@site/src/components/SinceBadge';
 
 Set the default color of every staff line, glyph, and text block from one place. The [`display.resources`](/docs/reference/settings/display/resources) container holds a color field per element category, so a single settings object retints the whole document without touching individual notes. Use it to match your corporate palette, to build a dark-mode themed player with tinted glyphs, or to reserve red for a highlight layer applied on top through [per-element colors](./per-element-colors).
 
@@ -56,7 +59,63 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. The `display.resources` block is identical on every runtime.
 
-To change the palette after load, mutate `api.settings.display.resources` and call [`api.updateSettings()`](/docs/reference/api/updatesettings) followed by [`api.render()`](/docs/reference/api/render).
+To change the palette after load, fill the settings with the new colors and render again:
+
+```js
+api.settings.fillFromJson({
+  display: { resources: { mainGlyphColor: '#ffffff' } },
+});
+api.updateSettings();
+api.render();
+```
+
+The properties of `api.settings` hold [`Color`](/docs/reference/types/model/color) objects, not texts. An assignment like `api.settings.display.resources.mainGlyphColor = '#ffffff'` does not work. To set a single property, create the object with `alphaTab.model.Color.fromJson('#ffffff')`.
+
+## CSS colors and dark mode {#css-colors}
+
+<SinceBadge since="1.10.0" />
+
+On the web, every color can be any CSS color: a variable such as `var(--ink)`, `currentColor`, `light-dark()`, `color-mix()`, `oklch()` or a color name. The score then takes its colors from the page:
+
+```css
+:root {
+  --ink: #1b1b1f;
+  --staff-line: #a5a5a5;
+}
+:root.dark {
+  --ink: #e8e8ea;
+  --staff-line: #5c5c66;
+}
+```
+
+```js
+const api = new alphaTab.AlphaTabApi(container, {
+  display: {
+    resources: {
+      mainGlyphColor: 'var(--ink, #000)',
+      secondaryGlyphColor: 'color-mix(in srgb, var(--ink, #000) 40%, transparent)',
+      scoreInfoColor: 'var(--ink, #000)',
+      barNumberColor: 'var(--ink, #000)',
+      barSeparatorColor: 'var(--ink, #000)',
+      staffLineColor: 'var(--staff-line, #a5a5a5)',
+    },
+  },
+});
+```
+
+What happens on a theme switch depends on the [render engine](./choosing-a-backend):
+
+- With the SVG engine, the default on the web, the score follows at once. Toggling the class `dark` is enough. No `updateSettings()` or `render()` is needed, and playback goes on.
+- With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. The colors are resolved once per render, with the styles of the alphaTab element.
+- Skia, GDI and the Android canvas know no CSS. They draw these colors in black, and Skia logs a warning. Use hex, `rgb()` or `rgba()` colors there.
+
+If your page sets `color-scheme`, `light-dark(#000, #fff)` needs no variables at all. `currentColor` is the text color of the element alphaTab is placed in.
+
+Always give variables a fallback, as in `var(--ink, #000)`. An SVG that leaves the page does not know its variables. This is the case for the window of [`api.print()`](/docs/reference/api/print), for SVG files and for SVGs created in Node.js. It uses the fallback, so a dark page also prints black on white. Without a fallback, fills are black and outlines are not drawn.
+
+The same colors work for single elements, see [per-element colors](./per-element-colors): `alphaTab.model.Color.fromJson('var(--wrong-note, #c00)')`. Color values with quotes, `<`, `>`, `&`, `;`, braces, backslashes or `url()` are not accepted, and `Color.fromJson` returns `null` for them, as for an empty text.
+
+The cursors and the selection are not part of the palette. They are HTML elements that you style with CSS, see [Styling the playback cursor](./player-cursor-styling).
 
 ## Where to look next
 
