@@ -77,7 +77,13 @@ export abstract class BeatContainerGlyphBase extends Glyph {
         }
     }
 
-    public abstract get beatId(): number;
+    /**
+     * Whether this is the main container of the given beat. Multi-bar rests, dashes and the further numbers of a
+     * beat on numbered staves are not.
+     */
+    public isContainerOf(_beat: Beat): boolean {
+        return false;
+    }
     public abstract get absoluteDisplayStart(): number;
     public abstract get displayDuration(): number;
     /**
@@ -222,8 +228,8 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         return this.onNotes.getHighestNoteY(requestedPosition);
     }
 
-    public override get beatId(): number {
-        return this.beat.id;
+    public override isContainerOf(beat: Beat): boolean {
+        return this.beat === beat;
     }
 
     public override get isLastOfVoice(): boolean {
@@ -263,7 +269,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
     }
 
     public override get isFirstOfTupletGroup(): boolean {
-        return this.beat.hasTuplet && this.beat.tupletGroup!.beats[0].id === this.beat.id;
+        return this.beat.hasTuplet && this.beat.tupletGroup!.beats[0] === this.beat;
     }
 
     public override get tupletGroup(): TupletGroup | null {
@@ -384,7 +390,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
     /**
      * Creates the note slurs of the beat: one per pair of beats and forced direction, leaving the beat or ending here
      * from a start before the rendered bars. With `effect` the effect slurs instead (hammer-on, pull-off and legato
-     * slide chains): one per {@link effectSlurGroup}, their direction never forced. With `hidden`, notes the notation
+     * slide chains): one per group of notes that {@link sharesEffectSlur}, their direction never forced. With `hidden`, notes the notation
      * does not write ({@link showsNote}) take part too.
      */
     protected createSlurs(effect: boolean, hidden: boolean): void {
@@ -440,7 +446,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
      * Adds the note slur (with `effect` the effect slur) for the group of the `i`-th note of the beat, unless an
      * earlier note of the group made it. The group are the notes taking part (written ones, any with `hidden`) whose
      * slur leaves the beat when `outgoing`, otherwise ends here, and that share it: note slurs to the same beat with
-     * the same forced direction, effect slurs of one {@link effectSlurGroup}. The slur runs from the outermost origin
+     * the same forced direction, effect slurs that share one ({@link sharesEffectSlur}). The slur runs from the outermost origin
      * ({@link isBeyond}) to the outermost other end at the latest other beat, curving like a tie at its
      * origin until the notation directs it ({@link slurUp}); effect slurs are never forced.
      */
@@ -479,12 +485,12 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
 
     /**
      * Whether the notes `a` and `b` of this beat, whose slurs leaving it when `outgoing` (otherwise ending here) have
-     * the other ends `pa` and `pb`, share one slur: effect slurs (`effect`) of one {@link effectSlurGroup}, note slurs
+     * the other ends `pa` and `pb`, share one slur: effect slurs (`effect`) by {@link sharesEffectSlur}, note slurs
      * to one beat with one forced direction.
      */
     private _shares(effect: boolean, a: Note, pa: Note, b: Note, pb: Note, outgoing: boolean): boolean {
         if (effect) {
-            return this.effectSlurGroup(a) === this.effectSlurGroup(b);
+            return this.sharesEffectSlur(a, b);
         }
         return pa.beat === pb.beat && (outgoing ? a : pa).slurDirection === (outgoing ? b : pb).slurDirection;
     }
@@ -521,9 +527,9 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         return beat.maxNote;
     }
 
-    /** The effect slurs of a beat are drawn one per group; notes of one group share a number. */
-    public effectSlurGroup(_note: Note): number {
-        return 0;
+    /** Whether the effect slurs of two notes of the beat are drawn as one. */
+    protected sharesEffectSlur(_a: Note, _b: Note): boolean {
+        return true;
     }
 
     /** Whether the note `a` lies beyond the note `b` on the side of the bows of `a`. */

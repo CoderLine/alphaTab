@@ -35,7 +35,7 @@ export interface IBeatVisibilityChecker {
  * @public
  */
 export class BeatTickLookup {
-    private _highlightedBeats: Map<number, boolean> = new Map();
+    private _highlightedBeats: Set<Beat> = new Set<Beat>();
 
     /**
      * Gets or sets the start time in midi ticks at which the given beat is played.
@@ -131,8 +131,8 @@ export class BeatTickLookup {
      * @param beat The beat to add.
      */
     public highlightBeat(beat: Beat, playbackStart: number): void {
-        if (!this._highlightedBeats.has(beat.id)) {
-            this._highlightedBeats.set(beat.id, true);
+        if (!this._highlightedBeats.has(beat)) {
+            this._highlightedBeats.add(beat);
             this.highlightedBeats.push(new BeatTickLookupItem(beat, playbackStart));
         }
     }

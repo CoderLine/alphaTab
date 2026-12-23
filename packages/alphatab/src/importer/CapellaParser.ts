@@ -176,7 +176,6 @@ export class CapellaParser {
     public parseXml(xml: string, settings: Settings): void {
         this._galleryObjects = new Map<string, DrawObject>();
         this._tieStarts = [];
-        this._tieStartIds = new Map<number, boolean>();
         this._slurs = new Map<Beat, SlurDrawObject>();
         this._crescendo = new Map<Beat, WedgeDrawObject>();
         this._isFirstSystem = true;
@@ -851,7 +850,6 @@ export class CapellaParser {
     }
 
     private _tieStarts!: Note[];
-    private _tieStartIds!: Map<number, boolean>;
     private _slurs!: Map<Beat, SlurDrawObject>;
     private _crescendo!: Map<Beat, WedgeDrawObject>;
 
@@ -876,15 +874,13 @@ export class CapellaParser {
                     break;
                 case 'tie':
                     if (c.attributes.has('begin')) {
-                        if (!this._tieStartIds.has(note.id)) {
-                            this._tieStartIds.set(note.id, true);
+                        if (!this._tieStarts.includes(note)) {
                             this._tieStarts.push(note);
                         }
                     } else if (c.attributes.has('end') && this._tieStarts.length > 0 && !note.isTieDestination) {
                         note.isTieDestination = true;
                         note.tieOrigin = this._tieStarts[0];
                         this._tieStarts.splice(0, 1);
-                        this._tieStartIds.delete(note.id);
                     }
                     break;
             }

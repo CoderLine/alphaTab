@@ -121,9 +121,8 @@ export class NumberedBeatContainerGlyph extends BeatContainerGlyph {
     }
 
     /** One effect slur per destination beat. */
-    public override effectSlurGroup(note: Note): number {
-        const destination = note.effectSlurDestination;
-        return destination !== null ? destination.beat.id : -1;
+    protected override sharesEffectSlur(a: Note, b: Note): boolean {
+        return a.effectSlurDestination?.beat === b.effectSlurDestination?.beat;
     }
 
     protected override showsNote(note: Note): boolean {

@@ -60,8 +60,8 @@ export class NumberedNoteBeatContainerGlyphBase extends NumberedBeatContainerGly
 
     public readonly barCount: number;
 
-    public override get beatId(): number {
-        return -1;
+    public override isContainerOf(_beat: Beat): boolean {
+        return false;
     }
 
     public get contentWidth() {
@@ -112,10 +112,6 @@ export class NumberedDashBeatContainerGlyph extends BeatContainerGlyphBase imple
         super(0, 0);
         this._absoluteDisplayStart = absoluteDisplayStart;
         this._voiceIndex = voiceIndex;
-    }
-
-    public override get beatId(): number {
-        return -1;
     }
 
     public get contentWidth() {

@@ -96,8 +96,8 @@ export class MultiVoiceContainerGlyph extends Glyph {
             return false;
         }
         const beat = voice.beats[0];
-        // multi-bar rests and numbered dashes use containers of their own (beatId -1)
-        return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].beatId === beat.id;
+        // multi-bar rests and numbered dashes use containers of their own
+        return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].isContainerOf(beat);
     }
 
     private _scaleToForce(force: number): void {
@@ -145,14 +145,13 @@ export class MultiVoiceContainerGlyph extends Glyph {
                         currentBeatGlyph.x = positions[currentBeatGlyph.spring!.index] - currentBeatGlyph.onTimeX;
                         break;
                     default:
-                        const graceDisplayStart = currentBeatGlyph.graceGroup!.beats[0].absoluteDisplayStart;
-                        const graceGroupId = currentBeatGlyph.graceGroup!.id;
-                        const graceTargetSpring = layoutingInfo.springs.get(graceDisplayStart);
+                        const firstGraceBeat = currentBeatGlyph.graceGroup!.beats[0];
+                        const graceTargetSpring = layoutingInfo.springs.get(firstGraceBeat.absoluteDisplayStart);
                         // placement for proper grace notes which have a following note
                         if (currentBeatGlyph.graceGroup!.isComplete && graceTargetSpring !== undefined) {
                             currentBeatGlyph.x = positions[graceTargetSpring.index] - currentBeatGlyph.onTimeX;
 
-                            const graceSprings = this.renderer.layoutingInfo.allGraceRods.get(graceGroupId)!;
+                            const graceSprings = this.renderer.layoutingInfo.allGraceRods.get(firstGraceBeat)!;
 
                             // get the pre beat stretch of this voice/staff, not the
                             // shared space. This way we use the potentially empty space (see discussions/1092).
@@ -176,7 +175,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
                             currentBeatGlyph.x -= lastGraceSpring.graceBeatWidth;
                         } else {
                             // placement for improper grace beats where no beat in the same bar follows
-                            const graceSpring = this.renderer.layoutingInfo.incompleteGraceRods.get(graceGroupId)!;
+                            const graceSpring = this.renderer.layoutingInfo.incompleteGraceRods.get(firstGraceBeat)!;
                             const ownPreBeatWidth = graceSpring[currentBeatGlyph.graceIndex].preBeatWidth;
 
                             if (i > 0) {
@@ -449,10 +448,9 @@ export class MultiVoiceContainerGlyph extends Glyph {
         }
         // containers without a beat (e.g. numbered dashes) can precede the beat's container
         const beatGlyphs = allBeatGlyphs[voice.index];
-        const id = beat.id;
         for (let i = beat.index, j = beatGlyphs.length; i < j; i++) {
             const container = beatGlyphs[i];
-            if (container.beatId === id) {
+            if (container.isContainerOf(beat)) {
                 return container;
             }
         }

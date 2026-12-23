@@ -358,19 +358,23 @@ export enum MusicFontSymbol {
  */
 export class MusicFontSymbolLookup {
     private static _allMusicFontSymbols: MusicFontSymbol[] = [];
-    private static readonly _blackNoteHeadGlyphs = new Set<MusicFontSymbol>();
+    private static _blackNoteHeadGlyphs = new Set<MusicFontSymbol>();
 
     private static _initialize() {
-        const all = MusicFontSymbolLookup._allMusicFontSymbols;
-        if (all.length === 0) {
+        if (MusicFontSymbolLookup._allMusicFontSymbols.length === 0) {
+            const all: MusicFontSymbol[] = [];
+            const blackNoteHeads = new Set<MusicFontSymbol>();
             for (const v of Object.values(MusicFontSymbol).filter<any>((k: any) => typeof k === 'number')) {
                 const symbol = v as number as MusicFontSymbol;
                 all.push(symbol);
                 const name = MusicFontSymbol[symbol].toLowerCase();
                 if (name.endsWith('black')) {
-                    MusicFontSymbolLookup._blackNoteHeadGlyphs.add(symbol);
+                    blackNoteHeads.add(symbol);
                 }
             }
+            // other threads can read while this one fills the lists: the checked list is assigned last
+            MusicFontSymbolLookup._blackNoteHeadGlyphs = blackNoteHeads;
+            MusicFontSymbolLookup._allMusicFontSymbols = all;
         }
     }
 

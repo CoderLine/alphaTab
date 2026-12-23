@@ -1,3 +1,4 @@
+import { Environment } from '@coderline/alphatab/Environment';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { BeatTickLookup, IBeatVisibilityChecker } from '@coderline/alphatab/midi/BeatTickLookup';
 import { MasterBarTickLookup } from '@coderline/alphatab/midi/MasterBarTickLookup';
@@ -368,12 +369,12 @@ export class MidiTickLookup {
     public readonly masterBarLookup: Map<number, MasterBarTickLookup> = new Map();
 
     /**
-     * A dictionary of all beat played. The index is the id to {@link Beat.id}.
+     * A dictionary of all beat played. The key is the beat itself, without any proxy a web framework wraps it with.
      * The value is the bar relative tick time at which the beat was registered during midi generation.
      * This lookup only contains the first time a Beat is played.
      * @internal
      */
-    public readonly beatLookup: Map<number, PlaybackRange> = new Map();
+    public readonly beatLookup: Map<Beat, PlaybackRange> = new Map();
 
     /**
      * A list of all {@link MasterBarTickLookup} sorted by time.
@@ -899,12 +900,13 @@ export class MidiTickLookup {
      * @returns The time in midi ticks at which the beat is played the first time or 0 if the beat is not contained
      */
     public getBeatStart(beat: Beat): number {
-        if (!this.masterBarLookup.has(beat.voice.bar.index) || !this.beatLookup.has(beat.id)) {
+        const range = this.getRelativeBeatPlaybackRange(beat);
+        if (range === undefined || !this.masterBarLookup.has(beat.voice.bar.index)) {
             return 0;
         }
 
         const mb = this.masterBarLookup.get(beat.voice.bar.index)!;
-        return mb.start + this.beatLookup.get(beat.id)!.startTick;
+        return mb.start + range.startTick;
     }
     /**
      * Gets the playback range in midi ticks for a given beat.
@@ -912,10 +914,7 @@ export class MidiTickLookup {
      * @returns The relative playback range within the parent masterbar at which the beat start and ends playing 
      */
     public getRelativeBeatPlaybackRange(beat: Beat): PlaybackRange | undefined{
-        if (!this.beatLookup.has(beat.id)) {
-            return undefined;
-        }
-        return this.beatLookup.get(beat.id)!;
+        return this.beatLookup.get(Environment.prepareForPostMessage(beat));
     }
 
     /**
@@ -946,7 +945,7 @@ export class MidiTickLookup {
      * @since 1.10.0
      */
     public getBeatStartTime(beat: Beat, respectSyncPoints: boolean = false): number {
-        if (!this.masterBarLookup.has(beat.voice.bar.index) || !this.beatLookup.has(beat.id)) {
+        if (!this.masterBarLookup.has(beat.voice.bar.index) || this.getRelativeBeatPlaybackRange(beat) === undefined) {
             return 0;
         }
         return this.tickToTime(this.getBeatStart(beat), respectSyncPoints);
@@ -1116,11 +1115,12 @@ export class MidiTickLookup {
     }
 
     public addBeat(beat: Beat, start: number, duration: number): void {
-        if (!this.beatLookup.has(beat.id)) {
+        const key = Environment.prepareForPostMessage(beat);
+        if (!this.beatLookup.has(key)) {
             const playbackRange = new PlaybackRange();
             playbackRange.startTick = start;
             playbackRange.endTick = start + duration;
-            this.beatLookup.set(beat.id, playbackRange);
+            this.beatLookup.set(key, playbackRange);
         }
         const currentMasterBar = this._currentMasterBar;
         if (currentMasterBar) {

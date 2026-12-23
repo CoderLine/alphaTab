@@ -7,24 +7,19 @@ import { SvgCanvas } from '@coderline/alphatab/platform/svg/SvgCanvas';
  * @internal
  */
 export class CssFontSvgCanvas extends SvgCanvas {
-    private static _symbolTexts: Map<MusicFontSymbol, string> | null = null;
+    private readonly _symbolTexts: Map<MusicFontSymbol, string> = new Map<MusicFontSymbol, string>();
 
     private _symbolTailScale: number = -1;
     private _symbolTailColor: string = '';
     private _symbolTailCenter: boolean = false;
     private _symbolTail: string = '';
 
-    private static _symbolText(symbol: MusicFontSymbol): string {
-        let texts = CssFontSvgCanvas._symbolTexts;
-        if (texts === null) {
-            texts = new Map<MusicFontSymbol, string>();
-            CssFontSvgCanvas._symbolTexts = texts;
-        }
-        let text = texts.get(symbol);
+    private _symbolText(symbol: MusicFontSymbol): string {
+        let text = this._symbolTexts.get(symbol);
         if (text === undefined) {
             // as number: Kotlin would otherwise format the enum value as a double (57424.0)
             text = '&#' + (symbol as number) + ';';
-            texts.set(symbol, text);
+            this._symbolTexts.set(symbol, text);
         }
         return text;
     }
@@ -39,7 +34,7 @@ export class CssFontSvgCanvas extends SvgCanvas {
         if (symbol === MusicFontSymbol.None) {
             return;
         }
-        this._fillMusicFontSymbolText(x, y, relativeScale, CssFontSvgCanvas._symbolText(symbol), centerAtPosition);
+        this._fillMusicFontSymbolText(x, y, relativeScale, this._symbolText(symbol), centerAtPosition);
     }
 
     public fillMusicFontSymbols(
@@ -53,7 +48,7 @@ export class CssFontSvgCanvas extends SvgCanvas {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             if (symbol !== MusicFontSymbol.None) {
-                s += CssFontSvgCanvas._symbolText(symbol);
+                s += this._symbolText(symbol);
             }
         }
         this._fillMusicFontSymbolText(x, y, relativeScale, s, centerAtPosition);
