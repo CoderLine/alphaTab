@@ -558,7 +558,9 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
 
     async function flush(): Promise<void> {
         for (let i = 0; i < 5; i++) {
-            await new Promise<void>(resolve => setImmediate(resolve));
+            const turn = Promise.withResolvers<boolean>();
+            setImmediate(() => turn.resolve(true));
+            await turn.promise;
         }
     }
 
@@ -591,13 +593,14 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
     }
 
     async function testPauseInSecondPass(mode: PlayerMode) {
+        const hasMedia = mode !== PlayerMode.EnabledSynthesizer;
         const f = await createApi(mode, true, repeatTex);
-        if (f.handler) {
+        if (hasMedia) {
             f.handler.backingTrackDuration = 12000;
         }
         // 7300 ms: the third beat of bar 1 in its second pass, which starts at 6000 ms
         expect(await playAndPauseAt(f, 7300)).toBe(11520 + 2 * 960);
-        if (f.handler) {
+        if (hasMedia) {
             expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBeCloseTo(7000, 6);
         }
         f.api.play();

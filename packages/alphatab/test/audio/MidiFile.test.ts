@@ -260,7 +260,7 @@ describe('MidiFileTest', () => {
 
     it('keeps the first channel of a track without notes', () => {
         const file = read(generate(ScoreLoader.loadAlphaTex('r.1'), MidiFileFormat.MultiTrack));
-        expect(file.tracks[0].noteChannels()).toEqual([]);
+        expect(file.tracks[0].noteChannels().length).toBe(0);
         expect(file.tracks[0].describe(0xc0)).toBe('0: c0 25 0');
     });
 

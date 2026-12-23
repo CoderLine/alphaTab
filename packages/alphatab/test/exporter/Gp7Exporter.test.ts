@@ -721,7 +721,7 @@ describe('Gp7ExporterTest', () => {
             ]);
             expect(score.tracks[0].playbackInfo.volume).toBe(8);
             expect(score.tracks[0].playbackInfo.balance).toBe(4);
-            expect(modelChanges(score, 0, AutomationType.Volume)).toEqual([]);
+            expect(modelChanges(score, 0, AutomationType.Volume).length).toBe(0);
         });
 
         it('import-positions', () => {

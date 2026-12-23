@@ -341,7 +341,7 @@ describe('MidiFileGeneratorTest', () => {
                 percussionTracks.push(event.track);
             }
         }
-        expect(percussionTracks).toEqual([]);
+        expect(percussionTracks.join(' ')).toBe('');
         // the fifth track continues after the percussion channel
         expect(score.tracks[4].playbackInfo.primaryChannel).toBe(8);
         expect(score.tracks[4].playbackInfo.secondaryChannel).toBe(10);
@@ -865,7 +865,9 @@ describe('MidiFileGeneratorTest', () => {
 
     it('volume-and-balance-range', () => {
         // fractions come from Guitar Pro files, the highest value of a controller is 127
-        const score = ScoreLoader.loadAlphaTex('\\track { volume 12.8 balance 16 } 3.3.4 {volume 0.5} 3.3.4 {volume 16}');
+        const score = ScoreLoader.loadAlphaTex(
+            '\\track { volume 12.8 balance 16 } 3.3.4 {volume 0.5} 3.3.4 {volume 16}'
+        );
         const handler = new FlatMidiEventGenerator();
         new MidiFileGenerator(score, null, handler).generate();
         const values = (type: ControllerType) =>
