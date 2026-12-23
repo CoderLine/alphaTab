@@ -25,6 +25,34 @@ The rest of the score model is still loaded and available for playback, event ho
 
 To change the visible slice at runtime, mutate `api.settings.display.startBar` and `api.settings.display.barCount`, then call `api.updateSettings()` followed by `api.render()`.
 
+## What the first bar shows
+
+The first rendered bar shows what applies there, also when it was written on an earlier bar:
+
+- the time signature
+- the last tempo mark before the range with its text, unless the file hides that mark
+- triplet feel, free time and capo, if they are active
+- the key label, such as `1 = C`, of numbered notation
+
+Clef and key signature are drawn as on any first bar of a system. Dynamics are not repeated.
+
+A paging UI may not want to repeat the tempo and the time signature on every page. This hides both:
+
+```js
+api.settings.notation.elements.set(alphaTab.NotationElement.EffectTempo, false);
+api.updateSettings();
+
+api.scoreLoaded.on((score) => {
+  const stylesheet = score.stylesheet;
+  stylesheet.scoreConfig.timeSignature = { isVisible: false };
+  stylesheet.tabConfig.timeSignature = { isVisible: false };
+  stylesheet.slashConfig.timeSignature = { isVisible: false };
+  stylesheet.numberedConfig.timeSignature = { isVisible: false };
+});
+```
+
+These settings also hide the tempo marks and time signatures where they change. To hide the time signature on a single bar only, set it on the bar, for example `bar.scoreDisplay = { timeSignature: { isVisible: false } }`. [Staff element display](./staff-element-display) explains the levels.
+
 ## Show it in code
 
 ```js
