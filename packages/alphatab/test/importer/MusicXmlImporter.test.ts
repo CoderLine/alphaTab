@@ -1449,11 +1449,12 @@ describe('MusicXmlImporterTests', () => {
         });
 
         it('direction-sound', () => {
-            const sound = (content: string, attributes: string = '') =>
+            const sound = (content: string, attributes: string) =>
                 `<direction><direction-type><words>Text</words></direction-type><sound${attributes}>${content}</sound></direction>`;
             const beat = load(
                 sound(
-                    '<midi-instrument id="P1-I1"><midi-program>25</midi-program></midi-instrument><swing><first>2</first><second>1</second></swing>'
+                    '<midi-instrument id="P1-I1"><midi-program>25</midi-program></midi-instrument><swing><first>2</first><second>1</second></swing>',
+                    ''
                 ) +
                     note('C', false) +
                     sound(
