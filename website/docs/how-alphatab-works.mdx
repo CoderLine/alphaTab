@@ -275,7 +275,7 @@ The player chain needs a player, and the player exists only when the player mode
 - `playerReady` fires once the SoundFont and the song are both loaded: from then on `play()` plays with sound.
 - `playerStateChanged` reports play and pause; `playerPositionChanged` reports the position many times per second while playing; `playerFinished` fires at the end of the song.
 
-The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`.
+The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`; a SoundFont that does not load also fires `soundFontLoadFailed`.
 
 A render starts again in several situations, and each one raises only part of the chain:
 

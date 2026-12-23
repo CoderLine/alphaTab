@@ -66,6 +66,41 @@ api.loadSoundFont(drums);
 
 `readScoreFile()` is a placeholder for the platform-specific step of producing a `Uint8Array` — `fs.promises.readFile` on Node.js, `System.IO.File.ReadAllBytes` on .NET, `ContentResolver.openInputStream` on Android, or `fetch(...).then(r => r.arrayBuffer())` in the browser.
 
+## Fall back when a SoundFont does not load {#fallback}
+
+`api.soundFontLoadFailed` fires when a download fails, when the data is no SoundFont, and when an SF3 file cannot be decoded. The handler can load another SoundFont. If that one fails too, the event fires again, so count the tries:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: 'https://cdn.example.com/grand-piano.sf3',
+  },
+});
+
+let fallbackTried = false;
+api.soundFontLoadFailed.on((error) => {
+  if (fallbackTried) {
+    console.error('Playback stays silent, no SoundFont could be loaded.', error);
+    return;
+  }
+  fallbackTried = true;
+  api.loadSoundFont('/soundfont/default.sf3');
+});
+
+api.playerReady.on(() => {
+  console.log('Ready for playback.');
+});
+```
+
+- Register the handler right after creating the API object. It also covers players created later, but a failure that already happened is not reported again.
+- A failed download, such as an HTTP 404, keeps the SoundFonts loaded before. Data that turns out to be no SoundFont, such as an HTML page served with status 200, has already replaced them, unless it was loaded with `append`.
+- The [`error`](/docs/reference/api/error) event fires first, with the same error object. See [Handling load errors](/docs/features/import-load/handling-load-errors).
+- On .NET, `LoadSoundFont` reads a stream before it returns: an error while reading is thrown to your code instead.
+
 ## Picking a SoundFont
 
 - alphaTab reads SoundFont 2 (`.sf2`) and SoundFont 3 (`.sf3`) files. SF3 files are smaller because their samples are compressed; the first note after loading a song waits until its instruments are decoded. [SF2 or SF3](synthesizer#sf2-or-sf3) compares both with the bundled SoundFont.
@@ -77,5 +112,5 @@ api.loadSoundFont(drums);
 
 - [Combining multiple SoundFonts](combining-multiple-soundfonts) — load several SoundFonts side by side.
 - [Synthesizer](synthesizer) — how the synth pipeline uses the loaded file.
-- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.resetSoundFonts`](/docs/reference/api/resetsoundfonts), and [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) in the reference.
+- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.resetSoundFonts`](/docs/reference/api/resetsoundfonts), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded), and [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) in the reference.
 - [`player.soundFont`](/docs/reference/settings/player/soundfont) — the settings-side entry point for a single-file replacement.
