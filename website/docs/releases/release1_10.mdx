@@ -226,9 +226,9 @@ G4{slur s2 ac} A4{ten} B4{ac} C5{slur s2 ten} |
 :8 E4{slur s3 st} F4{st} G4{st} A4{slur s3 st} C5{slur s4 ac} B4{ten} A4{ac} G4{slur s4 ten}
 `}</AlphaTab>
 
-#### model: direction of ties, slurs and legato slurs
+#### alphatex: direction of ties, slurs and legato slurs
 
-The new [`Note.tieDirection`](/docs/reference/types/model/note/#tiedirection), [`Note.slurDirection`](/docs/reference/types/model/note/#slurdirection) and [`Beat.legatoDirection`](/docs/reference/types/model/beat/#legatodirection) place a tie, slur or legato slur above ([`BeamDirection.Up`](/docs/reference/types/rendering/beamdirection)) or below (`BeamDirection.Down`) the notes; `null` keeps the automatic direction. The tie direction belongs to the note where the tie ends, the slur and legato directions to the note or beat where they start. In alphaTex the direction is an optional `up` or `down` argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) (also `-`) for ties, [`slur`](/docs/alphatex/note-properties#slur) on the start of a slur and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin), and the exporter writes it where it is set. The MusicXML importer reads `orientation` and `placement` on the start of `<tied>` and `<slur>`. Guitar Pro files cannot store the direction, see [Guitar Pro 8](/docs/formats/guitar-pro-8). Details: [Set the direction](/docs/features/render/ties-and-slurs#explicit-direction).
+A tie, slur or legato slur can be placed above (`up`) or below (`down`) the notes. In alphaTex the direction is an optional argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) (also `-`) for ties, on the note where the tie ends, [`slur`](/docs/alphatex/note-properties#slur) on the start of a slur and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin), and the exporter writes it where it is set. The MusicXML importer reads `orientation` and `placement` on the start of `<tied>` and `<slur>`. Guitar Pro files cannot store the direction, see [Guitar Pro 8](/docs/formats/guitar-pro-8). Details: [Set the direction](/docs/features/render/ties-and-slurs#explicit-direction).
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
@@ -785,6 +785,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * player: the times of bars and beats are right when the first bar starts without a tempo and has different tempos later in the bar, see [`getMasterBarStartTime`](/docs/reference/types/midi/miditicklookup#getmasterbarstarttime). Before, they followed the first of these tempos.
 * player: grace notes before the beat at the end of a bar play before the bar line. They take their time from the previous beat, but never more than half of it. Before, they sounded together with the first beat of the next bar.
 * importer: MusicXML grace notes at the end of a measure, and grace notes with `steal-time-previous`, are grace notes before the beat.
+* model: the new [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) stores whether a grace beat is notated with a slash, independent of when it is played. The importers set it as the file or the format defines it. In alphaTex, [`graceSlash`](/docs/alphatex/beat-properties#graceslash) changes it.
 * importer: staccato and accents that a MusicXML file writes on the first note of a chord apply to the whole chord, as MuseScore means them. Files from Guitar Pro keep them per note.
 * importer: MusicXML `detached-legato` is loaded as tenuto with staccato, and `scoop`, `plop`, `doit` and `falloff` as slides into and out of the note.
 * importer: MusicXML arpeggios with a `direction` show the arrow at the right end. Before, up and down were swapped.
@@ -834,7 +835,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * The html5 engine kerns text with the canvas setting `fontKerning: 'normal'`, like the text of the page. Text in fonts whose kerning the canvas default handled differently, for example Liberation Sans (Arial on many Linux systems), can become slightly narrower.
 * MusicXML `<cue/>` notes are shown, at cue size unless `<type size>` sets another size, and grace notes with `<type size="full">` are drawn at full size. Earlier versions dropped cue notes and drew every grace note small ([#3159](https://github.com/CoderLine/alphaTab/pull/3159), [#3157](https://github.com/CoderLine/alphaTab/issues/3157)).
 * MusicXML files show their rests at the written position, note heads on all drum notes, joined texts, chord names with a bass note, and arpeggio arrows in the right direction. Remove own code that swaps the arpeggio direction after loading, it would reverse it again.
-* Grace notes at the end of a MusicXML measure are drawn with a slash, like all grace notes before the beat.
+* MusicXML grace notes are drawn with the slash the file has. A slashed grace note with `steal-time-following` is played on the beat.
 
 #### Lyrics
 
@@ -985,6 +986,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * The bytes of exported MIDI files differ from 1.9: channels that never play a note are left out, songs with more than 16 channels get new channel numbers, and files with several tracks start each track with its name. If you insert track names yourself, remove that code or clear `MidiTrack.name`. The events in the `MidiFile` object do not change.
 * MusicXML files with a tempo directly in a measure play at that tempo instead of 120. `tempoAutomations` of a master bar holds at most one tempo per position for these files, sorted by position; a tempo without a mark in the file has `isVisible` set to `false`.
 * Grace notes before the beat at the end of a bar have other `playbackStart` and `playbackDuration` values, and the previous beat is shorter. Grace notes at the end of a MusicXML measure have the `graceType` `BeforeBeat` instead of `OnBeat`.
+* The slash of grace notes follows [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) and no longer `graceType`. Code that creates grace beats sets `beat.graceSlash = true` next to `beat.graceType = GraceType.BeforeBeat` to keep the slash.
 * Titles, names and other texts of MusicXML files contain normal spaces. Code that searched for no-break spaces (`U+00A0`) in them is no longer needed.
 * In MusicXML files, `Beat.text` can contain several texts of the file joined with a space, and `Chord.name` can contain a bass note.
 

@@ -4245,6 +4245,7 @@ public final class alphaTab/model/Beat {
 	public final fun getGolpe ()LalphaTab/model/GolpeType;
 	public final fun getGraceGroup ()LalphaTab/model/GraceGroup;
 	public final fun getGraceIndex ()D
+	public final fun getGraceSlash ()Z
 	public final fun getGraceType ()LalphaTab/model/GraceType;
 	public final fun getHasChord ()Z
 	public final fun getHasRasgueado ()Z
@@ -4340,6 +4341,7 @@ public final class alphaTab/model/Beat {
 	public final fun setGolpe (LalphaTab/model/GolpeType;)V
 	public final fun setGraceGroup (LalphaTab/model/GraceGroup;)V
 	public final fun setGraceIndex (D)V
+	public final fun setGraceSlash (Z)V
 	public final fun setGraceType (LalphaTab/model/GraceType;)V
 	public final fun setId (D)V
 	public final fun setIndex (D)V

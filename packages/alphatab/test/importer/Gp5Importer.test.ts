@@ -113,6 +113,7 @@ describe('Gp5ImporterTest', () => {
         const slideGrace = bars[0].voices[0].beats[0];
         const slideMain = bars[0].voices[0].beats[1];
         expect(slideGrace.graceType).toBe(GraceType.BeforeBeat);
+        expect(slideGrace.graceSlash).toBe(true);
         expect(slideGrace.notes.map(n => n.string)).toEqual([4, 3]);
         expect(slideMain.graceType).toBe(GraceType.None);
         for (const graceNote of slideGrace.notes) {

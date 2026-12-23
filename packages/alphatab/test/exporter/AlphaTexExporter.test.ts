@@ -97,6 +97,7 @@ describe('AlphaTexExporterTest', () => {
                     for (const expectedBeat of expectedVoice.beats) {
                         const actualBeat = actualVoice.beats[expectedBeat.index];
                         expect(actualBeat.graceType).toBe(expectedBeat.graceType);
+                        expect(actualBeat.graceSlash).toBe(expectedBeat.graceSlash);
                         expect(actualBeat.notes.length).toBe(expectedBeat.notes.length);
                         for (const expectedNote of expectedBeat.notes) {
                             const actualNote = actualBeat.notes[expectedNote.index];

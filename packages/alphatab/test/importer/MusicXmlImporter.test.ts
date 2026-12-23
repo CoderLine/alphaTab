@@ -1202,12 +1202,12 @@ describe('MusicXmlImporterTests', () => {
             return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
         }
 
-        // the type (n = none, o = on beat, b = before beat), playback start and duration of the beats
+        // the type (n = none, o = on beat, b = before beat, / = with a slash), playback start and duration of the beats
         function beats(score: Score, barIndex: number, staffIndex: number = 0): string {
             return score.tracks[0].staves[staffIndex].bars[barIndex].voices[0].beats
                 .map(
                     b =>
-                        `${b.graceType === GraceType.None ? 'n' : b.graceType === GraceType.OnBeat ? 'o' : 'b'}${b.playbackStart}+${b.playbackDuration}`
+                        `${b.graceType === GraceType.None ? 'n' : b.graceType === GraceType.OnBeat ? 'o' : 'b'}${b.graceSlash ? '/' : ''}${b.playbackStart}+${b.playbackDuration}`
                 )
                 .join(' ');
         }
@@ -1215,7 +1215,7 @@ describe('MusicXmlImporterTests', () => {
         it('before-a-note', () => {
             const score = load([half() + grace() + half(), grace() + half() + grace(' slash="yes"') + half()]);
             expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
-            expect(beats(score, 1)).toBe('o0+120 n120+1680 b1800+120 n1920+1920');
+            expect(beats(score, 1)).toBe('o0+120 n120+1680 b/1800+120 n1920+1920');
         });
 
         it('before-a-rest', () => {
@@ -1261,6 +1261,15 @@ describe('MusicXmlImporterTests', () => {
         it('steal-time-following', () => {
             const score = load([half() + grace(' steal-time-following="25"') + half()]);
             expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+
+        it('slash-is-independent-of-the-time', () => {
+            const following = load([half() + grace(' slash="yes" steal-time-following="25"') + half()]);
+            expect(beats(following, 0)).toBe('n0+1920 o/1920+120 n2040+1800');
+            const previous = load([half() + grace(' slash="yes" steal-time-previous="25"') + half()]);
+            expect(beats(previous, 0)).toBe('n0+1800 b/1800+120 n1920+1920');
+            const endOfBar = load([half() + half() + grace(' slash="yes"')]);
+            expect(beats(endOfBar, 0)).toBe('n0+1920 n1920+1800 b/3720+120');
         });
     });
 

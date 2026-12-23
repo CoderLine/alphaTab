@@ -737,7 +737,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                         ) / 2;
                 }
 
-                if (beat.graceType === GraceType.BeforeBeat) {
+                if (isGrace && beat.graceSlash) {
                     if (direction === BeamDirection.Down) {
                         CanvasHelper.fillMusicFontSymbolSafe(
                             canvas,
@@ -1053,7 +1053,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         // canvas.lineWidth = 1;
         // canvas.color = c;
 
-        if (h.graceType === GraceType.BeforeBeat) {
+        if (h.graceType !== GraceType.None && h.beats[0].graceSlash) {
             const beatLineX: number = this.getBeatX(h.beats[0], BeatXPosition.Stem);
             const flagWidth = this.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * scaleMod;
             let slashY: number = (cy + this.y + this.calculateBeamY(h, beatLineX)) | 0;

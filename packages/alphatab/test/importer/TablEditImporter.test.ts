@@ -2052,6 +2052,7 @@ describe('TablEditImporterTest', () => {
         const score = readBytes(data);
         const grace = beats(score, 0)[0];
         expect(grace.graceType).toBe(GraceType.OnBeat);
+        expect(grace.graceSlash).toBe(false);
         const note = single(grace);
         expect(score.tracks[0].percussionArticulations[note.percussionArticulation].outputMidiNumber).toBe(pitch + 2);
     });

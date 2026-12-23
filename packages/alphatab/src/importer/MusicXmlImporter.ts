@@ -3329,6 +3329,7 @@ export class MusicXmlImporter extends ScoreImporter {
         // Pass 2: interpret all other children with the note attached
         let graceType = GraceType.None;
         let graceDurationInDivisions = 0;
+        let graceSlash = false;
         let beamMode: BeatBeamingMode | null = null;
 
         let durationInTicks = -1;
@@ -3350,17 +3351,15 @@ export class MusicXmlImporter extends ScoreImporter {
                     const makeTime = Number.parseFloat(c.getAttribute('make-time', '-1'));
                     if (makeTime >= 0) {
                         graceDurationInDivisions = this._musicXmlDivisionsToAlphaTabTicks(makeTime);
+                    }
+                    graceSlash = c.getAttribute('slash') === 'yes';
+                    if (makeTime >= 0 || Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0) {
                         graceType = GraceType.BeforeBeat;
-                    } else {
+                    } else if (Number.parseFloat(c.getAttribute('steal-time-following', '0')) > 0) {
                         graceType = GraceType.OnBeat;
-                    }
-
-                    if (c.getAttribute('slash') === 'yes') {
-                        graceType = GraceType.BeforeBeat;
-                    }
-
-                    if (Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0) {
-                        graceType = GraceType.BeforeBeat;
+                    } else {
+                        // most files name no time, slashed grace notes are then commonly played before the beat
+                        graceType = graceSlash ? GraceType.BeforeBeat : GraceType.OnBeat;
                     }
                     break;
 
@@ -3501,6 +3500,7 @@ export class MusicXmlImporter extends ScoreImporter {
             // duration only after we added it into the tree
             if (graceType !== GraceType.None) {
                 beat.graceType = graceType;
+                beat.graceSlash = graceSlash;
                 this._openGraceBeats.push(beat);
                 this._applyBeatDurationFromTicks(beat, graceDurationInDivisions, null, false);
             } else {

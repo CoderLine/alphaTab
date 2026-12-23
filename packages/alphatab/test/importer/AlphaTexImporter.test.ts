@@ -456,6 +456,20 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('grace-slash', () => {
+        function slashes(tex: string): boolean[] {
+            const score = parseTex(tex);
+            testExportRoundtrip(score);
+            return score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.graceSlash);
+        }
+        expect(slashes('C4 {gr} C4')).toEqual([true, false]);
+        expect(slashes('C4 {gr bb} C4')).toEqual([true, false]);
+        expect(slashes('C4 {gr ob} C4')).toEqual([false, false]);
+        expect(slashes('C4 {gr bb graceSlash false} C4')).toEqual([false, false]);
+        expect(slashes('C4 {gr ob graceSlash true} C4')).toEqual([true, false]);
+        expect(slashes('C4 {gr ob graceSlash} C4')).toEqual([true, false]);
+    });
+
     it('left-hand-finger-single-note', () => {
         const tex: string = ':8 3.3{lf 1} 3.3{lf 2} 3.3{lf 3} 3.3{lf 4} 3.3{lf 5}';
         const score = parseTex(tex);

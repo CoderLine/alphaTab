@@ -695,9 +695,20 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the grace style of this beat.
+     * Gets or sets when this beat is played if it is a grace beat, see {@link graceSlash} for the notation.
      */
     public graceType: GraceType = GraceType.None;
+
+    /**
+     * Whether this grace beat is notated with a slash through its stem or beam. The first beat of a beamed group
+     * decides for the group.
+     * @remarks
+     * The slash does not define when the grace notes are played, see {@link graceType}. Guitar Pro always writes it for
+     * {@link GraceType.BeforeBeat} and never for {@link GraceType.OnBeat}, other formats like MusicXML allow every
+     * combination.
+     * @since 1.10.0
+     */
+    public graceSlash: boolean = false;
 
     /**
      * How large the noteheads, stems, flags, beams, rests and dots of this beat are drawn.

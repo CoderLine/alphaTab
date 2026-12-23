@@ -1747,6 +1747,7 @@ export class Gp3To5Importer extends ScoreImporter {
             graceBeat.duration = Duration.ThirtySecond;
             graceBeat.dynamics = dynamics;
             graceBeat.graceType = graceType;
+            graceBeat.graceSlash = graceType === GraceType.BeforeBeat;
             voice.addGraceBeat(graceBeat);
         }
         graceBeat.addNote(graceNote);

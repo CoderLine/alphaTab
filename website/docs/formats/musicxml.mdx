@@ -1077,11 +1077,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 audio={[FeatureStatus.Supported]}
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@steal-time-following" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Partial]}
+                reading={[FeatureStatus.Partial, "1.10.0", "Any value above 0 makes a grace note on the beat, the percentage is ignored."]}
+                render={[FeatureStatus.Supported]}
+                audio={[FeatureStatus.Partial, "1.10.0"]}
+                tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@steal-time-previous" 
                 model={[FeatureStatus.Partial]}
                 reading={[FeatureStatus.Partial, "1.10.0", "Any value above 0 makes a grace note before the beat, the percentage is ignored."]}

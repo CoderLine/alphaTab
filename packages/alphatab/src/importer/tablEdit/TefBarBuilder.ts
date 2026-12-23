@@ -1790,6 +1790,7 @@ export class TefBarBuilder {
                     extension && (extension[7] & TefBarBuilder._acciaccaturaFlag) !== 0
                         ? GraceType.BeforeBeat
                         : GraceType.OnBeat;
+                grace.graceSlash = grace.graceType === GraceType.BeforeBeat;
                 voice.addBeat(grace);
             }
             const note = new Note();

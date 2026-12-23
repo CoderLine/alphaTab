@@ -20,7 +20,7 @@ Grace notes, tuplets, and ornaments carry the small performance details that giv
 
 ## Grace notes {#grace}
 
-Grace notes are the small noteheads that lead into a principal beat — the flick of an appoggiatura or acciaccatura that gives a melody its lift. alphaTab honours the source file's on-beat vs before-beat placement and draws the acciaccatura slash where appropriate.
+Grace notes are the small noteheads that lead into a principal beat — the flick of an appoggiatura or acciaccatura that gives a melody its lift. alphaTab plays them before or on the beat as the source file defines it ([`Beat.graceType`](/docs/reference/types/model/beat/#gracetype)) and draws the slash where the file has one ([`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash)). Guitar Pro always connects the two: a slash before the beat, none on the beat.
 
 <AlphaTab file="/files/features/GraceNotes.gp5" />
 

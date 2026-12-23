@@ -2102,6 +2102,7 @@ export class GpifParser {
                             break;
                         case 'BeforeBeat':
                             beat.graceType = GraceType.BeforeBeat;
+                            beat.graceSlash = true;
                             break;
                     }
                     break;

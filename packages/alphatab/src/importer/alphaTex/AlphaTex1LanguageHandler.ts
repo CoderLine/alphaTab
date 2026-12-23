@@ -2105,6 +2105,12 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 } else {
                     beat.graceType = GraceType.BeforeBeat;
                 }
+                beat.graceSlash = beat.graceType === GraceType.BeforeBeat;
+                return ApplyNodeResult.Applied;
+            case 'graceslash':
+                beat.graceSlash = p.arguments
+                    ? AlphaTex1LanguageHandler._booleanLikeValue(p.arguments!.arguments, 0)
+                    : true;
                 return ApplyNodeResult.Applied;
             case 'size':
                 const beatSize = AlphaTex1LanguageHandler._parseEnumValue(
@@ -4214,6 +4220,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     ? undefined
                     : Atnf.identValue(AlphaTex1EnumMappings.graceTypeReversed.get(beat.graceType)!)
             );
+            if (beat.graceSlash !== (beat.graceType === GraceType.BeforeBeat)) {
+                Atnf.prop(properties, 'graceSlash', Atnf.identValue(beat.graceSlash ? 'true' : 'false'));
+            }
         }
 
         if (beat.size !== BeatSize.Auto) {

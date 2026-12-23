@@ -341,6 +341,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 12
         note = score.tracks[0].staves[0].bars[11].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.BeforeBeat);
+        expect(note.beat.graceSlash).toBe(true);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);
@@ -370,6 +371,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 14
         note = score.tracks[0].staves[0].bars[13].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.OnBeat);
+        expect(note.beat.graceSlash).toBe(false);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);
