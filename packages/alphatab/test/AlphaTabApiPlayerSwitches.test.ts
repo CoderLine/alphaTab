@@ -495,6 +495,43 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
 
     it('changing-to-the-synthesizer-pauses-the-playing-media', () =>
         testModeChangePausesMedia(PlayerMode.EnabledSynthesizer));
+
+    it('sync-points-set-in-midi-loaded-reach-the-player-and-the-tick-cache', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        let isLoading = false;
+        f.api.midiLoaded.on(() => {
+            if (isLoading) {
+                // bar 0 starts at 2000 ms and bar 2 at 10000 ms: the media plays at half the song tempo
+                f.api.score!.masterBars[0].syncPoints![0].syncPointValue!.millisecondOffset = 2000;
+                f.api.score!.masterBars[2].syncPoints![0].syncPointValue!.millisecondOffset = 10000;
+                f.api.updateSyncPoints();
+            }
+        });
+        isLoading = true;
+        f.api.loadMidiForScore();
+
+        expect(f.api.tickCache!.tickToTime(3840, true)).toBeCloseTo(6000, 6);
+        f.handler.report(6000);
+        expect(f.api.tickPosition).toBe(3840);
+        expectSeeksOnTickCache(f);
+        f.api.destroy();
+    });
+
+    it('use-sync-points-disabled-in-midi-loaded-reaches-the-player-and-the-tick-cache', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia);
+        let isLoading = false;
+        f.api.midiLoaded.on(() => {
+            if (isLoading) {
+                f.api.useSyncPoints = false;
+            }
+        });
+        isLoading = true;
+        f.api.loadMidiForScore();
+        f.handler.report(2000);
+        expect(f.api.tickPosition).toBe(3840);
+        expect(f.api.tickCache!.tickToTime(3840, true)).toBeCloseTo(2000, 6);
+        f.api.destroy();
+    });
 });
 
 /**

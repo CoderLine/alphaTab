@@ -148,6 +148,8 @@ export class AlphaTabApiBase<TSettings> {
     private _useSyncPoints: boolean = true;
     /** The player instance {@link loadMidiForScore} handed its MIDI to last. */
     private _midiPlayer: IAlphaSynth | undefined = undefined;
+    /** The sync points the player and the tick cache got last. */
+    private _syncPoints: BackingTrackSyncPoint[] = [];
     private readonly _player: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
     private readonly _binding: PlatformBinding<TSettings>;
@@ -2488,6 +2490,7 @@ export class AlphaTabApiBase<TSettings> {
             tickCache.updateSyncPoints(syncPoints);
         }
         this._tickCache = tickCache;
+        this._syncPoints = syncPoints;
 
         this._onMidiLoad(midiFile);
 
@@ -2497,7 +2500,8 @@ export class AlphaTabApiBase<TSettings> {
         this._midiPlayer = player.instance;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
-        player.updateSyncPoints(syncPoints);
+        // a `midiLoaded` handler may have changed them
+        player.updateSyncPoints(this._syncPoints);
         player.applyTranspositionPitches(generator.transpositionPitches);
     }
 
@@ -2505,6 +2509,7 @@ export class AlphaTabApiBase<TSettings> {
      * Gives the player and the tick cache the same sync points.
      */
     private _applySyncPoints(syncPoints: BackingTrackSyncPoint[]) {
+        this._syncPoints = syncPoints;
         this._player.updateSyncPoints(syncPoints);
         this._tickCache?.updateSyncPoints(syncPoints);
     }
