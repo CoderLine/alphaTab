@@ -151,15 +151,28 @@ export class BarCollisionHelper {
     }
 
     /**
-     * The smallest multiple of `step` by which the range has to move to be free of the slots reserved at the time of
-     * the beat. Beats at other times never share the horizontal space of the beat, so they are not considered.
+     * The smallest multiple of `step` by which the rest has to move so that its range is free of the slots reserved
+     * at its time. A bar rest is centered in its bar and has to be free of the slots of the whole bar. Other beats
+     * never share their horizontal space with beats at other times.
      */
-    public getFreeOffset(beat: Beat, topY: number, bottomY: number, step: number): number {
-        const area = this._areaOf(beat);
+    public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
         let offset = 0;
-        while (area.overlapsSlot(topY + offset, bottomY + offset)) {
+        while (this._overlapsSlot(rest, topY + offset, bottomY + offset)) {
             offset += step;
         }
         return offset;
+    }
+
+    private _overlapsSlot(rest: Beat, topY: number, bottomY: number): boolean {
+        const reservedAreas = this.reservedLayoutAreasByDisplayTime;
+        if (!rest.isFullBarRest || reservedAreas === null) {
+            return this._areaOf(rest).overlapsSlot(topY, bottomY);
+        }
+        for (const area of reservedAreas.values()) {
+            if (area.overlapsSlot(topY, bottomY)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
