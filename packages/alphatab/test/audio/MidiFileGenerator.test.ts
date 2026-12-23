@@ -794,7 +794,7 @@ describe('MidiFileGeneratorTest', () => {
         const mfVelocity = MidiUtils.dynamicToVelocity(DynamicValue.MF);
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -805,7 +805,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -861,6 +861,19 @@ describe('MidiFileGeneratorTest', () => {
         ];
 
         assertEvents(handler.midiEvents, expectedEvents);
+    });
+
+    it('volume-and-balance-range', () => {
+        // fractions come from Guitar Pro files, the highest value of a controller is 127
+        const score = ScoreLoader.loadAlphaTex('\\track { volume 12.8 balance 16 } 3.3.4 {volume 0.5} 3.3.4 {volume 16}');
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const values = (type: ControllerType) =>
+            handler.midiEvents
+                .filter(e => e instanceof FlatControlChangeEvent && e.controller === type && e.channel === 0)
+                .map(e => (e as FlatControlChangeEvent).value);
+        expect(values(ControllerType.VolumeCoarse)).toEqual([102, 4, 127]);
+        expect(values(ControllerType.PanCoarse)).toEqual([127]);
     });
 
     function noteBends(score: Score, settings: Settings, barIndex: number): FlatNoteBendEvent[] {
@@ -1712,7 +1725,7 @@ describe('MidiFileGeneratorTest', () => {
         const note2: Note = score.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0];
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -1723,7 +1736,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),

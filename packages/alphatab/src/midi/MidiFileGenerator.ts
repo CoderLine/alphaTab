@@ -710,8 +710,7 @@ export class MidiFileGenerator {
     }
 
     private static _toChannelShort(data: number): number {
-        const value: number = Math.max(-32768, Math.min(32767, data * 8 - 1));
-        return Math.max(value, -1) + 1;
+        return Math.max(0, Math.min(127, data * 8)) | 0;
     }
 
     private _generateMasterBar(

@@ -12,7 +12,7 @@
   // Track Properties
   color "#EB987D"
   systemsLayout (3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 1)
-  volume 12
+  volume 12.72
   balance 8
   instrument distortionguitar
 }

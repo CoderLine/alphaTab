@@ -17,7 +17,7 @@ export const balance: PropertyDefinition = {
                     name: 'value',
                     shortDescription: 'The new balance',
                     longDescription: 'The new balance where 0 is left, 16 is right, and 8 is centered.',
-                    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required,
+                    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat,
                     type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number
                 }
             ]

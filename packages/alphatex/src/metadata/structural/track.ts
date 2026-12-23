@@ -170,7 +170,7 @@ export const track: MetadataTagDefinition = {
                             name: 'value',
                             shortDescription: 'The volume to set (0-16)',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number,
-                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat
                         }
                     ]
                 }
@@ -193,7 +193,7 @@ export const track: MetadataTagDefinition = {
                             name: 'value',
                             shortDescription: 'The balance to set (0-16; 8 is centered)',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number,
-                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat
                         }
                     ]
                 }

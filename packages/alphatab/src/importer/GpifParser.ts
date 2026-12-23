@@ -1536,7 +1536,7 @@ export class GpifParser {
 
     private static _parseChannelStripValue(values: string[], index: number, fallback: number): number {
         const normalized = index < values.length ? GpifParser._parseFloatSafe(values[index], fallback) : fallback;
-        return Math.floor(normalized * 16);
+        return normalized * 16;
     }
 
     //

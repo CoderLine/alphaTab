@@ -1005,7 +1005,6 @@ describe('Gp7ImporterTest', () => {
     it('track-mixer-channel-strip', () => {
         const unrelated = '0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5';
         const channelStrips = [
-            // pan and volume between the steps of the internal range are rounded down
             `${unrelated} 0.33 0.71 0.5 0.5 0.5`,
             `${unrelated} 0.999 0.0624 0.5 0.5 0.5`,
             // unreadable values fall back to a centered pan and the Guitar Pro default volume
@@ -1038,8 +1037,8 @@ describe('Gp7ImporterTest', () => {
         const score = parser.score;
 
         const defaults = new PlaybackInformation();
-        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5, 15, 8, 4, defaults.balance]);
-        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11, 0, 14, 14, defaults.volume]);
+        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5.28, 15.984, 8, 4, defaults.balance]);
+        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11.36, 0.9984, 14.4, 14.4, defaults.volume]);
     });
 
     it('percussion-sound-program', async () => {
