@@ -382,6 +382,9 @@ export class Beat {
 
     /**
      * Gets or sets the duration of this beat.
+     * @remarks
+     * On grace beats it is the note value they are drawn with. The grace beats of a group share the playback time of a
+     * 32nd note, whatever values they have.
      */
     public duration: Duration = Duration.Quarter;
 

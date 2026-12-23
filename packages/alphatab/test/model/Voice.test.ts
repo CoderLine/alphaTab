@@ -19,6 +19,7 @@ import { Track } from '@coderline/alphatab/model/Track';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Voice } from '@coderline/alphatab/model/Voice';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -466,6 +467,18 @@ describe('VoiceTests', () => {
             score.finish(new Settings());
             expect(grace.duration).toBe(Duration.SixtyFourth);
             expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
+        });
+
+        it('written-values-of-bent-grace-notes-in-the-songbook', () => {
+            const settings = new Settings();
+            settings.notation.notationMode = NotationMode.SongBook;
+            const score = ScoreLoader.loadAlphaTex('3.3.2 1.1{b (0 4)}.16{gr} 2.1.16{gr} 3.3.2', settings);
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            const values = () => beats.map(b => `${GraceType[b.graceType]} ${b.duration as number}`).join(', ');
+            const expected = 'None 2, BendGrace 16, BeforeBeat 16, BeforeBeat 16, None 2';
+            expect(values()).toBe(expected);
+            score.finish(settings);
+            expect(values()).toBe(expected);
         });
 
         it('before-beat-first-in-the-bar', () => {

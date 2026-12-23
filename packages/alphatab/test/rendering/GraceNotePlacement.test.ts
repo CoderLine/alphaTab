@@ -1,6 +1,7 @@
 /** @target web */
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
@@ -22,14 +23,22 @@ describe('GraceNotePlacement', () => {
     }
 
     /** The noteheads of the first bar. */
-    async function place(tex: string, width: number = 600): Promise<Placement> {
+    async function place(
+        tex: string,
+        width: number = 600,
+        notationMode: NotationMode = NotationMode.GuitarPro
+    ): Promise<Placement> {
         await VisualTestHelper.prepareAlphaSkia();
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
         settings.core.engine = 'svg';
         settings.core.includeNoteBounds = true;
+        settings.notation.notationMode = notationMode;
         const score = ScoreLoader.loadAlphaTex(tex, settings);
         const renderer = new ScoreRenderer(settings);
+        renderer.error.on(e => {
+            throw e;
+        });
         renderer.width = width;
         renderer.renderScore(
             score,
@@ -106,5 +115,11 @@ describe('GraceNotePlacement', () => {
         const lastNote = Math.max(...placement.noteStarts);
         expect(lastNote - placement.graceEnds[0]).toBeGreaterThan(0);
         expect(lastNote - placement.graceEnds[0]).toBeLessThan(15);
+    });
+
+    it('bend-of-the-last-grace-note-in-the-songbook', async () => {
+        const placement = await place('1.4.2 7.4.2 5.4 {b (0 4)} {gr} | 1.4.1', 600, NotationMode.SongBook);
+        expect(placement.barEnds[0] - placement.graceEnds[0]).toBeLessThan(40);
+        expect(placement.graceStarts[0]).toBeGreaterThan(placement.noteEnds[1]);
     });
 });
