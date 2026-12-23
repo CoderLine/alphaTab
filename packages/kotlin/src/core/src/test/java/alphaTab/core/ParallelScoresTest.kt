@@ -9,7 +9,6 @@ import alphaTab.model.JsonConverter
 import alphaTab.model.Score
 import alphaTab.rendering.ScoreRenderer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -50,7 +49,7 @@ class ParallelScoresTest {
         renderer.error.on { e -> error = e }
         renderer.renderScore(score, DoubleList(0.0))
         renderer.destroy()
-        assertNull(error)
+        error?.let { throw it }
     }
 
     private fun createAlphaTex(index: Int): String {

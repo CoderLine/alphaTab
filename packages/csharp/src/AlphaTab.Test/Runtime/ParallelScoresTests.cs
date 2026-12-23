@@ -49,7 +49,10 @@ public class ParallelScoresTests
         renderer.Error.On(e => error = e);
         renderer.RenderScore(score, new AlphaTab.Collections.List<double> { 0 });
         renderer.Destroy();
-        Assert.IsNull(error, error?.ToString());
+        if (error != null)
+        {
+            throw new System.AggregateException(error);
+        }
     }
 
     private static string CreateAlphaTex(int index)
