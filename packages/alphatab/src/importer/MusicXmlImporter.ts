@@ -2111,23 +2111,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     rootStep = c.innerText;
                     break;
                 case '-alter':
-                    switch (Number.parseFloat(c.innerText)) {
-                        case -2:
-                            rootAlter = 'bb';
-                            break;
-                        case -1:
-                            rootAlter = 'b';
-                            break;
-                        case 0:
-                            rootAlter = '';
-                            break;
-                        case 1:
-                            rootAlter = '#';
-                            break;
-                        case 2:
-                            rootAlter = '##';
-                            break;
-                    }
+                    rootAlter = SpelledPitch.accidentalText(Number.parseFloat(c.innerText));
                     break;
             }
         }
