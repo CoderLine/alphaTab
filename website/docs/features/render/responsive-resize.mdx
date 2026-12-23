@@ -1,6 +1,6 @@
 ---
 title: "Responsive resize"
-description: "ResizeObserver, triggerResize(), resize event."
+description: "ResizeObserver, containers without a width, resize event."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 60
@@ -22,7 +22,19 @@ alphaTab watches its container and reflows the score whenever the width changes.
 - On .NET and Android the platform hosting control drives the same pipeline through the layout system's size-change callbacks.
 - The `resize` event fires immediately before the re-render. Its `ResizeEventArgs` carries `oldWidth`, `newWidth`, and a mutable `settings` object — mutate `settings.display.*` in the handler to change scale, layout mode, or spacing as a function of width.
 
-Call `api.triggerResize()` when you resize the container programmatically and the platform's automatic detection did not pick it up — for example after toggling a sidebar with a CSS transition, or after switching a flex layout that leaves the width identical for one frame.
+You do not need an observer of your own, a `window` resize handler or an extra `render()`. alphaTab also sees changes that do not resize the window, for example a sidebar that opens with a CSS transition.
+
+## Containers without a width
+
+On the web, a container can have no width when you create the API object, for example in a closed dialog, a hidden tab panel or an element that is not in the page yet. alphaTab waits and renders once the container has a width and is visible. If it is shown outside the visible area, the score renders when the reader scrolls to it.
+
+A container that collapses to width 0 later keeps its layout. When it opens again at the same width, nothing is rendered and the scroll position stays. At another width, the score is laid out once for the new width.
+
+Give the container a width from outside. Block elements, flex items with `flex: 1` and grid cells of a `1fr` column have one. An element that is only as wide as its content, such as an `inline-block`, a float or an absolutely positioned element without `width`, stays at width 0 and shows nothing, because the score itself needs a width first.
+
+## Flex and grid panes
+
+On the web, the page and parchment layouts never keep a flex, grid or table pane from shrinking. When you shrink the pane, the score follows, and you do not need `min-width: 0` for it. In the horizontal layout, the score is as wide as all its bars: put the container into an element with `overflow: auto` to scroll it.
 
 ## Show it in code
 
@@ -37,11 +49,6 @@ const api = new alphaTab.AlphaTabApi(container, {
 api.resize.on((args) => {
   args.settings.display.scale =
     args.newWidth > 1300 ? 1.5 : args.newWidth > 800 ? 1.2 : 1.0;
-});
-
-// After a manual layout change that the ResizeObserver missed
-document.getElementById('toggle-sidebar').addEventListener('click', () => {
-  api.triggerResize();
 });
 ```
 
