@@ -130,34 +130,6 @@ export class BeamingHelper {
         this._renderer.completeBeamingHelper(this);
     }
 
-    public static computeLineHeightsForRest(duration: Duration): number[] {
-        switch (duration) {
-            case Duration.QuadrupleWhole:
-                return [2, 2];
-            case Duration.DoubleWhole:
-                return [2, 2];
-            case Duration.Whole:
-                return [0, 1];
-            case Duration.Half:
-                return [1, 0];
-            case Duration.Quarter:
-                return [3, 3];
-            case Duration.Eighth:
-                return [2, 2];
-            case Duration.Sixteenth:
-                return [2, 4];
-            case Duration.ThirtySecond:
-                return [4, 4];
-            case Duration.SixtyFourth:
-                return [4, 6];
-            case Duration.OneHundredTwentyEighth:
-                return [6, 6];
-            case Duration.TwoHundredFiftySixth:
-                return [6, 8];
-        }
-        return [0, 0];
-    }
-
     public checkBeat(beat: Beat): boolean {
         if (beat.invertBeamDirection) {
             this.invertBeamDirection = true;

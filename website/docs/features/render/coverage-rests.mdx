@@ -80,7 +80,21 @@ The explicit position applies to the standard notation staff. alphaTab does not 
 
 ## Rests with several voices {#multi-voice}
 
-In a bar with several voices, alphaTab keeps the rests of the first voice at their regular position. A rest of another voice that would collide with the notes sounding at the same time moves out of the way in whole staff spaces: rests of the second voice move up, rests of further voices move down. Rests that start at the same time and have the same duration in several voices are drawn once.
+In a bar with several voices, a rest keeps its regular position unless it would overlap the notes or rests of another voice on the same beat. Then it moves in whole staff spaces until it is free: rests of the first voice move up, rests of the other voices move down. Where the notes of a voice have an explicit stem direction, as in many MusicXML and TablEdit files, the rests of that voice move to the side of the stems. Rests that start at the same time and have the same duration in several voices are drawn once.
+
+A rest with an explicit position never moves. The automatic rests of the other voices make room for it.
+
+The demo shows rests of the upper voice over notes and a rest of the lower voice:
+
+<AlphaTexSample player={true}>{`
+\\hideDynamics
+\\track "Piano"
+\\staff {score}
+\\voice
+:4 r E5 r.2 | r.2 :4 E5 F5
+\\voice
+:4 B4 B4 A5.2 | :4 r D4 D4.2
+`}</AlphaTexSample>
 
 Where the automatic result is not what the part needs, `restDisplayPitch` works per voice. The demo pins the rest of the upper voice to `D5` and the rest of the lower voice to `F4` in the second bar:
 
