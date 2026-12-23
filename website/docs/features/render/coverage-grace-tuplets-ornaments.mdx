@@ -22,6 +22,8 @@ Grace notes, tuplets, and ornaments carry the small performance details that giv
 
 Grace notes are the small noteheads that lead into a principal beat — the flick of an appoggiatura or acciaccatura that gives a melody its lift. alphaTab plays them before or on the beat as the source file defines it ([`Beat.graceType`](/docs/reference/types/model/beat/#gracetype)) and draws the slash where the file has one ([`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash)). Guitar Pro always connects the two: a slash before the beat, none on the beat.
 
+The note values are those of the file ([`Beat.duration`](/docs/reference/types/model/beat/#duration)). Where a file has none, as in Guitar Pro, they follow the number of grace notes: one is an eighth, two are 16ths, three or more are 32nds. A group of grace notes is joined by beams, unless the file splits it. In playback, a group takes the time of one 32nd note, whatever its note values are.
+
 <AlphaTab file="/files/features/GraceNotes.gp5" />
 
 ## Tuplets {#tuplets}

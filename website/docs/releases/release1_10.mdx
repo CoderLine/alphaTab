@@ -787,6 +787,10 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * player: grace notes before the beat at the end of a bar play before the bar line. They take their time from the previous beat, but never more than half of it. Before, they sounded together with the first beat of the next bar.
 * importer: MusicXML grace notes at the end of a measure, and grace notes with `steal-time-previous`, are grace notes before the beat.
 * model: the new [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) stores whether a grace beat is notated with a slash, independent of when it is played. The importers set it as the file or the format defines it. In alphaTex, [`graceSlash`](/docs/alphatex/beat-properties#graceslash) changes it.
+* rendering: grace notes are drawn with the note values and beams of the file: MusicXML `<type>` and `<beam>`, the grace note duration of TablEdit, and in alphaTex a duration written on the grace beat (`D5.16 {gr}`). Before, one grace note was always an eighth, two were 16ths and more were 32nds. Guitar Pro draws them by this number, so its files look the same. Without written beams, a group of grace notes is joined.
+* rendering: grace notes at the end of a bar stand at the bar line, behind the last notes of all voices. Before, they followed the last note of their own voice. In the SongBook mode, a grace note with a bend at the end of a bar no longer stops the rendering.
+* player: three or more grace notes in a group together take the time of a 32nd note, like one or two. Guitar Pro 8 plays them the same.
+* exporter: grace notes in exported Guitar Pro files play as short as in alphaTab. Before, Guitar Pro played a single one for the time of an eighth.
 * importer: staccato and accents that a MusicXML file writes on the first note of a chord apply to the whole chord. Marks written on the other notes replace them.
 * importer: MusicXML `detached-legato` is loaded as tenuto with staccato, and `scoop`, `plop`, `doit` and `falloff` as slides into and out of the note.
 * importer: MusicXML arpeggios with a `direction` show the arrow at the right end. Before, up and down were swapped.
@@ -992,6 +996,8 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * MusicXML files with a tempo directly in a measure play at that tempo instead of 120. `tempoAutomations` of a master bar holds at most one tempo per position for these files, sorted by position; a tempo without a mark in the file has `isVisible` set to `false`.
 * Grace notes before the beat at the end of a bar have other `playbackStart` and `playbackDuration` values, and the previous beat is shorter. Grace notes at the end of a MusicXML measure have the `graceType` `BeforeBeat` instead of `OnBeat`.
 * The slash of grace notes follows [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) and no longer `graceType`. Code that creates grace beats sets `beat.graceSlash = true` next to `beat.graceType = GraceType.BeforeBeat` to keep the slash.
+* alphaTab no longer replaces [`Beat.duration`](/docs/reference/types/model/beat/#duration) of grace beats, it is the note value they are drawn with. Code that creates grace beats without a duration gets quarters, the default of `Beat.duration`. For the look of 1.9, set an eighth on a single grace beat, 16ths on two and 32nds on three or more.
+* In alphaTex, a duration written on a grace beat is drawn, also a `.4` that had no effect before. Remove it to get the automatic values.
 * Titles, names and other texts of MusicXML files contain normal spaces. Code that searched for no-break spaces (`U+00A0`) in them is no longer needed.
 * In MusicXML files, `Beat.text` can contain several texts of the file joined with a space, and `Chord.name` can contain a bass note.
 

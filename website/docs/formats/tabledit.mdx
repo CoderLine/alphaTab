@@ -545,6 +545,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Supported]}
                               tex={[FeatureStatus.Supported]} />
+        <FileFormatFeatureRow feature="Grace note duration"
+                              model={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported, "", "Sets the note value; without one the grace note is an eighth, as in TablEdit"]}
+                              render={[FeatureStatus.Supported]}
+                              audio={[FeatureStatus.Ignored, "", "Grace notes play for the time of a 32nd note"]}
+                              tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Grace note bend and release"
                               model={[FeatureStatus.Partial, "", "Read as a bend of the main note; the release is not read, alphaTab has no bend from a grace note"]}
                               reading={[FeatureStatus.Partial, "", "Read as a bend of the main note; the release is not read, alphaTab has no bend from a grace note"]}
