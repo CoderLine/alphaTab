@@ -700,6 +700,46 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         expect(f.api.tickPosition).toBe(11520 + 2 * 960);
         f.api.destroy();
     });
+
+    it('pausing-during-the-count-in-and-starting-again-plays-the-count-in-and-the-song', async () => {
+        const f = await createApi(PlayerMode.EnabledSynthesizer, true, repeatTex);
+        const api = f.api;
+        const output = f.facade.synthOutputs.last;
+        api.player!.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        output.runPending();
+        await flush();
+        api.countInVolume = 1;
+        api.tickPosition = 3840;
+        const states: string[] = [];
+        api.playerStateChanged.on(e => states.push(`${e.state as number}`));
+        states.splice(0, states.length);
+
+        for (let i = 0; i < 2; i++) {
+            // the count-in is one bar, 2000 ms
+            api.play();
+            output.play(1000);
+            await flush();
+            api.pause();
+            output.play(300);
+            await flush();
+            expect(api.playerState).toBe(PlayerState.Paused);
+            expect(api.tickPosition).toBe(3840);
+        }
+
+        api.play();
+        output.play(1500);
+        await flush();
+        expect(api.tickPosition).toBe(3840);
+        output.play(1500);
+        await flush();
+        // 1000 ms into the song, less the frames still in the output
+        expect(api.playerState).toBe(PlayerState.Playing);
+        expect(api.tickPosition).toBeGreaterThan(3840 + 960);
+        expect(api.tickPosition).toBeLessThanOrEqual(3840 + 1920);
+        // the end of the count-in reports the playing state again
+        expect(states.join(',')).toBe('1,0,1,0,1,1');
+        api.destroy();
+    });
 });
 
 /**
