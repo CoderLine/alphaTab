@@ -169,10 +169,14 @@ export class WebScrollPort implements IScrollPort {
 
     /**
      * The position of `element` in the coordinates of the content scrolled by `scrollElement`, or of the page
-     * when `scrollElement` is `null` or the document's own scrolling element.
+     * when `scrollElement` is `null` or the document's own scrolling element. The content of an element scrolling
+     * itself starts at the origin.
      */
     public static offsetOf(scrollElement: HTMLElement | null, element: HTMLElement): Bounds {
         const bounds: DOMRect = element.getBoundingClientRect();
+        if (scrollElement === element) {
+            return new Bounds(0, 0, bounds.width, bounds.height);
+        }
         const view = element.ownerDocument.defaultView!;
         let top: number = bounds.top + view.pageYOffset;
         let left: number = bounds.left + view.pageXOffset;

@@ -164,6 +164,45 @@ describe('AlphaTabApiScrollTests', () => {
 
         api.destroy();
     });
+
+    async function playSmoothBehindContent(layoutMode: LayoutMode): Promise<AlphaTabApiBase<unknown>> {
+        const api = await createApi(s => {
+            s.display.layoutMode = layoutMode;
+            s.player.scrollMode = ScrollMode.Smooth;
+        });
+        const media = attachMedia(api);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        host.contentLeft = 70;
+        host.contentTop = 90;
+        api.play();
+        // the second beat of bar 3 plays from 4500 ms to 5000 ms
+        media.report(4500);
+        await cursorUpdated(api);
+        return api;
+    }
+
+    it('smooth-scrolls-below-content-page', async () => {
+        const api = await playSmoothBehindContent(LayoutMode.Page);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        const system = api.boundsLookup!.findMasterBarByIndex(2)!.realBounds;
+
+        // a jump to the start of the system, then its height over time
+        const scrolls = host.scrollOffsets.length;
+        expect(host.scrollOffsets[scrolls - 2]).toBe(90 + system.y);
+        expect(host.scrollOffsets[scrolls - 1]).toBe(90 + system.y + system.h);
+        api.destroy();
+    });
+
+    it('smooth-scrolls-behind-content-horizontal', async () => {
+        const api = await playSmoothBehindContent(LayoutMode.Horizontal);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        const beats = api.score!.tracks[0].staves[0].bars[2].voices[0].beats;
+
+        const scrolls = host.scrollOffsets.length;
+        expect(host.scrollOffsets[scrolls - 2]).toBe(70 + api.boundsLookup!.findBeat(beats[1])!.onNotesX);
+        expect(host.scrollOffsets[scrolls - 1]).toBe(70 + api.boundsLookup!.findBeat(beats[2])!.onNotesX);
+        api.destroy();
+    });
 });
 
 /**

@@ -22,6 +22,8 @@ describe('AlphaTabApiScrollAxisTests', () => {
     const initialScrollLeft = 7;
     const initialScrollTop = 0;
     const targetBarIndex = 10;
+    const contentLeft = 1000;
+    const contentTop = 300;
 
     async function createApi(layoutMode: LayoutMode, scrollMode: ScrollMode): Promise<AlphaTabApiBase<unknown>> {
         const settings = new Settings();
@@ -200,6 +202,97 @@ describe('AlphaTabApiScrollAxisTests', () => {
     function host(api: AlphaTabApiBase<unknown>): TestHost {
         return (api.uiFacade as TestUiFacade).testPlatform.host;
     }
+
+    async function testContentBeforeScore(
+        layoutMode: LayoutMode,
+        scrollMode: ScrollMode,
+        expectScroll: (api: AlphaTabApiBase<unknown>, beatBounds: BeatBounds) => void
+    ) {
+        const api = await createApi(layoutMode, scrollMode);
+        await placeCursorAtTarget(api);
+        host(api).contentLeft = contentLeft;
+        host(api).contentTop = contentTop;
+
+        resetScroll(api);
+        api.scrollToCursor();
+        expectScroll(api, targetBeatBounds(api));
+
+        api.destroy();
+    }
+
+    function expectHorizontalBehindContent(api: AlphaTabApiBase<unknown>, beatBounds: BeatBounds) {
+        expectHorizontalScroll(api, contentLeft + beatBounds.barBounds.masterBarBounds.realBounds.x + scrollOffsetX);
+    }
+
+    function expectVerticalBelowContent(api: AlphaTabApiBase<unknown>, beatBounds: BeatBounds) {
+        expectVerticalScroll(api, contentTop + beatBounds.barBounds.masterBarBounds.realBounds.y + scrollOffsetY);
+    }
+
+    it('content-before-score-horizontal-continuous', async () => {
+        await testContentBeforeScore(LayoutMode.Horizontal, ScrollMode.Continuous, (api, beatBounds) =>
+            expectHorizontalBehindContent(api, beatBounds)
+        );
+    });
+
+    it('content-before-score-horizontal-off-screen', async () => {
+        await testContentBeforeScore(LayoutMode.Horizontal, ScrollMode.OffScreen, (api, beatBounds) =>
+            expectHorizontalBehindContent(api, beatBounds)
+        );
+    });
+
+    it('content-before-score-horizontal-smooth', async () => {
+        await testContentBeforeScore(LayoutMode.Horizontal, ScrollMode.Smooth, (api, beatBounds) =>
+            expectHorizontalScroll(api, contentLeft + beatBounds.onNotesX + scrollOffsetX)
+        );
+    });
+
+    it('content-before-score-page-continuous', async () => {
+        await testContentBeforeScore(LayoutMode.Page, ScrollMode.Continuous, (api, beatBounds) =>
+            expectVerticalBelowContent(api, beatBounds)
+        );
+    });
+
+    it('content-before-score-page-off-screen', async () => {
+        await testContentBeforeScore(LayoutMode.Page, ScrollMode.OffScreen, (api, beatBounds) =>
+            expectVerticalBelowContent(api, beatBounds)
+        );
+    });
+
+    it('content-before-score-page-smooth', async () => {
+        await testContentBeforeScore(LayoutMode.Page, ScrollMode.Smooth, (api, beatBounds) =>
+            expectVerticalBelowContent(api, beatBounds)
+        );
+    });
+
+    it('off-screen-keeps-a-visible-bar-below-content', async () => {
+        const api = await createApi(LayoutMode.Page, ScrollMode.OffScreen);
+        await placeCursorAtTarget(api);
+        host(api).contentTop = contentTop;
+
+        const bar = targetBeatBounds(api).barBounds.masterBarBounds.visualBounds;
+        const visibleScrollTop = contentTop + bar.y - 5;
+        const scroll = api.uiFacade.getScrollContainer();
+        scroll.scrollTop = visibleScrollTop;
+        api.scrollToCursor();
+        expect(scroll.scrollTop).toBe(visibleScrollTop);
+
+        api.destroy();
+    });
+
+    it('off-screen-keeps-a-visible-bar-behind-content', async () => {
+        const api = await createApi(LayoutMode.Horizontal, ScrollMode.OffScreen);
+        await placeCursorAtTarget(api);
+        host(api).contentLeft = contentLeft;
+
+        const bar = targetBeatBounds(api).barBounds.masterBarBounds.visualBounds;
+        const visibleScrollLeft = contentLeft + bar.x - 5;
+        const scroll = api.uiFacade.getScrollContainer();
+        scroll.scrollLeft = visibleScrollLeft;
+        api.scrollToCursor();
+        expect(scroll.scrollLeft).toBe(visibleScrollLeft);
+
+        api.destroy();
+    });
 
     /** The scrollable width beyond the score, from the content size of the surface. */
     function overflowX(api: AlphaTabApiBase<unknown>): number {

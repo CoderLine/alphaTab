@@ -681,6 +681,22 @@ describe('WebScrollPort', () => {
         port.stop();
     });
 
+    it('content-starts-at-the-origin-of-an-alphatab-element-scrolling-itself', () => {
+        const f = new HostFixture();
+        f.root.rect = { left: 30, top: 80, width: 1000, height: 600 };
+        f.root.scrollLeft = 50;
+        f.root.scrollTop = 100;
+        f.player.scrollElement = f.rootElement;
+        const port = new WebScrollPort(
+            f.rootElement,
+            f.host.window,
+            () => f.player,
+            () => {}
+        );
+        expect(port.contentTop).toBe(0);
+        expect(port.contentLeft).toBe(0);
+    });
+
     it('measures-the-window-as-the-viewport-of-the-page', () => {
         const window = new FakeWindow();
         const page = window.document.scrollingElement;
