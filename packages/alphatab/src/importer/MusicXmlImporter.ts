@@ -3188,8 +3188,6 @@ export class MusicXmlImporter extends ScoreImporter {
         let graceType = GraceType.None;
         let graceDurationInDivisions = 0;
         let beamMode: BeatBeamingMode | null = null;
-        // let graceTimeStealPrevious = 0;
-        // let graceTimeStealFollowing = 0;
 
         let durationInTicks = -1;
         let beatDuration: Duration | null = null;
@@ -3217,8 +3215,9 @@ export class MusicXmlImporter extends ScoreImporter {
                         graceType = GraceType.BeforeBeat;
                     }
 
-                    // graceTimeStealPrevious = parseInt(c.getAttribute('steal-time-following', '0')) / 100.0;
-                    // graceTimeStealFollowing = parseInt(c.getAttribute('steal-time-previous', '0')) / 100.0;
+                    if (Number.parseFloat(c.getAttribute('steal-time-previous', '0')) > 0) {
+                        graceType = GraceType.BeforeBeat;
+                    }
                     break;
 
                 // case 'cue': handled in pass 1

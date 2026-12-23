@@ -1208,6 +1208,16 @@ describe('MusicXmlImporterTests', () => {
             expect(beats(score, 0)).toBe('n0+1920 n1920+1920');
             expect(beats(score, 1)).toBe('o0+120');
         });
+
+        it('steal-time-previous', () => {
+            const score = load([half() + grace(' steal-time-previous="25"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1800 b1800+120 n1920+1920');
+        });
+
+        it('steal-time-following', () => {
+            const score = load([half() + grace(' steal-time-following="25"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
     });
 
     describe('sound-directions', () => {
