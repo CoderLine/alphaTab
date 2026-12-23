@@ -825,3 +825,63 @@ describe('TimelinePlayerOutput switching during playback', () => {
         expect(Math.abs(last.currentTime - (last.currentTick / 48000) * 1000)).toBeLessThan(0.05);
     });
 });
+
+describe('TimelinePlayerOutput mixer of channels beyond the first port', () => {
+    /**
+     * The peak of a note on `channel` in a song with two ports, with `mix` applied before the song loads.
+     * @param restart Whether the song plays on a second renderer, created after it loaded.
+     */
+    function peakOf(channel: number, mix: (player: SynthPlayer) => void, restart: boolean): number {
+        const rig = new TimelineRuleRig(false, true, 48000, 48000);
+        mix(rig.player);
+        rig.player.setPortCount(2);
+        const events: Array<MidiEvent> = [];
+        events.push({ ticks: 0, type: 'noteOn', channel: channel, key: 60, velocity: 100 });
+        rig.player.loadMidi(
+            events,
+            [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
+            [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
+            48000,
+            480000
+        );
+        if (restart) {
+            rig.host.setSynthesizerEnabled(false);
+            rig.host.setSynthesizerEnabled(true);
+            expect(rig.renderers.length).toBe(2);
+        }
+        rig.deliver();
+        rig.player.play();
+        const samples = new Float32Array(256);
+        let peak = 0;
+        for (let done = 0; done < 9600; done += 128) {
+            rig.deliver();
+            rig.renderer.sink.consume(128, samples);
+            for (let i = 0; i < samples.length; i++) {
+                peak = Math.max(peak, Math.abs(samples[i]));
+            }
+        }
+        return peak;
+    }
+
+    function testMixer(restart: boolean): void {
+        const reference = peakOf(20, () => {}, restart);
+        expect(reference).toBeGreaterThan(0.001);
+        expect(
+            peakOf(20, p => p.setMute(20, true), restart),
+            'mute'
+        ).toBe(0);
+        expect(peakOf(20, p => p.setVolume(20, 0.25), restart) / reference, 'volume').toBeCloseTo(0.25, 2);
+        expect(
+            peakOf(4, p => p.setSolo(20, true), restart),
+            'solo of another channel'
+        ).toBe(0);
+        expect(
+            peakOf(20, p => p.setSolo(20, true), restart),
+            'solo'
+        ).toBeCloseTo(reference, 5);
+    }
+
+    it('applies mute, solo and volume set before the song adds the channel', () => testMixer(false));
+
+    it('applies them on a renderer created after the song loaded', () => testMixer(true));
+});

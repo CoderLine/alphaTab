@@ -127,6 +127,7 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private _releaseOnLoaded: number = 0;
     /** The last mixer message of each kind, in the order they were last sent. */
     private readonly _mixer: Map<string, AlphaSynthWorkerMessage> = new Map<string, AlphaSynthWorkerMessage>();
+    private _portCount: number = 1;
     private _song: AlphaSynthWorkerMessage | null = null;
     private _syncPoints: AlphaSynthWorkerMessage | null = null;
     private _backingTrackDuration: AlphaSynthWorkerMessage | null = null;
@@ -583,7 +584,6 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
                 break;
             case 'alphasynth.setMetronome':
-            case 'alphasynth.setPortCount':
             case 'alphasynth.setMasterVolume':
             case 'alphasynth.setReverbType':
             case 'alphasynth.setChorusType':
@@ -593,6 +593,15 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.applyTranspositionPitches':
                 this._keepMixer(msg.cmd, msg);
                 break;
+            case 'alphasynth.setPortCount': {
+                const grows = msg.count > this._portCount;
+                this._portCount = msg.count;
+                this._renderer?.sendMessage(msg, []);
+                if (grows) {
+                    this._resendChannelMixer();
+                }
+                break;
+            }
             case 'alphasynth.setCountIn':
                 this._keepMixer(msg.cmd, msg);
                 this._countInVolume = msg.volume;
@@ -688,6 +697,19 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         this._mixer.delete(key);
         this._mixer.set(key, msg);
         this._renderer?.sendMessage(msg, []);
+    }
+
+    /** Sends the kept volume, mute and solo of all channels: a renderer ignores those of channels it does not have. */
+    private _resendChannelMixer(): void {
+        for (const msg of this._mixer.values()) {
+            if (
+                msg.cmd === 'alphasynth.setVolume' ||
+                msg.cmd === 'alphasynth.setMute' ||
+                msg.cmd === 'alphasynth.setSolo'
+            ) {
+                this._renderer?.sendMessage(msg, []);
+            }
+        }
     }
 
     /** Forgets the kept mute, solo and transposition state, as `resetChannelStates` resets it. */
@@ -788,6 +810,9 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         if (this._rendersSong) {
             // following the media's line from the first message on, it does no work on its own transport
             this._syncRendererToInput();
+        }
+        if (this._portCount > 1) {
+            renderer.sendMessage({ cmd: 'alphasynth.setPortCount', count: this._portCount }, []);
         }
         for (const msg of this._mixer.values()) {
             renderer.sendMessage(msg, []);
