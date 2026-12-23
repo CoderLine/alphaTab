@@ -78,6 +78,14 @@ class GpifWriterTrackChange {
         this.position = position;
     }
 
+    public get isAtStart(): boolean {
+        return this.barIndex === 0 && this.position <= 0;
+    }
+
+    public get changesSound(): boolean {
+        return this.program >= 0 || this.bank >= 0;
+    }
+
     /**
      * The sound playing after this change of the given sound.
      */
@@ -149,6 +157,53 @@ class GpifSoundList {
             soundNode.addElement('RSE').addElement('SoundbankPatch').innerText = GpifSoundMapper.drumKitSoundbankPatch;
         }
         return sound;
+    }
+}
+
+/**
+ * The volume or balance automations in the channel strip of a track. Guitar Pro ignores a single one, so the value the
+ * track starts with is written together with the first change after it.
+ * @internal
+ */
+class GpifMixAutomations {
+    private readonly _channelStrip: XmlNode;
+    private readonly _type: string;
+    private _isStartLinear: boolean = false;
+    private _isStartWritten: boolean = false;
+
+    /**
+     * The value the track starts with.
+     */
+    public startValue: number;
+
+    public constructor(channelStrip: XmlNode, type: string, startValue: number) {
+        this._channelStrip = channelStrip;
+        this._type = type;
+        this.startValue = startValue;
+    }
+
+    /**
+     * Writes a change. Changes are written in the order they are played.
+     */
+    public write(change: GpifWriterTrackChange, ratioPosition: number, automation: Automation): void {
+        if (change.isAtStart) {
+            this.startValue = automation.value;
+            this._isStartLinear = automation.isLinear;
+            return;
+        }
+        if (!this._isStartWritten) {
+            this._isStartWritten = true;
+            this._write(0, 0, this.startValue, this._isStartLinear);
+        }
+        this._write(change.barIndex, ratioPosition, automation.value, automation.isLinear);
+    }
+
+    private _write(barIndex: number, ratioPosition: number, value: number, isLinear: boolean): void {
+        const automations =
+            this._channelStrip.findChildElement('Automations') ?? this._channelStrip.addElement('Automations');
+        GpifWriter.writeTrackAutomation(automations, this._type, isLinear, barIndex, ratioPosition).addElement(
+            'Value'
+        ).innerText = (value / 16).toString();
     }
 }
 
@@ -1254,7 +1309,7 @@ export class GpifWriter {
         this._writeSoundsAndAutomations(trackNode, track, changes);
     }
 
-    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track, trackChanges: GpifWriterTrackChange[]) {
+    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track, changes: GpifWriterTrackChange[]) {
         const soundsNode = trackNode.addElement('Sounds');
         const automationsNode = trackNode.addElement('Automations');
 
@@ -1265,17 +1320,19 @@ export class GpifWriter {
 
             // the automation at the start of the first bar names the starting sound; a change at the very
             // start of the track is the sound it starts with
-            const changes = trackChanges.filter(c => c.program >= 0 || c.bank >= 0);
             let firstChange = 0;
-            if (changes.length > 0 && changes[0].barIndex === 0 && changes[0].position <= 0) {
+            if (changes.length > 0 && changes[0].isAtStart) {
                 current = changes[0].soundAfter(sounds, current);
                 firstChange = 1;
             }
             GpifWriter._writeSoundAutomation(automationsNode, 0, 0, current);
 
             for (let i = firstChange; i < changes.length; i++) {
-                current = changes[i].soundAfter(sounds, current);
-                GpifWriter._writeSoundAutomation(automationsNode, changes[i].barIndex, changes[i].position, current);
+                const change = changes[i];
+                if (change.changesSound) {
+                    current = change.soundAfter(sounds, current);
+                    GpifWriter._writeSoundAutomation(automationsNode, change.barIndex, change.position, current);
+                }
             }
         }
 
@@ -1283,7 +1340,7 @@ export class GpifWriter {
             for (const b of s.bars) {
                 for (const sustainPedal of b.sustainPedals) {
                     if (sustainPedal.pedalType !== SustainPedalMarkerType.Hold) {
-                        const automation = GpifWriter._writeTrackAutomation(
+                        const automation = GpifWriter.writeTrackAutomation(
                             automationsNode,
                             'SustainPedal',
                             false,
@@ -1310,11 +1367,11 @@ export class GpifWriter {
         position: number,
         sound: GpifSoundEntry
     ) {
-        const automation = GpifWriter._writeTrackAutomation(automationsNode, 'Sound', false, barIndex, position);
+        const automation = GpifWriter.writeTrackAutomation(automationsNode, 'Sound', false, barIndex, position);
         automation.addElement('Value').setCData(`${sound.path};${sound.name};${sound.role}`);
     }
 
-    private static _writeTrackAutomation(
+    public static writeTrackAutomation(
         automationsNode: XmlNode,
         type: string,
         isLinear: boolean,
@@ -1419,62 +1476,21 @@ export class GpifWriter {
 
         const channelStripParameters = channelStrip.addElement('Parameters');
         const info = track.playbackInfo;
-        const balance = this._writeMixChanges(
-            channelStrip,
-            track,
-            'DSPParam_11',
-            info.balance,
-            changes,
-            c => c.balance
-        );
-        const volume = this._writeMixChanges(channelStrip, track, 'DSPParam_12', info.volume, changes, c => c.volume);
-        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${balance / 16} ${
-            volume / 16
-        } 0.5 0.5 0.5`;
-    }
-
-    /**
-     * Writes the volume or balance changes of a track. Guitar Pro ignores a single change, hence the starting value is
-     * written as first one.
-     * @returns The value the track starts with.
-     */
-    private _writeMixChanges(
-        channelStrip: XmlNode,
-        track: Track,
-        type: string,
-        startValue: number,
-        changes: GpifWriterTrackChange[],
-        automationOf: (change: GpifWriterTrackChange) => Automation | null
-    ): number {
-        const mixChanges = changes.filter(c => automationOf(c) !== null);
-        if (mixChanges.length === 0) {
-            return startValue;
-        }
-
-        const isStartChange = mixChanges[0].barIndex === 0 && mixChanges[0].position <= 0;
-        const start = isStartChange ? automationOf(mixChanges[0])!.value : startValue;
-        if (isStartChange && mixChanges.length === 1) {
-            return start;
-        }
-
-        const automations = channelStrip.findChildElement('Automations') ?? channelStrip.addElement('Automations');
-        if (!isStartChange) {
-            GpifWriter._writeTrackAutomation(automations, type, false, 0, 0).addElement('Value').innerText = (
-                startValue / 16
-            ).toString();
-        }
-        for (const change of mixChanges) {
-            const automation = automationOf(change)!;
+        const balance = new GpifMixAutomations(channelStrip, 'DSPParam_11', info.balance);
+        const volume = new GpifMixAutomations(channelStrip, 'DSPParam_12', info.volume);
+        for (const change of changes) {
             const barDuration = track.score.masterBars[change.barIndex].calculateDuration(false);
-            GpifWriter._writeTrackAutomation(
-                automations,
-                type,
-                automation.isLinear,
-                change.barIndex,
-                Math.max(0, (change.position * MidiUtils.QuarterTime) / barDuration)
-            ).addElement('Value').innerText = (automation.value / 16).toString();
+            const ratioPosition = (change.position * MidiUtils.QuarterTime) / barDuration;
+            if (change.balance) {
+                balance.write(change, ratioPosition, change.balance);
+            }
+            if (change.volume) {
+                volume.write(change, ratioPosition, change.volume);
+            }
         }
-        return start;
+        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${balance.startValue / 16} ${
+            volume.startValue / 16
+        } 0.5 0.5 0.5`;
     }
 
     private _writeStavesNode(trackNode: XmlNode, track: Track) {

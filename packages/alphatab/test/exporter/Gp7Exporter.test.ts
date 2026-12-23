@@ -391,6 +391,22 @@ describe('Gp7ExporterTest', () => {
             expect(soundChanges(readGpif(exportGp7(reimported)), 0)).toEqual(expected);
         }
 
+        it('change-during-the-last-beat-of-a-bar-starts-with-the-next-bar', () => {
+            const gpif = readGpif(exportGp7(ScoreLoader.loadAlphaTex('3.3.2 3.3.2 {instrument 30} | 3.3.1')));
+            const track = gpif.findChildElement('GPIF')!.findChildElement('Tracks')!.firstElement!;
+            for (const automation of track.findChildElement('Automations')!.childElements()) {
+                const position = automation.findChildElement('Position')!;
+                if (position.innerText === '2') {
+                    position.innerText = '3';
+                }
+            }
+            const parser = new GpifParser();
+            parser.parseXml(gpif.toFormattedString('', true), new Settings());
+            const bars = parser.score.tracks[0].staves[0].bars;
+            expect(bars[0].voices[0].beats[1].getAutomation(AutomationType.Instrument)).toBe(null);
+            expect(bars[1].voices[0].beats[0].getAutomation(AutomationType.Instrument)!.value).toBe(30);
+        });
+
         it('starting-sound-not-first', async () => {
             await expectSameSoundChanges('guitarpro8/sound-start-not-first.gp', [
                 [0, 0, 25, 0],
