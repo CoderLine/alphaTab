@@ -1,0 +1,84 @@
+---
+title: "Styling single beats"
+description: "`api.uiFacade.getBeatElements(beat)` returns the SVG groups of a beat in the browser, so you can color, fade or mark it with CSS."
+sidebar_custom_props:
+  feature_chapter: bounds
+  feature_order: 30
+keywords:
+  - alphaTab
+  - getBeatElements
+  - SVG
+  - CSS
+  - highlighting
+---
+
+In the browser, `api.uiFacade.getBeatElements(beat)` returns the SVG elements that show a beat. Set a CSS class on them to color, fade or mark the beat without rendering the score again:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp' },
+});
+
+api.beatMouseDown.on((beat) => {
+  for (const element of api.uiFacade.getBeatElements(beat)) {
+    element.classList.toggle('selected');
+  }
+});
+```
+
+```css
+.selected * {
+  fill: #0078ff;
+  stroke: #0078ff;
+}
+```
+
+`getAlphaTabContainer()` is a placeholder for the step that finds the render target.
+
+## What you get
+
+The elements are `<g>` groups. A beat has one group for each staff kind it is drawn on, for example one on the standard notation and one on the tablature. On numbered staves, a beat that needs several numbers has one group for each of them. The groups contain the notes, the accidentals and the ties and slurs that start at the beat. Beams, staff lines and effects above or below the staff are not part of them.
+
+The position of the beat in the score decides which groups are returned: the index of its track, staff, bar, voice and beat. A beat of a score you loaded again finds the groups at the same position.
+
+The class names of the groups are internal and can change in every release. Do not build selectors from them.
+
+## When there are no elements
+
+The result is empty in these cases:
+
+- The beat is not displayed, for example because its track is not rendered.
+- The bar is hidden in a multi-bar rest.
+- The render engine is `html5`. Only the `svg` engine creates elements for beats.
+- The part of the score with the bar is not shown yet.
+
+The last case is common. With [lazy loading](./lazy-loading), alphaTab only draws the parts near the visible area. A part outside of it has no elements, and a part that is drawn again gets new elements without your classes. This happens after scrolling far away and back, and after a render or a resize.
+
+If your styles have to stay on every beat, turn off lazy loading and set the classes after each render:
+
+```js
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp', enableLazyLoading: false },
+});
+
+const selected = new Set();
+
+api.postRenderFinished.on(() => {
+  for (const beat of selected) {
+    for (const element of api.uiFacade.getBeatElements(beat)) {
+      element.classList.add('selected');
+    }
+  }
+});
+```
+
+To color beats permanently and with every render engine, set styles in the data model instead, see [Coloring](/docs/guides/coloring). To place your own elements over a beat, use the [bounds lookup](./bounds-lookup).
+
+## Where to look next
+
+- [Cursor and element highlighting](./cursor-and-element-highlighting) — the highlighting of the played beat.
+- [Reacting to beat and note clicks](./reacting-to-beat-and-note-clicks) — how to get the beat under the mouse.
+- [Bounds lookup](./bounds-lookup) — the position and size of beats and notes.

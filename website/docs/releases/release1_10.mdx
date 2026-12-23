@@ -303,6 +303,10 @@ The attribution uses free space the score already reserves, also below effects t
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
 `}</AlphaTab>
 
+#### render: the SVG elements of a beat
+
+In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) returns the SVG groups showing a beat, for example to color it with CSS. It replaces the undocumented class `b{beat.id}`, see [Behaviour changes](#behaviour-changes). Details: [Styling single beats](/docs/features/interact/styling-single-beats).
+
 ### Player
 
 #### player: a new synthesizer
@@ -689,6 +693,8 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * render: in the Android and .NET controls, a render that starts while the previous one is still arriving no longer leaves a blank part in the score, and after a resize the rendered parts stay on screen until their replacements arrive. Before, a part of the previous render could stay blank, and a resize removed the rendered parts before the new ones arrived ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
 * render: on .NET and Android, every engine renders at the scale of the view that shows it, so windows on monitors with different scaling each render sharp. Before, all engines of an app shared the scale of the view attached last ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
 * render: on numbered staves, a duration line of a beam group runs on to the next digit only if that digit has the line too, as in printed jiǎnpǔ and in Guitar Pro. In a group of sixteenth, sixteenth and eighth, the second line ends at the second sixteenth; a single sixteenth between longer notes gets a second line as wide as its digit. Rests in a beam group get the lines of their duration, joined with their neighbours. Before, every line ran on to the next digit of the group, and a rest in a group had no lines of its own ([#3143](https://github.com/CoderLine/alphaTab/pull/3143), [#3140](https://github.com/CoderLine/alphaTab/issues/3140))
+* render: after a render with [`firstChangedMasterBar`](/docs/reference/types/rendering/renderhints), the bounds lookup and the playback highlighting find the bars and beats of a score that was loaded again, for example from edited alphaTex. Before, bars added in one track moved the results of the following tracks to other bars, and beats in the kept part of the score were not highlighted
+* render: scores merged from several files are highlighted, played and measured correctly although their beats and notes have the same ids. Before, a beat could show the bounds or the highlight of another beat
 * render: in 2/2 without beaming rules from the file, eighth notes are beamed per half note and shorter notes per quarter, as in common cut-time engraving and in the jiǎnpǔ standard GB/T 46845-2025. Numbered staves draw their duration lines in the same groups. Before, eighth notes in 2/2 were beamed per quarter ([#3143](https://github.com/CoderLine/alphaTab/pull/3143), [#3140](https://github.com/CoderLine/alphaTab/issues/3140))
 * platform: on Android, the `AlphaTabView` renders again at the new density when the display density changes while it stays attached, and the Compose `AlphaTab` no longer shows a blank area while it renders at the new density. Before, the view kept the old density until it was attached again ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
 * platform: in the Avalonia control, the beat cursor jumps to the next system at a line wrap. Before, it could glide back across the system ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
@@ -813,6 +819,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
   * `Lyrics.finish` and `Lyrics.chunks` are deprecated: the text is parsed when it is assigned. Use [`Lyrics.getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`Lyrics.getConnector`](/docs/reference/types/model/lyrics/#getconnector).
   * The score JSON stores the verses on the staff. JSON with lyrics on the beats is still read.
   * `IAlphaTexImporterState.lyrics` is deprecated: `\lyrics` adds its verse directly to the staff. Verses in this map are still set on the first staff of their track.
+* `Bar.id`, `Voice.id`, `Beat.id`, `Note.id`, `GraceGroup.id` and `Score.resetIds()` are deprecated. The ids keep their values, but alphaTab does not use them anymore, and they can repeat after another file is loaded. Use the object itself as a key, or its position: the index of the track, staff, bar, voice, beat and note.
 * The members of [`IUiFacade`](/docs/reference/types/platform/iuifacade) other than its scroll members are deprecated and stay until alphaTab 2.0, see [Custom UI facades](#custom-ui-facades).
 * [`settings.exporter`](/docs/reference/settings#exporter) and its class `ExporterSettings` are deprecated and stay until alphaTab 2.0. Pass the settings to the exporter constructor instead, see [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs). A value set in the exporter's own settings wins; a `settings.exporter` value still applies where the exporter's own value is at its default.
 * [`container`](/docs/reference/api/container) and [`canvasElement`](/docs/reference/api/canvaselement) of the API object are deprecated (C# `[Obsolete]`, Kotlin `@Deprecated`) and stay until alphaTab 2.0. They keep working; [`uiFacade`](/docs/reference/api/uifacade), through which custom scroll handlers scroll, and [`customCursorHandler`](/docs/reference/api/customcursorhandler) are not deprecated.
@@ -824,6 +831,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 
 #### Behaviour changes
 
+* Web: the SVG groups of the beats no longer have the class `b{beat.id}`. Use [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) to get the elements of a beat, see [Styling single beats](/docs/features/interact/styling-single-beats). To find the beat at a position, use [`boundsLookup.getBeatAtPos`](/docs/features/interact/bounds-lookup#look-up-a-position). The new class names are internal.
 * Bars only contain the voices that are used. `bar.voices[1]` can be missing. Check `bar.voices.length`, or loop over `bar.voices`. `nextBeat` and `previousBeat` are null where the next or previous bar does not have the voice. See [Traversal shortcuts](/docs/features/extend/traversing-and-mutating-the-model#traversal-shortcuts).
 * After loading, the first beat of a track no longer has an instrument automation that repeats the program of the track; read the starting instrument from `track.playbackInfo.program` ([#3124](https://github.com/CoderLine/alphaTab/issues/3124)).
 * Finishing a score keeps the program of percussion tracks, it selects the drum kit. Before, it set the program to 0 ([#3124](https://github.com/CoderLine/alphaTab/issues/3124)).
