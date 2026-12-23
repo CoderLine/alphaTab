@@ -156,7 +156,8 @@ export class Note {
 
     /**
      * Gets or sets the id of this note.
-     * @deprecated Ids can repeat after another file is loaded. Use the note itself or its position.
+     * @deprecated Use the note itself or its position (the index of the track, staff, bar, voice, beat and note) to
+     * identify it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Note.globalNoteId++;
