@@ -27,7 +27,7 @@ A channel-strip mixer — one row per track, each with a volume fader, a Solo an
 
 Each call takes effect immediately, even during playback. Passing an empty array is a no-op.
 
-The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI. A new score starts with the notated mix: volume factor `1`, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score. alphaTab cannot tell how a new score relates to the previous one, for example whether tracks were reordered, added or reconfigured, so carrying mixer settings over is up to your app: keep them per track and apply them again in `scoreLoaded`.
+The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI, and when the player changes, for example from the synthesizer to an external media and back. They can be set before a player exists: with [`EnabledAutomatic`](/docs/reference/types/playermode) alphaTab creates the player only after `scoreLoaded`, and then applies them to it. A new score starts with the notated mix: volume factor `1`, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score. alphaTab cannot tell how a new score relates to the previous one, for example whether tracks were reordered, added or reconfigured, so carrying mixer settings over is up to your app: keep them per track and apply them again in `scoreLoaded`.
 
 ## When to reach for each
 
@@ -53,6 +53,28 @@ api.scoreLoaded.on((score) => {
 ```
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+
+## Volume, mute and solo of the file
+
+A file can store a volume, a mute and a solo state per track. alphaTab treats them differently:
+
+- [`playbackInfo.volume`](/docs/reference/types/model/playbackinformation#volume) (0 to 16) belongs to the music. It is part of the generated MIDI, and the factor of `changeTrackVolume` comes on top. Start your sliders at `1`, not at `playbackInfo.volume / 16`, which would apply the volume of the file twice. If you change `playbackInfo.volume` in your code, call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) to hear it.
+- [`playbackInfo.isMute`](/docs/reference/types/model/playbackinformation#ismute) and [`playbackInfo.isSolo`](/docs/reference/types/model/playbackinformation#issolo) are the mixer buttons as the author left them when saving the file. alphaTab does not apply them, so the song plays with all its tracks. If your mixer shows these states, apply them too:
+
+```js
+api.scoreLoaded.on((score) => {
+  for (const track of score.tracks) {
+    api.changeTrackMute([track], track.playbackInfo.isMute);
+    api.changeTrackSolo([track], track.playbackInfo.isSolo);
+  }
+});
+```
+
+## Drum tracks share a channel
+
+The four methods act on the MIDI channels of a track. All tracks with a single percussion staff play on the same channel, so volume, solo and mute of one drum track change all of them, and the last call wins. A mixer that shows several drum tracks can combine them before it calls alphaTab: mute the channel only if all its tracks are muted, and set it solo if one of them is. The snippet above does not do this: with a muted and an unmuted drum track, the later one decides.
+
+`changeTrackTranspositionPitch` has no effect on drum tracks.
 
 ## Where to look next
 
