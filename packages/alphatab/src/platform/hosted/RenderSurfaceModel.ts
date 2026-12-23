@@ -519,16 +519,23 @@ export class RenderSurfaceModel {
     public highlight(groupId: string, masterBarIndex: number): void {
         this._highlightGroupIds.push(groupId);
         this._highlightMasterBarIndexes.push(masterBarIndex);
-        if (!this._masterBarToIndex.has(masterBarIndex)) {
-            return;
-        }
-        const index = this._masterBarToIndex.get(masterBarIndex)!;
-        const p = this._placeholders[index];
-        if (p.image !== null && !p.isRetained) {
+        const index = this.shownIndexOf(masterBarIndex);
+        if (index >= 0) {
             for (const l of this._highlightListeners.slice()) {
                 l.highlight(index, groupId);
             }
         }
+    }
+
+    /**
+     * The index of the placeholder showing an image with the given master bar, or -1 if none does.
+     */
+    public shownIndexOf(masterBarIndex: number): number {
+        if (!this._masterBarToIndex.has(masterBarIndex)) {
+            return -1;
+        }
+        const index = this._masterBarToIndex.get(masterBarIndex)!;
+        return this.imageAt(index) !== null ? index : -1;
     }
 
     public removeHighlights(): void {

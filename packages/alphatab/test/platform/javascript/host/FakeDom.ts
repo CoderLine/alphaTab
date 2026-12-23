@@ -200,17 +200,20 @@ export class FakeElement extends FakeNode {
     }
 
     public getElementsByClassName(name: string) {
-        const found: FakeElement[] = [];
-        const visit = (e: FakeElement) => {
-            for (const c of e.children) {
-                if (c.classes.includes(name)) {
-                    found.push(c);
-                }
-                visit(c);
-            }
-        };
-        visit(this);
+        const found = this.querySelectorAll(`.${name}`);
         return { length: found.length, item: (i: number) => found[i] };
+    }
+
+    /** Supports a single class selector. */
+    public querySelectorAll(selector: string): FakeElement[] {
+        const found: FakeElement[] = [];
+        for (const c of this.children) {
+            if (c.classes.includes(selector.substring(1))) {
+                found.push(c);
+            }
+            found.push(...c.querySelectorAll(selector));
+        }
+        return found;
     }
 
     public getBoundingClientRect() {

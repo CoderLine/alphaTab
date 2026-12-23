@@ -7,6 +7,7 @@ import type { IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import type { IBrowserUiFacade } from '@coderline/alphatab/platform/javascript/IBrowserUiFacade';
 import type { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -19,6 +20,11 @@ import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
  * @public
  */
 export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
+    /**
+     * @inheritdoc
+     */
+    declare public readonly uiFacade: IBrowserUiFacade;
+
     /**
      * Initializes a new instance of the {@link AlphaTabApi} class.
      * @param element The HTML element into which alphaTab should be initialized.

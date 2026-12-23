@@ -4,6 +4,7 @@ export type { IContainer } from '@coderline/alphatab/platform/IContainer';
 export type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 export type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 export type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
+export type { IBrowserUiFacade } from '@coderline/alphatab/platform/javascript/IBrowserUiFacade';
 export type { IHtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
 export { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
 export { FontSizeDefinition, FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';

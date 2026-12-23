@@ -75,12 +75,17 @@ export class WebSurfacePainter {
     }
 
     public highlight(index: number, groupId: string): void {
-        const elements = this._placeholders[index].getElementsByClassName(groupId);
-        for (let i = 0; i < elements.length; i++) {
-            const e = elements.item(i)!;
+        for (const e of this.elementsOf(index, groupId)) {
             e.classList.add('at-highlight');
             this._highlighted.push(e);
         }
+    }
+
+    /**
+     * The elements of `groupId` in the image shown by the placeholder at `index`.
+     */
+    public elementsOf(index: number, groupId: string): NodeListOf<Element> {
+        return this._placeholders[index].querySelectorAll(`.${groupId}`);
     }
 
     public clearHighlights(): void {
