@@ -1911,7 +1911,7 @@ describe('MusicXmlImporterTests', () => {
         const tuning = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
         // parts of 4/4 measures on a single tablature staff, or on the given number of notation staves
-        function load(parts: string[][], staves: number = 1, divisions: number = 1, software: string = ''): Score {
+        function load(parts: string[][], staves: number = 1, divisions: number = 1): Score {
             let attributes = `<attributes><divisions>${divisions}</divisions><time><beats>4</beats><beat-type>4</beat-type></time>`;
             if (staves === 1) {
                 attributes += '<clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>';
@@ -1925,9 +1925,6 @@ describe('MusicXmlImporterTests', () => {
             attributes += '</attributes>';
 
             let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">';
-            if (software.length > 0) {
-                xml += `<identification><encoding><software>${software}</software></encoding></identification>`;
-            }
             xml += '<part-list>';
             for (let i = 0; i < parts.length; i++) {
                 xml += `<score-part id="P${i + 1}"><part-name>P${i + 1}</part-name></score-part>`;
@@ -2710,36 +2707,29 @@ describe('MusicXmlImporterTests', () => {
                 ]);
             });
 
-            it('stop-conventions', () => {
-                // Finale writes the stop before the last shifted note, MuseScore after it (see MusicXML test suite 33da/33db)
-                const shifted = (software: string) =>
-                    load(
-                        [
+            it('stop-before-a-note', () => {
+                // an offset moves the stop into the following note (see MusicXML test suite 33da)
+                const shifted = (offset: number) =>
+                    beatsOf(
+                        load(
                             [
-                                shift('down', 8, '1', '') +
-                                    note('C6', 1, 0, '', 4) +
-                                    note('C6', 1, 0, '', 4) +
-                                    shift('stop', 8, '1', '<offset>1</offset>') +
-                                    note('C6', 1, 0, '', 4) +
-                                    note('C6', 1, 0, '', 4)
-                            ]
-                        ],
-                        2,
-                        4,
-                        software
-                    );
-                expect(beatsOf(shifted('Finale 2011 for Windows')).map(b => b.ottava)).toEqual([
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia.Regular
-                ]);
-                expect(beatsOf(shifted('MuseScore 4.3.0')).map(b => b.ottava)).toEqual([
-                    Ottavia._8va,
-                    Ottavia._8va,
-                    Ottavia.Regular,
-                    Ottavia.Regular
-                ]);
+                                [
+                                    shift('down', 8, '1', '') +
+                                        note('C6', 1, 0, '', 4) +
+                                        note('C6', 1, 0, '', 4) +
+                                        shift('stop', 8, '1', `<offset>${offset}</offset>`) +
+                                        note('C6', 1, 0, '', 4) +
+                                        note('C6', 1, 0, '', 4)
+                                ]
+                            ],
+                            2,
+                            4
+                        )
+                    ).map(b => b.ottava);
+                const two = [Ottavia._8va, Ottavia._8va, Ottavia.Regular, Ottavia.Regular];
+                expect(shifted(-1)).toEqual(two);
+                expect(shifted(0)).toEqual(two);
+                expect(shifted(1)).toEqual([Ottavia._8va, Ottavia._8va, Ottavia._8va, Ottavia.Regular]);
             });
         });
 

@@ -336,10 +336,6 @@ export class MusicXmlImporter extends ScoreImporter {
     private _lyricsLineCount: number = 0;
 
     private _divisionsPerQuarterNote: number = 1;
-    /**
-     * Whether the exporter writes the stop of octave shifts before the last shifted note instead of after it.
-     */
-    private _octaveShiftEndsBeforeLastNote: boolean = false;
 
     // the systems layout data of the file, see _applySystemsLayout. Values in tenths, NaN if not written.
     private _isBeforeVersion2: boolean = false;
@@ -434,8 +430,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 info.track,
                 this._score.masterBars,
                 this._beats,
-                voiceIndexOf,
-                this._octaveShiftEndsBeforeLastNote
+                voiceIndexOf
             ).apply(info.spans.finish());
             info.noteLinks.apply(this.settings);
         }
@@ -1089,18 +1084,7 @@ export class MusicXmlImporter extends ScoreImporter {
                         this._score.tab += ` (${c.attributes.get('type')})`;
                     }
                     break;
-                case 'software':
-                    // Finale and Sibelius write the end of octave shifts before the last shifted note
-                    // (see MusicXML test suite 33da, MuseScore import)
-                    const software = c.innerText.toLowerCase();
-                    if (
-                        software.indexOf('finale') >= 0 ||
-                        software.indexOf('sibelius') >= 0 ||
-                        software.indexOf('dolet') >= 0
-                    ) {
-                        this._octaveShiftEndsBeforeLastNote = true;
-                    }
-                    break;
+                // case 'software': Ignored
                 case 'encoding-description':
                     this._score.notices += MusicXmlImporter._sanitizeDisplay(c.innerText);
                     break;

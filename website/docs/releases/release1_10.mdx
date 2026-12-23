@@ -790,6 +790,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * importer: MusicXML `detached-legato` is loaded as tenuto with staccato, and `scoop`, `plop`, `doit` and `falloff` as slides into and out of the note.
 * importer: MusicXML arpeggios with a `direction` show the arrow at the right end. Before, up and down were swapped.
 * importer: instrument, volume, balance and swing changes in the `<sound>` of a MusicXML direction are read.
+* importer: the octave lines of MusicXML files end where the file ends them, whatever program wrote it. Before, an end without offset in files from Finale and Sibelius also shifted the note after it.
 * importer: MusicXML texts: the words of one direction are one text, several directions before a note are joined, and texts and chords stay on their staff and in their part. Before, only the last text was shown, and a text at the end of a part appeared in the next part.
 * importer: MusicXML chord names contain the bass note, like `C/G`. The kinds `none`, `power` and `German` are named `N.C.`, `5` and `Ger⁺⁶`.
 * importer: names, titles and other texts of MusicXML files contain normal spaces instead of no-break spaces.
