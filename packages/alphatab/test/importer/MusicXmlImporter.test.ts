@@ -5,10 +5,12 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Direction } from '@coderline/alphatab/model/Direction';
@@ -27,8 +29,11 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
+import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -1217,6 +1222,156 @@ describe('MusicXmlImporterTests', () => {
         it('steal-time-following', () => {
             const score = load([half() + grace(' steal-time-following="25"') + half()]);
             expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+    });
+
+    describe('articulations', () => {
+        function note(step: string, isChord: boolean, notations: string = ''): string {
+            return `<note>${isChord ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${notations.length > 0 ? `<notations>${notations}</notations>` : ''}</note>`;
+        }
+
+        function articulations(names: string[]): string {
+            return `<articulations>${names.map(n => `<${n}/>`).join('')}</articulations>`;
+        }
+
+        // the first beat of a 4/4 measure
+        function load(content: string, software: string = ''): Beat {
+            const encoding =
+                software.length > 0
+                    ? `<identification><encoding><software>${software}</software></encoding></identification>`
+                    : '';
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">${encoding}
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${content}
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore()
+                .tracks[0].staves[0].bars[0].voices[0].beats[0];
+        }
+
+        it('chord-first-note-only', () => {
+            const beat = load(
+                note('C', false, articulations(['staccato', 'accent'])) +
+                    note('E', true) +
+                    note('G', true) +
+                    note('C', false)
+            );
+            expect(beat.notes.map(n => n.staccato)).toEqual([
+                StaccatoType.Staccato,
+                StaccatoType.Staccato,
+                StaccatoType.Staccato
+            ]);
+            expect(beat.notes.map(n => n.accentuated)).toEqual([
+                AccentuationType.Normal,
+                AccentuationType.Normal,
+                AccentuationType.Normal
+            ]);
+            expect(beat.nextBeat!.notes[0].staccato).toBe(StaccatoType.None);
+        });
+
+        it('chord-at-the-end-of-the-measure', () => {
+            const beat = load(note('C', false, articulations(['tenuto'])) + note('E', true));
+            expect(beat.notes.map(n => n.accentuated)).toEqual([AccentuationType.Tenuto, AccentuationType.Tenuto]);
+        });
+
+        it('chord-several-notes', () => {
+            const beat = load(
+                note('C', false, articulations(['staccato', 'accent'])) +
+                    note('E', true) +
+                    note('G', true, articulations(['accent']))
+            );
+            // the accent is written per note, the staccato only on the first one
+            expect(beat.notes.map(n => n.accentuated)).toEqual([
+                AccentuationType.Normal,
+                AccentuationType.None,
+                AccentuationType.Normal
+            ]);
+            expect(beat.notes.map(n => n.staccato)).toEqual([
+                StaccatoType.Staccato,
+                StaccatoType.Staccato,
+                StaccatoType.Staccato
+            ]);
+        });
+
+        it('chord-not-the-first-note', () => {
+            const beat = load(note('C', false) + note('E', true, articulations(['staccato'])));
+            expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.None, StaccatoType.Staccato]);
+        });
+
+        it('chord-guitar-pro', () => {
+            const beat = load(
+                note('C', false, articulations(['staccato', 'accent'])) + note('E', true),
+                'Guitar Pro 8.1'
+            );
+            expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.Staccato, StaccatoType.None]);
+            expect(beat.notes.map(n => n.accentuated)).toEqual([AccentuationType.Normal, AccentuationType.None]);
+        });
+
+        it('detached-legato', () => {
+            const beat = load(note('C', false, articulations(['detached-legato'])));
+            expect(beat.notes[0].accentuated).toBe(AccentuationType.Tenuto);
+            expect(beat.notes[0].staccato).toBe(StaccatoType.Staccato);
+        });
+
+        it('slides', () => {
+            expect(load(note('C', false, articulations(['scoop']))).notes[0].slideInType).toBe(
+                SlideInType.IntoFromBelow
+            );
+            expect(load(note('C', false, articulations(['plop']))).notes[0].slideInType).toBe(
+                SlideInType.IntoFromAbove
+            );
+            expect(load(note('C', false, articulations(['doit']))).notes[0].slideOutType).toBe(SlideOutType.OutUp);
+            expect(load(note('C', false, articulations(['falloff']))).notes[0].slideOutType).toBe(SlideOutType.OutDown);
+        });
+
+        it('slide-to-the-next-note-wins', () => {
+            const beat = load(
+                note('C', false, `<slide type="start"/>${articulations(['doit'])}`) +
+                    note('E', false, '<slide type="stop"/>')
+            );
+            expect(beat.notes[0].slideOutType).toBe(SlideOutType.Shift);
+            expect(beat.notes[0].slideTarget).toBe(beat.nextBeat!.notes[0]);
+        });
+
+        it('arpeggio-direction', () => {
+            const arpeggio = (direction: string) =>
+                load(note('C', false, `<arpeggiate${direction}/>`) + note('E', true, `<arpeggiate${direction}/>`))
+                    .brushType;
+            // the down stroke starts with the lowest note
+            expect(arpeggio('')).toBe(BrushType.ArpeggioDown);
+            expect(arpeggio(' direction="up"')).toBe(BrushType.ArpeggioDown);
+            expect(arpeggio(' direction="down"')).toBe(BrushType.ArpeggioUp);
+        });
+
+        it('direction-sound', () => {
+            const sound = (content: string, attributes: string = '') =>
+                `<direction><direction-type><words>Text</words></direction-type><sound${attributes}>${content}</sound></direction>`;
+            const beat = load(
+                sound(
+                    '<midi-instrument id="P1-I1"><midi-program>25</midi-program></midi-instrument><swing><first>2</first><second>1</second></swing>'
+                ) +
+                    note('C', false) +
+                    sound(
+                        '<midi-instrument id="P1-I1"><midi-program>31</midi-program><volume>50</volume></midi-instrument>',
+                        ' pan="-90"'
+                    ) +
+                    note('D', false)
+            );
+            expect(beat.voice.bar.masterBar.tripletFeel).toBe(TripletFeel.Triplet8th);
+            expect(beat.voice.bar.staff.track.playbackInfo.program).toBe(24);
+            expect(beat.automations.length).toBe(0);
+            const automations = beat.nextBeat!.automations;
+            expect(automations.map(a => a.type)).toEqual([
+                AutomationType.Instrument,
+                AutomationType.Volume,
+                AutomationType.Balance
+            ]);
+            expect(automations.map(a => a.value)).toEqual([30, 8, 0]);
         });
     });
 
