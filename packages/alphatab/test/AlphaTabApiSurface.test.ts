@@ -706,6 +706,29 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
+    it('applies-lazy-loading-changes-without-a-render', async () => {
+        const platform = new ManualRendererPlatform();
+        const api = TestUiFacade.createTestApi(platform, workerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+        const model = api.surface.renderSurface;
+        expect(model.imageAt(0)).not.toBe(null);
+
+        api.settings.core.enableLazyLoading = false;
+        model.setVisibleAt(0, false);
+        expect(model.imageAt(0)).not.toBe(null);
+
+        api.settings.core.enableLazyLoading = true;
+        model.setVisibleAt(0, false);
+        expect(model.imageAt(0)).toBe(null);
+
+        api.destroy();
+    });
+
     async function testRenderInsideRenderFinished(layoutMode: LayoutMode) {
         const platform = new TestPlatformFacade();
         platform.host.width = 800;

@@ -422,7 +422,7 @@ export class AlphaTabApiBase<TSettings> {
             this._useWorkerRenderer() ? platform.createWorkerRenderer() : new ScoreRenderer(this.settings)
         );
         surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
-        surface.renderSurface.lazyLoading = this.settings.core.enableLazyLoading;
+        surface.renderSurface.lazyLoading = () => this.settings.core.enableLazyLoading;
         surface.renderSurface.cannotDraw = () => {
             this.onError(
                 new AlphaTabError(
@@ -498,7 +498,7 @@ export class AlphaTabApiBase<TSettings> {
         }
         this._isRenderScaleChanged = false;
         const model = this.surface.renderSurface;
-        if (model.lazyLoading) {
+        if (model.lazyLoading()) {
             const isRelayout =
                 isResize &&
                 this.surface.isVisible &&
@@ -523,7 +523,6 @@ export class AlphaTabApiBase<TSettings> {
             this._onUi(() => {
                 this._startTime = Date.now();
                 const engine = this.settings.core.engine;
-                model.lazyLoading = this.settings.core.enableLazyLoading;
                 model.isRenderScaleSensitive = Environment.getRenderEngineFactory(engine).isRenderScaleSensitive;
                 model.setEngine(engine);
                 model.beginLayout(sessionId);

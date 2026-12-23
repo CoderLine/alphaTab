@@ -317,7 +317,7 @@ describe('WebVisibilityFeeder', () => {
 
     it('does-not-observe-without-lazy-loading', () => {
         const f = new HostFixture();
-        f.surface.renderSurface.lazyLoading = false;
+        f.surface.renderSurface.lazyLoading = () => false;
         f.layout(partials(1));
         expect(() => f.window.intersectionObserverOf(f.placeholder(0))).toThrow();
     });

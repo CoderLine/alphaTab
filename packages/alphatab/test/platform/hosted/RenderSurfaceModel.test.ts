@@ -375,7 +375,7 @@ describe('RenderSurfaceModelTests', () => {
     it('lazy-loading-off-accepts-every-result-and-releases-nothing', () => {
         const f = new SurfaceFixture(400, 150);
         const model = f.surface.renderSurface;
-        model.lazyLoading = false;
+        model.lazyLoading = () => false;
         f.addColumn();
         f.attach(2);
         f.fill('a');
@@ -386,6 +386,25 @@ describe('RenderSurfaceModelTests', () => {
         expect(f.discarded.join(',')).toBe('');
         expect(f.images.released.join(',')).toBe('');
         expect(f.renderedIds()).toBe('a,b,c');
+    });
+
+    it('lazy-loading-switched-off-still-shows-retained-images', () => {
+        const f = new SurfaceFixture(400, 150);
+        const model = f.surface.renderSurface;
+        f.images.retentionBudget = 100000;
+        f.addColumn();
+        f.attach(2);
+        f.fill('a');
+        expect(f.requested.join(',')).toBe('a,b');
+        f.scrollTo(0, 380);
+        expect(model.imageAt(0)).toBe(null);
+
+        model.lazyLoading = () => false;
+        f.scrollTo(0, 0);
+        expect(model.imageAt(0)).not.toBe(null);
+        expect(f.requested.join(',')).toBe('a,b,c');
+        f.scrollTo(0, 380);
+        expect(model.imageAt(0)).not.toBe(null);
     });
 
     it('results-of-an-outdated-session-are-discarded', () => {

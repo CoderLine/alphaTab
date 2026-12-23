@@ -140,9 +140,10 @@ export class RenderSurfaceModel {
     public retentionBudget: () => number = () => 0;
 
     /**
-     * Whether placeholders are rendered only while visible (`core.enableLazyLoading`).
+     * Whether placeholders are rendered only while visible (`core.enableLazyLoading`). Read on every use: once off,
+     * no image is requested or taken away, and a kept image still comes back with its placeholder.
      */
-    public lazyLoading: boolean = true;
+    public lazyLoading: () => boolean = () => true;
 
     /**
      * Whether images depend on the render scale (raster engines). When false, scale stamps are ignored.
@@ -424,7 +425,7 @@ export class RenderSurfaceModel {
             return;
         }
         const images = this._images;
-        const isHidden = this.lazyLoading && !p.isVisible;
+        const isHidden = this.lazyLoading() && !p.isVisible;
         if (images === null || (isHidden && this.retentionBudget() <= 0)) {
             this._discardRenderResult(result);
             return;
@@ -496,7 +497,7 @@ export class RenderSurfaceModel {
         p.isVisible = visible;
         if (visible) {
             this._ensureCurrent(index, p);
-        } else if (this.lazyLoading && p.image !== null && !p.isRetained) {
+        } else if (this.lazyLoading() && p.image !== null && !p.isRetained) {
             this._retain(index, p);
         }
     }
@@ -562,7 +563,7 @@ export class RenderSurfaceModel {
     }
 
     private _ensureCurrent(index: number, p: RenderPlaceholder): void {
-        if (!this.lazyLoading || !p.isVisible || this._images === null) {
+        if (!p.isVisible || this._images === null) {
             return;
         }
         if (p.image !== null && p.isRetained) {
@@ -571,7 +572,7 @@ export class RenderSurfaceModel {
             this._reapplyHighlights(index);
         }
         const isRescaleDeferred = this._isRescalePending && p.image !== null && p.imageResultId === p.resultId;
-        if (!this._isCurrent(p) && !p.isRequested && !isRescaleDeferred && !this._isUndrawable) {
+        if (this.lazyLoading() && !this._isCurrent(p) && !p.isRequested && !isRescaleDeferred && !this._isUndrawable) {
             p.isRequested = true;
             this.requestRender(p.resultId);
         }
