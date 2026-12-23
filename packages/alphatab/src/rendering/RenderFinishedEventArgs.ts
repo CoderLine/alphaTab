@@ -55,12 +55,17 @@ export class RenderFinishedEventArgs {
     public totalHeight: number = 0;
 
     /**
-     * Gets or sets the index of the first masterbar that was rendered in this result.
+     * Gets or sets the index of the first masterbar that was rendered in this result,
+     * -1 if the result contains no bars (e.g. the title, the tuning, chord diagrams or the footer).
+     * @remarks
+     * In the page and parchment layouts every partial result with bars is one system, in the horizontal layout
+     * it is a group of bars.
      */
     public firstMasterBarIndex: number = -1;
 
     /**
-     * Gets or sets the index of the last masterbar that was rendered in this result.
+     * Gets or sets the index of the last masterbar that was rendered in this result,
+     * -1 if the result contains no bars (e.g. the title, the tuning, chord diagrams or the footer).
      */
     public lastMasterBarIndex: number = -1;
 

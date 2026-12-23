@@ -67,14 +67,14 @@ export interface ISynthOutput {
 
     /**
      * Called when samples have been synthesized and should be added to the playback buffer.
-     * alphaTab's players never call this method, only the deprecated `AlphaSynth` does.
+     * alphaTab's players never call this method, only an `AlphaSynth` created with its constructor does.
      * @param samples
      */
     addSamples(samples: Float32Array): void;
 
     /**
      * Called when the samples in the output buffer should be reset. This is needed for instance when seeking to another position.
-     * alphaTab's players never call this method, only the deprecated `AlphaSynth` does.
+     * alphaTab's players never call this method, only an `AlphaSynth` created with its constructor does.
      */
     resetSamples(): void;
 
@@ -99,7 +99,7 @@ export interface ISynthOutput {
     readonly samplesPlayed: IEventEmitterOfT<number>;
 
     /**
-     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event, only the deprecated `AlphaSynth` does.
+     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event, only an `AlphaSynth` created with its constructor does.
      */
     readonly sampleRequest: IEventEmitter;
 

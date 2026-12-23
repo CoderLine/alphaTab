@@ -815,7 +815,7 @@ export class Beat {
 
     /**
      * The timeline position of the voice within the current bar as it is played. (unit: midi ticks)
-     * This might differ from the actual playback time due to special grace types.
+     * This might differ from the actual playback time due to special grace types. A quarter note has 960 ticks.
      */
     public playbackStart: number = 0;
 
@@ -826,7 +826,8 @@ export class Beat {
     public displayDuration: number = 0;
 
     /**
-     * Gets or sets the duration that the note is played during the audio generation.
+     * Gets or sets the duration that the note is played during the audio generation. (unit: midi ticks, 960 per quarter
+     * note)
      */
     public playbackDuration: number = 0;
 
@@ -848,6 +849,10 @@ export class Beat {
         return this.voice.bar.masterBar.start + this.displayStart;
     }
 
+    /**
+     * The position of this beat within the song as it is played, without repeats and jumps. (unit: midi ticks, 960 per
+     * quarter note)
+     */
     public get absolutePlaybackStart(): number {
         return this.voice.bar.masterBar.start + this.playbackStart;
     }

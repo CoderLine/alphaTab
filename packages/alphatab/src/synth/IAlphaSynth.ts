@@ -114,7 +114,7 @@ export interface IAlphaSynth {
     playbackSpeed: number;
 
     /**
-     * Gets or sets the position within the song in midi ticks.
+     * Gets or sets the position within the song in midi ticks. A quarter note has 960 ticks, at every tempo.
      */
     tickPosition: number;
 

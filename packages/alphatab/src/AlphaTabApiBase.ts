@@ -1842,7 +1842,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The position within the song in midi ticks.
+     * The position within the song in midi ticks. A quarter note has 960 ticks, at every tempo.
      * @remarks
      * Setting it seeks: a backing track or external media is sent the media time the sync points map the
      * tick to, and the synthesizer continues at the tick.
