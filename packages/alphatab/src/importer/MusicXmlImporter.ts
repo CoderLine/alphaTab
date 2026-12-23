@@ -3357,6 +3357,9 @@ export class MusicXmlImporter extends ScoreImporter {
                         graceType = GraceType.BeforeBeat;
                     } else if (Number.parseFloat(c.getAttribute('steal-time-following', '0')) > 0) {
                         graceType = GraceType.OnBeat;
+                    } else if (this._openGraceBeats.length > 0) {
+                        // without a time of its own, a grace note continues its group
+                        graceType = this._openGraceBeats[this._openGraceBeats.length - 1].graceType;
                     } else {
                         // most files name no time, slashed grace notes are then commonly played before the beat
                         graceType = graceSlash ? GraceType.BeforeBeat : GraceType.OnBeat;

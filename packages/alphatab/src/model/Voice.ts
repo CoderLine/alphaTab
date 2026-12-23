@@ -257,7 +257,11 @@ export class Voice {
                 }
 
                 if (beat.graceGroup) {
-                    const firstGraceBeat = beat.graceGroup!.beats[0];
+                    const endingGraceBeats = beat.graceGroup!.beats[0].index > 0 ? beat.graceGroup!.endingBeatCount : 0;
+                    if (endingGraceBeats > 0) {
+                        this._placeEndingGraceBeats(beat.graceGroup!, endingGraceBeats);
+                    }
+                    const firstGraceBeat = beat.graceGroup!.beats[endingGraceBeats];
                     const lastGraceBeat = beat.graceGroup!.beats[beat.graceGroup!.beats.length - 1];
                     if (firstGraceBeat.graceType !== GraceType.BendGrace) {
                         // find out the stolen duration first
@@ -329,7 +333,10 @@ export class Voice {
             currentPlaybackTick += beat.playbackDuration;
         }
 
-        this._placeTrailingGraceBeats();
+        const lastGroup = this.beats.length > 0 ? this.beats[this.beats.length - 1].graceGroup : null;
+        if (lastGroup && Voice._isTrailingBeforeBeat(lastGroup)) {
+            this._placeEndingGraceBeats(lastGroup, lastGroup.beats.length);
+        }
     }
 
     /**
@@ -340,26 +347,22 @@ export class Voice {
     }
 
     /**
-     * Places before-beat grace beats at the end of the bar before the bar line. They take their time from the
-     * previous beat, but never more than half of it.
+     * Lets the first `count` grace beats of the group end the previous beat of the bar. They take their time from this
+     * beat, but never more than half of it. The rest of the group follows where the previous beat ended.
      */
-    private _placeTrailingGraceBeats(): void {
-        const group = this.beats.length > 0 ? this.beats[this.beats.length - 1].graceGroup : null;
-        if (!group || !Voice._isTrailingBeforeBeat(group)) {
-            return;
-        }
-
+    private _placeEndingGraceBeats(group: GraceGroup, count: number): void {
         const previousBeat = this.beats[group.beats[0].index - 1];
         let graceDuration = 0;
-        for (const graceBeat of group.beats) {
-            graceDuration += graceBeat.playbackDuration;
+        for (let i = 0; i < count; i++) {
+            graceDuration += group.beats[i].playbackDuration;
         }
         const available = Math.min(graceDuration, (previousBeat.playbackDuration / 2) | 0);
         if (available <= 0) {
             return;
         }
 
-        for (const graceBeat of group.beats) {
+        for (let i = 0; i < count; i++) {
+            const graceBeat = group.beats[i];
             graceBeat.playbackDuration = ((graceBeat.playbackDuration * available) / graceDuration) | 0;
             previousBeat.playbackDuration -= graceBeat.playbackDuration;
         }

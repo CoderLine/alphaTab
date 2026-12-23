@@ -1198,7 +1198,11 @@ export class Beat {
         switch (this.graceType) {
             case GraceType.OnBeat:
             case GraceType.BeforeBeat:
-                const numberOfGraceBeats: number = this.graceGroup!.beats.length;
+                const endingGraceBeats: number = this.graceGroup!.endingBeatCount;
+                const numberOfGraceBeats: number =
+                    this.graceIndex < endingGraceBeats
+                        ? endingGraceBeats
+                        : this.graceGroup!.beats.length - endingGraceBeats;
                 // set right duration for beaming/display
                 if (numberOfGraceBeats === 1) {
                     this.duration = Duration.Eighth;

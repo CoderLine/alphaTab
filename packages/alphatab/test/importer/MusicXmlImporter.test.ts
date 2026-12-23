@@ -16,6 +16,7 @@ import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -1261,6 +1262,27 @@ describe('MusicXmlImporterTests', () => {
         it('steal-time-following', () => {
             const score = load([half() + grace(' steal-time-following="25"') + half()]);
             expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+
+        it('after-grace-followed-by-graces-of-the-next-note', () => {
+            const score = load([
+                half() + grace(' steal-time-previous="20"') + grace(' steal-time-following="20"') + grace() + half()
+            ]);
+            // the first one ends the previous note, the others belong to the next note
+            expect(beats(score, 0)).toBe('n0+1800 b1800+120 o1920+60 o1980+60 n2040+1800');
+            const durations = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.duration);
+            expect(durations).toEqual([
+                Duration.Half,
+                Duration.Eighth,
+                Duration.Sixteenth,
+                Duration.Sixteenth,
+                Duration.Half
+            ]);
+        });
+
+        it('one-slash-within-a-group', () => {
+            const score = load([half() + grace() + grace(' slash="yes"') + grace() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+30 o/1950+30 o1980+30 n2010+1830');
         });
 
         it('slash-is-independent-of-the-time', () => {

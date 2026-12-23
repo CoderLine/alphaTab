@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 
 /**
  * Represents a group of grace beats that belong together
@@ -30,6 +31,19 @@ export class GraceGroup {
         beat.graceIndex = this.beats.length;
         beat.graceGroup = this;
         this.beats.push(beat);
+    }
+
+    /**
+     * The number of before-beat grace beats at the start of the group which are followed by on-beat ones. They end the
+     * previous beat, while the rest of the group belongs to the following beat.
+     * @internal
+     */
+    public get endingBeatCount(): number {
+        let count = 0;
+        while (count < this.beats.length && this.beats[count].graceType === GraceType.BeforeBeat) {
+            count++;
+        }
+        return count < this.beats.length && this.beats[count].graceType === GraceType.OnBeat ? count : 0;
     }
 
     public finish() {
