@@ -165,6 +165,30 @@ describe('AlphaTabApiScrollTests', () => {
         api.destroy();
     });
 
+    it('scroll-to-cursor-in-post-render-finished-uses-the-new-layout', async () => {
+        const api = await createApi(s => {
+            s.player.scrollMode = ScrollMode.Continuous;
+        });
+        attachMedia(api);
+        api.tickPosition = 3 * 3840;
+        await cursorUpdated(api);
+
+        const oldY = systemY(api, 3);
+        const scroll = api.uiFacade.getScrollContainer();
+        api.postRenderFinished.on(() => {
+            api.scrollToCursor();
+        });
+        api.settings.display.barsPerRow = 2;
+        api.updateSettings();
+        await rerender(api);
+
+        expect(systemY(api, 3)).toBeGreaterThan(0);
+        expect(systemY(api, 3)).toBeLessThan(oldY);
+        expect(scroll.scrollTop).toBe(systemY(api, 3));
+
+        api.destroy();
+    });
+
     async function playSmoothBehindContent(layoutMode: LayoutMode): Promise<AlphaTabApiBase<unknown>> {
         const api = await createApi(s => {
             s.display.layoutMode = layoutMode;

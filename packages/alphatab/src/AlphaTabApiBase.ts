@@ -3244,7 +3244,10 @@ export class AlphaTabApiBase<TSettings> {
      * @category Methods - Player
      */
     public scrollToCursor() {
-        const beatBounds = this._currentBeatBounds;
+        // the bounds of the cursor are those of the previous layout until it is placed again
+        const currentBeat = this._currentBeat;
+        const currentBounds = currentBeat ? this.boundsLookup?.findBeat(currentBeat.beat) : null;
+        const beatBounds = currentBounds ?? this._currentBeatBounds;
         if (beatBounds) {
             const handler = this.customScrollHandler ?? this._defaultScrollHandler;
             if (handler) {
