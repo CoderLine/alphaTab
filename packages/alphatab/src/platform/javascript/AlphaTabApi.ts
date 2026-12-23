@@ -170,6 +170,10 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * Please be aware that SMF1.0 does not support bends per note which might result in wrong bend effects
      * in case multiple bends are applied on the same beat (e.g. two notes bending or vibrato + bends).
      *
+     * @param format The format of the file. By default every track of the song is a MIDI track with its name;
+     * {@link MidiFileFormat.SingleTrackMultiChannel} writes one track with all events. The default before 1.10 was
+     * a single track.
+     *
      * @category Methods - Core
      * @since 1.3.0
      * @example
@@ -179,14 +183,14 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * api.downloadMidi();
      * ```
      */
-    public downloadMidi(format: MidiFileFormat = MidiFileFormat.SingleTrackMultiChannel): void {
+    public downloadMidi(format: MidiFileFormat = MidiFileFormat.MultiTrack): void {
         if (!this.score) {
             return;
         }
 
         const midiFile: MidiFile = new MidiFile();
         midiFile.format = format;
-        const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile, true);
+        const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile);
         const generator: MidiFileGenerator = new MidiFileGenerator(this.score, this.settings, handler);
         generator.generate();
         const binary: Uint8Array = midiFile.toBinary();
