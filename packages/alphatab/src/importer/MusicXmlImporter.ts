@@ -1210,6 +1210,9 @@ export class MusicXmlImporter extends ScoreImporter {
     private _parseScoreInstrument(element: XmlNode, trackInfo: TrackInfo) {
         const articulation = new InstrumentArticulationWithPlaybackInfo();
         articulation.name = element.findChildElement('instrument-name')?.innerText ?? '';
+        articulation.noteHeadDefault = MusicFontSymbol.NoteheadBlack;
+        articulation.noteHeadHalf = MusicFontSymbol.NoteheadHalf;
+        articulation.noteHeadWhole = MusicFontSymbol.NoteheadWhole;
         if (!trackInfo.firstArticulation) {
             trackInfo.firstArticulation = articulation;
         }

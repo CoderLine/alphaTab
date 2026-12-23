@@ -21,6 +21,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
@@ -1594,6 +1595,23 @@ describe('MusicXmlImporterTests', () => {
 
         it('mixed-with-pitched-notes', () => {
             expect(load('G', drum + pitched).tracks[0].staves[0].isPercussion).toBe(false);
+        });
+
+        it('note-heads', () => {
+            const drumWithHead = (notehead: string) => drum.replace('</type>', `</type><notehead>${notehead}</notehead>`);
+            const staff = load('percussion', drum + drumWithHead('x') + drumWithHead('none') + drumWithHead('normal'))
+                .tracks[0].staves[0];
+            // one sound at one position, the head is part of the note
+            const articulations = staff.track.percussionArticulations;
+            expect(articulations.length).toBe(1);
+            expect(articulations[0].noteHeadDefault).toBe(MusicFontSymbol.NoteheadBlack);
+            expect(articulations[0].noteHeadHalf).toBe(MusicFontSymbol.NoteheadHalf);
+            expect(articulations[0].noteHeadWhole).toBe(MusicFontSymbol.NoteheadWhole);
+            const heads = staff.bars[0].voices[0].beats.map(b => b.notes[0].style?.noteHead);
+            expect(heads[0]).toBeUndefined();
+            expect(heads[1]).toBe(MusicFontSymbol.NoteheadXBlack);
+            expect(heads[2]).toBe(MusicFontSymbol.NoteheadNull);
+            expect(heads[3]).toBe(MusicFontSymbol.NoteheadBlack);
         });
 
         it('only-rests', () => {
