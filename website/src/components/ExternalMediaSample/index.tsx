@@ -99,7 +99,8 @@ const ExternalMediaBridge: React.FC<{
         if (!api || !media.current) { return; }
         const el = media.current;
 
-        // alphaTab works in milliseconds while HTML5 media elements work in seconds
+        // alphaTab works in milliseconds while HTML5 media elements work in seconds.
+        // Both directions use the media's own time, whatever its playback rate.
 
         // handler for alphaTab -> media element updates
         const handler: alphaTab.synth.IExternalMediaHandler = {
@@ -120,7 +121,7 @@ const ExternalMediaBridge: React.FC<{
                 el.volume = value;
             },
             seekTo(time) {
-                el.currentTime = (time * el.playbackRate) / 1000;
+                el.currentTime = time / 1000;
             },
             play() {
                 el.play();
@@ -133,7 +134,7 @@ const ExternalMediaBridge: React.FC<{
         // handlers for media element -> alphaTab updates
         const onTimeUpdate = () => {
             (api.player!.output as alphaTab.synth.IExternalMediaSynthOutput).updatePosition(
-                (el.currentTime / el.playbackRate) * 1000,
+                el.currentTime * 1000,
             );
         };
 
@@ -227,7 +228,8 @@ export const ExternalMediaSample: React.FC<ExternalMediaSampleProps> = ({
                     "",
                     "const api = new alphaTab.AlphaTabApi('#element', settings);",
                     "",
-                    "// Note: alphaTab works in milliseconds while HTML5 media elements work in seconds",
+                    "// Note: alphaTab works in milliseconds while HTML5 media elements work in seconds.",
+                    "// Both directions use the media's own time, whatever its playback rate.",
                     "",
                     "// handler for alphaTab -> media element updates",
                     "const handler: alphaTab.synth.IExternalMediaHandler = {",
@@ -240,7 +242,7 @@ export const ExternalMediaSample: React.FC<ExternalMediaSampleProps> = ({
                     "    get masterVolume() { return media.volume; },",
                     "    set masterVolume(value) { media.volume = value; },",
                     "    seekTo(time) {",
-                    "        media.currentTime = (time * media.playbackRate) / 1000;",
+                    "        media.currentTime = time / 1000;",
                     "    },",
                     "    play() { media.play(); },",
                     "    pause() { media.pause(); },",
@@ -250,7 +252,7 @@ export const ExternalMediaSample: React.FC<ExternalMediaSampleProps> = ({
                     "// media element -> alphaTab position updates",
                     "const onTimeUpdate = () => {",
                     "    (api.player!.output as alphaTab.synth.IExternalMediaSynthOutput).updatePosition(",
-                    "        (media.currentTime / media.playbackRate) * 1000",
+                    "        media.currentTime * 1000",
                     "    );",
                     "};",
                     "",
