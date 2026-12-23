@@ -4960,10 +4960,15 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         if (!e.stopped && e.state === PlayerState.Paused) {
-            const currentBeat = this._currentBeat;
+            const cursorBeat = this._currentBeat;
             const tickCache = this._tickCache;
-            if (currentBeat && tickCache) {
-                this._player.tickPosition = tickCache.getBeatStart(currentBeat.beat);
+            if (cursorBeat && tickCache) {
+                // the cursor may be behind the position, and the position in bars which are not displayed
+                const tick = this._player.tickPosition;
+                const beat = tickCache.findBeatWithChecker(this._beatVisibilityChecker, tick, cursorBeat);
+                if (beat && tick >= beat.start && tick < beat.end) {
+                    this._player.tickPosition = beat.start;
+                }
                 this.scrollToCursor();
             }
         }

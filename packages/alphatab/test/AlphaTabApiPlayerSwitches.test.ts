@@ -11,6 +11,7 @@ import {
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { TestPlatform } from 'test/TestPlatform';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -550,6 +551,153 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         f.api.play();
         expect(f.api.playerState).toBe(PlayerState.Playing);
         expect(f.handler.isPlaying).toBe(true);
+        f.api.destroy();
+    });
+
+    async function flush(): Promise<void> {
+        for (let i = 0; i < 5; i++) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+        }
+    }
+
+    /** Bars 1 and 2 are played twice: the played bars are 0, 1, 2, 1, 2, 3, each 3840 ticks and 2000 ms. */
+    const repeatTex = '\\tempo 120 . C4.4*4 | \\ro C4.4*4 | \\rc 2 C4.4*4 | C4.4*4';
+
+    /**
+     * Plays to `time` (song time from tick 0) and pauses there.
+     * @returns The position after the pause.
+     */
+    async function playAndPauseAt(f: PlayerSwitchesTestFixture, time: number): Promise<number> {
+        const api = f.api;
+        await flush();
+        api.play();
+        if (api.actualPlayerMode === PlayerMode.EnabledSynthesizer) {
+            // without a sound font the playback runs silently on the platform clock
+            f.facade.synthOutputs.time.advance(time + 1);
+        } else {
+            for (let t = 0; t <= time; t += 50) {
+                f.facade.synthOutputs.time.advance(50);
+                f.handler.report(t);
+            }
+        }
+        await flush();
+        expect(api.playerState).toBe(PlayerState.Playing);
+        api.pause();
+        await flush();
+        expect(api.playerState).toBe(PlayerState.Paused);
+        return api.tickPosition;
+    }
+
+    async function testPauseInSecondPass(mode: PlayerMode) {
+        const f = await createApi(mode, true, repeatTex);
+        if (f.handler) {
+            f.handler.backingTrackDuration = 12000;
+        }
+        // 7300 ms: the third beat of bar 1 in its second pass, which starts at 6000 ms
+        expect(await playAndPauseAt(f, 7300)).toBe(11520 + 2 * 960);
+        if (f.handler) {
+            expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBeCloseTo(7000, 6);
+        }
+        f.api.play();
+        expect(f.api.tickPosition).toBe(11520 + 2 * 960);
+        f.api.destroy();
+    }
+
+    it('pausing-in-the-second-pass-of-a-repeat-stays-there-with-the-synthesizer', () =>
+        testPauseInSecondPass(PlayerMode.EnabledSynthesizer));
+
+    it('pausing-in-the-second-pass-of-a-repeat-stays-there-with-external-media', () =>
+        testPauseInSecondPass(PlayerMode.EnabledExternalMedia));
+
+    it('pausing-in-the-second-pass-of-a-repeat-stays-there-with-external-media-and-synthesizer', () =>
+        testPauseInSecondPass(PlayerMode.EnabledExternalMediaWithSynthesizer));
+
+    it('pausing-in-the-second-pass-of-a-repeat-stays-there-with-a-sound-font', async () => {
+        const f = await createApi(PlayerMode.EnabledSynthesizer, true, repeatTex);
+        const output = f.facade.synthOutputs.last;
+        f.api.player!.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        output.runPending();
+        await flush();
+        f.api.play();
+        output.play(7300);
+        await flush();
+        f.api.pause();
+        // the renderer fades out and reports where it went silent
+        output.play(200);
+        await flush();
+        expect(f.api.tickPosition).toBe(11520 + 2 * 960);
+        f.api.destroy();
+    });
+
+    it('pausing-in-the-second-pass-with-a-grace-note-before-the-song-stays-there', async () => {
+        const f = await createApi(
+            PlayerMode.EnabledExternalMedia,
+            true,
+            '\\tempo 120 . \\ro C4 {gr bb} C4.4*4 | \\rc 2 C4.4*4'
+        );
+        expect(f.api.midiTickShift).toBe(120);
+        f.handler.backingTrackDuration = 9000;
+        // the media starts with the lead-in of 62.5 ms; the second pass starts at tick 7680
+        expect(await playAndPauseAt(f, 4700)).toBe(7680 + 960);
+        f.api.stop();
+        // in the lead-in the first beat is the grace note before tick 0
+        expect(await playAndPauseAt(f, 50)).toBe(-120);
+        f.api.destroy();
+    });
+
+    it('pausing-on-a-grace-note-before-the-bar-line-of-a-repeat-stays-there', async () => {
+        const f = await createApi(
+            PlayerMode.EnabledExternalMedia,
+            true,
+            '\\tempo 120 . C4.4*4 | \\ro C4 {gr bb} C4.4*4 | \\rc 2 C4.4*4'
+        );
+        f.handler.backingTrackDuration = 10000;
+        // the grace note plays in the last 62.5 ms before the second pass, which starts at 6000 ms
+        expect(await playAndPauseAt(f, 5950)).toBe(11520 - 120);
+        f.api.destroy();
+    });
+
+    it('pausing-in-a-multi-bar-rest-of-the-second-pass-goes-to-the-displayed-beat-before-it', async () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.EnabledExternalMedia;
+        settings.player.enableCursor = true;
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
+        const rendered = Promise.withResolvers<boolean>();
+        api.postRenderFinished.on(() => rendered.resolve(true));
+        // the bars 1 to 3 are one multi-bar rest
+        api.renderScore(
+            ScoreLoader.loadAlphaTex(
+                '\\track {multiBarRest} \\tempo 120 . \\ro C4.4*4 | r.1 | r.1 | r.1 | \\rc 2 C4.4*4',
+                settings
+            )
+        );
+        await rendered.promise;
+        expect(api.tickCache!.multiBarRestInfo!.get(1)!.length).toBe(2);
+        const f = new PlayerSwitchesTestFixture(api, facade);
+        f.attachHandler();
+        f.handler.backingTrackDuration = 20000;
+        // the second pass starts at 10000 ms, its rest at 12000 ms; 15000 ms is in the second rest bar.
+        // a multi-bar rest displays no beat, the cursor stays on the last one before it
+        expect(await playAndPauseAt(f, 15000)).toBe(5 * 3840 + 3 * 960);
+        api.destroy();
+    });
+
+    it('pausing-with-an-outdated-cursor-goes-to-the-beat-of-the-position', async () => {
+        const f = await createApi(PlayerMode.EnabledExternalMedia, true, repeatTex);
+        f.handler.backingTrackDuration = 12000;
+        await flush();
+        f.api.play();
+        f.handler.report(300);
+        await flush();
+        // the cursor updates are still pending, as in a hidden browser tab
+        f.handler.report(7300);
+        f.api.pause();
+        expect(f.api.tickPosition).toBe(11520 + 2 * 960);
+        await flush();
+        expect(f.api.tickPosition).toBe(11520 + 2 * 960);
         f.api.destroy();
     });
 });
