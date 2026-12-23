@@ -470,6 +470,29 @@ describe('AlphaTexImporterTest', () => {
         expect(slashes('C4 {gr ob graceSlash} C4')).toEqual([true, false]);
     });
 
+    it('grace-duration', () => {
+        function durations(tex: string): string {
+            const score = parseTex(tex);
+            testExportRoundtrip(score);
+            return score.tracks[0].staves[0].bars
+                .map(b => b.voices[0].beats.map(beat => (beat.duration as number).toString()).join(' '))
+                .join(' | ');
+        }
+        // by the number of grace beats, not by the current duration
+        expect(durations(':4 C4 {gr} C4')).toBe('8 4');
+        expect(durations(':16 C4 {gr} C4')).toBe('8 16');
+        expect(durations(':4 C4 {gr} D4 {gr} C4')).toBe('16 16 4');
+        expect(durations(':4 C4 * 3 {gr} C4')).toBe('32 32 32 4');
+        // a duration on the beat
+        expect(durations('C4.16 {gr} C4.4')).toBe('16 4');
+        expect(durations('C4.4 {gr} C4')).toBe('4 4');
+        expect(durations('C4.8 {gr} D4 {gr} E4.32 {gr} C4.4')).toBe('8 8 32 4');
+        expect(durations(':4 C4 {gr} D4.32 {gr} C4.4')).toBe('8 32 4');
+        // counts for its group only
+        expect(durations('C4.32 {gr} C4.4 D4 {gr} C4')).toBe('32 4 8 4');
+        expect(durations('C4.4 D4.32 {gr} | D4 {gr} C4.4')).toBe('4 32 | 8 4');
+    });
+
     it('left-hand-finger-single-note', () => {
         const tex: string = ':8 3.3{lf 1} 3.3{lf 2} 3.3{lf 3} 3.3{lf 4} 3.3{lf 5}';
         const score = parseTex(tex);
