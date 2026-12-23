@@ -850,7 +850,7 @@ describe('Gp5ImporterTest', () => {
         // key 0, then key 20 with a grace note of key 0
         data.write(new Uint8Array([0x20, 1, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
         data.write(new Uint8Array([0x28, 1, 20, 0, 0x10, 0, 0, 6, 0, 1, 0, 0, 0, 0, 0, 0x40]), 0, 16);
-        // two tied notes with the keys 0 and 30: the note before them has no drum to continue
+        // two notes tied to key 20 with the keys 0 and 30 stored
         data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
         data.write(new Uint8Array([0x20, 2, 30, 0]), 0, 4);
         data.write(file, firstNote + 31, file.length - firstNote - 31);
@@ -859,8 +859,8 @@ describe('Gp5ImporterTest', () => {
         const readNotes = (s: Score) => s.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
         const check = (s: Score) => {
             const notes = readNotes(s);
-            expect(notes.map(n => n.getPercussionArticulation()!.outputMidiNumber)).toEqual([0, 0, 20, 0, 0]);
-            expect(notes.map(n => n.getPercussionArticulation()!.id)).toEqual([0, 0, 20, 0, 0]);
+            expect(notes.map(n => n.getPercussionArticulation()!.outputMidiNumber)).toEqual([0, 0, 20, 20, 20]);
+            expect(notes.map(n => n.getPercussionArticulation()!.id)).toEqual([0, 0, 20, 20, 20]);
             // Guitar Pro draws no note head for keys it does not know
             expect(notes.map(n => n.getPercussionArticulation()!.noteHeadDefault)).toEqual([
                 MusicFontSymbol.NoteheadNull,
@@ -869,8 +869,7 @@ describe('Gp5ImporterTest', () => {
                 MusicFontSymbol.NoteheadNull,
                 MusicFontSymbol.NoteheadNull
             ]);
-            expect(notes[3].isTieDestination).toBe(false);
-            expect(notes[4].isTieDestination).toBe(false);
+            expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, true, true]);
             const headless = s.tracks[0].percussionArticulations.filter(
                 a => a.noteHeadDefault === MusicFontSymbol.NoteheadNull
             );
@@ -887,7 +886,7 @@ describe('Gp5ImporterTest', () => {
                 keys.push(event.key);
             }
         }
-        expect(keys).toEqual([0, 0, 20, 0]);
+        expect(keys).toEqual([0, 0, 20]);
 
         check(ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score)));
 
@@ -931,6 +930,41 @@ describe('Gp5ImporterTest', () => {
             }
         }
         expect(hits).toEqual(['38@0+2880', '42@2880+960']);
+    });
+
+    it('percussion-ties-without-origin', async () => {
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/percussion-all.gp5');
+        // the notes of the first bar take 9 bytes each: flags, note type, key, flags, then the next beat
+        const firstNote = 1506;
+        const data = ByteBuffer.empty();
+        data.write(file, 0, firstNote);
+        // two tied notes without a drum before them, a snare and a hi-hat
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 2, 0, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 1, 38, 0, 0, 0, 0, 0, 0x40]), 0, 9);
+        data.write(new Uint8Array([0x20, 1, 42, 0]), 0, 4);
+        data.write(file, firstNote + 31, file.length - firstNote - 31);
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
+        // Guitar Pro shows only their stems and plays nothing
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+        expect(notes.map(n => n.isTieDestination)).toEqual([false, false, false, false]);
+        expect(notes.map(n => n.getPercussionArticulation()!.noteHeadDefault)).toEqual([
+            MusicFontSymbol.NoteheadNull,
+            MusicFontSymbol.NoteheadNull,
+            MusicFontSymbol.NoteheadBlack,
+            MusicFontSymbol.NoteheadXBlack
+        ]);
+
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const hits: string[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.tick < 4 * MidiUtils.QuarterTime) {
+                hits.push(`${event.key}@${event.tick}+${event.length}`);
+            }
+        }
+        expect(hits).toEqual(['38@1920+960', '42@2880+960']);
     });
 
     it('chord-name-overflow', async () => {

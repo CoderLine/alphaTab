@@ -29,7 +29,6 @@ import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
-import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
@@ -1669,21 +1668,20 @@ export class Gp3To5Importer extends ScoreImporter {
 
     /**
      * Tied drum notes continue the drum of the previous note on their string. The key stored for them has no meaning:
-     * it is 0 or left over from the note the tie has replaced. Without a drum to continue they are silent.
+     * it is 0 or left over from the note the tie has replaced. Without a drum to continue, Guitar Pro shows only the
+     * stem and plays nothing.
      */
     private static _assignPercussionArticulation(staff: Staff, note: Note): void {
         if (note.isTieDestination) {
             const origin = Note.findTieOrigin(note);
-            if (
-                origin !== null &&
-                PercussionMapper.getArticulation(origin)!.noteHeadDefault !== MusicFontSymbol.NoteheadNull
-            ) {
+            if (origin !== null && origin.playbackVelocity !== 0) {
                 note.tieOrigin = origin;
                 note.percussionArticulation = origin.percussionArticulation;
                 note.fret = Number.NaN;
                 return;
             }
             note.isTieDestination = false;
+            note.playbackVelocity = 0;
             note.fret = 0;
         }
         Gp3To5Importer._fretToPercussionArticulation(staff, note);
