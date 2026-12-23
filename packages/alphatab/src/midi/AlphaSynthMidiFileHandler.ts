@@ -50,6 +50,16 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
         this.tickShift = tickShift;
     }
 
+    /**
+     * Sets the name of a track which already has events. A file with a single track gets no name.
+     * @internal
+     */
+    public setTrackName(track: number, name: string): void {
+        if (this._midiFile.format === MidiFileFormat.MultiTrack) {
+            this._midiFile.tracks[track].name = name;
+        }
+    }
+
     public addTimeSignature(tick: number, timeSignatureNumerator: number, timeSignatureDenominator: number): void {
         tick += this.tickShift;
 

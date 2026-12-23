@@ -1,3 +1,4 @@
+import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { ControllerType } from '@coderline/alphatab/midi/ControllerType';
 import type { IMidiFileHandler } from '@coderline/alphatab/midi/IMidiFileHandler';
 
@@ -301,6 +302,11 @@ export class MidiFileGenerator {
         if (track.playbackInfo.primaryChannel !== track.playbackInfo.secondaryChannel) {
             this._generateChannel(track, track.playbackInfo.secondaryChannel, track.playbackInfo);
         }
+
+        const handler = this._handler;
+        if (handler instanceof AlphaSynthMidiFileHandler) {
+            handler.setTrackName(track.index, track.name);
+        }
     }
 
     private _addSoundChange(track: Track, tick: number, bank: number, program: number) {
@@ -320,7 +326,11 @@ export class MidiFileGenerator {
             this._banksPerChannel.set(channel, bank);
         }
         // MIDI devices apply a bank select only with the next program change
-        if (bankChanged || !this._programsPerChannel.has(channel) || this._programsPerChannel.get(channel) !== program) {
+        if (
+            bankChanged ||
+            !this._programsPerChannel.has(channel) ||
+            this._programsPerChannel.get(channel) !== program
+        ) {
             this._handler.addProgramChange(track.index, tick, channel, program);
             this._programsPerChannel.set(channel, program);
         }

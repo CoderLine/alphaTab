@@ -336,6 +336,21 @@ describe('MidiFileTest', () => {
         expect(ticks).toEqual([0, 107, 213, 320, 427, 533, 640, 747, 853]);
     });
 
+    it('writes the track names as UTF-8 into files with several tracks', () => {
+        const score = ScoreLoader.loadAlphaTex('\\track "Flügel 琴" C4 \\track "" C4');
+        const midi = generate(score, MidiFileFormat.MultiTrack);
+        expect(midi.tracks[0].name).toBe('Flügel 琴');
+        const file = read(midi);
+        expect(file.format).toBe(1);
+        expect(file.tracks[0].name).toBe('Flügel 琴');
+        expect(file.tracks[0].messages[0].data1).toBe(0x03);
+
+        const single = read(generate(score, MidiFileFormat.SingleTrackMultiChannel));
+        expect(single.format).toBe(0);
+        expect(single.tracks.length).toBe(1);
+        expect(single.tracks[0].name).toBe('');
+    });
+
     it('ends the tracks of a file built by hand', () => {
         const midi = new MidiFile();
         midi.format = MidiFileFormat.MultiTrack;

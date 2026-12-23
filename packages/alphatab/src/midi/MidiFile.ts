@@ -36,6 +36,12 @@ export enum MidiFileFormat {
  */
 export class MidiTrack {
     /**
+     * The name of the track. It is written into the file as UTF-8 text.
+     * @since 1.10.0
+     */
+    public name: string = '';
+
+    /**
      * Gets a list of midi events sorted by time.
      */
     public readonly events: MidiEvent[] = [];
@@ -74,6 +80,13 @@ export class MidiTrack {
     public writeWithChannels(s: IWriteable, channels: Map<number, number>): void {
         // build track data first
         const trackData: ByteBuffer = ByteBuffer.empty();
+        if (this.name.length > 0) {
+            const name = IOHelper.stringToBytes(this.name);
+            trackData.write(new Uint8Array([0x00, 0xff, 0x03]), 0, 3);
+            MidiFile.writeVariableInt(trackData, name.length);
+            trackData.write(name, 0, name.length);
+        }
+
         let previousTick: number = 0;
         for (const midiEvent of this._eventsToWrite(channels)) {
             const tick: number = Math.round(midiEvent.tick);
