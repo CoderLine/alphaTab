@@ -202,6 +202,16 @@ describe('VoiceTests', () => {
     /**
      * The voice patterns by the voices used in each bar, with the voice counts of the bars.
      */
+    function countOf(text: string, searched: string): number {
+        let count = 0;
+        let index = text.indexOf(searched);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(searched, index + 1);
+        }
+        return count;
+    }
+
     describe('uneven-voices', () => {
         /**
          * Every used voice has two beats with a note, let ring, palm mute, vibrato and whammy.
@@ -404,7 +414,7 @@ describe('VoiceTests', () => {
             score.finish(new Settings());
 
             const tex = new AlphaTexExporter().exportToString(score);
-            expect(tex.split('dy pp').length - 1).toBe(1);
+            expect(countOf(tex, 'dy pp')).toBe(1);
         });
 
         async function countDynamicsAfterPause(dynamics: DynamicValue): Promise<number> {
@@ -414,7 +424,7 @@ describe('VoiceTests', () => {
             bars[3].voices[1].beats[0].dynamics = dynamics;
             score.finish(new Settings());
             const svg = await render(score, true);
-            return svg.split(`&#${MusicFontSymbol.DynamicPP as number};`).length - 1;
+            return countOf(svg, `&#${MusicFontSymbol.DynamicPP as number};`);
         }
 
         it('dynamics-after-pause', async () => {

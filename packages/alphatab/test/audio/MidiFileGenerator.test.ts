@@ -225,8 +225,7 @@ describe('MidiFileGeneratorTest', () => {
         it('plays a beat with the sound its voice had before a pause', () => {
             const score = parseTex('\\instrument 25 . \\voice c4 | c4 | c4 \\voice c5 c5 {instrument 30} | | c5');
             const bars = score.tracks[0].staves[0].bars;
-            bars[1].voices.splice(1, 1);
-            score.finish(new Settings());
+            expect(bars[1].voices.length).toBe(1);
 
             const handler = new FlatMidiEventGenerator();
             new MidiFileGenerator(score, null, handler).generateSingleBeat(bars[2].voices[1].beats[0]);

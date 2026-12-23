@@ -220,8 +220,8 @@ describe('AlphaTabApiMouseTests', () => {
             return api.score!.tracks[track].staves[0].bars[barIndex].voices[0].beats[beatIndex];
         }
 
-        async function load(api: AlphaTabApiBase<unknown>, tex: string, tracks: number[] = [0]): Promise<void> {
-            await untilRendered(api, () => api.renderScore(ScoreLoader.loadAlphaTex(tex, api.settings), tracks));
+        async function load(api: AlphaTabApiBase<unknown>, tex: string, tracks?: number[]): Promise<void> {
+            await untilRendered(api, () => api.renderScore(ScoreLoader.loadAlphaTex(tex, api.settings), tracks ?? [0]));
         }
 
         /**
@@ -577,14 +577,14 @@ describe('AlphaTabApiMouseTests', () => {
             drag(api, beat(api, 0, 0), beat(api, 0, 2));
             mouseDown(api, argsAtBeat(api, beat(api, 1, 0)));
             mouseMove(api, argsAtBeat(api, beat(api, 1, 2)));
-            let rangeOnLoad: PlaybackRange | null = range(0, 0);
+            let hasRangeOnLoad = true;
             let drawnOnLoad = '';
             api.scoreLoaded.on(_ => {
-                rangeOnLoad = api.playbackRange;
+                hasRangeOnLoad = api.playbackRange !== null;
                 drawnOnLoad = drawn(api);
             });
             await load(api, 'C4.4 D4 E4 F4 | G4 A4 B4 C5');
-            expect(rangeOnLoad).toBeNull();
+            expect(hasRangeOnLoad).toBe(false);
             expect(drawnOnLoad).toBe('none');
             expect(api.playbackRange).toBeNull();
             expect(api.tickCache!.playbackRange).toBeNull();
