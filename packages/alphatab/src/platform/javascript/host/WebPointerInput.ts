@@ -180,7 +180,7 @@ export class WebPointerInput {
         this._touchY = this._y(e);
         this._holdTimer = this._window.setTimeout(
             this._onHold,
-            this._player().touchHoldTimeInMilliseconds ?? WebPointerInput._defaultHoldTime
+            this._connection.surface!.touchHoldTime(WebPointerInput._defaultHoldTime)
         );
         // touch events stay with the touched element, also when lazy loading removes it from the surface
         this._touchTarget = e.target;

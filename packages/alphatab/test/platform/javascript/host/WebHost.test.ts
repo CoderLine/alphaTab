@@ -1013,15 +1013,17 @@ describe('WebPointerInputTouch', () => {
 
     it('waits-for-the-hold-time-of-the-settings', () => {
         const f = new TouchFixture();
+        let holdTime: number | null = null;
+        f.surface.touchHoldTime = platformTime => holdTime ?? platformTime;
         for (const [setting, wait] of [
             [null, 500],
             [200, 200],
             [900, 900]
         ] as [number | null, number][]) {
-            f.player.touchHoldTimeInMilliseconds = setting;
+            holdTime = setting;
             f.touch('pointerdown', 100, 100);
             // a change applies to the next touch
-            f.player.touchHoldTimeInMilliseconds = 1;
+            holdTime = 1;
             f.window.runTimeouts(wait - 1);
             expect(f.canScroll()).toBe(true);
             f.window.runTimeouts(wait);
