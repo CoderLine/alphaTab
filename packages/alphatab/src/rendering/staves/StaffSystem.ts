@@ -1582,13 +1582,4 @@ export class StaffSystem {
 
         writer.endStaffSystem();
     }
-
-    public getBarX(index: number): number {
-        if (this.allStaves.length === 0 || this.layout.renderer.tracks!.length === 0) {
-            return 0;
-        }
-        const bar: Bar = this.layout.renderer.tracks![0].staves[0].bars[index];
-        const renderer: BarRendererBase = this.layout.getRendererForBar(this.allStaves[0].staffId, bar)!;
-        return renderer.x;
-    }
 }
