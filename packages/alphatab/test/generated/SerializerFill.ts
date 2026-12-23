@@ -946,6 +946,7 @@ export class SerializerFill {
         obj.enableElementHighlighting = !obj.enableElementHighlighting;
         obj.enableSeekToClick = !obj.enableSeekToClick;
         obj.enablePlaybackRangeSelection = !obj.enablePlaybackRangeSelection;
+        obj.touchHoldTimeInMilliseconds = 7.25;
         obj.resetPlaybackRangeOnClick = !obj.resetPlaybackRangeOnClick;
         obj.scrollOffsetX = 7.25;
         obj.scrollOffsetY = 7.25;

@@ -1011,6 +1011,26 @@ describe('WebPointerInputTouch', () => {
         expect(style['-webkit-touch-callout']).toBe('');
     });
 
+    it('waits-for-the-hold-time-of-the-settings', () => {
+        const f = new TouchFixture();
+        for (const [setting, wait] of [
+            [null, 500],
+            [200, 200],
+            [900, 900]
+        ] as [number | null, number][]) {
+            f.player.touchHoldTimeInMilliseconds = setting;
+            f.touch('pointerdown', 100, 100);
+            // a change applies to the next touch
+            f.player.touchHoldTimeInMilliseconds = 1;
+            f.window.runTimeouts(wait - 1);
+            expect(f.canScroll()).toBe(true);
+            f.window.runTimeouts(wait);
+            expect(f.canScroll()).toBe(false);
+            f.touch('pointerup', 100, 100);
+        }
+        expect(f.log).toEqual([]);
+    });
+
     it('ignores-presses-the-app-or-the-mouse-events-handle', () => {
         const f = new TouchFixture();
         const handle = (e: Event) => e.preventDefault();
