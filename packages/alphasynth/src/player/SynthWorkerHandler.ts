@@ -359,9 +359,8 @@ export class SynthWorkerHandler {
      */
     private readonly _exporters: Map<number, AudioExporterCore> = new Map<number, AudioExporterCore>();
     /**
-     * Inherit-path bank-byte cache. Populated in `_handleLoadBank` via a
-     * `.slice(0)` clone so the live synth can consume its copy while this
-     * array retains ownership; pruned in `_handleRemoveBank`. Parallel to
+     * The bytes of the loaded banks for exporters inheriting them. The banks of the song and of
+     * every exporter are read-only views on the same bytes, so nothing is copied. Parallel to
      * {@link _loadedBankIds} so individual banks can be dropped by id.
      */
     private readonly _loadedBankBuffers: Array<ArrayBuffer> = [];
@@ -431,8 +430,8 @@ export class SynthWorkerHandler {
     }
 
     /**
-     * The bytes of the loaded sound banks, in load order (the inherit-path cache of the
-     * exporters). Owned by the handler; callers copy them before transferring.
+     * The bytes of the loaded sound banks, in load order. The synthesizer and the exporters read
+     * them; callers must not change them and copy them before transferring.
      * @internal
      */
     get loadedBankBuffers(): Array<ArrayBuffer> {
@@ -498,11 +497,6 @@ export class SynthWorkerHandler {
                 break;
 
             case 'alphasynth.loadBank': {
-                // Clone once so the exporter bank-cache retains a full-ownership
-                // copy of the buffer bytes. The live synth consumes the original
-                // transferred buffer; the clone is what future inherit-path
-                // exporters receive.
-                const clone = msg.buffer.slice(0);
                 this._cancelOneShot();
                 try {
                     const info = this._synth.loadSoundBank(msg.buffer);
@@ -510,7 +504,7 @@ export class SynthWorkerHandler {
                         this._synth.removeSoundBank(info.bankId);
                         throw new Error('SF3 sound fonts need an OGG/Vorbis decoder; this worker has none');
                     }
-                    this._loadedBankBuffers.push(clone);
+                    this._loadedBankBuffers.push(msg.buffer);
                     this._loadedBankIds.push(info.bankId);
                     this._output.sendToMain({ cmd: 'alphasynth.bankInfo', bankId: info.bankId, name: info.name });
                     this._output.sendToMain({ cmd: 'alphasynth.bankLoaded' });
@@ -2005,12 +1999,10 @@ export class SynthWorkerHandler {
                     buffers.push(options.soundFontBuffers[i]);
                 }
             } else if (inheritBanks) {
-                // Inherit path: clone each cached bank so the exporter owns a
-                // detached copy (the cache keeps its live reference for future
-                // exporters). An empty cache (external-clock playback loads no
-                // banks) renders silence of the song's length.
+                // Without loaded banks (external-clock playback loads none) the export
+                // renders silence of the song's length.
                 for (let i = 0; i < this._loadedBankBuffers.length; i++) {
-                    buffers.push(this._loadedBankBuffers[i].slice(0));
+                    buffers.push(this._loadedBankBuffers[i]);
                 }
             } else {
                 this._output.sendToMain({

@@ -31,6 +31,7 @@ interface InitHandlerResult {
 import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { TestData } from 'test/test-helpers/TestData';
 
 /**
@@ -51,6 +52,11 @@ class AudioExporterWorkerMockOutput implements SynthWorkerOutput {
     }
     scheduleTimeout(callback: () => void): void {
         this._pending.push(callback);
+    }
+    runPending(): void {
+        while (this._pending.length > 0) {
+            this._pending.shift()!();
+        }
     }
     ofType(cmd: string): Array<AlphaSynthWorkerMessage> {
         return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
@@ -340,6 +346,52 @@ describe('SynthWorkerHandler — exporter bank source resolution', () => {
 });
 
 describe('SynthWorkerHandler — concurrent exporters', () => {
+    it('exports read the bank of the playing song without a copy and get identical audio', () => {
+        const init = AudioExporterWorkerTestHelpers.initHandler();
+        const handler = init.handler;
+        const output = init.output;
+        const sf2 = AudioExporterWorkerTestHelpers.loadSonivox();
+        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: sf2 });
+        expect(handler.loadedBankBuffers[0]).toBe(sf2);
+        const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
+        handler.handleMessage({
+            cmd: 'alphasynth.loadMidi',
+            events: midi.events,
+            tempoMap: midi.tempoMap,
+            timeSigMap: midi.timeSigMap,
+            ticksPerBeat: midi.ticksPerBeat,
+            durationTicks: midi.durationTicks
+        });
+        handler.handleMessage({
+            cmd: 'alphasynth.transport',
+            action: TransportAction.Play,
+            tick: 0,
+            generation: 1
+        });
+        output.runPending();
+        expect(handler.activeVoiceCount).toBeGreaterThan(0);
+
+        AudioExporterWorkerTestHelpers.create(handler, 1, true);
+        const first = AudioExporterWorkerTestHelpers.renderAll(handler, output, 1);
+        handler.handleMessage({ cmd: 'alphasynth.exporter.dispose', exporterId: 1 });
+        AudioExporterWorkerTestHelpers.create(handler, 2, true);
+        const second = AudioExporterWorkerTestHelpers.renderAll(handler, output, 2);
+        expect(handler.activeVoiceCount).toBeGreaterThan(0);
+
+        expect(AudioExporterWorkerTestHelpers.peak(first)).toBeGreaterThan(0.01);
+        expect(second.length).toBe(first.length);
+        let differences = 0;
+        for (let i = 0; i < first.length; i++) {
+            expect(second[i].samples.length).toBe(first[i].samples.length);
+            for (let k = 0; k < first[i].samples.length; k++) {
+                if (second[i].samples[k] !== first[i].samples[k]) {
+                    differences++;
+                }
+            }
+        }
+        expect(differences).toBe(0);
+    });
+
     it('two exporters render independently and interleaved', () => {
         const result3 = AudioExporterWorkerTestHelpers.initHandler();
         const handler = result3.handler;
