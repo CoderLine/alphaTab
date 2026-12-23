@@ -329,7 +329,6 @@ export class MusicXmlImporter extends ScoreImporter {
      * Whether the exporter writes the stop of octave shifts before the last shifted note instead of after it.
      */
     private _octaveShiftEndsBeforeLastNote: boolean = false;
-    private _isGuitarPro: boolean = false;
 
     // the systems layout data of the file, see _applySystemsLayout. Values in tenths, NaN if not written.
     private _isBeforeVersion2: boolean = false;
@@ -1091,9 +1090,6 @@ export class MusicXmlImporter extends ScoreImporter {
                     ) {
                         this._octaveShiftEndsBeforeLastNote = true;
                     }
-                    if (software.indexOf('guitar pro') >= 0) {
-                        this._isGuitarPro = true;
-                    }
                     break;
                 case 'encoding-description':
                     this._score.notices += MusicXmlImporter._sanitizeDisplay(c.innerText);
@@ -1575,7 +1571,6 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         this._finishOpenGraceBeats();
-        this._applyChordArticulations();
         this._applyLabelsToMeasure(masterBar, track);
 
         // parse barline at end of bar (to apply style to all bars of all staves)
@@ -3278,6 +3273,9 @@ export class MusicXmlImporter extends ScoreImporter {
         if (isChord) {
             beat = this._lastBeat!;
             beat.addNote(note!);
+            // the notations of the first note can apply to the whole chord
+            note!.staccato = beat.notes[0].staccato;
+            note!.accentuated = beat.notes[0].accentuated;
         } else {
             beat = this._createBeat(staff, masterBar, voiceRaw, note);
             const context = this._getStaffContext(staff);
@@ -3659,7 +3657,6 @@ export class MusicXmlImporter extends ScoreImporter {
      * The beat level information of the note (beaming, duration, tuplets etc.) is applied after the note was fully parsed.
      */
     private _createBeat(staff: Staff, masterBar: MasterBar, voiceRaw: string, note: Note | null): Beat {
-        this._applyChordArticulations();
         const bar = this._getOrCreateBar(staff, masterBar);
         const voice = this._resolveAndPlaceVoice(staff, voiceRaw, bar);
 
@@ -4769,31 +4766,6 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'unstress': Not Supported
                 // case 'soft-accent': Not Supported
                 // case 'other-articulation': Not Supported
-            }
-        }
-    }
-
-    /**
-     * Staccato and accentuation written only on the first note of a chord apply to the whole chord (e.g. MuseScore).
-     * Guitar Pro writes them on every note they apply to.
-     */
-    private _applyChordArticulations() {
-        if (this._isGuitarPro || this._lastBeat === null || this._lastBeat.notes.length < 2) {
-            return;
-        }
-        const notes = this._lastBeat.notes;
-        let isStaccato = notes[0].staccato !== StaccatoType.None;
-        let isAccentuated = notes[0].accentuated !== AccentuationType.None;
-        for (let i = 1; i < notes.length; i++) {
-            isStaccato = isStaccato && notes[i].staccato === StaccatoType.None;
-            isAccentuated = isAccentuated && notes[i].accentuated === AccentuationType.None;
-        }
-        for (const note of notes) {
-            if (isStaccato) {
-                note.staccato = notes[0].staccato;
-            }
-            if (isAccentuated) {
-                note.accentuated = notes[0].accentuated;
             }
         }
     }

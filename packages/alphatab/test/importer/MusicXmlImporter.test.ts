@@ -1305,13 +1305,9 @@ describe('MusicXmlImporterTests', () => {
         }
 
         // the first beat of a 4/4 measure
-        function load(content: string, software: string = ''): Beat {
-            const encoding =
-                software.length > 0
-                    ? `<identification><encoding><software>${software}</software></encoding></identification>`
-                    : '';
+        function load(content: string): Beat {
             const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<score-partwise version="4.0">${encoding}
+<score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
   <part id="P1">
     <measure number="1">
@@ -1353,33 +1349,23 @@ describe('MusicXmlImporterTests', () => {
             const beat = load(
                 note('C', false, articulations(['staccato', 'accent'])) +
                     note('E', true) +
-                    note('G', true, articulations(['accent']))
+                    note('G', true, articulations(['staccatissimo']))
             );
-            // the accent is written per note, the staccato only on the first one
             expect(beat.notes.map(n => n.accentuated)).toEqual([
                 AccentuationType.Normal,
-                AccentuationType.None,
+                AccentuationType.Normal,
                 AccentuationType.Normal
             ]);
             expect(beat.notes.map(n => n.staccato)).toEqual([
                 StaccatoType.Staccato,
                 StaccatoType.Staccato,
-                StaccatoType.Staccato
+                StaccatoType.Staccatissimo
             ]);
         });
 
         it('chord-not-the-first-note', () => {
             const beat = load(note('C', false) + note('E', true, articulations(['staccato'])));
             expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.None, StaccatoType.Staccato]);
-        });
-
-        it('chord-guitar-pro', () => {
-            const beat = load(
-                note('C', false, articulations(['staccato', 'accent'])) + note('E', true),
-                'Guitar Pro 8.1'
-            );
-            expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.Staccato, StaccatoType.None]);
-            expect(beat.notes.map(n => n.accentuated)).toEqual([AccentuationType.Normal, AccentuationType.None]);
         });
 
         it('detached-legato', () => {
