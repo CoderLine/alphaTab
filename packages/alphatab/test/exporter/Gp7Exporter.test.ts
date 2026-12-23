@@ -789,21 +789,36 @@ describe('Gp7ExporterTest', () => {
         return positions;
     }
 
-    for (const name of [
-        'musicxml-testsuite/46e-PickupMeasure-SecondVoiceStartsLater.xml',
-        'musicxml-testsuite/03f-Rhythm-Forward.xml',
-        'musicxml-testsuite/24h-GraceNote-Simultaneous.xml',
-        'musicxml-samples/BrahWiMeSample.xml',
-        'musicxml-samples/Dichterliebe01.xml',
-        'musicxml4/partwise-staff-change.xml'
-    ]) {
-        it(`voice-gaps-keep-note-positions ${name}`, async () => {
-            const score = (await loadScore(name))!;
-            const expected = notePositions(score);
-            expect(expected.length).toBeGreaterThan(0);
-            expect(notePositions(ScoreLoader.loadScoreFromBytes(exportGp7(score)))).toEqual(expected);
-        });
+    async function testNotePositions(name: string) {
+        const score = (await loadScore(name))!;
+        const expected = notePositions(score);
+        expect(expected.length).toBeGreaterThan(0);
+        expect(notePositions(ScoreLoader.loadScoreFromBytes(exportGp7(score)))).toEqual(expected);
     }
+
+    it('voice-gaps-keep-note-positions-second-voice-starts-later', async () => {
+        await testNotePositions('musicxml-testsuite/46e-PickupMeasure-SecondVoiceStartsLater.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-forward', async () => {
+        await testNotePositions('musicxml-testsuite/03f-Rhythm-Forward.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-grace-notes', async () => {
+        await testNotePositions('musicxml-testsuite/24h-GraceNote-Simultaneous.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-brahms', async () => {
+        await testNotePositions('musicxml-samples/BrahWiMeSample.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-dichterliebe', async () => {
+        await testNotePositions('musicxml-samples/Dichterliebe01.xml');
+    });
+
+    it('voice-gaps-keep-note-positions-staff-change', async () => {
+        await testNotePositions('musicxml4/partwise-staff-change.xml');
+    });
 
     /**
      * Exports a 4/4 bar with a whole note in voice 1 and the given content in voice 2 (840 divisions per quarter)

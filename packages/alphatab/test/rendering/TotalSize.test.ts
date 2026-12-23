@@ -63,34 +63,66 @@ class SizeRecorder {
 }
 
 describe('TotalSizeTests', () => {
-    for (const layoutMode of [LayoutMode.Page, LayoutMode.Parchment, LayoutMode.Horizontal]) {
-        for (const scale of [0.5, 1, 2]) {
-            it(`the-final-size-covers-every-partial-${LayoutMode[layoutMode]}-${scale}`, () => {
-                const recorder = new SizeRecorder(layoutMode, scale);
-                const renderer = recorder.renderer;
-                recorder.renderBars(24);
-                recorder.expectSizeOfPartials('render');
-                const height = recorder.totalHeight;
-                const width = recorder.totalWidth;
+    function testSizes(layoutMode: LayoutMode, scale: number) {
+        const recorder = new SizeRecorder(layoutMode, scale);
+        const renderer = recorder.renderer;
+        recorder.renderBars(24);
+        recorder.expectSizeOfPartials('render');
+        const height = recorder.totalHeight;
+        const width = recorder.totalWidth;
 
-                renderer.render({ firstChangedMasterBar: 12, reuseViewport: true });
-                recorder.expectSizeOfPartials('partial render');
-                expect(recorder.totalWidth).toBe(width);
-                expect(recorder.totalHeight).toBe(height);
+        renderer.render({ firstChangedMasterBar: 12, reuseViewport: true });
+        recorder.expectSizeOfPartials('partial render');
+        expect(recorder.totalWidth).toBe(width);
+        expect(recorder.totalHeight).toBe(height);
 
-                renderer.width = 500;
-                renderer.resizeRender();
-                recorder.expectSizeOfPartials('resize');
+        renderer.width = 500;
+        renderer.resizeRender();
+        recorder.expectSizeOfPartials('resize');
 
-                renderer.width = 800;
-                renderer.resizeRender();
-                recorder.expectSizeOfPartials('resize back');
+        renderer.width = 800;
+        renderer.resizeRender();
+        recorder.expectSizeOfPartials('resize back');
 
-                recorder.renderBars(12);
-                recorder.expectSizeOfPartials('shorter score');
-                expect(recorder.totalWidth * recorder.totalHeight).toBeLessThan(width * height);
-                renderer.destroy();
-            });
-        }
+        recorder.renderBars(12);
+        recorder.expectSizeOfPartials('shorter score');
+        expect(recorder.totalWidth * recorder.totalHeight).toBeLessThan(width * height);
+        renderer.destroy();
     }
+
+    it('the-final-size-covers-every-partial-page-half-scale', () => {
+        testSizes(LayoutMode.Page, 0.5);
+    });
+
+    it('the-final-size-covers-every-partial-page-full-scale', () => {
+        testSizes(LayoutMode.Page, 1);
+    });
+
+    it('the-final-size-covers-every-partial-page-double-scale', () => {
+        testSizes(LayoutMode.Page, 2);
+    });
+
+    it('the-final-size-covers-every-partial-parchment-half-scale', () => {
+        testSizes(LayoutMode.Parchment, 0.5);
+    });
+
+    it('the-final-size-covers-every-partial-parchment-full-scale', () => {
+        testSizes(LayoutMode.Parchment, 1);
+    });
+
+    it('the-final-size-covers-every-partial-parchment-double-scale', () => {
+        testSizes(LayoutMode.Parchment, 2);
+    });
+
+    it('the-final-size-covers-every-partial-horizontal-half-scale', () => {
+        testSizes(LayoutMode.Horizontal, 0.5);
+    });
+
+    it('the-final-size-covers-every-partial-horizontal-full-scale', () => {
+        testSizes(LayoutMode.Horizontal, 1);
+    });
+
+    it('the-final-size-covers-every-partial-horizontal-double-scale', () => {
+        testSizes(LayoutMode.Horizontal, 2);
+    });
 });
