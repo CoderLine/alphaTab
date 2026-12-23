@@ -494,7 +494,7 @@ export class GpifWriter {
         } else if (note.isStringed) {
             this._writeSimplePropertyNode(properties, 'String', 'String', (note.string - 1).toString());
             this._writeSimplePropertyNode(properties, 'Fret', 'Fret', note.fret.toString());
-            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValue.toString());
+            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValueWithoutHarmonic.toString());
             if (note.showStringNumber) {
                 this._writeSimplePropertyNode(properties, 'ShowStringNumber', 'Enable', null);
             }
@@ -503,7 +503,7 @@ export class GpifWriter {
         if (note.isPiano) {
             this._writeSimplePropertyNode(properties, 'Octave', 'Number', note.octave.toString());
             this._writeSimplePropertyNode(properties, 'Tone', 'Step', note.tone.toString());
-            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValue.toString());
+            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValueWithoutHarmonic.toString());
         }
 
         if (note.beat.tap) {
@@ -603,7 +603,7 @@ export class GpifWriter {
             this._writePitchForValue(
                 properties,
                 'TransposedPitch',
-                note.displayValueWithoutBend,
+                note.realValueWithoutHarmonic - note.beat.voice.bar.staff.displayTranspositionPitch,
                 note.accidentalMode,
                 note.beat.voice.bar.keySignature
             );
@@ -1472,7 +1472,7 @@ export class GpifWriter {
         const properties = staffNode.addElement('Properties');
 
         this._writeSimplePropertyNode(properties, 'CapoFret', 'Fret', staff.capo.toString());
-        this._writeSimplePropertyNode(properties, 'FretCount', 'Fret', '24');
+        this._writeSimplePropertyNode(properties, 'FretCount', 'Number', '24');
 
         // GP7/8 requires every staff to carry a stringed tuning.
         let tuning = staff.tuning;
@@ -1482,8 +1482,7 @@ export class GpifWriter {
                 tuning = [0, 0, 0, 0, 0, 0];
                 tuningName = '';
             } else if (ModelUtils.staffNotesAreNotStringed(staff)) {
-                const staffTuning =
-                    staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
+                const staffTuning = staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
                 tuning = staffTuning!.tunings;
                 tuningName = staffTuning!.name;
             }
@@ -1505,50 +1504,50 @@ export class GpifWriter {
                 tuningProperty.addElement('Instrument').innerText = 'Undefined';
             } else {
                 switch (tuning.length) {
-                case 3:
-                    tuningProperty.addElement('Instrument').innerText = 'Shamisen';
-                    break;
-                case 4:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else if (staff.track.playbackInfo.program === 42) {
-                        tuningProperty.addElement('Instrument').innerText = 'Cello';
-                    } else if (staff.track.playbackInfo.program === 43) {
-                        tuningProperty.addElement('Instrument').innerText = 'Contrabass';
-                    } else if (staff.track.playbackInfo.program === 40) {
-                        tuningProperty.addElement('Instrument').innerText = 'Violin';
-                    } else if (staff.track.playbackInfo.program === 41) {
-                        tuningProperty.addElement('Instrument').innerText = 'Viola';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    }
-                    break;
-                case 5:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    }
-                    break;
-                case 6:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else if (staff.track.playbackInfo.program <= 39) {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    } else {
+                    case 3:
+                        tuningProperty.addElement('Instrument').innerText = 'Shamisen';
+                        break;
+                    case 4:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else if (staff.track.playbackInfo.program === 42) {
+                            tuningProperty.addElement('Instrument').innerText = 'Cello';
+                        } else if (staff.track.playbackInfo.program === 43) {
+                            tuningProperty.addElement('Instrument').innerText = 'Contrabass';
+                        } else if (staff.track.playbackInfo.program === 40) {
+                            tuningProperty.addElement('Instrument').innerText = 'Violin';
+                        } else if (staff.track.playbackInfo.program === 41) {
+                            tuningProperty.addElement('Instrument').innerText = 'Viola';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        }
+                        break;
+                    case 5:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        }
+                        break;
+                    case 6:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else if (GeneralMidi.isBass(staff.track.playbackInfo.program)) {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Guitar';
+                        }
+                        break;
+                    case 7:
+                        if (GeneralMidi.isBass(staff.track.playbackInfo.program)) {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Guitar';
+                        }
+                        break;
+                    default:
                         tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    }
-                    break;
-                case 7:
-                    if (staff.track.playbackInfo.program <= 39) {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    }
-                    break;
-                default:
-                    tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    break;
+                        break;
                 }
             }
         }
@@ -1886,18 +1885,12 @@ export class GpifWriter {
             }
         }
 
-        if (masterBar.alternateEndings > 0) {
-            let remainingBits = masterBar.alternateEndings;
-
+        if (masterBar.alternateEndings !== 0) {
             const alternateEndings: number[] = [];
-            let bit = 0;
-            while (remainingBits > 0) {
-                if (((remainingBits >> bit) & 0x01) === 0x01) {
+            for (let bit = 0; bit < 32; bit++) {
+                if ((masterBar.alternateEndings & (1 << bit)) !== 0) {
                     alternateEndings.push(bit + 1);
-                    // clear bit
-                    remainingBits &= ~(1 << bit);
                 }
-                bit++;
             }
 
             masterBarNode.addElement('AlternateEndings').innerText = alternateEndings.join(' ');

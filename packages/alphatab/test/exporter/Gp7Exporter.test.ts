@@ -564,9 +564,7 @@ describe('Gp7ExporterTest', () => {
 
             const drums = sound(1, 0);
             expect(drums.findChildElement('Path')!.innerText).toBe('Drums/Drums/Drumkit');
-            expect(drums.findChildElement('RSE')!.findChildElement('SoundbankPatch')!.innerText).toBe(
-                'Drumkit-Master'
-            );
+            expect(drums.findChildElement('RSE')!.findChildElement('SoundbankPatch')!.innerText).toBe('Drumkit-Master');
         });
 
         it('alphatex-change-on-another-staff', () => {
@@ -1160,7 +1158,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     /**
-     * Reads the concert and transposed pitch of all notes in score order as `step accidental octave`.
+     * Reads the concert and transposed pitch of all notes in score order as `step accidental octave`, and the MIDI key.
      */
     function readNotePitches(gpif: string): string[][] {
         const xml = new XmlDocument();
@@ -1193,6 +1191,15 @@ describe('Gp7ExporterTest', () => {
             return '';
         };
 
+        const midi = (note: XmlNode) => {
+            for (const property of note.findChildElement('Properties')!.childElements()) {
+                if (property.getAttribute('name') === 'Midi') {
+                    return property.findChildElement('Number')!.innerText;
+                }
+            }
+            return '';
+        };
+
         const bars = lookup('Bars');
         const voices = lookup('Voices');
         const beats = lookup('Beats');
@@ -1207,7 +1214,7 @@ describe('Gp7ExporterTest', () => {
                         }
                         for (const note of ids(beats.get(beat)!, 'Notes')) {
                             const n = notes.get(note)!;
-                            result.push([pitch(n, 'ConcertPitch'), pitch(n, 'TransposedPitch')]);
+                            result.push([pitch(n, 'ConcertPitch'), pitch(n, 'TransposedPitch'), midi(n)]);
                         }
                     }
                 }
@@ -1226,6 +1233,7 @@ describe('Gp7ExporterTest', () => {
         expect(actual.length).toBe(expected.length);
         for (let i = 0; i < expected.length; i++) {
             expect(actual[i][1], `TransposedPitch of note ${i}`).toBe(expected[i][1]);
+            expect(actual[i][2], `Midi of note ${i}`).toBe(expected[i][2]);
             // without transposition the concert pitch has the same spelling
             if (expected[i][0] === expected[i][1]) {
                 expect(actual[i][0], `ConcertPitch of note ${i}`).toBe(expected[i][0]);
@@ -1239,6 +1247,71 @@ describe('Gp7ExporterTest', () => {
 
     it('pitch-spelling-accidentals', async () => {
         await testPitchSpelling('visual-tests/music-notation/accidentals-advanced.gp');
+    });
+
+    it('pitches-of-harmonics', async () => {
+        await testPitchSpelling('guitarpro7/harmonics.gp');
+        await testPitchSpelling('guitarpro7/effects.gp');
+        await testPitchSpelling('visual-tests/notation-legend/notation-legend.gp');
+    });
+
+    it('pitches-with-ottava', async () => {
+        await testPitchSpelling('guitarpro7/ottavia.gp');
+        await testPitchSpelling('visual-tests/music-notation/clefs.gp');
+    });
+
+    it('pitches-per-harmonic-type', () => {
+        // fret 5 on the low E string of a guitar, written an octave higher
+        const types: string[] = ['nh', 'ah 7', 'ph 7', 'th 7', 'sh 7', 'fh 7'];
+        const score = ScoreLoader.loadAlphaTex(
+            `\\instrument 25 . ${types.map(t => `5.6{${t}}.1`).join(' | ')} | \\ottava 15ma 5.6{nh}.1`
+        );
+        const pitches = readNotePitches(GpImporterTestHelper.extractGpif(exportGp7(score)));
+        expect(pitches.length).toBe(types.length + 1);
+        for (const pitch of pitches) {
+            expect(pitch).toEqual(['A  3', 'A  4', '45']);
+        }
+    });
+
+    /**
+     * Reads the properties of the first staff of every track.
+     */
+    function readStaffProperties(exported: Uint8Array): Map<string, XmlNode>[] {
+        const xml = new XmlDocument();
+        xml.parse(GpImporterTestHelper.extractGpif(exported));
+        const result: Map<string, XmlNode>[] = [];
+        for (const track of xml.findChildElement('GPIF')!.findChildElement('Tracks')!.childElements()) {
+            const properties = new Map<string, XmlNode>();
+            const staff = track.findChildElement('Staves')!.findChildElement('Staff')!;
+            for (const property of staff.findChildElement('Properties')!.childElements()) {
+                properties.set(property.getAttribute('name'), property);
+            }
+            result.push(properties);
+        }
+        return result;
+    }
+
+    it('tuning-instrument-and-fret-count', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            `\\track \\instrument 25 3.3.4
+            \\track \\instrument 0 \\tuning (E4 B3 G3 D3 A2 E2) 3.3.4
+            \\track \\instrument 34 \\tuning (C3 G2 D2 A1 E1 B0) 3.3.4`
+        );
+        const staves = readStaffProperties(exportGp7(score));
+        expect(staves.map(s => s.get('Tuning')!.findChildElement('Instrument')!.innerText)).toEqual([
+            'Guitar',
+            'Guitar',
+            'Bass'
+        ]);
+        expect(staves[0].get('FretCount')!.findChildElement('Number')!.innerText).toBe('24');
+    });
+
+    it('all-alternate-endings', () => {
+        const score = ScoreLoader.loadAlphaTex('3.3.1 | 3.3.1 | 3.3.1');
+        score.masterBars[1].alternateEndings = (1 << 31) | 1;
+        score.masterBars[2].alternateEndings = 0xff;
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(actual.masterBars.map(m => m.alternateEndings)).toEqual([0, (1 << 31) | 1, 0xff]);
     });
 
     /**
