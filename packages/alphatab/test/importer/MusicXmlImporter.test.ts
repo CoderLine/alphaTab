@@ -96,6 +96,30 @@ describe('MusicXmlImporterTests', () => {
         expect(score.tracks[0].playbackInfo.program).toBe(25);
     });
 
+    it('percussion-pitched-note-unknown-key', () => {
+        // a pitched note on a percussion staff plays its pitch as drum key, the default kit has none for C1
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Drums</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+        <note><pitch><step>C</step><octave>1</octave></pitch><duration>1</duration><type>quarter</type></note>
+        <note><pitch><step>C</step><octave>2</octave></pitch><duration>1</duration><type>quarter</type></note>
+    </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const check = (s: Score) => {
+            const beats = s.tracks[0].staves[0].bars[0].voices[0].beats;
+            const unknown = beats[0].notes[0].getPercussionArticulation()!;
+            expect(unknown.outputMidiNumber).toBe(24);
+            expect(unknown.noteHeadDefault).toBe(MusicFontSymbol.NoteheadBlack);
+            expect(unknown.staffLine).toBe(31);
+            expect(beats[1].notes[0].getPercussionArticulation()!.outputMidiNumber).toBe(36);
+        };
+        check(score);
+        check(ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score)));
+    });
+
     it('midi-instrument-volume-pan', async () => {
         const score: Score = await MusicXmlImporterTestHelper.testReferenceFile(
             'test-data/musicxml4/part-volume-pan.xml',

@@ -1655,10 +1655,13 @@ export class Gp3To5Importer extends ScoreImporter {
         const midi = Gp3To5Importer._gp5PercussionInstrumentMap.has(note.fret)
             ? Gp3To5Importer._gp5PercussionInstrumentMap.get(note.fret)!
             : note.fret;
-        const knownArticulation = PercussionMapper.getArticulationById(midi);
-        if (knownArticulation !== null) {
-            note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(knownArticulation);
+        let articulation = PercussionMapper.getArticulationById(midi);
+        if (articulation === null) {
+            // Guitar Pro keeps notes with a key it does not know, but draws no note head and no tie for them
+            articulation = PercussionMapper.createKeyArticulation(midi, 0, false);
+            note.isTieDestination = false;
         }
+        note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(articulation);
         note.fret = Number.NaN;
     }
 

@@ -1,4 +1,6 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
@@ -77,5 +79,28 @@ describe('BoundsLookupNotes', () => {
         const dotted = beats[1].notes![0].noteHeadBounds;
         expect(dotted.w).toBeCloseTo(plain.w, 3);
         expect(dotted.h).toBeCloseTo(plain.h, 3);
+    });
+
+    it('keeps note heads in place next to a drum note without note head', async () => {
+        const settings = createSettings();
+        const score = ScoreLoader.loadAlphaTex(
+            `
+            \\track "Drums" \\staff {score} \\instrument percussion \\articulation defaults
+            \\ts (4 4)
+            (RideMiddle SnareHit).4 (GolpeThumb RideMiddle SnareHit).4
+            `,
+            settings
+        );
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        // on the line of the ride
+        const golpe = beats[1].notes[0].getPercussionArticulation()!;
+        expect(golpe.noteHeadDefault).toBe(MusicFontSymbol.NoteheadNull);
+        golpe.staffLine = 0;
+        const renderer = await render(score, settings);
+        const bounds = beatBounds(score, renderer, 'score');
+        const headOffset = (beat: BeatBounds, note: Note) =>
+            beat.notes!.find(n => n.note === note)!.noteHeadBounds.x - beat.onNotesX;
+        expect(headOffset(bounds[1], beats[1].notes[1])).toBeCloseTo(headOffset(bounds[0], beats[0].notes[0]), 3);
+        expect(headOffset(bounds[1], beats[1].notes[2])).toBeCloseTo(headOffset(bounds[0], beats[0].notes[1]), 3);
     });
 });

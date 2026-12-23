@@ -1746,10 +1746,10 @@ export class TefBarBuilder {
      */
     private static _setPosition(info: TefTrackInfo, note: Note, stringIndex: number, fret: number): void {
         if (info.isPercussion) {
-            const articulation = PercussionMapper.getArticulationById(info.openPitches[stringIndex] + fret);
-            if (articulation) {
-                note.percussionArticulation = info.track.getOrRegisterPercussionArticulation(articulation);
-            }
+            const key = info.openPitches[stringIndex] + fret;
+            const articulation =
+                PercussionMapper.getArticulationById(key) ?? PercussionMapper.createKeyArticulation(key, 0, true);
+            note.percussionArticulation = info.track.getOrRegisterPercussionArticulation(articulation);
             note.fret = Number.NaN;
         } else {
             note.string = info.stringCount - stringIndex;

@@ -30,6 +30,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -2053,6 +2054,23 @@ describe('TablEditImporterTest', () => {
         expect(grace.graceType).toBe(GraceType.OnBeat);
         const note = single(grace);
         expect(score.tracks[0].percussionArticulations[note.percussionArticulation].outputMidiNumber).toBe(pitch + 2);
+    });
+
+    it('drums-unknown-key', async () => {
+        // drums.tef with the tuning of all drum lines raised by 40 keys, below the keys of the default kit
+        const data = await loadData('drums');
+        const tuning = u32(data, instrumentsPointer) + 4 + 20;
+        const original = beats(readBytes(data), 0);
+        const key = (b: Beat) => single(b).getPercussionArticulation()!.outputMidiNumber;
+        const expected = original.slice(0, 3).map(b => key(b) - 40);
+        for (let i = 0; i < 8; i++) {
+            data[tuning + i] += 40;
+        }
+        const score = readBytes(data);
+        expect(beats(score, 0).slice(0, 3).map(key)).toEqual(expected);
+        expect(single(beats(score, 0)[0]).getPercussionArticulation()!.noteHeadDefault).toBe(
+            MusicFontSymbol.NoteheadBlack
+        );
     });
 
     describe('bars', () => {
