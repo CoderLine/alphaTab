@@ -512,6 +512,8 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         f.api.loadMidiForScore();
 
         expect(f.api.tickCache!.tickToTime(3840, true)).toBeCloseTo(6000, 6);
+        // after the last sync point the tempo stays, whatever the length of the media (7000 ms)
+        expect(f.api.tickCache!.tickToTime(3 * 3840, true)).toBeCloseTo(14000, 6);
         f.handler.report(6000);
         expect(f.api.tickPosition).toBe(3840);
         expectSeeksOnTickCache(f);
