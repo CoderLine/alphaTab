@@ -1134,9 +1134,9 @@ describe('MusicXmlImporterTests', () => {
             expect(tempos(load([[measureSound(90) + quarters(4)], [metronome(120) + quarters(4)]]))).toBe('0=90');
         });
 
-        it('last-tempo-of-one-kind-wins', () => {
+        it('several-tempos-of-one-kind', () => {
             expect(tempos(load([[measureSound(90) + measureSound(60) + quarters(4)]]))).toBe('0=60 hidden');
-            expect(tempos(load([[metronome(90) + metronome(60) + quarters(4)]]))).toBe('0=60');
+            expect(tempos(load([[metronome(90) + metronome(60) + quarters(4)]]))).toBe('0=90');
         });
 
         it('direction-and-measure-sound', () => {

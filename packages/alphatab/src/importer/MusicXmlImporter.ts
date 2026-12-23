@@ -390,6 +390,7 @@ export class MusicXmlImporter extends ScoreImporter {
         this._score.stylesheet.hideDynamics = true;
 
         this._parseDom(dom);
+        this._applyPercussionStaves();
         this._applySpans();
         this._applyDynamics();
         this._applyLyricsPlacement();
@@ -400,6 +401,18 @@ export class MusicXmlImporter extends ScoreImporter {
         this._score.rebuildRepeatGroups();
 
         return this._score;
+    }
+
+    /**
+     * Drum parts can have any clef.
+     */
+    private _applyPercussionStaves() {
+        for (const [staff, context] of this._staffToContext) {
+            if (context.hasPercussionNotes && !context.hasPitchedNotes) {
+                staff.isPercussion = true;
+                staff.showTablature = false;
+            }
+        }
     }
 
     /**
@@ -418,14 +431,6 @@ export class MusicXmlImporter extends ScoreImporter {
             return -1;
         };
         for (const info of this._indexToTrackInfo.values()) {
-            for (const staff of info.track.staves) {
-                // drum parts can have any clef
-                const context = this._getStaffContext(staff);
-                if (context.hasPercussionNotes && !context.hasPitchedNotes) {
-                    staff.isPercussion = true;
-                    staff.showTablature = false;
-                }
-            }
             new MusicXmlSpanApplier(
                 info.track,
                 this._score.masterBars,
@@ -1945,10 +1950,6 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     /**
-     * The tempos which are only known from a `<metronome>`.
-     */
-    private _metronomeTempos: Set<Automation> = new Set<Automation>();
-    /**
      * All beats in document order (see {@link MusicXmlSpanPosition.sequence}).
      */
     private _beats: Beat[] = [];
@@ -2890,8 +2891,8 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     /**
-     * Adds a tempo to the master bar: there is one tempo per position, `<sound tempo>` wins over `<metronome>`,
-     * and among the same kind the last one wins.
+     * Adds a tempo to the master bar: there is one tempo per position, a `<metronome>` does not change a tempo
+     * which is already there, a `<sound tempo>` does.
      */
     private _addTempo(
         masterBar: MasterBar,
@@ -2909,19 +2910,13 @@ export class MusicXmlImporter extends ScoreImporter {
         if (index === tempos.length || tempos[index].ratioPosition !== ratioPosition) {
             const automation = Automation.buildTempoAutomation(false, ratioPosition, value, 2, isVisible);
             tempos.splice(index, 0, automation);
-            if (isMetronome) {
-                this._metronomeTempos.add(automation);
-            }
             return;
         }
 
         const existing = tempos[index];
         existing.isVisible = existing.isVisible || isVisible;
-        if (!isMetronome || this._metronomeTempos.has(existing)) {
-            existing.value = value;
-        }
         if (!isMetronome) {
-            this._metronomeTempos.delete(existing);
+            existing.value = value;
         }
     }
 
