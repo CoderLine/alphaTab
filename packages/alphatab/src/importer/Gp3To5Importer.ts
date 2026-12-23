@@ -1385,7 +1385,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         tableChange.tempo = IOHelper.readInt32LE(this.data);
 
-        // durations (in number of beats)
+        // durations (in quarter notes)
         if (tableChange.volume >= 0) {
             this.data.readByte();
         }
@@ -1443,14 +1443,12 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         if (tableChange.volume >= 0) {
             const volumeAutomation: Automation = new Automation();
-            volumeAutomation.isLinear = true;
             volumeAutomation.type = AutomationType.Volume;
             volumeAutomation.value = tableChange.volume;
             beat.automations.push(volumeAutomation);
         }
         if (tableChange.balance >= 0) {
             const balanceAutomation: Automation = new Automation();
-            balanceAutomation.isLinear = true;
             balanceAutomation.type = AutomationType.Balance;
             balanceAutomation.value = tableChange.balance;
             beat.automations.push(balanceAutomation);
@@ -1462,7 +1460,6 @@ export class Gp3To5Importer extends ScoreImporter {
                 bar.staff.track.playbackInfo.program = tableChange.instrument;
             } else {
                 const instrumentAutomation: Automation = new Automation();
-                instrumentAutomation.isLinear = true;
                 instrumentAutomation.type = AutomationType.Instrument;
                 instrumentAutomation.value = tableChange.instrument;
                 beat.automations.push(instrumentAutomation);
@@ -1470,7 +1467,6 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         if (tableChange.tempo >= 0) {
             const tempoAutomation: Automation = new Automation();
-            tempoAutomation.isLinear = true;
             tempoAutomation.type = AutomationType.Tempo;
             tempoAutomation.value = tableChange.tempo;
             beat.automations.push(tempoAutomation);

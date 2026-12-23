@@ -92,7 +92,8 @@ export class SyncPointData {
  */
 export class Automation {
     /**
-     * Gets or sets whether the automation is applied linear.
+     * Gets or sets whether the value glides from this automation to the next one of the same type. Otherwise it stays
+     * the same until then. Playback applies all changes as steps.
      */
     public isLinear: boolean = false;
 
