@@ -431,6 +431,19 @@ namespace AlphaTab.Core
                 return ((int)num).ToString("x");
             }
 
+            if (radix == 36 && num >= 0)
+            {
+                var value = (long)num;
+                var text = "";
+                do
+                {
+                    text = "0123456789abcdefghijklmnopqrstuvwxyz"[(int)(value % radix)] + text;
+                    value /= radix;
+                } while (value > 0);
+
+                return text;
+            }
+
             return num.ToString(CultureInfo.InvariantCulture);
         }
 

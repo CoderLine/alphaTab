@@ -210,9 +210,8 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
     private _bows: Bow[] | null = null;
     private _endedBows: Bow[] | null = null;
     private _tieRoom = 0;
-    /** {@link getGroupId} of the beat whose id is {@link _groupIdOf}. */
+    /** {@link getGroupId} of the beat, empty until it is painted. */
     private _groupId = '';
-    private _groupIdOf = -1;
     public beat: Beat;
     /**
      * The glyphs before the notes (accidentals, spacing, effects), `null` after the layout when there are none.
@@ -873,8 +872,21 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         // no default ties
     }
 
+    /**
+     * The name of the groups painted for the given beat, made from its position in the score. The indexes are packed
+     * into one short number, positions beyond its range list them, so every beat has its own name.
+     */
     public static getGroupId(beat: Beat): string {
-        return `b${beat.id}`;
+        const b = beat.index;
+        const v = beat.voice.index;
+        const bar = beat.voice.bar;
+        const m = bar.index;
+        const s = bar.staff.index;
+        const t = bar.staff.track.index;
+        if (t < 64 && s < 4 && m < 1024 && v < 4 && b < 64) {
+            return `_${((((t * 4 + s) * 1024 + m) * 4 + v) * 64 + b).toString(36)}`;
+        }
+        return `_${t}_${s}_${m}_${v}_${b}`;
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
@@ -937,10 +949,8 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         if (isEmptyGlyph) {
             return;
         }
-        const id = this.beat.id;
-        if (this._groupIdOf !== id) {
+        if (this._groupId === '') {
             this._groupId = BeatContainerGlyph.getGroupId(this.beat);
-            this._groupIdOf = id;
         }
         canvas.beginGroup(this._groupId);
 
