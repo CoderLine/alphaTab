@@ -122,4 +122,21 @@ describe('GraceNotePlacement', () => {
         expect(placement.barEnds[0] - placement.graceEnds[0]).toBeLessThan(40);
         expect(placement.graceStarts[0]).toBeGreaterThan(placement.noteEnds[1]);
     });
+
+    it('bends-in-the-songbook', async () => {
+        // the grace notes with the note a bend adds behind each bent one, all in the order they are played
+        const bent = '6.4 {b (0 4)} {gr}';
+        for (const graces of [
+            bent,
+            `5.4 {gr} ${bent}`,
+            `${bent} 5.4 {gr}`,
+            `5.4 {gr} ${bent} 5.4 {gr}`,
+            `${bent} ${bent}`
+        ]) {
+            const placement = await place(`1.4.2 ${graces} 7.4.2 | 1.4.1`, 600, NotationMode.SongBook);
+            expect(placement.graceStarts[0]).toBeGreaterThan(placement.noteEnds[0]);
+            expect(placement.graceEnds[0]).toBeGreaterThan(placement.graceStarts[0]);
+            expect(placement.graceEnds[0]).toBeLessThan(placement.noteStarts[1]);
+        }
+    });
 });

@@ -481,6 +481,85 @@ describe('VoiceTests', () => {
             expect(values()).toBe(expected);
         });
 
+        describe('songbook-bends', () => {
+            // a bend adds a beat, `~` marks the beat it starts on; both share the time of the bent beat
+            function songBookTicks(tex: string): string {
+                const settings = new Settings();
+                settings.notation.notationMode = NotationMode.SongBook;
+                const score = ScoreLoader.loadAlphaTex(tex, settings);
+                const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+                const read = () => {
+                    // one group of all grace beats, known by the beat after them
+                    const graces = beats.filter(b => b.graceType !== GraceType.None);
+                    const indices = graces.map(b => b.index).join(' ');
+                    for (let i = 0; i < graces.length; i++) {
+                        expect(graces[i].graceIndex).toBe(i);
+                        expect(graces[i].graceGroup!.beats.map(b => b.index).join(' ')).toBe(indices);
+                    }
+                    return beats
+                        .map(b => {
+                            const bend = b.graceType === GraceType.BendGrace ? '~' : '';
+                            return `${bend}${b.playbackStart}+${b.playbackDuration}`;
+                        })
+                        .join(' ');
+                };
+                const first = read();
+                score.finish(settings);
+                expect(read()).toBe(first);
+                return first;
+            }
+            const bent = '6.3{b (0 4)}';
+
+            it('grace-beat', () => {
+                expect(songBookTicks(`3.3.2 ${bent} {gr} 3.3.2`)).toBe('0+1800 ~1800+60 1860+60 1920+1920');
+                expect(songBookTicks(`3.3.2 ${bent} {gr ob} 3.3.2`)).toBe('0+1920 ~1920+60 1980+60 2040+1800');
+            });
+
+            it('beat-after-a-grace-beat', () => {
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent}.2`)).toBe('0+1800 1800+120 ~1920+960 2880+960');
+                expect(songBookTicks(`3.3.2 5.3 {gr ob} ${bent}.2`)).toBe('0+1920 1920+120 ~2040+900 2940+900');
+                expect(songBookTicks(`3.3.2 ${bent} {gr} ${bent}.2`)).toBe(
+                    '0+1800 ~1800+60 1860+60 ~1920+960 2880+960'
+                );
+            });
+
+            it('several-grace-beats', () => {
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent} {gr} 3.3.2`)).toBe(
+                    '0+1800 1800+60 ~1860+30 1890+30 1920+1920'
+                );
+                expect(songBookTicks(`3.3.2 5.3 {gr} ${bent} {gr} 5.3 {gr} 3.3.2`)).toBe(
+                    '0+1800 1800+40 ~1840+20 1860+20 1880+40 1920+1920'
+                );
+                expect(songBookTicks(`3.3.2 ${bent} {gr ob} ${bent} {gr ob} ${bent} {gr ob} 3.3.2`)).toBe(
+                    '0+1920 ~1920+20 1940+20 ~1960+20 1980+20 ~2000+20 2020+20 2040+1800'
+                );
+                // the first one ends the previous beat
+                expect(songBookTicks(`3.3.2 ${bent} {gr} 5.3 {gr ob} 3.3.2`)).toBe(
+                    '0+1860 ~1860+30 1890+30 1920+60 1980+1860'
+                );
+            });
+
+            it('end-of-the-bar', () => {
+                expect(songBookTicks(`3.3.2 3.3.2 ${bent} {gr} | 3.3.1`)).toBe('0+1920 1920+1800 ~3720+60 3780+60');
+                expect(songBookTicks(`3.3.2 3.3.2 5.3 {gr} ${bent} {gr} | 3.3.1`)).toBe(
+                    '0+1920 1920+1800 3720+60 ~3780+30 3810+30'
+                );
+            });
+
+            it('midi', () => {
+                const settings = new Settings();
+                settings.notation.notationMode = NotationMode.SongBook;
+                const score = ScoreLoader.loadAlphaTex(`3.3.2 ${bent} {gr} 5.3.2 | ${bent}.1`, settings);
+                const handler = new FlatMidiEventGenerator();
+                new MidiFileGenerator(score, settings, handler).generate();
+                const notes = handler.midiEvents
+                    .filter(e => e instanceof FlatNoteEvent)
+                    .map(e => `${e.tick}+${(e as FlatNoteEvent).length}`);
+                // the added beats are tied, a bent note sounds once
+                expect(notes.join(' ')).toBe('0+1800 1800+120 1920+1920 3840+3840');
+            });
+        });
+
         it('before-beat-first-in-the-bar', () => {
             const score = load('3.3.2 3.3.2 | 1.1{gr} 3.3.1');
             expect(ticks(score, 0)).toBe('0+1920 1920+1800');

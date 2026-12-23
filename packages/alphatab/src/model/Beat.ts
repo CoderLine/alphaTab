@@ -729,6 +729,14 @@ export class Beat {
     }
 
     /**
+     * When this beat is played. A bend grace beat is played in the time of the next beat, the one it bends to.
+     * @internal
+     */
+    public get playedGraceType(): GraceType {
+        return this.graceType === GraceType.BendGrace && this.nextBeat ? this.nextBeat.graceType : this.graceType;
+    }
+
+    /**
      * Gets or sets the grace group this beat belongs to.
      * If this beat is not a grace note, it holds the group which belongs to this beat.
      * @json_ignore
@@ -1136,28 +1144,22 @@ export class Beat {
      * @internal
      */
     public updateDurationsForTicks(displayTicks: number, playbackTicks: number): void {
-        this.playbackDuration = playbackTicks;
-
-        switch (this.graceType) {
-            case GraceType.BeforeBeat:
-            case GraceType.OnBeat:
-                // the grace beats of a group share the time of a 32nd note, whatever values they are written with
-                const groupSize: number = this.graceGroup !== null ? this.graceGroup.beats.length : 1;
-                this.playbackDuration = (MidiUtils.toTicks(Duration.ThirtySecond) / groupSize) | 0;
-                this.displayDuration = 0;
-                break;
-            case GraceType.BendGrace:
-                this.playbackDuration = (playbackTicks / 2) | 0;
-                this.displayDuration = 0;
-                break;
-            default:
-                this.displayDuration = displayTicks;
-                const previous: Beat | null = this.previousBeat;
-                if (previous && previous.graceType === GraceType.BendGrace) {
-                    this.playbackDuration = playbackTicks - previous.playbackDuration;
-                }
-                break;
+        const playedGraceType: GraceType = this.playedGraceType;
+        if (playedGraceType === GraceType.BeforeBeat || playedGraceType === GraceType.OnBeat) {
+            // the grace beats of a group share the time of a 32nd note, whatever values they are written with
+            const groupSize: number = this.graceGroup !== null ? this.graceGroup.timedBeatCount : 0;
+            playbackTicks = (MidiUtils.toTicks(Duration.ThirtySecond) / Math.max(1, groupSize)) | 0;
         }
+
+        const previous: Beat | null = this.previousBeat;
+        if (this.graceType === GraceType.BendGrace) {
+            this.playbackDuration = (playbackTicks / 2) | 0;
+        } else if (previous && previous.graceType === GraceType.BendGrace) {
+            this.playbackDuration = playbackTicks - previous.playbackDuration;
+        } else {
+            this.playbackDuration = playbackTicks;
+        }
+        this.displayDuration = this.graceType === GraceType.None ? displayTicks : 0;
     }
 
     public finishTuplet(): void {
@@ -1450,20 +1452,17 @@ export class Beat {
                 cloneNote.tieOrigin = note;
                 cloneNote.isTieDestination = true;
             }
+            // the grace group holds this beat and its bend target like any other grace beats, see Voice.chain
+            const graceGroup: GraceGroup = this.graceGroup ?? new GraceGroup();
+            if (this.graceType === GraceType.None) {
+                graceGroup.addBeat(this);
+                graceGroup.isComplete = true;
+                cloneBeat.graceGroup = graceGroup;
+            } else {
+                graceGroup.insertBeat(this, cloneBeat);
+            }
             this.graceType = GraceType.BendGrace;
-            this.graceGroup = new GraceGroup();
-            this.graceGroup.addBeat(this);
-            this.graceGroup.isComplete = true;
-            this.graceGroup.finish();
             this.voice.insertBeat(this, cloneBeat);
-
-            // ensure cloned beat has also a grace simple grace group for itself
-            // (see Voice.finish where every beat gets one)
-            // this ensures later that grace rods are assigned correctly to this beat.
-            cloneBeat.graceGroup = new GraceGroup();
-            cloneBeat.graceGroup.addBeat(this);
-            cloneBeat.graceGroup.isComplete = true;
-            cloneBeat.graceGroup.finish();
         }
     }
 

@@ -292,12 +292,16 @@ export class Voice {
                     }
                     const firstGraceBeat = beat.graceGroup!.beats[endingGraceBeats];
                     const lastGraceBeat = beat.graceGroup!.beats[beat.graceGroup!.beats.length - 1];
-                    if (firstGraceBeat.graceType !== GraceType.BendGrace) {
+                    if (firstGraceBeat.playedGraceType !== GraceType.None) {
+                        // the bend of this beat is played in the time of this beat
+                        const ownBendBeat = lastGraceBeat.playedGraceType === GraceType.None ? lastGraceBeat : null;
                         // find out the stolen duration first
                         const stolenDuration: number =
-                            lastGraceBeat.playbackStart + lastGraceBeat.playbackDuration - firstGraceBeat.playbackStart;
+                            lastGraceBeat.playbackStart +
+                            (ownBendBeat === null ? lastGraceBeat.playbackDuration : 0) -
+                            firstGraceBeat.playbackStart;
 
-                        switch (firstGraceBeat.graceType) {
+                        switch (firstGraceBeat.playedGraceType) {
                             case GraceType.BeforeBeat:
                                 // steal duration from previous beat and then place grace beats newly
                                 if (firstGraceBeat.previousBeat) {
@@ -326,6 +330,10 @@ export class Voice {
                                 break;
                             case GraceType.OnBeat:
                                 // steal duration from current beat
+                                if (ownBendBeat !== null) {
+                                    ownBendBeat.playbackDuration -= (stolenDuration / 2) | 0;
+                                    beat.playbackDuration += (stolenDuration / 2) | 0;
+                                }
                                 beat.playbackDuration -= stolenDuration;
                                 if (lastGraceBeat.voice === this) {
                                     // with changed durations, update current position to be after the last grace beat
@@ -372,7 +380,7 @@ export class Voice {
      * Whether the group ends the bar with before-beat grace beats after a normal beat.
      */
     private static _isTrailingBeforeBeat(group: GraceGroup): boolean {
-        return !group.isComplete && group.beats[0].graceType === GraceType.BeforeBeat && group.beats[0].index > 0;
+        return !group.isComplete && group.beats[0].playedGraceType === GraceType.BeforeBeat && group.beats[0].index > 0;
     }
 
     /**
