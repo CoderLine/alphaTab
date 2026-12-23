@@ -852,6 +852,74 @@ describe('ExternalClockPlayerTests', () => {
         rig.player.destroy();
     });
 
+    /** A media of 20000 ms plays on past the song end at 16000 ms. */
+    function testTimeEndsWithTheSong(externalMedia: boolean, speed: number) {
+        const rig = createRig(externalMedia);
+        rig.player.playbackSpeed = speed;
+        const endTime = 16000 / speed;
+        rig.reportMedia(15900);
+        rig.record();
+        rig.reportMedia(16300);
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.reports[0].time).toBeCloseTo(endTime, 6);
+        expect(rig.reports[0].tick).toBe(8 * 3840);
+
+        // paused, the media is moved past the end
+        rig.reportMedia(18000);
+        const last = rig.reports[rig.reports.length - 1];
+        expect(last.time).toBeCloseTo(endTime, 6);
+        expect(last.tick).toBe(8 * 3840);
+        expect(rig.player.timePosition).toBeCloseTo(endTime, 6);
+        rig.player.destroy();
+    }
+
+    it('backing-track-longer-than-the-song-reports-no-time-past-the-end', () => {
+        testTimeEndsWithTheSong(false, 1);
+    });
+
+    it('external-media-longer-than-the-song-reports-no-time-past-the-end', () => {
+        testTimeEndsWithTheSong(true, 1);
+    });
+
+    it('external-media-longer-than-the-song-reports-no-time-past-the-end-at-half-speed', () => {
+        testTimeEndsWithTheSong(true, 0.5);
+    });
+
+    it('seek-past-the-end-reports-the-end', () => {
+        const rig = createRig(true);
+        rig.player.pause();
+        rig.player.timePosition = 20000;
+        expect(rig.player.timePosition).toBeCloseTo(16000, 6);
+        expect(rig.player.tickPosition).toBe(8 * 3840);
+        rig.player.tickPosition = 9 * 3840;
+        expect(rig.player.timePosition).toBeCloseTo(16000, 6);
+        expect(rig.player.tickPosition).toBe(8 * 3840);
+        rig.player.destroy();
+    });
+
+    /** `updatePosition` and `seekTo` use the media's own time at every speed. */
+    function testMediaTimeAtHalfSpeed(withSyncPoints: boolean) {
+        const rig = createRig(true);
+        rig.player.updateSyncPoints(withSyncPoints ? ExternalClockTestHelpers.halfTempo() : []);
+        rig.player.playbackSpeed = 0.5;
+        rig.player.pause();
+        rig.reportMedia(4000);
+        const tick = withSyncPoints ? 3840 : 7680;
+        expect(rig.player.tickPosition).toBe(tick);
+        rig.player.tickPosition = 0;
+        rig.player.tickPosition = tick;
+        expect(rig.seekTimes[rig.seekTimes.length - 1]).toBeCloseTo(4000, 6);
+        rig.player.destroy();
+    }
+
+    it('external-media-time-is-unscaled-at-half-speed-without-sync-points', () => {
+        testMediaTimeAtHalfSpeed(false);
+    });
+
+    it('external-media-time-is-unscaled-at-half-speed-with-sync-points', () => {
+        testMediaTimeAtHalfSpeed(true);
+    });
+
     it('backing-track-shorter-than-the-song-stops-without-finish', () => {
         const rig = createRig(false);
         playToMediaEnd(rig, 12000, false);
