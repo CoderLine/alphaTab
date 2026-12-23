@@ -1,5 +1,6 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { BarBounds } from '@coderline/alphatab/rendering/utils/BarBounds';
@@ -165,10 +166,8 @@ export class BoundsLookup {
         return json;
     }
 
-    /** The first registered bounds of every beat. */
-    private _beatLookup: Map<number, BeatBounds> = new Map();
-    /** All bounds of the beats registered more than once or queried through {@link findBeats}. */
-    private _beatLookupAll: Map<number, BeatBounds[]> = new Map();
+    /** The bounds of all beats of a bar on all its staves in the order of registration, by {@link ModelUtils.barKey}. */
+    private _beatLookup: Map<number, BeatBounds[]> = new Map();
     private _masterBarLookup: Map<number, MasterBarBounds> = new Map();
     private _currentStaffSystem: StaffSystemBounds | null = null;
     /**
@@ -234,20 +233,8 @@ export class BoundsLookup {
 
         // drop beat entries whose beats belong to cleared bars.
         for (const key of Array.from(this._beatLookup.keys())) {
-            const list = this._beatLookupAll.get(key);
-            if (list === undefined) {
-                if (this._beatLookup.get(key)!.beat.voice.bar.index >= masterBarIndex) {
-                    this._beatLookup.delete(key);
-                }
-                continue;
-            }
-            const filtered = list.filter(b => b.beat.voice.bar.index < masterBarIndex);
-            if (filtered.length === 0) {
+            if (this._beatLookup.get(key)![0].beat.voice.bar.index >= masterBarIndex) {
                 this._beatLookup.delete(key);
-                this._beatLookupAll.delete(key);
-            } else if (filtered.length !== list.length) {
-                this._beatLookup.set(key, filtered[0]);
-                this._beatLookupAll.set(key, filtered);
             }
         }
 
@@ -285,17 +272,12 @@ export class BoundsLookup {
      * @param bounds The beat bounds to add.
      */
     public addBeat(bounds: BeatBounds): void {
-        const id = bounds.beat.id;
-        const first = this._beatLookup.get(id);
-        if (first === undefined) {
-            this._beatLookup.set(id, bounds);
-            return;
-        }
-        const all = this._beatLookupAll.get(id);
-        if (all !== undefined) {
-            all.push(bounds);
+        const key = ModelUtils.barKey(bounds.beat.voice.bar);
+        const barBeats = this._beatLookup.get(key);
+        if (barBeats === undefined) {
+            this._beatLookup.set(key, [bounds]);
         } else {
-            this._beatLookupAll.set(id, [first, bounds]);
+            barBeats.push(bounds);
         }
     }
 
@@ -323,7 +305,8 @@ export class BoundsLookup {
      * @returns The beat bounds if it was rendered, or null if no boundary information is available.
      */
     public findBeat(beat: Beat): BeatBounds | null {
-        return this._beatLookup.get(beat.id) ?? null;
+        const all = this.findBeats(beat);
+        return all !== null ? all[0] : null;
     }
 
     /**
@@ -332,18 +315,12 @@ export class BoundsLookup {
      * @returns The beat bounds if it was rendered, or null if no boundary information is available.
      */
     public findBeats(beat: Beat): BeatBounds[] | null {
-        const id = beat.id;
-        const all = this._beatLookupAll.get(id);
-        if (all !== undefined) {
-            return all;
-        }
-        const first = this._beatLookup.get(id);
-        if (first === undefined) {
+        const barBeats = this._beatLookup.get(ModelUtils.barKey(beat.voice.bar));
+        if (barBeats === undefined) {
             return null;
         }
-        const single = [first];
-        this._beatLookupAll.set(id, single);
-        return single;
+        const all = barBeats.filter(b => b.beat.index === beat.index && b.beat.voice.index === beat.voice.index);
+        return all.length > 0 ? all : null;
     }
 
     /**
@@ -396,10 +373,9 @@ export class BoundsLookup {
      * @returns The note at the given position within the beat.
      */
     public getNoteAtPos(beat: Beat, x: number, y: number): Note | null {
-        const all = this._beatLookupAll.get(beat.id);
-        if (all === undefined) {
-            const first = this._beatLookup.get(beat.id);
-            return first !== undefined ? first.findNoteAtPos(x, y) : null;
+        const all = this.findBeats(beat);
+        if (all === null) {
+            return null;
         }
         for (const b of all) {
             const note = b.findNoteAtPos(x, y);

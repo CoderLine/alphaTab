@@ -84,6 +84,15 @@ export class ModelUtils {
      * The ratio is relative to the full duration of the time signature, also in pick-up bars which are shorter.
      * This matches Guitar Pro which stores e.g. 0.5 for an automation on the 3rd eighth note of a 3/8 pick-up in 2/4.
      */
+    /**
+     * The key for looking up a bar by its position: the index of its track, staff and bar. The same position in
+     * another score has the same key. Unique for up to 1024 tracks with up to 1024 staves.
+     */
+    public static barKey(bar: Bar): number {
+        const staff = bar.staff;
+        return (bar.index * 1024 + staff.track.index) * 1024 + staff.index;
+    }
+
     public static ratioPositionToTick(masterBar: MasterBar, ratioPosition: number): number {
         return masterBar.calculateDuration(false) * ratioPosition;
     }

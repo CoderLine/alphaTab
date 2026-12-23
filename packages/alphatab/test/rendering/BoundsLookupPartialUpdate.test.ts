@@ -184,14 +184,12 @@ describe('BoundsLookupPartialUpdate', () => {
         expect(all[1]).toBe(registered[1]);
         expect(all[2]).toBe(registered[2]);
         expect(lookup.findBeat(multi)).toBe(registered[0]);
-        expect(lookup.findBeats(multi)).toBe(all);
 
         const single = staff.bars[1].voices[0].beats[0];
         expect(lookup.findBeat(single)).toBe(registered[3]);
         const singleAll = lookup.findBeats(single)!;
         expect(singleAll.length).toBe(1);
         expect(singleAll[0]).toBe(registered[3]);
-        expect(lookup.findBeats(single)).toBe(singleAll);
 
         lookup.clearFromMasterBar(1);
         expect(lookup.findBeat(single)).toBe(null);
