@@ -16,7 +16,7 @@ export class ReservedLayoutArea {
      */
     public slots: number[] = [];
     /** The rests drawn at the time of this area. */
-    public rests: ScoreRestGlyph[] = [];
+    public rests: ScoreRestGlyph[] | null = null;
 
     public constructor(beat: Beat) {
         this.beat = beat;
@@ -145,8 +145,12 @@ export class BarCollisionHelper {
      */
     public registerRest(rest: ScoreRestGlyph): boolean {
         const beat = rest.beat!;
-        const rests = this._areaOf(beat).rests;
-        for (const other of rests) {
+        const area = this._areaOf(beat);
+        if (area.rests === null) {
+            area.rests = [rest];
+            return true;
+        }
+        for (const other of area.rests!) {
             if (
                 other.beat!.displayDuration === beat.displayDuration &&
                 other.glyphScale === rest.glyphScale &&
@@ -155,7 +159,7 @@ export class BarCollisionHelper {
                 return false;
             }
         }
-        rests.push(rest);
+        area.rests!.push(rest);
         return true;
     }
 
