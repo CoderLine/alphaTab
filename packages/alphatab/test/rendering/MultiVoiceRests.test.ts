@@ -60,7 +60,8 @@ class RestLayout {
     }
 
     public countSymbol(codePoint: number): number {
-        return this.svg.split(`&#${codePoint};`).length - 1;
+        const parts = this.svg.split(`&#${codePoint};`);
+        return parts.length - 1;
     }
 }
 
