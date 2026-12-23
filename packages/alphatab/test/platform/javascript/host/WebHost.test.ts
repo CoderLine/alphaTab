@@ -1,10 +1,10 @@
 /**
  * Pins the DOM the web host paints from the hosted models, as the browser UI of alphaTab 1.9 wrote it, and the
- * behaviour of its observers, scroll port and mouse input.
+ * behaviour of its observers, scroll port and pointer input.
  *
  * @target web
  */
-import { PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { PlayerMode, PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import { WebHost } from '@coderline/alphatab/platform/javascript/host/WebHost';
@@ -12,7 +12,7 @@ import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebS
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { describe, expect, it } from 'vitest';
-import { describeDom, type FakeElement, FakeWindow } from './FakeDom';
+import { describeDom, type FakeElement, type FakePointerEvent, FakeWindow } from './FakeDom';
 
 const partialWidth = 1000;
 const partialHeight = 250;
@@ -736,33 +736,41 @@ describe('WebScrollPort', () => {
     });
 });
 
-describe('WebPointerInput', () => {
-    function pointerLog(f: HostFixture) {
-        const log: string[] = [];
-        const events: unknown[] = [];
-        const record = (kind: string) => (e: SurfacePointerEventArgs) => {
-            log.push(`${kind}:${e.x},${e.y}`);
-            events.push(e.nativeEvent);
-        };
-        f.surface.pointerPressed.on(record('down'));
-        f.surface.pointerMoved.on(record('move'));
-        f.surface.pointerReleased.on(record('up'));
-        return { log, events };
-    }
+function pointerLog(f: HostFixture) {
+    const log: string[] = [];
+    const events: unknown[] = [];
+    const record = (kind: string) => (e: SurfacePointerEventArgs) => {
+        log.push(`${kind}:${e.x},${e.y}`);
+        events.push(e.nativeEvent);
+    };
+    f.surface.pointerPressed.on(record('down'));
+    f.surface.pointerMoved.on(record('move'));
+    f.surface.pointerReleased.on(record('up'));
+    return { log, events };
+}
 
+describe('WebPointerInput', () => {
     it('maps-positions-to-the-surface-and-passes-the-event', () => {
         const f = new HostFixture();
         f.surfaceElement.rect = { left: 20, top: 30, width: 1000, height: 750 };
-        f.window.pageXOffset = 5;
-        f.window.pageYOffset = 100;
         const { log, events } = pointerLog(f);
         const doc = f.window.document;
 
-        const down = doc.fireMouse(f.surfaceElement, 'mousedown', { button: 0, buttons: 1, pageX: 125, pageY: 230 });
-        const move = doc.fireMouse(f.surfaceElement, 'mousemove', { button: 0, buttons: 1, pageX: 135, pageY: 240 });
+        const down = doc.fireMouse(f.surfaceElement, 'mousedown', {
+            button: 0,
+            buttons: 1,
+            clientX: 120,
+            clientY: 130
+        });
+        const move = doc.fireMouse(f.surfaceElement, 'mousemove', {
+            button: 0,
+            buttons: 1,
+            clientX: 130,
+            clientY: 140
+        });
         // the release outside the element still ends the gesture
-        const up = doc.fireMouse(null, 'mouseup', { button: 0, buttons: 0, pageX: 2000, pageY: 240 });
-        doc.fireMouse(f.surfaceElement, 'mousemove', { button: 0, buttons: 0, pageX: 1, pageY: 1 });
+        const up = doc.fireMouse(null, 'mouseup', { button: 0, buttons: 0, clientX: 1995, clientY: 140 });
+        doc.fireMouse(f.surfaceElement, 'mousemove', { button: 0, buttons: 0, clientX: 1, clientY: 1 });
 
         expect(log).toEqual(['down:100,100', 'move:110,110', 'up:1975,110']);
         expect(events).toEqual([down, move, up]);
@@ -793,9 +801,349 @@ describe('WebPointerInput', () => {
 
         doc.fireMouse(f.surfaceElement, 'mousedown', { button: 0, buttons: 1 });
         // released outside the window: the next move without the button ends the gesture
-        doc.fireMouse(null, 'mousemove', { buttons: 0, pageX: 7 });
-        doc.fireMouse(null, 'mousemove', { buttons: 0, pageX: 8 });
+        doc.fireMouse(null, 'mousemove', { buttons: 0, clientX: 7 });
+        doc.fireMouse(null, 'mousemove', { buttons: 0, clientX: 8 });
         expect(log).toEqual(['down:0,0', 'up:7,0']);
+    });
+});
+
+describe('WebPointerInputTouch', () => {
+    /** A host with range selection, a laid out score and the finger events on its first partial. */
+    class TouchFixture extends HostFixture {
+        public readonly log: string[];
+        public readonly events: unknown[];
+        public readonly target: FakeElement;
+
+        public constructor(configure: (player: PlayerSettings) => void = () => {}) {
+            super();
+            this.player.playerMode = PlayerMode.EnabledSynthesizer;
+            configure(this.player);
+            this.layout(partials(3));
+            this.target = this.placeholder(0);
+            const page = this.window.document.documentElement;
+            page.clientWidth = 1000;
+            page.clientHeight = 600;
+            const { log, events } = pointerLog(this);
+            this.log = log;
+            this.events = events;
+        }
+
+        public touch(type: string, x: number, y: number, init: Partial<FakePointerEvent> = {}): FakePointerEvent {
+            return this.window.document.fireTouch(this.target, type, { clientX: x, clientY: y, ...init });
+        }
+
+        /** The listeners a gesture adds outside of the surface element. */
+        public gestureListeners(): number {
+            const doc = this.window.document.listeners;
+            return (
+                doc.count('pointermove') +
+                doc.count('pointerup') +
+                doc.count('pointercancel') +
+                doc.count('contextmenu') +
+                this.target.listeners.count('touchmove')
+            );
+        }
+
+        /** Whether the browser may scroll with the touch. */
+        public canScroll(): boolean {
+            return !this.touch('touchmove', 0, 0).defaultPrevented;
+        }
+    }
+
+    it('sends-nothing-for-a-swipe-and-lets-the-browser-scroll', () => {
+        const f = new TouchFixture();
+        f.touch('pointerdown', 100, 100);
+        f.touch('pointermove', 100, 85);
+        expect(f.canScroll()).toBe(true);
+        f.touch('pointercancel', 100, 85);
+        f.window.runTimeouts(10000);
+        f.touch('pointermove', 100, 50);
+        expect(f.log).toEqual([]);
+        expect(f.gestureListeners()).toBe(0);
+    });
+
+    it('leaves-a-tap-to-the-mouse-events-of-the-browser', () => {
+        const f = new TouchFixture();
+        f.touch('pointerdown', 100, 100);
+        f.touch('pointerup', 101, 100);
+        expect(f.touch('touchend', 0, 0).defaultPrevented).toBe(false);
+        const doc = f.window.document;
+        doc.fireMouse(f.surfaceElement, 'mousedown', { button: 0, buttons: 1, clientX: 101, clientY: 100 });
+        doc.fireMouse(f.surfaceElement, 'mouseup', { button: 0, clientX: 101, clientY: 100 });
+        f.window.runTimeouts(10000);
+        expect(f.log).toEqual(['down:101,100', 'up:101,100']);
+    });
+
+    it('selects-with-hold-and-drag', () => {
+        const f = new TouchFixture();
+        f.surfaceElement.rect = { left: 20, top: 30, width: 1000, height: 750 };
+        const down = f.touch('pointerdown', 100, 100);
+        // a resting finger is not still
+        f.touch('pointermove', 106, 108);
+        expect(f.canScroll()).toBe(true);
+        f.window.runTimeouts(499);
+        expect(f.canScroll()).toBe(true);
+        f.window.runTimeouts(500);
+        expect(f.canScroll()).toBe(false);
+        f.touch('pointermove', 104, 100);
+        expect(f.log).toEqual([]);
+
+        const move = f.touch('pointermove', 111, 100);
+        f.touch('pointermove', 200, 120);
+        f.touch('pointermove', 1, 1, { pointerId: 2 });
+        const up = f.touch('pointerup', 210, 120);
+        expect(f.touch('touchend', 0, 0).defaultPrevented).toBe(true);
+        expect(f.log).toEqual(['down:80,70', 'move:91,70', 'move:180,90', 'up:190,90']);
+        expect(f.events[0]).toBe(down);
+        expect(f.events[1]).toBe(move);
+        expect(f.events[3]).toBe(up);
+        expect(f.surfaceElement.capturedPointers).toEqual([1]);
+        expect(f.gestureListeners()).toBe(0);
+    });
+
+    it('selects-with-a-pen-tip-only', () => {
+        const f = new TouchFixture();
+        const pen = { pointerType: 'pen' };
+        f.touch('pointerdown', 100, 100, { ...pen, button: 2 });
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100, pen);
+        expect(f.log).toEqual([]);
+
+        f.touch('pointerdown', 100, 100, pen);
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100, pen);
+        f.touch('pointerup', 200, 100, pen);
+        expect(f.log).toEqual(['down:100,100', 'move:200,100', 'up:200,100']);
+    });
+
+    it('sends-nothing-for-a-still-hold', () => {
+        const f = new TouchFixture();
+        f.touch('pointerdown', 100, 100);
+        f.window.runTimeouts(500);
+        let isAppMenuAllowed = false;
+        f.root.addEventListener('contextmenu', e => {
+            isAppMenuAllowed = !e.defaultPrevented;
+        });
+        expect(f.touch('contextmenu', 100, 100).defaultPrevented).toBe(true);
+        expect(isAppMenuAllowed).toBe(true);
+        f.touch('pointerup', 100, 100);
+        // without the default the browser sends no mouse events of a tap
+        expect(f.touch('touchend', 0, 0).defaultPrevented).toBe(true);
+        expect(f.log).toEqual([]);
+        expect(f.touch('contextmenu', 100, 100).defaultPrevented).toBe(false);
+    });
+
+    it('leaves-a-second-finger-to-the-browser', () => {
+        const f = new TouchFixture();
+        for (const held of [false, true]) {
+            f.touch('pointerdown', 100, 100);
+            if (held) {
+                f.window.runTimeouts(500);
+            }
+            f.touch('pointerdown', 300, 100, { pointerId: 2, isPrimary: false });
+            f.window.runTimeouts(500);
+            expect(f.canScroll()).toBe(true);
+            f.touch('pointermove', 50, 100);
+            f.touch('pointerup', 50, 100);
+        }
+        expect(f.log).toEqual([]);
+
+        // while selecting it changes nothing
+        f.touch('pointerdown', 100, 100);
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100);
+        f.touch('pointerdown', 300, 100, { pointerId: 2, isPrimary: false });
+        f.touch('pointerup', 300, 100, { pointerId: 2, isPrimary: false });
+        expect(f.canScroll()).toBe(false);
+        f.touch('pointerup', 210, 100);
+        expect(f.log).toEqual(['down:100,100', 'move:200,100', 'up:210,100']);
+    });
+
+    it('applies-the-selection-when-the-browser-cancels-it', () => {
+        const f = new TouchFixture();
+        f.touch('pointerdown', 100, 100);
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100);
+        f.touch('pointercancel', 0, 0);
+        expect(f.log).toEqual(['down:100,100', 'move:200,100', 'up:200,100']);
+        expect(f.gestureListeners()).toBe(0);
+    });
+
+    it('needs-the-range-selection-and-a-cursor', () => {
+        const disabled: ((p: PlayerSettings) => void)[] = [
+            p => {
+                p.enablePlaybackRangeSelection = false;
+            },
+            p => {
+                p.enableCursor = false;
+            },
+            p => {
+                p.playerMode = PlayerMode.Disabled;
+            }
+        ];
+        for (const disable of disabled) {
+            const f = new TouchFixture(disable);
+            f.touch('pointerdown', 100, 100);
+            f.window.runTimeouts(500);
+            expect(f.canScroll()).toBe(true);
+            f.touch('pointermove', 200, 100);
+            f.touch('pointerup', 200, 100);
+            expect(f.log).toEqual([]);
+            expect(f.surfaceElement.style['-webkit-user-select']).toBe('');
+        }
+    });
+
+    it('follows-the-settings-of-each-touch', () => {
+        const f = new TouchFixture();
+        const style = f.surfaceElement.style;
+        f.touch('pointerdown', 100, 100);
+        expect(style['-webkit-user-select']).toBe('none');
+        expect(style['-webkit-touch-callout']).toBe('none');
+        // turned off by the app while it handles the press
+        f.player.enablePlaybackRangeSelection = false;
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100);
+        f.touch('pointerup', 200, 100);
+        expect(f.log).toEqual([]);
+
+        f.touch('pointerdown', 100, 100);
+        expect(style['-webkit-user-select']).toBe('');
+        expect(style['-webkit-touch-callout']).toBe('');
+    });
+
+    it('waits-for-the-hold-time-of-the-settings', () => {
+        const f = new TouchFixture();
+        let holdTime: number | null = null;
+        f.surface.touchHoldTime = platformTime => holdTime ?? platformTime;
+        for (const [setting, wait] of [
+            [null, 500],
+            [200, 200],
+            [900, 900]
+        ] as [number | null, number][]) {
+            holdTime = setting;
+            f.touch('pointerdown', 100, 100);
+            // a change applies to the next touch
+            holdTime = 1;
+            f.window.runTimeouts(wait - 1);
+            expect(f.canScroll()).toBe(true);
+            f.window.runTimeouts(wait);
+            expect(f.canScroll()).toBe(false);
+            f.touch('pointerup', 100, 100);
+        }
+        expect(f.log).toEqual([]);
+    });
+
+    it('ignores-presses-the-app-or-the-mouse-events-handle', () => {
+        const f = new TouchFixture();
+        const handle = (e: Event) => e.preventDefault();
+        f.root.addEventListener('pointerdown', handle);
+        f.touch('pointerdown', 100, 100);
+        f.window.runTimeouts(500);
+        expect(f.canScroll()).toBe(true);
+        f.touch('pointermove', 200, 100);
+        f.touch('pointerup', 200, 100);
+        expect(f.log).toEqual([]);
+        f.root.removeEventListener('pointerdown', handle);
+
+        // a pen whose mouse events arrive at once
+        const doc = f.window.document;
+        const pen = { pointerType: 'pen' };
+        f.touch('pointerdown', 100, 100, pen);
+        doc.fireMouse(f.surfaceElement, 'mousedown', { button: 0, buttons: 1, clientX: 100, clientY: 100 });
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100, pen);
+        doc.fireMouse(f.surfaceElement, 'mousemove', { buttons: 1, clientX: 200, clientY: 100 });
+        f.touch('pointerup', 200, 100, pen);
+        doc.fireMouse(f.surfaceElement, 'mouseup', { clientX: 200, clientY: 100 });
+        expect(f.log).toEqual(['down:100,100', 'move:200,100', 'up:200,100']);
+    });
+
+    it('blocks-the-scrolling-of-a-touched-element-lazy-loading-removed', () => {
+        const f = new TouchFixture();
+        f.touch('pointerdown', 100, 100);
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100);
+        f.target.remove();
+        expect(f.canScroll()).toBe(false);
+    });
+
+    it('scrolls-the-page-along-at-its-edges', () => {
+        const f = new TouchFixture();
+        const page = f.window.document.documentElement;
+        page.maxScrollTop = 1000;
+        page.scrollTop = 500;
+        f.touch('pointerdown', 100, 300);
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 100, 540);
+        f.window.runFrame(1000);
+        f.window.runFrame(1016);
+        expect(page.scrollTop).toBe(500);
+
+        f.touch('pointermove', 100, 580);
+        f.log.length = 0;
+        f.window.runFrame(1032);
+        const slow = page.scrollTop - 500;
+        expect(slow).toBeGreaterThan(0);
+        expect(f.log).toEqual(['move:100,580']);
+        f.touch('pointermove', 100, 640);
+        f.window.runFrame(1048);
+        const fast = page.scrollTop - 500 - slow;
+        expect(fast).toBeGreaterThan(slow);
+        expect(page.scrollLeft).toBe(0);
+
+        f.touch('pointermove', 100, 0);
+        f.window.runFrame(1064);
+        expect(page.scrollTop).toBeCloseTo(500 + slow, 5);
+
+        // at the end of the page the pointer stays over the same music
+        page.scrollTop = 1000;
+        f.touch('pointermove', 100, 600);
+        f.log.length = 0;
+        f.window.runFrame(1080);
+        expect(f.log).toEqual([]);
+
+        page.scrollTop = 500;
+        f.touch('pointerup', 100, 600);
+        f.window.runFrame(1096);
+        expect(page.scrollTop).toBe(500);
+        expect(f.window.frames.length).toBe(0);
+    });
+
+    it('scrolls-the-visible-part-of-the-scroll-element-sideways', () => {
+        const f = new TouchFixture();
+        const view = f.window.document.createElement('div');
+        f.window.document.selectors.set('#view', view);
+        view.rect = { left: 100, top: 50, width: 1200, height: 400 };
+        view.clientWidth = 1200;
+        view.clientHeight = 400;
+        view.maxScrollLeft = 1000;
+        view.maxScrollTop = 1000;
+        f.host.detach();
+        f.player.scrollElement = '#view';
+        const host = new WebHost(f.rootElement, 'at', () => f.player);
+        host.attach(f.surface);
+        const surface = host.surfaceElement as unknown as FakeElement;
+        const doc = f.window.document;
+        doc.fireTouch(surface, 'pointerdown', { clientX: 960, clientY: 200 });
+        f.window.runTimeouts(500);
+        // a drag starting in the edge band scrolls only towards the edge
+        doc.fireTouch(surface, 'pointermove', { clientX: 940, clientY: 200 });
+        f.window.runFrame(1000);
+        f.window.runFrame(1016);
+        expect(view.scrollLeft).toBe(0);
+        doc.fireTouch(surface, 'pointermove', { clientX: 995, clientY: 200 });
+        f.window.runFrame(1032);
+        expect(view.scrollLeft).toBeGreaterThan(0);
+        expect(view.scrollTop).toBe(0);
+
+        host.detach();
+        const offset = view.scrollLeft;
+        f.window.runFrame(1048);
+        expect(view.scrollLeft).toBe(offset);
+        expect(doc.listeners.count('pointermove')).toBe(0);
+        expect(surface.listeners.count('pointerdown')).toBe(0);
+        expect(surface.listeners.count('touchmove')).toBe(0);
+        expect(surface.listeners.count('touchend')).toBe(0);
     });
 });
 

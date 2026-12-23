@@ -275,7 +275,7 @@ The player chain needs a player, and the player exists only when the player mode
 - `playerReady` fires once the SoundFont and the song are both loaded: from then on `play()` plays with sound.
 - `playerStateChanged` reports play and pause; `playerPositionChanged` reports the position many times per second while playing; `playerFinished` fires at the end of the song.
 
-The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`.
+The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`; a SoundFont that does not load also fires `soundFontLoadFailed`.
 
 A render starts again in several situations, and each one raises only part of the chain:
 
@@ -344,7 +344,7 @@ alphaTab plays a song in one of three ways, selected by the [`player.playerMode`
 
 `EnabledAutomatic` uses the backing track when the file has one and the synthesizer otherwise. `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` play the synthesizer together with the media. `Disabled`, the default of the settings, creates no player; the .NET and Android controls start with `EnabledAutomatic`. The older `player.enablePlayer` setting is deprecated: `enablePlayer: true` without a player mode acts as `EnabledAutomatic`.
 
-The player draws a **cursor** on the music sheet: a bar cursor on the bar being played and a beat cursor on the beat (`player.enableCursor`). A click or tap on a beat moves the playback there (`player.enableSeekToClick`), and dragging across beats (a long press on Android) selects a [playback range](glossary#playback-range) (`player.enablePlaybackRangeSelection`). While playing, alphaTab scrolls the music sheet to keep the cursor visible (`player.scrollMode`).
+The player draws a **cursor** on the music sheet: a bar cursor on the bar being played and a beat cursor on the beat (`player.enableCursor`). A click or tap on a beat moves the playback there (`player.enableSeekToClick`), and dragging across beats (with a finger, after holding it on the first beat) selects a [playback range](glossary#playback-range) (`player.enablePlaybackRangeSelection`). While playing, alphaTab scrolls the music sheet to keep the cursor visible (`player.scrollMode`).
 
 [Synthesizer](features/play-sync/synthesizer), [Backing track audio](features/play-sync/backing-track-audio), [Video sync](features/play-sync/video-sync), [Play, pause and stop](features/play-sync/play-pause-stop), [Cursor and element highlighting](features/interact/cursor-and-element-highlighting), [Custom SoundFonts](features/play-sync/custom-soundfonts)
 

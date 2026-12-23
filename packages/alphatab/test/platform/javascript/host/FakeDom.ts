@@ -12,8 +12,13 @@ import { Environment } from '@coderline/alphatab/Environment';
 export type FakeStyle = Record<string, string>;
 
 function createStyle(log: string[], values: Map<string, string>): FakeStyle {
-    return new Proxy({} as FakeStyle, {
+    const proxy = new Proxy({} as FakeStyle, {
         get(_target, property) {
+            if (property === 'setProperty') {
+                return (name: string, value: string) => {
+                    proxy[name] = value;
+                };
+            }
             return values.get(property as string) ?? '';
         },
         set(_target, property, value) {
@@ -26,6 +31,7 @@ function createStyle(log: string[], values: Map<string, string>): FakeStyle {
             return true;
         }
     });
+    return proxy;
 }
 
 type Listener = (e: any) => void;
@@ -53,7 +59,8 @@ class ListenerList {
 
     public fire(type: string, e: unknown): void {
         for (const entry of this._entries.slice()) {
-            if (entry.type === type) {
+            // a listener removed by an earlier one does not run
+            if (entry.type === type && this._entries.includes(entry)) {
                 entry.listener(e);
             }
         }
@@ -93,7 +100,13 @@ export class FakeElement extends FakeNode {
     public offsetHeight: number = 0;
     public scrollTop: number = 0;
     public scrollLeft: number = 0;
+    public clientWidth: number = 0;
+    public clientHeight: number = 0;
+    /** The last positions {@link scrollBy} reaches. */
+    public maxScrollLeft: number = 0;
+    public maxScrollTop: number = 0;
     public scrollToCalls: ScrollToOptions[] = [];
+    public capturedPointers: number[] = [];
 
     public constructor(ownerDocument: FakeDocument, tagName: string) {
         super(ownerDocument, 1, tagName.toUpperCase());
@@ -228,6 +241,15 @@ export class FakeElement extends FakeNode {
         this.scrollToCalls.push(options);
     }
 
+    public scrollBy(options: ScrollToOptions): void {
+        this.scrollLeft = Math.max(0, Math.min(this.maxScrollLeft, this.scrollLeft + options.left!));
+        this.scrollTop = Math.max(0, Math.min(this.maxScrollTop, this.scrollTop + options.top!));
+    }
+
+    public setPointerCapture(pointerId: number): void {
+        this.capturedPointers.push(pointerId);
+    }
+
     public addEventListener(type: string, listener: Listener, options?: boolean | AddEventListenerOptions): void {
         this.listeners.add(type, listener, options);
     }
@@ -282,14 +304,32 @@ export class FakeDocument {
         target?.listeners.fire(type, e);
         return e;
     }
+
+    /**
+     * Dispatches the event of a finger at `target`: the document listeners (capture) first, then the ones of the
+     * target and its ancestors.
+     */
+    public fireTouch(target: FakeElement, type: string, init: Partial<FakePointerEvent> = {}): FakePointerEvent {
+        const e = new FakePointerEvent(type, target, init);
+        if (type !== 'contextmenu') {
+            this.listeners.fire(type, e);
+        }
+        for (let node: FakeElement | null = target; node; node = node.parentNode) {
+            node.listeners.fire(type, e);
+        }
+        if (type === 'contextmenu') {
+            this.listeners.fire(type, e);
+        }
+        return e;
+    }
 }
 
 export class FakeMouseEvent {
     public readonly type: string;
     public button: number = 0;
     public buttons: number = 0;
-    public pageX: number = 0;
-    public pageY: number = 0;
+    public clientX: number = 0;
+    public clientY: number = 0;
     public defaultPrevented: boolean = false;
 
     public constructor(type: string, init: Partial<FakeMouseEvent>) {
@@ -299,6 +339,19 @@ export class FakeMouseEvent {
 
     public preventDefault(): void {
         this.defaultPrevented = true;
+    }
+}
+
+export class FakePointerEvent extends FakeMouseEvent {
+    public readonly target: FakeElement;
+    public pointerType: string = 'touch';
+    public pointerId: number = 1;
+    public isPrimary: boolean = true;
+
+    public constructor(type: string, target: FakeElement, init: Partial<FakePointerEvent>) {
+        super(type, init);
+        this.target = target;
+        Object.assign(this, init);
     }
 }
 
@@ -394,8 +447,17 @@ export class FakeWindow {
     public devicePixelRatio: number = 1;
     public pageXOffset: number = 0;
     public pageYOffset: number = 0;
+    public innerWidth: number = 1000;
+    public innerHeight: number = 600;
+    /** The pending timeouts by id. */
+    public readonly timeouts: Map<number, { callback: () => void; delay: number }> = new Map<
+        number,
+        { callback: () => void; delay: number }
+    >();
+    private _timeoutId: number = 0;
     public readonly navigator = { userAgent: 'Fake' };
     public frames: ((time: number) => void)[] = [];
+    private _firstFrameId: number = 1;
     public readonly intersectionObservers: FakeIntersectionObserver[] = [];
     public readonly resizeObservers: FakeResizeObserver[] = [];
     public readonly mediaQueries: FakeMediaQueryList[] = [];
@@ -428,7 +490,35 @@ export class FakeWindow {
 
     public requestAnimationFrame(callback: (time: number) => void): number {
         this.frames.push(callback);
-        return this.frames.length;
+        return this._firstFrameId + this.frames.length - 1;
+    }
+
+    public cancelAnimationFrame(id: number): void {
+        if (id >= this._firstFrameId) {
+            this.frames[id - this._firstFrameId] = () => {};
+        }
+    }
+
+    public setTimeout(callback: () => void, delay: number): number {
+        this._timeoutId++;
+        this.timeouts.set(this._timeoutId, { callback, delay });
+        return this._timeoutId;
+    }
+
+    public clearTimeout(id: number): void {
+        this.timeouts.delete(id);
+    }
+
+    /**
+     * Runs the pending timeouts whose delay is at most `elapsed`.
+     */
+    public runTimeouts(elapsed: number): void {
+        for (const [id, timeout] of Array.from(this.timeouts)) {
+            if (timeout.delay <= elapsed) {
+                this.timeouts.delete(id);
+                timeout.callback();
+            }
+        }
     }
 
     /**
@@ -436,6 +526,7 @@ export class FakeWindow {
      */
     public runFrame(time: number): void {
         const frames = this.frames;
+        this._firstFrameId += frames.length;
         this.frames = [];
         for (const f of frames) {
             f(time);

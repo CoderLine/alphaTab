@@ -57,15 +57,21 @@ const SoundFontControls: React.FC<{
     },
   );
 
-  const loadFromUrl = async (url: string, label: string) => {
+  const showFailure = (error: Error) => {
+    setLoading(false);
+    setStatus(`load failed: ${error.message}`);
+  };
+  useAlphaTabEvent('soundFontLoadFailed', showFailure);
+
+  const loadFromUrl = (url: string, label: string) => {
     if (!api) { return; }
     setLoading(true);
     setStatus(`loading ${label}…`);
     try {
       api.loadSoundFont(url, append);
     } catch (err) {
-      setLoading(false);
-      setStatus(`load failed: ${(err as Error).message}`);
+      // the browser rejects a malformed URL before the download starts
+      showFailure(err as Error);
     }
   };
 
@@ -79,7 +85,7 @@ const SoundFontControls: React.FC<{
       api.loadSoundFont(bundledUrl, false);
       return;
     }
-    void loadFromUrl(opt.url, opt.label);
+    loadFromUrl(opt.url, opt.label);
   };
 
   const isSingle = options.length === 1;

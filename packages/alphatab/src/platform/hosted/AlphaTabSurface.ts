@@ -111,6 +111,18 @@ export class AlphaTabSurface {
      */
     public requestScheduler: ((flush: () => void) => void) | null = null;
 
+    /** The hold time in milliseconds on platforms without a touch-and-hold time of their own. */
+    public static readonly defaultTouchHoldTime: number = 500;
+
+    /** The distance a finger or pen may move and still count as resting, on platforms without one of their own. */
+    public static readonly touchSlop: number = 10;
+
+    /**
+     * The time in milliseconds a finger or pen rests before dragging selects: `player.touchHoldTimeInMilliseconds`, or
+     * the given time of the platform. Hosts read it when the finger or pen touches.
+     */
+    public touchHoldTime: (platformTime: number) => number = (platformTime: number) => platformTime;
+
     /**
      * @param clock The monotonic time in milliseconds.
      * @param discardRenderResult Disposes a raw render result which is not converted into an image.

@@ -633,7 +633,6 @@ export class CapellaParser {
 
         if (systemElement.attributes.has('tempo')) {
             const automation = new Automation();
-            automation.isLinear = true;
             automation.type = AutomationType.Tempo;
             automation.value = Number.parseInt(systemElement.attributes.get('tempo')!, 10);
             automation.ratioPosition =

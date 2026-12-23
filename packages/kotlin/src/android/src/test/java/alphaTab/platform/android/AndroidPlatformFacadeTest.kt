@@ -229,6 +229,21 @@ class AndroidPlatformFacadeTest {
     }
 
     @Test
+    fun failedSoundFontReadsReachBothErrorEvents() {
+        val soundFontErrors = ArrayList<Throwable>()
+        api.soundFontLoadFailed.on { soundFontErrors.add(it) }
+        api.settings.player.playerMode = PlayerMode.EnabledExternalMedia
+        api.updateSettings()
+        idle()
+
+        assertTrue(api.loadSoundFont(AndroidDataSource.assetUri("missing/sound.sf2")))
+        idle()
+        assertEquals(errors.toString(), 1, errors.size)
+        assertEquals(1, soundFontErrors.size)
+        assertSame(errors[0], soundFontErrors[0])
+    }
+
+    @Test
     fun theAppliedSourceIsDisplayedUntilTheAppLoadsAnother() {
         val file = File.createTempFile("alphaTab", ".gp").apply {
             writeBytes(scoreBytes())

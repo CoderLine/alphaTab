@@ -607,19 +607,13 @@ describe('Gp7ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(60, 3);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].value).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(4);
+        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(2);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].offset).toBeCloseTo(0, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].value).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(30, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].offset).toBeCloseTo(30, 3);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![3].offset).toBeCloseTo(60, 3);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![3].value).toBe(-4);
 
         expect(score.tracks[0].staves[0].bars[3].voices[0].beats[0].whammyBarPoints!.length).toBe(4);
 
@@ -1011,7 +1005,6 @@ describe('Gp7ImporterTest', () => {
     it('track-mixer-channel-strip', () => {
         const unrelated = '0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5';
         const channelStrips = [
-            // pan and volume between the steps of the internal range are rounded down
             `${unrelated} 0.33 0.71 0.5 0.5 0.5`,
             `${unrelated} 0.999 0.0624 0.5 0.5 0.5`,
             // unreadable values fall back to a centered pan and the Guitar Pro default volume
@@ -1044,8 +1037,8 @@ describe('Gp7ImporterTest', () => {
         const score = parser.score;
 
         const defaults = new PlaybackInformation();
-        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5, 15, 8, 4, defaults.balance]);
-        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11, 0, 14, 14, defaults.volume]);
+        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5.28, 15.984, 8, 4, defaults.balance]);
+        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11.36, 0.9984, 14.4, 14.4, defaults.volume]);
     });
 
     it('percussion-sound-program', async () => {

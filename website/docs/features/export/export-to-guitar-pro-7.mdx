@@ -75,6 +75,9 @@ Since 1.9.0 the exporter also handles the following:
 - The tuning display mode of the stylesheet (tuning above the score or on the staff lines) is written to the binary stylesheet. See [Tuning display](/docs/features/render/tuning-display).
 - Since 1.10.0 the tuning keeps its sharp or flat display. Guitar Pro stores one choice per tuning: it is written as sharps when every string with an accidental is spelled with a sharp, otherwise as flats. See [Sharp and flat tunings](/docs/features/render/tuning-display#sharp-and-flat-tunings).
 - Since 1.10.0 the lyrics are written as Guitar Pro stores them: the verse text and the syllable of every beat. Guitar Pro has lyrics only on the first staff and voice of a track and no escapes: the text is written without them, elisions as `‿`, and literal `-`, `_` and `+` inside syllables cannot be expressed. See [Lyric syntax](/docs/features/render/coverage-lyrics#syntax).
+- Since 1.10.0 volume and balance changes are written, on any staff and voice of a track. See [Guitar Pro 7](/docs/formats/guitar-pro-7).
+- Since 1.10.0 bends and whammy bars with any number of points are written. Guitar Pro stores a start, one held value and an end: of a longer curve alphaTab keeps the start and the end and holds the value farthest from the start between them, as Guitar Pro does when it opens older files.
+- The tracks use the MIDI sound engine of Guitar Pro. alphaTab does not know the sound bank and the effects of the Realistic Sound Engine (RSE).
 - Percussion notes keep their string, so drum tablature survives the round trip. See [Drum and percussion notation](/docs/features/render/drum-tabs).
 - The exporter works on a copy of the score. `api.score` stays unchanged.
 

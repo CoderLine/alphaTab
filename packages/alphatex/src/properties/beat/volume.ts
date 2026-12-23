@@ -17,7 +17,7 @@ export const volume: PropertyDefinition = {
                     name: 'value',
                     shortDescription: 'The new volume',
                     longDescription: 'The absolute volume of the track within the song in the range of 0-16',
-                    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required,
+                    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat,
                     type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number
                 }
             ]

@@ -180,6 +180,22 @@ export interface PlayerSettingsJson {
      */
     enablePlaybackRangeSelection?: boolean;
     /**
+     * How long a finger or pen must rest on the music sheet before dragging selects a playback range, in milliseconds.
+     * @since 1.10.0
+     * @defaultValue `null`
+     * @category Player
+     * @remarks
+     * `null` uses the time of the platform: 500 milliseconds on the web and in the Avalonia control, and the
+     * touch-and-hold time of the system on Android, which users can change in the accessibility settings.
+     *
+     * The time is read when the finger or pen touches the music sheet, so a change applies to the next touch. The
+     * selection itself is turned on and off with {@link enablePlaybackRangeSelection}.
+     *
+     * The WPF and Windows Forms controls receive touches as mouse input, where dragging selects at once. This setting
+     * has no effect there.
+     */
+    touchHoldTimeInMilliseconds?: number | null;
+    /**
      * Whether a simple click (no range drag) should reset the current playback range.
      * @since 1.9.0
      * @defaultValue `true`

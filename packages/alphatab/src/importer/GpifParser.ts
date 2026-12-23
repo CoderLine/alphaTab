@@ -93,6 +93,29 @@ class GpifSoundChange {
 }
 
 /**
+ * A volume or balance change of a track at a position in a bar.
+ * @internal
+ */
+class GpifMixChange {
+    public barIndex: number;
+    public automation: Automation;
+
+    public constructor(barIndex: number, automation: Automation) {
+        this.barIndex = barIndex;
+        this.automation = automation;
+    }
+}
+
+/**
+ * The volume and balance changes of a track, each in the order of the file, which is the order they are played.
+ * @internal
+ */
+class GpifMixChanges {
+    public volume: GpifMixChange[] = [];
+    public balance: GpifMixChange[] = [];
+}
+
+/**
  * This class can parse a score.gpif xml file into the model structure
  * @internal
  */
@@ -118,6 +141,7 @@ export class GpifParser {
      */
     private static readonly _channelStripPanIndex: number = 11;
     private static readonly _channelStripVolumeIndex: number = 12;
+    private static readonly _mixValueRange: number = 16;
 
     // tests have shown that Guitar Pro seem to always work with 44100hz for the frame offsets,
     // they are NOT using the sample rate of the input file.
@@ -136,6 +160,7 @@ export class GpifParser {
 
     private _masterTrackAutomations!: Map<number, Automation[]>;
     private _soundChangesByTrackId!: Map<string, GpifSoundChange[]>;
+    private _mixChangesByTrackId!: Map<string, GpifMixChanges>;
     private _sustainPedalsPerTrackIdAndBarIndex!: Map<string, Map<number, SustainPedalMarker[]>>;
     private _tracksMapping!: string[];
     private _tracksById!: Map<string, Track>;
@@ -169,6 +194,7 @@ export class GpifParser {
     public parseXml(xml: string, settings: Settings): void {
         this._masterTrackAutomations = new Map<number, Automation[]>();
         this._soundChangesByTrackId = new Map<string, GpifSoundChange[]>();
+        this._mixChangesByTrackId = new Map<string, GpifMixChanges>();
         this._sustainPedalsPerTrackIdAndBarIndex = new Map<string, Map<number, SustainPedalMarker[]>>();
         this._tracksMapping = [];
         this._tracksById = new Map<string, Track>();
@@ -209,6 +235,11 @@ export class GpifParser {
                 const track = this._tracksById.get(trackId)!;
                 this._applyLyrics(trackId, track);
                 this._applySoundChanges(trackId, track);
+                if (this._mixChangesByTrackId.has(trackId)) {
+                    const mixChanges = this._mixChangesByTrackId.get(trackId)!;
+                    this._applyMixChanges(track, mixChanges.volume);
+                    this._applyMixChanges(track, mixChanges.balance);
+                }
             }
         }
     }
@@ -478,7 +509,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automations':
-                    this._parseAutomations(c, this._masterTrackAutomations, null, null, null);
+                    this._parseAutomations(c, this._masterTrackAutomations, null, null, null, null);
                     break;
                 case 'Tracks':
                     this._tracksMapping = GpifParser._splitSafe(c.innerText);
@@ -495,12 +526,13 @@ export class GpifParser {
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
         soundChanges: GpifSoundChange[] | null,
-        sustainPedals: Map<number, SustainPedalMarker[]> | null
+        sustainPedals: Map<number, SustainPedalMarker[]> | null,
+        mixChanges: GpifMixChanges | null
     ): void {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automation':
-                    this._parseAutomation(c, automations, sounds, soundChanges, sustainPedals);
+                    this._parseAutomation(c, automations, sounds, soundChanges, sustainPedals, mixChanges);
                     break;
             }
         }
@@ -511,7 +543,8 @@ export class GpifParser {
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
         soundChanges: GpifSoundChange[] | null,
-        sustainPedals: Map<number, SustainPedalMarker[]> | null
+        sustainPedals: Map<number, SustainPedalMarker[]> | null,
+        mixChanges: GpifMixChanges | null
     ): void {
         let type: string | null = null;
         let isLinear: boolean = false;
@@ -608,6 +641,22 @@ export class GpifParser {
                         soundChange.text = text;
                     }
                     soundChanges.push(soundChange);
+                }
+                break;
+            case 'DSPParam_11':
+            case 'DSPParam_12':
+                if (mixChanges && barIndex >= 0) {
+                    const mixChange = new Automation();
+                    mixChange.isLinear = isLinear;
+                    mixChange.ratioPosition = ratioPosition;
+                    mixChange.value = numberValue * GpifParser._mixValueRange;
+                    if (type === 'DSPParam_11') {
+                        mixChange.type = AutomationType.Balance;
+                        mixChanges.balance.push(new GpifMixChange(barIndex, mixChange));
+                    } else {
+                        mixChange.type = AutomationType.Volume;
+                        mixChanges.volume.push(new GpifMixChange(barIndex, mixChange));
+                    }
                 }
                 break;
             case 'SustainPedal':
@@ -740,7 +789,7 @@ export class GpifParser {
                     this._parseTranspose(trackId, track, c);
                     break;
                 case 'RSE':
-                    this._parseRSE(track, c);
+                    this._parseRSE(trackId, track, c);
                     break;
                 case 'Automations':
                     this._parseTrackAutomations(trackId, track, c);
@@ -758,7 +807,7 @@ export class GpifParser {
         this._sustainPedalsPerTrackIdAndBarIndex.set(trackId, sustainPedals);
 
         const sounds = this._soundsByTrack.has(trackId) ? this._soundsByTrack.get(trackId)! : null;
-        this._parseAutomations(c, new Map<number, Automation[]>(), sounds, soundChanges, sustainPedals);
+        this._parseAutomations(c, new Map<number, Automation[]>(), sounds, soundChanges, sustainPedals, null);
 
         // Guitar Pro starts a track with the sound of its automation at the start of the first bar,
         // which is not necessarily the first sound of the list.
@@ -799,7 +848,7 @@ export class GpifParser {
         changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
         let bank = track.playbackInfo.bank;
         for (const change of changes) {
-            const beat = GpifParser._soundChangeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
+            const beat = GpifParser._changeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
             if (!beat) {
                 continue;
             }
@@ -828,48 +877,86 @@ export class GpifParser {
     }
 
     /**
-     * The beat that plays a sound change at the given tick of a bar: the first beat played at or after it,
-     * on any staff and voice of the track. A position before a beat with grace notes before the beat belongs to
-     * the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before it, else
-     * to the first one.
+     * Adds the volume or the balance changes of a track to the beats at their positions. Guitar Pro ignores a single
+     * change; of several, one at the start of the first bar is the starting value.
      */
-    private static _soundChangeBeat(track: Track, barIndex: number, tick: number): Beat | null {
+    private _applyMixChanges(track: Track, changes: GpifMixChange[]): void {
+        if (changes.length < 2) {
+            return;
+        }
+        let previousBeat: Beat | null = null;
+        for (const change of changes) {
+            if (change.barIndex >= this.score.masterBars.length) {
+                break;
+            }
+            const automation = change.automation;
+            if (change.barIndex === 0 && automation.ratioPosition <= 0) {
+                if (automation.type === AutomationType.Volume) {
+                    track.playbackInfo.volume = automation.value;
+                } else {
+                    track.playbackInfo.balance = automation.value;
+                }
+                if (!automation.isLinear) {
+                    continue;
+                }
+            }
+
+            const barDuration = this.score.masterBars[change.barIndex].calculateDuration(false);
+            const beat = GpifParser._changeBeat(track, change.barIndex, automation.ratioPosition * barDuration);
+            if (!beat) {
+                break;
+            }
+            if (beat === previousBeat) {
+                // no beat starts between the two changes: only the later one is heard
+                beat.automations.pop();
+            }
+            automation.ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
+            beat.automations.push(automation);
+            previousBeat = beat;
+        }
+    }
+
+    /**
+     * The first beat played at or after the given tick of a bar, on any staff and voice of the track: a change at this
+     * position is heard from it on. Null if no beat follows. A position before a beat with grace notes before the beat
+     * belongs to the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before
+     * it, else to the first one.
+     */
+    private static _changeBeat(track: Track, barIndex: number, tick: number): Beat | null {
         if (track.staves.length === 0 || barIndex >= track.staves[0].bars.length) {
             return null;
         }
+        // Guitar Pro writes positions with 6 significant digits
+        tick = Math.round(tick);
         let atOrAfter: Beat | null = null;
-        let before: Beat | null = null;
         for (const staff of track.staves) {
             for (const voice of staff.bars[barIndex].voices) {
                 if (voice.isEmpty) {
                     continue;
                 }
                 for (const beat of voice.beats) {
-                    if (beat.graceType !== GraceType.None) {
-                        continue;
-                    }
-                    if (beat.playbackStart >= tick) {
-                        if (!atOrAfter || beat.playbackStart < atOrAfter.playbackStart) {
-                            atOrAfter = beat;
-                        }
-                    } else if (!before || beat.playbackStart > before.playbackStart) {
-                        before = beat;
+                    if (
+                        beat.graceType === GraceType.None &&
+                        beat.playbackStart >= tick &&
+                        (!atOrAfter || beat.playbackStart < atOrAfter.playbackStart)
+                    ) {
+                        atOrAfter = beat;
                     }
                 }
             }
         }
 
         if (!atOrAfter) {
-            if (before) {
-                return before;
-            }
-            return track.staves[0].bars[barIndex].voices[0].beats[0];
+            // an empty bar has only the beat at its start
+            return tick <= 0
+                ? track.staves[0].bars[barIndex].voices[0].beats[0]
+                : GpifParser._changeBeat(track, barIndex + 1, 0);
         }
 
         if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
             const graces = atOrAfter.graceGroup.beats;
             const beatPosition = atOrAfter.playbackStart / MidiUtils.QuarterTime;
-            // Guitar Pro writes positions with 6 significant digits, whole ticks compare them exactly
+            // whole ticks compare the positions exactly
             const ticks = Math.round((tick / MidiUtils.QuarterTime) * GpifParser._ticksPerQuarter);
             let grace = graces[0];
             for (let i = 1; i < graces.length; i++) {
@@ -1513,8 +1600,16 @@ export class GpifParser {
         this._transposeKeySignaturePerTrack.set(trackId, transposeIndex);
     }
 
-    private _parseRSE(track: Track, node: XmlNode): void {
-        const mixer = node.findChildElement('ChannelStrip')?.findChildElement('Parameters');
+    private _parseRSE(trackId: string, track: Track, node: XmlNode): void {
+        const channelStrip = node.findChildElement('ChannelStrip');
+        const automations = channelStrip?.findChildElement('Automations');
+        if (automations) {
+            const mixChanges = new GpifMixChanges();
+            this._mixChangesByTrackId.set(trackId, mixChanges);
+            this._parseAutomations(automations, new Map<number, Automation[]>(), null, null, null, mixChanges);
+        }
+
+        const mixer = channelStrip?.findChildElement('Parameters');
         if (!mixer) {
             return;
         }
@@ -1536,7 +1631,7 @@ export class GpifParser {
 
     private static _parseChannelStripValue(values: string[], index: number, fallback: number): number {
         const normalized = index < values.length ? GpifParser._parseFloatSafe(values[index], fallback) : fallback;
-        return Math.floor(normalized * 16);
+        return normalized * GpifParser._mixValueRange;
     }
 
     //
@@ -2025,16 +2120,18 @@ export class GpifParser {
                     );
                     beat.addWhammyBarPoint(whammyOrigin);
                     const whammyMiddle1: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle1.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle1.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle1.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset1'), 0)
                     );
                     beat.addWhammyBarPoint(whammyMiddle1);
                     const whammyMiddle2: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle2.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle2.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle2.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset2'), 0)
@@ -2313,9 +2410,7 @@ export class GpifParser {
                             );
                             break;
                         case 'WhammyBarMiddleValue':
-                            whammyMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            whammyMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'WhammyBarMiddleOffset1':
                             whammyMiddleOffset1 = this._toBendOffset(
@@ -2426,14 +2521,17 @@ export class GpifParser {
                 whammyDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             beat.addWhammyBarPoint(whammyOrigin);
-            if (whammyMiddleOffset1 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, whammyMiddleValue));
-            }
-            if (whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, whammyMiddleValue));
-            }
-            if (!whammyMiddleOffset1 && !whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, whammyMiddleValue));
+            if (whammyMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(whammyMiddleValue, whammyOrigin);
+                if (whammyMiddleOffset1) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, middle));
+                }
+                if (whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, middle));
+                }
+                if (!whammyMiddleOffset1 && !whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             beat.addWhammyBarPoint(whammyDestination);
         }
@@ -2728,9 +2826,7 @@ export class GpifParser {
                             );
                             break;
                         case 'BendMiddleValue':
-                            bendMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            bendMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'BendMiddleOffset1':
                             bendMiddleOffset1 = this._toBendOffset(
@@ -2808,14 +2904,17 @@ export class GpifParser {
                 bendDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             note.addBendPoint(bendOrigin);
-            if (bendMiddleOffset1 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset1, bendMiddleValue));
-            }
-            if (bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset2, bendMiddleValue));
-            }
-            if (!bendMiddleOffset1 && !bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, bendMiddleValue));
+            if (bendMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(bendMiddleValue, bendOrigin);
+                if (bendMiddleOffset1) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset1, middle));
+                }
+                if (bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset2, middle));
+                }
+                if (!bendMiddleOffset1 && !bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             note.addBendPoint(bendDestination);
         }
@@ -2848,6 +2947,15 @@ export class GpifParser {
 
     private _toBendValue(gpxValue: number): number {
         return (gpxValue * GpifParser._bendPointValueFactor) | 0;
+    }
+
+    /**
+     * The middle value of a curve in whole quarter tones. A value between two of them becomes the one closer to the
+     * origin: it must not look like the destination value, which a curve reaches where it is first held.
+     */
+    private _toBendMiddleValue(gpxValue: number, origin: BendPoint): number {
+        const value = gpxValue * GpifParser._bendPointValueFactor;
+        return (value > origin.value ? Math.floor(value) : Math.ceil(value)) | 0;
     }
 
     private _toBendOffset(gpxOffset: number): number {
@@ -2959,8 +3067,7 @@ export class GpifParser {
                 if (isPercussion) {
                     staff.stringTuning.tunings = [0, 0, 0, 0, 0, 0];
                 } else {
-                    const fallback =
-                        staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
+                    const fallback = staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
                     if (fallback !== null) {
                         staff.stringTuning.tunings = fallback.tunings.slice();
                         staff.stringTuning.name = fallback.name;

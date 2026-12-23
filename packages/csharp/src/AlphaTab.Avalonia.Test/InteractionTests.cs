@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -103,6 +104,114 @@ public class InteractionTests
             Assert.AreSame(beat.Beat, clicked[0]);
             window.Close();
             api.Destroy();
+        });
+    }
+
+    /// <summary>
+    /// Runs <paramref name="test"/> with a long score, its scroll viewer and the log of the pointer gestures the
+    /// engine receives.
+    /// </summary>
+    private static void WithTouchedScore(Action<Window, AlphaTabApi, ScrollViewer, List<string>> test)
+    {
+        HeadlessSession.Run(() =>
+        {
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(LongTex) };
+            var window = ShowWindow(view, 800, 400);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            var api = view.Api!;
+            WaitForPartials(api);
+            HeadlessSession.Pump();
+            var log = new List<string>();
+            api.Surface.PointerPressed.On(e => log.Add($"down {e.X:0},{e.Y:0}"));
+            api.Surface.PointerMoved.On(e => log.Add($"move {e.X:0},{e.Y:0}"));
+            api.Surface.PointerReleased.On(e => log.Add($"up {e.X:0},{e.Y:0}"));
+            test(window, api, view.GetVisualDescendants().OfType<ScrollViewer>().First(), log);
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void ASwipeScrollsAndDoesNotSeek()
+    {
+        WithTouchedScore((window, _, scrollViewer, log) =>
+        {
+            var touch = window.TouchBegin(new Point(400, 300));
+            for (var y = 290; y >= 100; y -= 10)
+            {
+                window.TouchMove(touch, new Point(400, y));
+            }
+
+            window.TouchEnd(touch, new Point(400, 100));
+            HeadlessSession.RunFor(600);
+
+            Assert.IsTrue(scrollViewer.Offset.Y > 0, "the score scrolls");
+            CollectionAssert.AreEqual(new List<string>(), log, string.Join(" | ", log));
+        });
+    }
+
+    [TestMethod]
+    public void ATapSeeksOnRelease()
+    {
+        WithTouchedScore((window, _, _, log) =>
+        {
+            var touch = window.TouchBegin(new Point(400, 200));
+            CollectionAssert.AreEqual(new List<string>(), log);
+            window.TouchEnd(touch, new Point(400, 200));
+            HeadlessSession.RunFor(600);
+            CollectionAssert.AreEqual(new List<string> { "down 400,200", "up 400,200" }, log, string.Join(" | ", log));
+        });
+    }
+
+    [TestMethod]
+    public void HoldingAndDraggingSelectsWithoutScrolling()
+    {
+        WithTouchedScore((window, api, scrollViewer, log) =>
+        {
+            foreach (var (setting, before, after) in new (double?, int, int)[] { (null, 250, 500), (100, 0, 200) })
+            {
+                log.Clear();
+                api.Settings.Player.TouchHoldTimeInMilliseconds = setting;
+                var touch = window.TouchBegin(new Point(200, 300));
+                HeadlessSession.RunFor(before);
+                CollectionAssert.AreEqual(new List<string>(), log);
+                HeadlessSession.RunFor(after);
+                CollectionAssert.AreEqual(new List<string> { "down 200,300" }, log);
+
+                window.TouchMove(touch, new Point(300, 200));
+                window.TouchMove(touch, new Point(400, 100));
+                window.TouchEnd(touch, new Point(400, 100));
+                CollectionAssert.AreEqual(
+                    new List<string> { "down 200,300", "move 300,200", "move 400,100", "up 400,100" }, log,
+                    string.Join(" | ", log));
+                Assert.AreEqual(0, scrollViewer.Offset.Y);
+            }
+        });
+    }
+
+    [TestMethod]
+    public void ASecondFingerNeitherTapsNorSelects()
+    {
+        WithTouchedScore((window, _, _, log) =>
+        {
+            var first = window.TouchBegin(new Point(200, 200));
+            var second = window.TouchBegin(new Point(400, 200));
+            HeadlessSession.RunFor(600);
+            window.TouchEnd(first, new Point(200, 200));
+            window.TouchEnd(second, new Point(400, 200));
+            CollectionAssert.AreEqual(new List<string>(), log, string.Join(" | ", log));
+        });
+    }
+
+    [TestMethod]
+    public void TheMouseSelectsAtOnce()
+    {
+        WithTouchedScore((window, _, _, log) =>
+        {
+            window.MouseDown(new Point(200, 200), MouseButton.Left);
+            window.MouseMove(new Point(300, 200), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(300, 200), MouseButton.Left);
+            CollectionAssert.AreEqual(new List<string> { "down 200,200", "move 300,200", "up 300,200" }, log,
+                string.Join(" | ", log));
         });
     }
 }

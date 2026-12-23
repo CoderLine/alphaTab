@@ -15,6 +15,8 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendType } from '@coderline/alphatab/model/BendType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -22,6 +24,7 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
@@ -388,6 +391,22 @@ describe('Gp7ExporterTest', () => {
             expect(soundChanges(readGpif(exportGp7(reimported)), 0)).toEqual(expected);
         }
 
+        it('change-during-the-last-beat-of-a-bar-starts-with-the-next-bar', () => {
+            const gpif = readGpif(exportGp7(ScoreLoader.loadAlphaTex('3.3.2 3.3.2 {instrument 30} | 3.3.1')));
+            const track = gpif.findChildElement('GPIF')!.findChildElement('Tracks')!.firstElement!;
+            for (const automation of track.findChildElement('Automations')!.childElements()) {
+                const position = automation.findChildElement('Position')!;
+                if (position.innerText === '2') {
+                    position.innerText = '3';
+                }
+            }
+            const parser = new GpifParser();
+            parser.parseXml(gpif.toFormattedString('', true), new Settings());
+            const bars = parser.score.tracks[0].staves[0].bars;
+            expect(bars[0].voices[0].beats[1].getAutomation(AutomationType.Instrument)).toBe(null);
+            expect(bars[1].voices[0].beats[0].getAutomation(AutomationType.Instrument)!.value).toBe(30);
+        });
+
         it('starting-sound-not-first', async () => {
             await expectSameSoundChanges('guitarpro8/sound-start-not-first.gp', [
                 [0, 0, 25, 0],
@@ -564,9 +583,7 @@ describe('Gp7ExporterTest', () => {
 
             const drums = sound(1, 0);
             expect(drums.findChildElement('Path')!.innerText).toBe('Drums/Drums/Drumkit');
-            expect(drums.findChildElement('RSE')!.findChildElement('SoundbankPatch')!.innerText).toBe(
-                'Drumkit-Master'
-            );
+            expect(drums.findChildElement('RSE')!.findChildElement('SoundbankPatch')!.innerText).toBe('Drumkit-Master');
         });
 
         it('alphatex-change-on-another-staff', () => {
@@ -579,6 +596,191 @@ describe('Gp7ExporterTest', () => {
                 [0, 0, 25, 0],
                 [0, 2, 30, 0]
             ]);
+        });
+    });
+
+    describe('volume-and-balance', () => {
+        const volume = 'DSPParam_12';
+        const balance = 'DSPParam_11';
+
+        function channelStrips(gpif: XmlDocument): XmlNode[] {
+            const tracks = gpif.findChildElement('GPIF')!.findChildElement('Tracks')!;
+            const strips: XmlNode[] = [];
+            for (const track of tracks.childElements()) {
+                strips.push(track.findChildElement('RSE')!.findChildElement('ChannelStrip')!);
+            }
+            return strips;
+        }
+
+        /**
+         * The changes of a type as `bar:position value`, followed by `>` if they glide to the next one.
+         */
+        function stripChanges(strip: XmlNode, type: string): string[] {
+            const automations = strip.findChildElement('Automations');
+            const changes: string[] = [];
+            if (automations) {
+                for (const a of automations.childElements()) {
+                    if (a.findChildElement('Type')!.innerText === type) {
+                        const text = (name: string) => a.findChildElement(name)!.innerText;
+                        const glide = text('Linear') === 'true' ? '>' : '';
+                        changes.push(`${text('Bar')}:${text('Position')} ${text('Value')}${glide}`);
+                    }
+                }
+            }
+            return changes;
+        }
+
+        function modelChanges(score: Score, trackIndex: number, type: AutomationType): string[] {
+            const changes: string[] = [];
+            for (const staff of score.tracks[trackIndex].staves) {
+                for (const bar of staff.bars) {
+                    for (const voice of bar.voices) {
+                        for (const beat of voice.beats) {
+                            for (const a of beat.automations) {
+                                if (a.type === type) {
+                                    changes.push(
+                                        `${bar.index}:${beat.playbackStart} ${a.value}${a.isLinear ? '>' : ''}`
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return changes;
+        }
+
+        function importStrip(tex: string, parameters: string, changes: string[]): Score {
+            const gpif = readGpif(exportGp7(ScoreLoader.loadAlphaTex(tex)));
+            const strip = channelStrips(gpif)[0];
+            strip.findChildElement('Parameters')!.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${parameters}`;
+            const automations = strip.addElement('Automations');
+            for (const change of changes) {
+                const parts = change.split(' ');
+                const automation = automations.addElement('Automation');
+                automation.addElement('Type').innerText = parts[0];
+                automation.addElement('Linear').innerText = parts[3];
+                const position = parts[1].split(':');
+                automation.addElement('Bar').innerText = position[0];
+                automation.addElement('Position').innerText = position[1];
+                automation.addElement('Value').innerText = parts[2];
+            }
+            const parser = new GpifParser();
+            parser.parseXml(gpif.toFormattedString('', true), new Settings());
+            return parser.score;
+        }
+
+        it('changes-of-two-staves', () => {
+            const score = ScoreLoader.loadAlphaTex(`
+                \\track "Piano" { volume 8 balance 4 }
+                \\staff
+                \\ts 3 4
+                C4.4 C4.4 {volume 12} C4.4 | C4.4 {volume 6} C4.4 C4.4 {balance 12}
+                \\staff
+                \\ts 3 4
+                C3.2 C3.4 {volume 4} | C3.4 {volume 6} C3.2
+                \\track "Guitar"
+                3.3.4 3.3.4 3.3.4 | 3.3.4 3.3.4 3.3.4
+            `);
+            const exported = exportGp7(score);
+            const strips = channelStrips(readGpif(exported));
+            expect(stripChanges(strips[0], volume)).toEqual([
+                '0:0 0.5',
+                `0:${1 / 3} 0.75`,
+                `0:${2 / 3} 0.25`,
+                '1:0 0.375'
+            ]);
+            expect(stripChanges(strips[0], balance)).toEqual(['0:0 0.25', `1:${2 / 3} 0.75`]);
+            // no changes, no automations
+            expect(strips[1].findChildElement('Automations')).toBe(null);
+
+            const actual = ScoreLoader.loadScoreFromBytes(exported);
+            expect(actual.tracks[0].playbackInfo.volume).toBe(8);
+            expect(actual.tracks[0].playbackInfo.balance).toBe(4);
+            expect(modelChanges(actual, 0, AutomationType.Volume)).toEqual(['0:960 12', '0:1920 4', '1:0 6']);
+            expect(modelChanges(actual, 0, AutomationType.Balance)).toEqual(['1:1920 12']);
+        });
+
+        it('change-on-first-beat', () => {
+            // Guitar Pro ignores a single change
+            const single = exportGp7(ScoreLoader.loadAlphaTex('\\track { volume 8 } 3.3.4 {volume 4} 3.3.4'));
+            const strip = channelStrips(readGpif(single))[0];
+            expect(strip.findChildElement('Automations')).toBe(null);
+            expect(ScoreLoader.loadScoreFromBytes(single).tracks[0].playbackInfo.volume).toBe(4);
+
+            const several = exportGp7(
+                ScoreLoader.loadAlphaTex('\\track { volume 8 } 3.3.4 {volume 4} 3.3.4 {volume 2}')
+            );
+            expect(stripChanges(channelStrips(readGpif(several))[0], volume)).toEqual(['0:0 0.25', '0:0.25 0.125']);
+        });
+
+        it('glides', () => {
+            const score = ScoreLoader.loadAlphaTex('3.3.4 {volume 4} 3.3.4 {volume 2} 3.3.4 {volume 6}');
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            beats[0].automations[0].isLinear = true;
+            beats[1].automations[0].isLinear = true;
+            const exported = exportGp7(score);
+            expect(stripChanges(channelStrips(readGpif(exported))[0], volume)).toEqual([
+                '0:0 0.25>',
+                '0:0.25 0.125>',
+                '0:0.5 0.375'
+            ]);
+            const actual = ScoreLoader.loadScoreFromBytes(exported);
+            expect(actual.tracks[0].playbackInfo.volume).toBe(4);
+            expect(modelChanges(actual, 0, AutomationType.Volume)).toEqual(['0:0 4>', '0:960 2>', '0:1920 6']);
+        });
+
+        it('import-single-change-is-ignored', () => {
+            const score = importStrip('3.3.1 | 3.3.1', '0.25 0.5 0.5 0.5 0.5', [
+                `${volume} 1:0 0.75 false`,
+                `${balance} 0:0 0.75 false`
+            ]);
+            expect(score.tracks[0].playbackInfo.volume).toBe(8);
+            expect(score.tracks[0].playbackInfo.balance).toBe(4);
+            expect(modelChanges(score, 0, AutomationType.Volume).length).toBe(0);
+        });
+
+        it('import-positions', () => {
+            const score = importStrip('3.3.4 {tu 3} * 6 | 3.3.1 | 3.3.1', '0.25 0.5 0.5 0.5 0.5', [
+                `${volume} 0:0 0.75 false`,
+                // rounded up in the file
+                `${volume} 0:0.166667 0.625 true`,
+                // between two beats: the next one
+                `${volume} 0:0.4 0.5 false`,
+                // two changes for the same beat: the last one
+                `${volume} 1:0 0.25 false`,
+                `${volume} 1:0 0.125 false`,
+                // during the last beat of the bar
+                `${volume} 1:0.75 0.375 false`,
+                // after the last beat of the score
+                `${volume} 2:0.75 0 false`
+            ]);
+            expect(score.tracks[0].playbackInfo.volume).toBe(12);
+            expect(modelChanges(score, 0, AutomationType.Volume)).toEqual(['0:640 10>', '0:1920 8', '1:0 2', '2:0 6']);
+        });
+
+        it('guitar-pro-file', async () => {
+            const data = await TestPlatform.loadFile('test-data/conversion/full-song.gp');
+            const original = new XmlDocument();
+            original.parse(GpImporterTestHelper.extractGpif(data));
+            const expected = channelStrips(original);
+            const actual = channelStrips(readGpif(exportGp7(ScoreLoader.loadScoreFromBytes(data))));
+            // the tracks before have the target of a glide right before the next change, both for the same beat
+            for (let i = 2; i < expected.length; i++) {
+                const changes = stripChanges(expected[i], volume);
+                expect(stripChanges(actual[i], volume), `track ${i}`).toEqual(changes.length > 1 ? changes : []);
+            }
+        });
+
+        it('gp5', async () => {
+            const score = (await loadScore('audio/full-song.gp5'))!;
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            for (let i = 0; i < score.tracks.length; i++) {
+                expect(modelChanges(actual, i, AutomationType.Volume)).toEqual(
+                    modelChanges(score, i, AutomationType.Volume)
+                );
+            }
+            expect(modelChanges(score, 0, AutomationType.Volume).length).toBeGreaterThan(1);
         });
     });
 
@@ -680,7 +882,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     it('gp8', async () => {
-        await testRoundTripFolderEqual('guitarpro8', ['bendpoints', 'bendtype']);
+        await testRoundTripFolderEqual('guitarpro8');
     });
 
     // Regression: MusicXML using MuseScore's `staff*4+localVoice` convention
@@ -1160,7 +1362,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     /**
-     * Reads the concert and transposed pitch of all notes in score order as `step accidental octave`.
+     * Reads the concert and transposed pitch of all notes in score order as `step accidental octave`, and the MIDI key.
      */
     function readNotePitches(gpif: string): string[][] {
         const xml = new XmlDocument();
@@ -1193,6 +1395,15 @@ describe('Gp7ExporterTest', () => {
             return '';
         };
 
+        const midi = (note: XmlNode) => {
+            for (const property of note.findChildElement('Properties')!.childElements()) {
+                if (property.getAttribute('name') === 'Midi') {
+                    return property.findChildElement('Number')!.innerText;
+                }
+            }
+            return '';
+        };
+
         const bars = lookup('Bars');
         const voices = lookup('Voices');
         const beats = lookup('Beats');
@@ -1207,7 +1418,7 @@ describe('Gp7ExporterTest', () => {
                         }
                         for (const note of ids(beats.get(beat)!, 'Notes')) {
                             const n = notes.get(note)!;
-                            result.push([pitch(n, 'ConcertPitch'), pitch(n, 'TransposedPitch')]);
+                            result.push([pitch(n, 'ConcertPitch'), pitch(n, 'TransposedPitch'), midi(n)]);
                         }
                     }
                 }
@@ -1226,6 +1437,7 @@ describe('Gp7ExporterTest', () => {
         expect(actual.length).toBe(expected.length);
         for (let i = 0; i < expected.length; i++) {
             expect(actual[i][1], `TransposedPitch of note ${i}`).toBe(expected[i][1]);
+            expect(actual[i][2], `Midi of note ${i}`).toBe(expected[i][2]);
             // without transposition the concert pitch has the same spelling
             if (expected[i][0] === expected[i][1]) {
                 expect(actual[i][0], `ConcertPitch of note ${i}`).toBe(expected[i][0]);
@@ -1239,6 +1451,160 @@ describe('Gp7ExporterTest', () => {
 
     it('pitch-spelling-accidentals', async () => {
         await testPitchSpelling('visual-tests/music-notation/accidentals-advanced.gp');
+    });
+
+    it('pitches-of-harmonics', async () => {
+        await testPitchSpelling('guitarpro7/harmonics.gp');
+        await testPitchSpelling('guitarpro7/effects.gp');
+        await testPitchSpelling('visual-tests/notation-legend/notation-legend.gp');
+    });
+
+    it('pitches-with-ottava', async () => {
+        await testPitchSpelling('guitarpro7/ottavia.gp');
+        await testPitchSpelling('visual-tests/music-notation/clefs.gp');
+    });
+
+    it('pitches-per-harmonic-type', () => {
+        // fret 5 on the low E string of a guitar, written an octave higher
+        const types: string[] = ['nh', 'ah 7', 'ph 7', 'th 7', 'sh 7', 'fh 7'];
+        const score = ScoreLoader.loadAlphaTex(
+            `\\instrument 25 . ${types.map(t => `5.6{${t}}.1`).join(' | ')} | \\ottava 15ma 5.6{nh}.1`
+        );
+        const pitches = readNotePitches(GpImporterTestHelper.extractGpif(exportGp7(score)));
+        expect(pitches.length).toBe(types.length + 1);
+        for (const pitch of pitches) {
+            expect(pitch).toEqual(['A  3', 'A  4', '45']);
+        }
+    });
+
+    /**
+     * Reads the properties of the first staff of every track.
+     */
+    function readStaffProperties(exported: Uint8Array): Map<string, XmlNode>[] {
+        const xml = new XmlDocument();
+        xml.parse(GpImporterTestHelper.extractGpif(exported));
+        const result: Map<string, XmlNode>[] = [];
+        for (const track of xml.findChildElement('GPIF')!.findChildElement('Tracks')!.childElements()) {
+            const properties = new Map<string, XmlNode>();
+            const staff = track.findChildElement('Staves')!.findChildElement('Staff')!;
+            for (const property of staff.findChildElement('Properties')!.childElements()) {
+                properties.set(property.getAttribute('name'), property);
+            }
+            result.push(properties);
+        }
+        return result;
+    }
+
+    it('tuning-instrument-and-fret-count', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            `\\track \\instrument 25 3.3.4
+            \\track \\instrument 0 \\tuning (E4 B3 G3 D3 A2 E2) 3.3.4
+            \\track \\instrument 34 \\tuning (C3 G2 D2 A1 E1 B0) 3.3.4`
+        );
+        const staves = readStaffProperties(exportGp7(score));
+        expect(staves.map(s => s.get('Tuning')!.findChildElement('Instrument')!.innerText)).toEqual([
+            'Guitar',
+            'Guitar',
+            'Bass'
+        ]);
+        expect(staves[0].get('FretCount')!.findChildElement('Number')!.innerText).toBe('24');
+    });
+
+    function curveText(points: BendPoint[]): string {
+        return points.map(p => `${p.offset}:${p.value}`).join(' ');
+    }
+
+    /**
+     * Reads the first bend or whammy bar of the file as `offset:value` of the four points in percent.
+     */
+    function readGuitarProCurve(exported: Uint8Array): string {
+        const root = readGpif(exported).findChildElement('GPIF')!;
+        const values = new Map<string, number>();
+        for (const beat of root.findChildElement('Beats')!.childElements()) {
+            const whammy = beat.findChildElement('Whammy');
+            if (whammy) {
+                for (const name of ['origin', 'middle', 'destination']) {
+                    values.set(`${name}Value`, Number.parseFloat(whammy.getAttribute(`${name}Value`)));
+                }
+                for (const name of ['origin', 'destination']) {
+                    values.set(`${name}Offset`, Number.parseFloat(whammy.getAttribute(`${name}Offset`)));
+                }
+                values.set('middleOffset1', Number.parseFloat(whammy.getAttribute('middleOffset1')));
+                values.set('middleOffset2', Number.parseFloat(whammy.getAttribute('middleOffset2')));
+            }
+        }
+        for (const note of root.findChildElement('Notes')!.childElements()) {
+            for (const property of note.findChildElement('Properties')!.childElements()) {
+                const name = property.getAttribute('name');
+                if (name.startsWith('Bend') && name !== 'Bended') {
+                    const key = name.substring(4, 5).toLowerCase() + name.substring(5);
+                    values.set(key, Number.parseFloat(property.findChildElement('Float')!.innerText));
+                }
+            }
+        }
+        const point = (offset: string, value: string) =>
+            `${Math.round(values.get(offset)!)}:${Math.round(values.get(value)!)}`;
+        return [
+            point('originOffset', 'originValue'),
+            point('middleOffset1', 'middleValue'),
+            point('middleOffset2', 'middleValue'),
+            point('destinationOffset', 'destinationValue')
+        ].join(' ');
+    }
+
+    function testBend(points: string, type: BendType, model: string, guitarPro: string) {
+        const score = ScoreLoader.loadAlphaTex(`3.3{be (${points})}.1`);
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.bendType, points).toBe(type);
+        expect(curveText(note.bendPoints!), points).toBe(model);
+        expect(readGuitarProCurve(exportGp7(score)), points).toBe(guitarPro);
+    }
+
+    function testWhammy(points: string, type: WhammyType, model: string, guitarPro: string) {
+        const score = ScoreLoader.loadAlphaTex(`3.3.1{tbe (${points})}`);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        expect(beat.whammyBarType, points).toBe(type);
+        expect(curveText(beat.whammyBarPoints!), points).toBe(model);
+        expect(readGuitarProCurve(exportGp7(score)), points).toBe(guitarPro);
+    }
+
+    it('bend-curves', () => {
+        // the standard bend and bend/release of Guitar Pro 5
+        testBend('0 0 15 4 60 4', BendType.Bend, '0:0 15:4', '0:0 13:50 13:50 25:100');
+        testBend('0 0 10 4 20 4 30 0 60 0', BendType.BendRelease, '0:0 10:4 20:4 30:0', '0:0 17:100 33:100 50:0');
+        testBend('0 0 20 4 40 0 60 0', BendType.BendRelease, '0:0 20:4 20:4 40:0', '0:0 33:100 33:100 67:0');
+        testBend('0 4 30 0 60 0', BendType.PrebendRelease, '0:4 30:0', '0:100 25:50 25:50 50:0');
+        // more points than Guitar Pro stores
+        testBend(
+            '0 0 10 4 20 4 30 0 40 0 50 4 60 4',
+            BendType.Custom,
+            '0:0 10:4 20:4 30:0 40:0 50:4',
+            '0:0 17:100 33:100 83:100'
+        );
+        testBend('0 0 10 4 20 2 30 6 60 0', BendType.Custom, '0:0 10:4 20:2 30:6 60:0', '0:0 50:150 50:150 100:0');
+        testBend('0 0 15 8 30 4 60 0', BendType.Custom, '0:0 15:8 30:4 60:0', '0:0 25:200 25:200 100:0');
+        // a flat curve holds until the end
+        testBend('0 4 30 4 60 4', BendType.Prebend, '0:4 60:4', '0:100 50:100 50:100 100:100');
+    });
+
+    it('whammy-curves', () => {
+        testWhammy('0 0 45 -4 60 -4', WhammyType.Dive, '0:0 45:-4', '0:0 38:-50 38:-50 75:-100');
+        testWhammy('0 0 10 -4 20 -4 30 0 60 0', WhammyType.Dip, '0:0 10:-4 20:-4 30:0', '0:0 17:-100 33:-100 50:0');
+        testWhammy(
+            '0 0 10 -4 20 -2 30 -6 60 0',
+            WhammyType.Custom,
+            '0:0 10:-4 20:-2 30:-6 60:0',
+            '0:0 50:-150 50:-150 100:0'
+        );
+        testWhammy('0 -4 30 -4 60 -4', WhammyType.Predive, '0:-4 60:-4', '0:-100 50:-100 50:-100 100:-100');
+    });
+
+    it('all-alternate-endings', () => {
+        const score = ScoreLoader.loadAlphaTex('3.3.1 | 3.3.1 | 3.3.1');
+        score.masterBars[1].alternateEndings = (1 << 31) | 1;
+        score.masterBars[2].alternateEndings = 0xff;
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+        expect(actual.masterBars.map(m => m.alternateEndings)).toEqual([0, (1 << 31) | 1, 0xff]);
     });
 
     /**

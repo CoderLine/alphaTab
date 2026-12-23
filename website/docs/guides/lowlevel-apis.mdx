@@ -222,6 +222,8 @@ Midi Synthesis engine. The main classes related to midi generation are:
 2. The `AlphaTab.Midi.AlphaSynthMidiFileHandler` which fills a `AlphaTab.Midi.MidiFile` object with events. 
 3. The `AlphaTab.Midi.MidiFile` representing a Sequence of Midi Events that can be passed on to the player or be written into a file. 
 
+The same `MidiFile` works for both. When it is written into a file, the channels are fitted into the 16 channels of a MIDI file, and bends of single notes become bends of their channel. See [Export MIDI](/docs/features/export/export-midi) for the file formats, the track names and the channels.
+
 <Tabs
   defaultValue="js"
   values={[
@@ -238,7 +240,7 @@ const settings = new alphaTab.Settings();
 
 // Setup generator and midi file handler
 const midiFile = new alphaTab.midi.MidiFile();
-const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */);
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
 const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
 
 // start generation
@@ -257,7 +259,7 @@ var settings = new AlphaTab.Settings();
 
 // Setup generator and midi file handler
 var midiFile = new AlphaTab.Midi.MidiFile();
-var handler = new AlphaTab.Midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */);
+var handler = new AlphaTab.Midi.AlphaSynthMidiFileHandler(midiFile);
 var generator = new AlphaTab.Midi.MidiFileGenerator(score, settings, handler);
 
 // start generation
@@ -276,7 +278,7 @@ val settings = alphaTab.Settings()
 
 // Setup generator and midi file handler
 val midiFile = alphaTab.midi.MidiFile()
-val handler = alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true /* For SMF1.0 export */)
+val handler = alphaTab.midi.AlphaSynthMidiFileHandler(midiFile)
 val generator = alphaTab.midi.MidiFileGenerator(score, settings, handler)
 
 // start generation
@@ -477,7 +479,7 @@ The player modes for a backing track and for external media work without an API 
 
 - `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song. On the web, `player.output` is an [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput), whose `context` and `destination` allow [effects and own sounds](/docs/features/play-sync/web-audio-and-audioworklet#effects-and-own-sounds).
 - `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` (web only): the player follows the backing track of the score that you pass to `loadBackingTrack`, played by an audio element. `player.output` is an [`IAudioElementBackingTrackSynthOutput`](/docs/reference/types/synth/iaudioelementbackingtracksynthoutput). On .NET, Android and the JVM, the factories throw for these two modes.
-- `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`: the player follows a media of your own. `player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput): assign your [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) to its `handler` and report the media time through `updatePosition`, as [Video sync](/docs/features/play-sync/video-sync) shows.
+- `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`: the player follows a media of your own. `player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput): assign your [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) to its `handler` and report the media's own time, not scaled by the playback speed, through `updatePosition`, as [Video sync](/docs/features/play-sync/video-sync) shows. JavaScript needs no cast; in TypeScript, cast the output: `player.output as alphaTab.synth.IExternalMediaSynthOutput`. The output stays the same as long as the player lives, so you can set the handler at any time.
 
 The player mode is only the starting point. [`isSynthesizerEnabled`](/docs/reference/types/synth/ialphasynth#issynthesizerenabled) and [`isMediaEnabled`](/docs/reference/types/synth/ialphasynth#ismediaenabled) switch the synthesizer and the media at any time, and [`synthesizerVolume`](/docs/reference/types/synth/ialphasynth#synthesizervolume) and [`mediaVolume`](/docs/reference/types/synth/ialphasynth#mediavolume) set their balance, with the same behaviour as the members of the API object (see [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer)). The kind of media is fixed per player: for another kind, destroy the player and create a new one. The synthesizer of a media player also needs a SoundFont. `loadBackingTrack(score)` passes the backing track and the sync information of the score, and `updateSyncPoints` the sync points of the MIDI generator.
 

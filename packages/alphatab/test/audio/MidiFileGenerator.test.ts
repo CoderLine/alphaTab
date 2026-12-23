@@ -25,6 +25,7 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -36,6 +37,7 @@ import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
     FlatBendEvent,
@@ -323,6 +325,36 @@ describe('MidiFileGeneratorTest', () => {
             127,
             1
         ]);
+    });
+
+    it('plays no melodic track on a percussion channel', () => {
+        let tex = '';
+        for (let i = 0; i < 13; i++) {
+            tex += `\\track "T${i}" 3.3{b (0 4)}.4 5.3 r r\n`;
+        }
+        const score = parseTex(tex);
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const percussionTracks: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.channel % 16 === SynthConstants.PercussionChannel) {
+                percussionTracks.push(event.track);
+            }
+        }
+        expect(percussionTracks.join(' ')).toBe('');
+        // the fifth track continues after the percussion channel
+        expect(score.tracks[4].playbackInfo.primaryChannel).toBe(8);
+        expect(score.tracks[4].playbackInfo.secondaryChannel).toBe(10);
+    });
+
+    it('keeps the percussion channel a file sets for a track', () => {
+        const score = parseTex('\\track "A" C4 \\track "B" C4');
+        const info = score.tracks[1].playbackInfo;
+        info.primaryChannel = SynthConstants.PercussionChannel;
+        info.secondaryChannel = SynthConstants.PercussionChannel;
+        ModelUtils.consolidate(score);
+        expect(info.primaryChannel).toBe(SynthConstants.PercussionChannel);
+        expect(info.secondaryChannel).toBe(SynthConstants.PercussionChannel);
     });
 
     describe('silent-notes', () => {
@@ -762,7 +794,7 @@ describe('MidiFileGeneratorTest', () => {
         const mfVelocity = MidiUtils.dynamicToVelocity(DynamicValue.MF);
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -773,7 +805,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -829,6 +861,61 @@ describe('MidiFileGeneratorTest', () => {
         ];
 
         assertEvents(handler.midiEvents, expectedEvents);
+    });
+
+    it('volume-and-balance-range', () => {
+        // fractions come from Guitar Pro files, the highest value of a controller is 127
+        const score = ScoreLoader.loadAlphaTex(
+            '\\track { volume 12.8 balance 16 } 3.3.4 {volume 0.5} 3.3.4 {volume 16}'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const values = (type: ControllerType) =>
+            handler.midiEvents
+                .filter(e => e instanceof FlatControlChangeEvent && e.controller === type && e.channel === 0)
+                .map(e => (e as FlatControlChangeEvent).value);
+        expect(values(ControllerType.VolumeCoarse)).toEqual([102, 4, 127]);
+        expect(values(ControllerType.PanCoarse)).toEqual([127]);
+    });
+
+    function noteBends(score: Score, settings: Settings, barIndex: number): FlatNoteBendEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, settings, handler).generate();
+        const beat = score.tracks[0].staves[0].bars[barIndex].voices[0].beats[0];
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends: FlatNoteBendEvent[] = [];
+        for (const e of handler.midiEvents) {
+            if (e instanceof FlatNoteBendEvent && e.tick >= beat.absolutePlaybackStart && e.tick <= end) {
+                bends.push(e);
+            }
+        }
+        return bends;
+    }
+
+    it('bend-with-hold-reaches-target-early', async () => {
+        // the first bend of the file is up within the first quarter of the note, then held
+        const data = await TestPlatform.loadFile('test-data/guitarpro5/bends.gp5');
+        const settings = new Settings();
+        const score = ScoreLoader.loadScoreFromBytes(data, settings);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        const target = MidiFileGenerator.getPitchWheel(4);
+
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends = noteBends(score, settings, 0).filter(e => e.tick < end);
+        const first = bends.find(e => e.value === target)!;
+        expect(first.tick).toBe(beat.absolutePlaybackStart + beat.playbackDuration / 4);
+        expect(bends[bends.length - 1].value).toBe(target);
+    });
+
+    it('bend-release-songbook-returns', () => {
+        const settings = new Settings();
+        settings.setSongBookModeSettings();
+        for (const points of ['0 0 15 4 45 4 60 0', '0 0 10 4 20 4 30 0 60 0']) {
+            const score = ScoreLoader.loadAlphaTex(`3.3{be (${points})}.1`, settings);
+            const bends = noteBends(score, settings, 0);
+            expect(bends.some(e => e.value === MidiFileGenerator.getPitchWheel(4))).toBe(true);
+            expect(bends[bends.length - 1].value).toBe(MidiFileGenerator.getPitchWheel(0));
+        }
     });
 
     it('bend-multi-point', () => {
@@ -1640,7 +1727,7 @@ describe('MidiFileGeneratorTest', () => {
         const note2: Note = score.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0];
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -1651,7 +1738,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),

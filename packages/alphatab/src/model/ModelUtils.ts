@@ -2,6 +2,7 @@ import { AccidentalType } from '@coderline/alphatab/model/AccidentalType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
@@ -313,6 +314,23 @@ export class ModelUtils {
             }
         }
         return endings;
+    }
+
+    /**
+     * Removes the points at the end of a bend or whammy curve that only hold the value before them.
+     * A curve with one value throughout is left unchanged.
+     * @param points The points to shorten.
+     * @internal
+     */
+    public static trimHeldCurveEnd(points: BendPoint[]): void {
+        const value = points[points.length - 1].value;
+        let last = points.length - 1;
+        while (last > 0 && points[last - 1].value === value) {
+            last--;
+        }
+        if (last > 0) {
+            points.splice(last + 1, points.length - last - 1);
+        }
     }
 
     public static deltaFretToHarmonicValue(deltaFret: number): number {
@@ -659,6 +677,14 @@ export class ModelUtils {
         }
     }
 
+    private static _nextMelodicChannel(channel: number, usedChannels: Set<number>): number {
+        // every port of 16 channels has its own percussion channel
+        while (usedChannels.has(channel) || channel % 16 === SynthConstants.PercussionChannel) {
+            channel++;
+        }
+        return channel;
+    }
+
     /**
      * Performs some general consolidations of inconsistencies on the given score like
      * missing bars, beats, duplicated midi channels etc
@@ -679,27 +705,25 @@ export class ModelUtils {
             return;
         }
 
-        const usedChannels = new Set<number>([SynthConstants.PercussionChannel]);
+        const usedChannels = new Set<number>();
         for (const track of score.tracks) {
+            const info = track.playbackInfo;
             // ensure percussion channel
             if (track.staves.length === 1 && track.staves[0].isPercussion) {
-                track.playbackInfo.primaryChannel = SynthConstants.PercussionChannel;
-                track.playbackInfo.secondaryChannel = SynthConstants.PercussionChannel;
+                info.primaryChannel = SynthConstants.PercussionChannel;
+                info.secondaryChannel = SynthConstants.PercussionChannel;
             } else {
-                // unique midi channels and generate secondary channels
-                if (track.playbackInfo.primaryChannel !== SynthConstants.PercussionChannel) {
-                    while (usedChannels.has(track.playbackInfo.primaryChannel)) {
-                        track.playbackInfo.primaryChannel++;
-                    }
+                // unique midi channels and generate secondary channels, a percussion channel from the file is kept
+                const isPercussion = info.primaryChannel % 16 === SynthConstants.PercussionChannel;
+                if (!isPercussion) {
+                    info.primaryChannel = ModelUtils._nextMelodicChannel(info.primaryChannel, usedChannels);
                 }
-                usedChannels.add(track.playbackInfo.primaryChannel);
+                usedChannels.add(info.primaryChannel);
 
-                if (track.playbackInfo.secondaryChannel !== SynthConstants.PercussionChannel) {
-                    while (usedChannels.has(track.playbackInfo.secondaryChannel)) {
-                        track.playbackInfo.secondaryChannel++;
-                    }
+                if (!isPercussion || info.secondaryChannel % 16 !== SynthConstants.PercussionChannel) {
+                    info.secondaryChannel = ModelUtils._nextMelodicChannel(info.secondaryChannel, usedChannels);
                 }
-                usedChannels.add(track.playbackInfo.secondaryChannel);
+                usedChannels.add(info.secondaryChannel);
             }
 
             for (const staff of track.staves) {

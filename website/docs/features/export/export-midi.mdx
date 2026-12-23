@@ -54,7 +54,7 @@ api.scoreLoaded.on(() => {
   const midiFile = new alphaTab.midi.MidiFile();
   midiFile.format = alphaTab.midi.MidiFileFormat.MultiTrack;
 
-  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true);
+  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
   const generator = new alphaTab.midi.MidiFileGenerator(
     api.score,
     api.settings,
@@ -73,10 +73,25 @@ api.scoreLoaded.on(() => {
 
 `MidiFileFormat` picks the container layout SMF 1.0 defines:
 
-- `SingleTrackMultiChannel` (SMF Type 0) — every event in one merged track, tracks distinguished by MIDI channel. Compact and the default for `downloadMidi()`.
-- `MultiTrack` (SMF Type 1) — one MIDI track per alphaTab track, all sharing a common time base. Preserves per-track structure when you import the file into a DAW.
+- `SingleTrackMultiChannel` (SMF Type 0) — every event in one merged track, tracks distinguished by MIDI channel. Compact, and the default of a new `MidiFile`.
+- `MultiTrack` (SMF Type 1) — one MIDI track per alphaTab track, all sharing a common time base. Preserves the tracks and their names when you import the file into a DAW. This is the default for `downloadMidi()`.
 
 Pick `MultiTrack` when the target opens the file in a multi-track editor. Pick `SingleTrackMultiChannel` for simple playback tools that expect Type 0.
+
+## Track names
+
+Files with several tracks contain the name of every track as UTF-8 text. The MIDI standard does not define an encoding: MuseScore reads the names as UTF-8, while Guitar Pro 8 shows other characters in place of umlauts and accents. To write other names, set `midiFile.tracks[index].name` between `generate()` and `toBinary()`.
+
+## Channels
+
+A MIDI file has 16 channels, and channel 10 is reserved for drums. alphaTab uses up to two channels per track, so bends and vibrato do not affect the other notes of the track. A song with many tracks therefore has channel numbers beyond 16 in memory. `toBinary()` fits them into the file:
+
+- Channels that never play a note are left out.
+- If all others are within the first 16, they keep their numbers.
+- Otherwise, every track gets a channel first, and the channels for bent notes take the free ones. If none is left, the bent notes play on the channel of their track.
+- With more than 15 tracks besides the drums, some tracks share a channel, and with it the instrument, the volume and the bends. alphaTab logs a warning.
+
+The events in the `MidiFile` object keep their channels.
 
 ## SMF 1.0 caveats
 

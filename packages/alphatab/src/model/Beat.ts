@@ -12,6 +12,7 @@ import type { Fermata } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
@@ -1326,6 +1327,7 @@ export class Beat {
         }
 
         if (hasWhammy && this.whammyBarType === WhammyType.Custom) {
+            ModelUtils.trimHeldCurveEnd(points!);
             if (displayMode === NotationMode.SongBook) {
                 this.whammyStyle = isGradual ? BendStyle.Gradual : BendStyle.Fast;
             }

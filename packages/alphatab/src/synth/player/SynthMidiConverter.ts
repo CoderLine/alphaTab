@@ -46,7 +46,7 @@ export class SynthMidiConverter {
 
     /**
      * Converts alphaTab's in-memory MIDI events directly: alphaTab's binary export
-     * writes `channel & 0x0f` and would lose the channels of ports beyond the first.
+     * has only 16 channels and would lose the channels of ports beyond the first.
      * Metronome clicks become `metronomeClick`, rests a `userEvent` with
      * {@link RestUserEventId}; end-of-track only extends the duration and raw
      * SysEx events have no alphasynth carrier.

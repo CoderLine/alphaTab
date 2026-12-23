@@ -2172,7 +2172,6 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             case 'volume':
                 // NOTE: playbackRatio is calculated on score finish when playback positions are known
                 const volumeAutomation: Automation = new Automation();
-                volumeAutomation.isLinear = true;
                 volumeAutomation.type = AutomationType.Volume;
                 volumeAutomation.value = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
                 beat.automations.push(volumeAutomation);
@@ -2180,7 +2179,6 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             case 'balance':
                 // NOTE: playbackRatio is calculated on score finish when playback positions are known
                 const balanceAutomation: Automation = new Automation();
-                balanceAutomation.isLinear = true;
                 balanceAutomation.type = AutomationType.Balance;
                 balanceAutomation.value = ModelUtils.clamp(
                     (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value,

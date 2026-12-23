@@ -1107,6 +1107,7 @@ export class Note {
         }
 
         if (hasBend && this.bendType === BendType.Custom) {
+            ModelUtils.trimHeldCurveEnd(points!);
             if (points!.length === 4) {
                 const origin: BendPoint = points[0];
                 const middle1: BendPoint = points[1];
@@ -1465,6 +1466,15 @@ export class Note {
                 this.slurOrigin = this._linkedNote(linkLookup, links.slurOriginLink);
                 if (this.slurOrigin !== null) {
                     this.slurOrigin.slurDestination = this;
+                }
+            }
+            // the destination of a slur on an earlier staff or bar is chained before its origin
+            if (links.slurDestinationLink !== -1 && linkLookup.has(links.slurDestinationLink)) {
+                const destination = linkLookup.get(links.slurDestinationLink)!;
+                if (destination.slurOrigin === null) {
+                    destination.slurOrigin = this;
+                    destination.isSlurDestination = true;
+                    this.slurDestination = destination;
                 }
             }
             if (links.slideOriginLink !== -1) {

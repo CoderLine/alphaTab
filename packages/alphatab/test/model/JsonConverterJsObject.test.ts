@@ -255,6 +255,24 @@ describe('JsonConverterJsObjectTest', () => {
         }
     });
 
+    it('nullable-number-settings', () => {
+        const settings = new Settings();
+        expect(settings.player.touchHoldTimeInMilliseconds).toBe(null);
+        for (const time of [300, null, 0]) {
+            settings.fillFromJson({ player: { touchHoldTimeInMilliseconds: time } });
+            expect(settings.player.touchHoldTimeInMilliseconds).toBe(time);
+            const json = JsonConverter.settingsToJson(settings);
+            expect(JsonConverter.jsonToSettings(json).player.touchHoldTimeInMilliseconds).toBe(time);
+            // as data-player-touch-hold-time-in-milliseconds and data-player-touchholdtimeinmilliseconds arrive
+            for (const key of ['playerTouchHoldTimeInMilliseconds', 'playerTouchholdtimeinmilliseconds']) {
+                const fromAttributes = new Settings();
+                fromAttributes.player.touchHoldTimeInMilliseconds = 1;
+                SettingsSerializer.fromJson(fromAttributes, new Map<string, unknown>([[key, time]]));
+                expect(fromAttributes.player.touchHoldTimeInMilliseconds).toBe(time);
+            }
+        }
+    });
+
     it('records-are-objects', () => {
         const score = tryLoad('test-data/guitarpro7/hammer.gp')!;
         const plainObject = plain(w => ScoreSerializer.write(score, w));

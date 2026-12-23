@@ -21,7 +21,7 @@ function buildMidiBytes(
   const midiFile = new alphaTab.midi.MidiFile();
   midiFile.format = format;
 
-  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile, true);
+  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
   const generator = new alphaTab.midi.MidiFileGenerator(
     api.score!,
     api.settings,

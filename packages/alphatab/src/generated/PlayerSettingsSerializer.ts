@@ -29,6 +29,7 @@ export class PlayerSettingsSerializer {
         'enableuserinteraction',
         'enableseektoclick',
         'enableplaybackrangeselection',
+        'touchholdtimeinmilliseconds',
         'resetplaybackrangeonclick',
         'scrolloffsetx',
         'scrolloffsety',
@@ -92,46 +93,49 @@ export class PlayerSettingsSerializer {
                 obj.enablePlaybackRangeSelection = r.readBoolean();
                 return true;
             case 11:
-                obj.resetPlaybackRangeOnClick = r.readBoolean();
+                obj.touchHoldTimeInMilliseconds = r.readValue() as number | null;
                 return true;
             case 12:
-                obj.scrollOffsetX = r.readNumber();
+                obj.resetPlaybackRangeOnClick = r.readBoolean();
                 return true;
             case 13:
-                obj.scrollOffsetY = r.readNumber();
+                obj.scrollOffsetX = r.readNumber();
                 return true;
             case 14:
-                obj.scrollMode = JsonHelper.parseEnum<ScrollMode>(r.readValue(), ScrollMode)!;
+                obj.scrollOffsetY = r.readNumber();
                 return true;
             case 15:
+                obj.scrollMode = JsonHelper.parseEnum<ScrollMode>(r.readValue(), ScrollMode)!;
+                return true;
+            case 16:
                 obj.scrollSpeed = r.readNumber();
                 return true;
             /*@target web*/
-            case 16:
+            case 17:
                 obj.nativeBrowserSmoothScroll = r.readBoolean();
                 return true;
-            case 17:
+            case 18:
                 obj.songBookBendDuration = r.readNumber();
                 return true;
-            case 18:
+            case 19:
                 obj.songBookDipDuration = r.readNumber();
                 return true;
-            case 19:
+            case 20:
                 VibratoPlaybackSettingsSerializer.read(obj.vibrato, r);
                 return true;
-            case 20:
+            case 21:
                 SlidePlaybackSettingsSerializer.read(obj.slide, r);
                 return true;
-            case 21:
+            case 22:
                 obj.playTripletFeel = r.readBoolean();
                 return true;
-            case 22:
+            case 23:
                 obj.bufferTimeInMilliseconds = r.readNumber();
                 return true;
-            case 23:
+            case 24:
                 obj.positionUpdateIntervalInMilliseconds = r.readNumber();
                 return true;
-            case 24:
+            case 25:
                 obj.oneTimeSynthesizerIdleTimeoutInMilliseconds = r.readNumber();
                 return true;
         }
@@ -198,25 +202,26 @@ export class PlayerSettingsSerializer {
         w.booleanField(7, obj.enableElementHighlighting);
         w.booleanField(9, obj.enableSeekToClick);
         w.booleanField(10, obj.enablePlaybackRangeSelection);
-        w.booleanField(11, obj.resetPlaybackRangeOnClick);
-        w.numberField(12, obj.scrollOffsetX);
-        w.numberField(13, obj.scrollOffsetY);
-        w.numberField(14, obj.scrollMode as number);
-        w.numberField(15, obj.scrollSpeed);
+        w.valueField(11, obj.touchHoldTimeInMilliseconds);
+        w.booleanField(12, obj.resetPlaybackRangeOnClick);
+        w.numberField(13, obj.scrollOffsetX);
+        w.numberField(14, obj.scrollOffsetY);
+        w.numberField(15, obj.scrollMode as number);
+        w.numberField(16, obj.scrollSpeed);
         /*@target web*/
         {
-            w.booleanField(16, obj.nativeBrowserSmoothScroll);
+            w.booleanField(17, obj.nativeBrowserSmoothScroll);
         }
-        w.numberField(17, obj.songBookBendDuration);
-        w.numberField(18, obj.songBookDipDuration);
-        w.field(19);
-        VibratoPlaybackSettingsSerializer.write(obj.vibrato, w);
+        w.numberField(18, obj.songBookBendDuration);
+        w.numberField(19, obj.songBookDipDuration);
         w.field(20);
+        VibratoPlaybackSettingsSerializer.write(obj.vibrato, w);
+        w.field(21);
         SlidePlaybackSettingsSerializer.write(obj.slide, w);
-        w.booleanField(21, obj.playTripletFeel);
-        w.numberField(22, obj.bufferTimeInMilliseconds);
-        w.numberField(23, obj.positionUpdateIntervalInMilliseconds);
-        w.numberField(24, obj.oneTimeSynthesizerIdleTimeoutInMilliseconds);
+        w.booleanField(22, obj.playTripletFeel);
+        w.numberField(23, obj.bufferTimeInMilliseconds);
+        w.numberField(24, obj.positionUpdateIntervalInMilliseconds);
+        w.numberField(25, obj.oneTimeSynthesizerIdleTimeoutInMilliseconds);
         w.endObject();
     }
 }

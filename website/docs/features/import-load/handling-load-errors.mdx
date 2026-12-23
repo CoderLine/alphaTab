@@ -20,7 +20,7 @@ A user pastes a link that 404s, uploads a `.zip` instead of a `.gp`, or types al
 
 alphaTab surfaces four error classes, all extending the base `AlphaTabError`:
 
-- **`FileLoadError`** — the network fetch behind `api.load(url)` failed. Carries the `XMLHttpRequest` on `error.xhr`, so you can read the HTTP status. Wrong URL, offline, CORS denied — all land here. Web-only.
+- **`FileLoadError`** — the download of a score or a SoundFont failed. The message names the URL and the HTTP status, and `error.xhr` carries the `XMLHttpRequest`. Wrong URL, offline, CORS denied — all land here. Web-only.
 - **`UnsupportedFormatError`** — the fetched bytes did not match any importer alphaTab knows. Wrong file type, or a corrupted header that no sniffer recognised.
 - **`FormatError`** — the format was recognised but the content is malformed. Truncated GP archive, invalid MusicXML, malformed alphaTex, a protected TablEdit file or one saved by TablEdit before version 3.
 - **`AlphaTabError`** — everything else, including render-side failures and API misuse (for example, calling `renderTracks()` with tracks from different scores).
@@ -47,7 +47,8 @@ api.error.on((error) => {
   } else if (error instanceof alphaTab.FormatError) {
     showBanner('The file is corrupted or malformed.');
   } else if (error instanceof alphaTab.FileLoadError) {
-    showBanner(`Could not fetch the score (HTTP ${error.xhr.status}).`);
+    // a score or a SoundFont, for example: Could not load /scores/song.gp: HTTP 404 Not Found
+    showBanner(error.message);
   } else {
     showBanner(`alphaTab error: ${error.message}`);
   }
@@ -55,6 +56,10 @@ api.error.on((error) => {
 ```
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+
+## SoundFont errors
+
+A SoundFont that does not load also raises `error`: as a `FileLoadError` when the download failed, as a plain `Error` when the data cannot be read. Directly after it, [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) fires with the same error object. Subscribe to that event to react to SoundFonts only, for example to [load a fallback](../play-sync/custom-soundfonts#fallback). The score stays visible, and playback runs without sound until a SoundFont is loaded.
 
 ## Where to look next
 

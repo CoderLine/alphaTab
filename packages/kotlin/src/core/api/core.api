@@ -57,6 +57,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun getScoreLoaded ()LalphaTab/IEventEmitterOfT;
 	public final fun getSettings ()LalphaTab/Settings;
 	public final fun getSettingsUpdated ()LalphaTab/IEventEmitter;
+	public final fun getSoundFontLoadFailed ()LalphaTab/IEventEmitterOfT;
 	public final fun getSoundFontLoaded ()LalphaTab/IEventEmitter;
 	public final fun getSynthesizerVolume ()D
 	public final fun getTickCache ()LalphaTab/midi/MidiTickLookup;
@@ -963,6 +964,7 @@ public final class alphaTab/PlayerSettings {
 	public final fun getSlide ()LalphaTab/SlidePlaybackSettings;
 	public final fun getSongBookBendDuration ()D
 	public final fun getSongBookDipDuration ()D
+	public final fun getTouchHoldTimeInMilliseconds ()Ljava/lang/Double;
 	public final fun getVibrato ()LalphaTab/VibratoPlaybackSettings;
 	public final fun setBufferTimeInMilliseconds (D)V
 	public final fun setEnableAnimatedBeatCursor (Z)V
@@ -984,6 +986,7 @@ public final class alphaTab/PlayerSettings {
 	public final fun setSlide (LalphaTab/SlidePlaybackSettings;)V
 	public final fun setSongBookBendDuration (D)V
 	public final fun setSongBookDipDuration (D)V
+	public final fun setTouchHoldTimeInMilliseconds (Ljava/lang/Double;)V
 	public final fun setVibrato (LalphaTab/VibratoPlaybackSettings;)V
 }
 
@@ -3798,7 +3801,9 @@ public final class alphaTab/midi/MidiTrack {
 	public fun <init> ()V
 	public final fun addEvent (LalphaTab/midi/MidiEvent;)V
 	public final fun getEvents ()LalphaTab/collections/List;
+	public final fun getName ()Ljava/lang/String;
 	public final fun setEvents (LalphaTab/collections/List;)V
+	public final fun setName (Ljava/lang/String;)V
 	public final fun writeTo (LalphaTab/io/IWriteable;)V
 }
 

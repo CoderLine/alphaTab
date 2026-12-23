@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
 using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using AlphaTab.Platform.Hosted;
 using AlphaTab.Rendering.Utils;
 
@@ -21,7 +22,8 @@ namespace AlphaTab.Avalonia;
 /// The selection and the cursors are drawn below the notation. The partials are drawn as bitmaps
 /// whose draw list is kept by the compositor, so scrolling draws nothing again; the beat cursor is a
 /// composition visual moving in a linear keyframe animation of the compositor from the start to the target of
-/// each transition. Pointer input on the presenter seeks and selects.
+/// each transition. A click seeks and a drag with the mouse selects. With touch or a pen a tap seeks, holding and then
+/// dragging selects, and any other drag is left to the scroll viewer.
 /// </remarks>
 /// <since>1.10.0</since>
 public class AlphaTabSurfacePresenter : Control, ICustomHitTest
@@ -46,6 +48,8 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     private readonly Bounds _bounds = new();
     private CompositionCustomVisual? _beatCursor;
     private SurfaceConnection? _connection;
+    private PointerPressedEventArgs? _touch;
+    private IDisposable? _hold;
     private double _contentWidth;
     private double _contentHeight;
     private (double Start, double Target, double Begin, double Duration, double Width, double Y, double H)? _shownBeat;
@@ -103,6 +107,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     /// </summary>
     internal void Show(SurfaceConnection? connection)
     {
+        EndTouch();
         _connection = connection;
         _shownBeat = null;
         OnContentChanged();
@@ -265,6 +270,21 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
             return;
         }
 
+        if (e.Pointer.Type != PointerType.Mouse)
+        {
+            // a second finger ends the touch of the first one
+            var isFirst = _touch == null;
+            EndTouch();
+            if (isFirst)
+            {
+                _touch = e;
+                var holdTime = Math.Max(0, connection.Surface.TouchHoldTime(AlphaTabSurface.DefaultTouchHoldTime));
+                _hold = DispatcherTimer.RunOnce(OnHold, TimeSpan.FromMilliseconds(holdTime), DispatcherPriority.Input);
+            }
+
+            return;
+        }
+
         e.Pointer.Capture(this);
         if (connection.PointerDown(point.Position.X, point.Position.Y, e))
         {
@@ -272,10 +292,48 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
         }
     }
 
+    /// <summary>Starts a selection where the finger or pen rests.</summary>
+    private void OnHold()
+    {
+        if (_touch != null)
+        {
+            var position = _touch.GetPosition(this);
+            _connection?.PointerDown(position.X, position.Y, _touch);
+        }
+    }
+
+    private void EndTouch()
+    {
+        _hold?.Dispose();
+        _hold = null;
+        _touch = null;
+    }
+
     /// <inheritdoc />
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (_touch != null)
+        {
+            if (!ReferenceEquals(e.Pointer, _touch.Pointer))
+            {
+                return;
+            }
+
+            if (_connection is not { IsPointerDown: true })
+            {
+                if (Point.Distance(e.GetPosition(null), _touch.GetPosition(null)) > AlphaTabSurface.TouchSlop)
+                {
+                    EndTouch();
+                }
+
+                return;
+            }
+
+            // the scroll viewer would take the pointer and scroll
+            e.PreventGestureRecognition();
+        }
+
         var position = e.GetPosition(this);
         _connection?.PointerMove(position.X, position.Y, e);
     }
@@ -285,6 +343,20 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     {
         base.OnPointerReleased(e);
         var position = e.GetPosition(this);
+        if (_touch != null)
+        {
+            if (!ReferenceEquals(e.Pointer, _touch.Pointer))
+            {
+                return;
+            }
+
+            EndTouch();
+            if (_connection is { IsPointerDown: false })
+            {
+                _connection.PointerDown(position.X, position.Y, e);
+            }
+        }
+
         _connection?.PointerUp(position.X, position.Y, e);
         if (ReferenceEquals(e.Pointer.Captured, this))
         {
@@ -296,6 +368,12 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        if (_touch != null && !ReferenceEquals(e.Pointer, _touch.Pointer))
+        {
+            return;
+        }
+
+        EndTouch();
         _connection?.PointerCancel(e);
     }
 

@@ -217,6 +217,32 @@ describe('NoteLinksTests', () => {
             expect(links(copyOf(score))).toEqual(links(score));
         });
 
+        it('slur-to-earlier-staff-or-bar', () => {
+            const score = ScoreLoader.loadAlphaTex(
+                '\\track \\staff C5.4 C5.4 C5.2 | C5.1 \\staff C4.4 C4.4 C4.2 | C4.4 C4.4 C4.2'
+            );
+            const staves = score.tracks[0].staves;
+            const upper = staves[0].bars[0].voices[0].beats;
+            const lower = staves[1].bars;
+            const slurs: Note[][] = [
+                [lower[0].voices[0].beats[0].notes[0], upper[1].notes[0]],
+                [upper[0].notes[0], lower[0].voices[0].beats[1].notes[0]],
+                [lower[1].voices[0].beats[1].notes[0], lower[0].voices[0].beats[2].notes[0]]
+            ];
+            for (const slur of slurs) {
+                slur[0].slurDestination = slur[1];
+                slur[1].slurOrigin = slur[0];
+                slur[1].isSlurDestination = true;
+            }
+            score.finish(new Settings());
+
+            const copy = copyOf(score);
+            expect(links(copy)).toEqual(links(score));
+            const destination = copy.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0];
+            expect(destination.isSlurDestination).toBe(true);
+            expect(links(copyOf(copy))).toEqual(links(score));
+        });
+
         it('link-to-missing-note-ignored', () => {
             const score = ScoreLoader.loadAlphaTex(':4 (3.3{slur s1} 3.4) (5.3{slur s1} -.4) 5.5 r');
             score.tracks[0].staves[0].bars[0].voices[0].beats.splice(0, 1);

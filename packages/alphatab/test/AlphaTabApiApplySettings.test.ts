@@ -36,6 +36,16 @@ describe('AlphaTabApiApplySettingsTests', () => {
         api.destroy();
     });
 
+    it('passes-the-touch-hold-time-to-the-host', () => {
+        const api = createApi();
+        expect(api.surface.touchHoldTime(400)).toBe(400);
+        api.settings.player.touchHoldTimeInMilliseconds = 250;
+        expect(api.surface.touchHoldTime(400)).toBe(250);
+        api.settings.player.touchHoldTimeInMilliseconds = null;
+        expect(api.surface.touchHoldTime(400)).toBe(400);
+        api.destroy();
+    });
+
     it('applies-without-rendering-when-no-score-is-loaded', () => {
         const api = createApi();
         let renders = 0;

@@ -13,6 +13,9 @@ import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.rendering.utils.Bounds
 import android.app.Activity
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
@@ -29,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** Keeps the SVG results as images, so the models show what a host would draw. */
 private class RecordingImages : IRenderImageAdapter {
@@ -268,6 +272,92 @@ class AlphaTabScrollSurfaceTest {
         idleThrottle()
         assertEquals("visibility changes request nothing of the layout again", 1, errors.size)
         assertEquals(0, shownImages())
+    }
+
+    /** The pointer events the surface received, in alphaTab units rounded to pixels of the view. */
+    private fun recordPointer(): MutableList<String> {
+        val log = ArrayList<String>()
+        fun record(kind: String, x: Double, y: Double) {
+            log.add("$kind ${Math.round(x * density)},${Math.round(y * density)}")
+        }
+        api.surface.pointerPressed.on { record("down", it.x, it.y) }
+        api.surface.pointerMoved.on { record("move", it.x, it.y) }
+        api.surface.pointerReleased.on { record("up", it.x, it.y) }
+        return log
+    }
+
+    private fun AlphaTabScrollSurface.touch(action: Int, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(now, now, action, x, y, 0)
+        dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private fun elapse(millis: Int) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis.toLong()))
+    }
+
+    @Test
+    fun holdingForTheTimeOfTheSystemStartsASelection() {
+        api.tex(tex)
+        val view = show(800, 600)
+        val log = recordPointer()
+        view.touch(MotionEvent.ACTION_DOWN, 100f, 120f)
+        elapse(ViewConfiguration.getLongPressTimeout() - 1)
+        assertEquals(emptyList<String>(), log)
+        elapse(1)
+        assertEquals(listOf("down 100,120"), log)
+
+        view.touch(MotionEvent.ACTION_MOVE, 300f, 120f)
+        view.touch(MotionEvent.ACTION_UP, 310f, 120f)
+        elapse(1000)
+        assertEquals("the touch is no tap", listOf("down 100,120", "move 300,120", "up 310,120"), log)
+        assertEquals("the drag does not scroll", 0, view.scrollY)
+    }
+
+    @Test
+    fun theHoldTimeOfTheSettingsIsReadAtTheTouch() {
+        api.tex(tex)
+        val view = show(800, 600)
+        val log = recordPointer()
+        val system = ViewConfiguration.getLongPressTimeout()
+        for (time in listOf(system / 2, system * 2)) {
+            log.clear()
+            api.settings.player.touchHoldTimeInMilliseconds = time.toDouble()
+            view.touch(MotionEvent.ACTION_DOWN, 100f, 120f)
+            api.settings.player.touchHoldTimeInMilliseconds = null
+            elapse(time - 1)
+            assertEquals(emptyList<String>(), log)
+            elapse(1)
+            assertEquals(listOf("down 100,120"), log)
+            view.touch(MotionEvent.ACTION_UP, 100f, 120f)
+            elapse(1000)
+            assertEquals(listOf("down 100,120", "up 100,120"), log)
+        }
+
+        // released before the longer time it is a tap
+        log.clear()
+        api.settings.player.touchHoldTimeInMilliseconds = system * 2.0
+        view.touch(MotionEvent.ACTION_DOWN, 100f, 120f)
+        elapse(system + 1)
+        view.touch(MotionEvent.ACTION_UP, 100f, 120f)
+        elapse(1000)
+        assertEquals(listOf("down 100,120", "up 100,120"), log)
+    }
+
+    @Test
+    fun aSwipeScrollsWithoutASelection() {
+        api.tex(tex)
+        val view = show(800, 300)
+        val log = recordPointer()
+        view.touch(MotionEvent.ACTION_DOWN, 100f, 250f)
+        view.touch(MotionEvent.ACTION_MOVE, 100f, 150f)
+        elapse(1000)
+        view.touch(MotionEvent.ACTION_MOVE, 100f, 100f)
+        view.touch(MotionEvent.ACTION_CANCEL, 100f, 100f)
+        elapse(1000)
+        assertEquals(emptyList<String>(), log)
+        assertTrue(view.scrollY > 0)
     }
 
     private companion object {

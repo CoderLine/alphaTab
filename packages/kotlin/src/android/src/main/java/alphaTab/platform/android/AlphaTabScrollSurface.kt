@@ -12,10 +12,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.animation.LinearInterpolator
 import android.widget.OverScroller
 import androidx.core.view.NestedScrollingChild3
@@ -44,6 +46,9 @@ internal class AlphaTabScrollSurface(
     private val _scroller = OverScroller(context)
     private val _nested = NestedScrollingChildHelper(this)
     private val _gestures = GestureDetector(context, GestureListener())
+    private val _hold = Runnable { startSelection() }
+    private var _touchX = 0f
+    private var _touchY = 0f
     private var _scrollAnimationX: ValueAnimator? = null
     private var _scrollAnimationY: ValueAnimator? = null
     private val _consumed = IntArray(2)
@@ -61,6 +66,8 @@ internal class AlphaTabScrollSurface(
         isHorizontalScrollBarEnabled = true
         isVerticalScrollBarEnabled = true
         setWillNotDraw(false)
+        // the time of the long press of the detector cannot be changed
+        _gestures.setIsLongpressEnabled(false)
     }
 
     /** The scroll port the surface sees, in pixels: the padding scrolls with the score, which is laid out between it. */
@@ -312,7 +319,15 @@ internal class AlphaTabScrollSurface(
                 _pendingScrollX = -1
                 _pendingScrollY = -1
                 startNestedScroll(ViewCompat.SCROLL_AXIS_HORIZONTAL or ViewCompat.SCROLL_AXIS_VERTICAL, ViewCompat.TYPE_TOUCH)
+                _touchX = event.x
+                _touchY = event.y
+                removeCallbacks(_hold)
+                shown?.let {
+                    postDelayed(_hold, it.touchHoldTime(ViewConfiguration.getLongPressTimeout().toDouble()).toLong())
+                }
             }
+
+            MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(_hold)
 
             MotionEvent.ACTION_MOVE -> if (_connection.isPointerDown) {
                 _connection.pointerMove(contentX(event), contentY(event))
@@ -320,6 +335,7 @@ internal class AlphaTabScrollSurface(
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(_hold)
                 stopNestedScroll(ViewCompat.TYPE_TOUCH)
                 if (_connection.isPointerDown) {
                     if (event.actionMasked == MotionEvent.ACTION_UP) {
@@ -335,6 +351,20 @@ internal class AlphaTabScrollSurface(
         return true
     }
 
+    /** Starts a selection where the finger or pen rests; the touch is no tap, scroll or fling anymore. */
+    private fun startSelection() {
+        if (shown == null) {
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, _touchX, _touchY, 0)
+        _gestures.onTouchEvent(cancel)
+        stopNestedScroll(ViewCompat.TYPE_TOUCH)
+        parent?.requestDisallowInterceptTouchEvent(true)
+        _connection.pointerDown(contentX(cancel), contentY(cancel))
+        cancel.recycle()
+    }
+
     override fun performClick(): Boolean {
         return super.performClick()
     }
@@ -343,6 +373,7 @@ internal class AlphaTabScrollSurface(
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+            removeCallbacks(_hold)
             var dx = distanceX.toInt()
             var dy = distanceY.toInt()
             if (dispatchNestedPreScroll(dx, dy, _consumed, _offsetInWindow, ViewCompat.TYPE_TOUCH)) {
@@ -389,15 +420,6 @@ internal class AlphaTabScrollSurface(
             _connection.pointerUp(contentX(e), contentY(e))
             performClick()
             return true
-        }
-
-        override fun onLongPress(e: MotionEvent) {
-            if (shown == null) {
-                return
-            }
-            stopNestedScroll(ViewCompat.TYPE_TOUCH)
-            parent?.requestDisallowInterceptTouchEvent(true)
-            _connection.pointerDown(contentX(e), contentY(e))
         }
     }
 

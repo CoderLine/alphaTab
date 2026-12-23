@@ -634,6 +634,10 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             return;
         }
         this._destroyed = true;
+        if (this.state === PlayerState.Playing) {
+            // the media belongs to the host and would play on
+            this.pause();
+        }
         this._player.destroy();
         this._synthOutput.destroy();
         this._backingTrackOutput?.destroy();
@@ -642,7 +646,13 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public play(): boolean {
         this._player.activate();
         const accepted = this._player.play();
-        if (accepted && this._backingTrackOutput && this._isMediaEnabled) {
+        // a listener of the playing state may have paused again
+        if (
+            accepted &&
+            this._backingTrackOutput &&
+            this._isMediaEnabled &&
+            this._player.state === SynthPlayerState.Playing
+        ) {
             this._backingTrackOutput.play();
         }
         return accepted;

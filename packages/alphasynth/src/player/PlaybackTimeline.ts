@@ -829,16 +829,15 @@ export class PlaybackTimeline {
 
     /**
      * Reports the position of song sample `sample` as a renderer computes it: the tick through the
-     * tempo map and the song time divided by the playback speed, both clamped to the song's end.
+     * tempo map and the song time divided by the playback speed.
      */
     private _sendPositionForSample(sample: number, isSeek: boolean): void {
         const converter = this._sequencer.converter;
         if (converter === null) {
             return;
         }
-        const tick = converter.samplesToTicks(sample);
         const timeMs = ((sample / this._sampleRate) * 1000) / this._playbackSpeed;
-        this._sendPosition(Math.min(tick, this._endTicks), Math.min(timeMs, this._endTimeMs), isSeek);
+        this._sendPosition(converter.samplesToTicks(sample), timeMs, isSeek);
     }
 
     /**
@@ -848,17 +847,17 @@ export class PlaybackTimeline {
     private _emitPosition(syncTimeMs: number, isSeek: boolean): void {
         const sequencer = this._sequencer;
         const synthTimeMs = sequencer.syncTimeToSynthTimeMs(syncTimeMs);
-        const currentTick = sequencer.currentTick;
-        const tick = Math.floor(currentTick < this._endTicks ? currentTick : this._endTicks);
-        this._sendPosition(tick, synthTimeMs / this._playbackSpeed, isSeek);
+        this._sendPosition(Math.floor(sequencer.currentTick), synthTimeMs / this._playbackSpeed, isSeek);
     }
 
     /**
-     * Sends a `positionUpdate` with the tempo fields of `tick`: `originalTempo` is the MIDI tempo,
-     * `modifiedTempo` the tempo of the sync-point segment (the MIDI tempo without sync points)
-     * times the playback speed.
+     * Sends a `positionUpdate`, clamped to the song's end, with the tempo fields of its tick:
+     * `originalTempo` is the MIDI tempo, `modifiedTempo` the tempo of the sync-point segment (the
+     * MIDI tempo without sync points) times the playback speed.
      */
-    private _sendPosition(tick: number, timeMs: number, isSeek: boolean): void {
+    private _sendPosition(positionTick: number, positionMs: number, isSeek: boolean): void {
+        const tick = Math.min(positionTick, this._endTicks);
+        const timeMs = Math.min(positionMs, this._endTimeMs);
         const converter = this._sequencer.converter;
         const originalTempo = converter !== null ? converter.tempoBpmAtTick(tick) : 0;
         let syncTempo = originalTempo;

@@ -12,7 +12,7 @@ import { WebVisibilityFeeder } from '@coderline/alphatab/platform/javascript/hos
 
 /**
  * Displays an {@link AlphaTabSurface} in the DOM of an alphaTab element: placeholders in `.at-surface`, cursors in
- * `.at-cursors`, scrolling through `player.scrollElement` and mouse input on the surface element. Everything goes
+ * `.at-cursors`, scrolling through `player.scrollElement` and pointer input on the surface element. Everything goes
  * through its {@link SurfaceConnection}; the placeholder visibility comes from its own observers.
  * @remarks
  * The `.at-surface` element is created and appended to the alphaTab element on construction. Every global
@@ -84,7 +84,7 @@ export class WebHost {
         connection.highlightsCleared = () => painter.clearHighlights();
         connection.disconnected = () => this._stop();
         this._connection = connection;
-        this._input = new WebPointerInput(surfaceElement, connection);
+        this._input = new WebPointerInput(surfaceElement, connection, this.port, this._window, player);
     }
 
     public get isAttached(): boolean {

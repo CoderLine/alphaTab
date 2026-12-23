@@ -2650,6 +2650,7 @@ describe('AlphaTexImporterTest', () => {
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations.length).toBe(1);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].type).toBe(AutomationType.Volume);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].isLinear).toBe(false);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].value).toBe(8);
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].automations.length).toBe(1);
@@ -2670,6 +2671,7 @@ describe('AlphaTexImporterTest', () => {
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations.length).toBe(1);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].type).toBe(AutomationType.Balance);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].isLinear).toBe(false);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].automations[0].value).toBe(8);
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].automations.length).toBe(1);

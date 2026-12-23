@@ -4,6 +4,7 @@ package alphaTab.platform.android
 
 import alphaTab.AlphaTabApiBase
 import alphaTab.EventEmitter
+import alphaTab.EventEmitterOfT
 import alphaTab.IEventEmitter
 import alphaTab.Logger
 import alphaTab.core.ecmaScript.Error
@@ -265,12 +266,10 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
     }
 
     override fun loadSoundFont(data: Any?, append: Boolean): Boolean {
-        if (_api.player == null) {
-            return false
-        }
+        val player = _api.player ?: return false
         val read = AndroidDataSource.reader(_appContext, data) ?: return false
         if (!AndroidDataSource.isDeferred(data)) {
-            _api.player?.loadSoundFont(read(), append)
+            player.loadSoundFont(read(), append)
             return true
         }
 
@@ -282,7 +281,7 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
             } catch (e: Throwable) {
                 postToUi {
                     if (!_isDestroyed) {
-                        _api.onError(e)
+                        (player.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(e)
                     }
                 }
                 return@launch

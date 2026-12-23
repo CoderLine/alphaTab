@@ -508,8 +508,8 @@ export class AlphaTex1LanguageDefinitions {
                 ['defaultsystemslayout', [[[[106], 0]]]],
                 ['solo', null],
                 ['mute', null],
-                ['volume', [[[[106], 0]]]],
-                ['balance', [[[[106], 0]]]],
+                ['volume', [[[[106], 2]]]],
+                ['balance', [[[[106], 2]]]],
                 ['instrument', [[[[106], 0]], [[[107, 100], 0]], [[[100], 0, ['percussion']]]]],
                 ['bank', [[[[106], 0]]]],
                 ['multibarrest', null]
@@ -873,8 +873,8 @@ export class AlphaTex1LanguageDefinitions {
                 ]
             ]
         ],
-        ['volume', [[[[106], 0]]]],
-        ['balance', [[[[106], 0]]]],
+        ['volume', [[[[106], 2]]]],
+        ['balance', [[[[106], 2]]]],
         [
             'tp',
             [

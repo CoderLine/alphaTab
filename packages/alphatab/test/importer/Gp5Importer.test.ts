@@ -34,6 +34,27 @@ describe('Gp5ImporterTest', () => {
         expect(beat.getAutomation(AutomationType.Volume)).not.toBe(null);
     });
 
+    it('mix-table-changes-are-steps', async () => {
+        const score = (await GpImporterTestHelper.prepareImporterWithFile('audio/full-song.gp5')).readScore();
+        const types = new Set<AutomationType>();
+        for (const track of score.tracks) {
+            for (const bar of track.staves[0].bars) {
+                for (const beat of bar.voices[0].beats) {
+                    for (const automation of beat.automations) {
+                        expect(automation.isLinear).toBe(false);
+                        types.add(automation.type);
+                    }
+                }
+            }
+        }
+        expect(types.has(AutomationType.Volume)).toBe(true);
+        expect(types.has(AutomationType.Instrument)).toBe(true);
+
+        const tempos = score.masterBars.filter(m => m.tempoAutomations.length > 0);
+        expect(tempos.length).toBeGreaterThan(1);
+        expect(tempos.every(m => m.tempoAutomations.every(a => !a.isLinear))).toBe(true);
+    });
+
     it('score-info', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/score-info.gp5');
         const score: Score = reader.readScore();

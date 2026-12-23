@@ -148,6 +148,8 @@ export class AlphaTabApiBase<TSettings> {
     private _useSyncPoints: boolean = true;
     /** The player instance {@link loadMidiForScore} handed its MIDI to last. */
     private _midiPlayer: IAlphaSynth | undefined = undefined;
+    /** The sync points the player and the tick cache got last. */
+    private _syncPoints: BackingTrackSyncPoint[] = [];
     private readonly _player: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
     private readonly _binding: PlatformBinding<TSettings>;
@@ -372,6 +374,7 @@ export class AlphaTabApiBase<TSettings> {
             () => platform.now(),
             result => platform.discardRenderResult(result)
         );
+        this.surface.touchHoldTime = platformTime => this.settings.player.touchHoldTimeInMilliseconds ?? platformTime;
         binding.bindSurface(this.surface);
         this.container = binding.rootContainer;
 
@@ -619,9 +622,7 @@ export class AlphaTabApiBase<TSettings> {
             this._onPlayerReady();
         });
         player.soundFontLoaded.on(this._onSoundFontLoaded.bind(this));
-        player.soundFontLoadFailed.on(e => {
-            this.onError(e);
-        });
+        player.soundFontLoadFailed.on(this._onSoundFontLoadFailed.bind(this));
         player.midiLoaded.on(this._onMidiLoaded.bind(this));
         player.midiLoadFailed.on(e => {
             this.onError(e);
@@ -2490,6 +2491,7 @@ export class AlphaTabApiBase<TSettings> {
             tickCache.updateSyncPoints(syncPoints);
         }
         this._tickCache = tickCache;
+        this._syncPoints = syncPoints;
 
         this._onMidiLoad(midiFile);
 
@@ -2499,7 +2501,8 @@ export class AlphaTabApiBase<TSettings> {
         this._midiPlayer = player.instance;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
-        player.updateSyncPoints(syncPoints);
+        // a `midiLoaded` handler may have changed them
+        player.updateSyncPoints(this._syncPoints);
         player.applyTranspositionPitches(generator.transpositionPitches);
     }
 
@@ -2507,6 +2510,7 @@ export class AlphaTabApiBase<TSettings> {
      * Gives the player and the tick cache the same sync points.
      */
     private _applySyncPoints(syncPoints: BackingTrackSyncPoint[]) {
+        this._syncPoints = syncPoints;
         this._player.updateSyncPoints(syncPoints);
         this._tickCache?.updateSyncPoints(syncPoints);
     }
@@ -4753,6 +4757,62 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * This event is fired when loading a SoundFont failed.
+     * @remarks
+     * The error is a failed download, data which is no SoundFont, or a SoundFont the platform cannot decode. It is also
+     * reported through {@link error}, which fires first with the same object.
+     *
+     * After a failed download the SoundFonts loaded before stay in use. Data which cannot be read removes them, unless
+     * it was loaded with `append`.
+     *
+     * A handler can load another SoundFont. If that one fails too, the event fires again: stop after a number of tries.
+     * The event is not repeated for handlers registered after the failure.
+     *
+     * @eventProperty
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.soundFontLoadFailed.on((error) => {
+     *     showSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.SoundFontLoadFailed.On(error =>
+     * {
+     *     ShowSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.soundFontLoadFailed.on { error ->
+     *     showSoundFontError(error)
+     * }
+     * ```
+     *
+     */
+    public get soundFontLoadFailed(): IEventEmitterOfT<Error> {
+        return this._player.soundFontLoadFailed;
+    }
+    private _onSoundFontLoadFailed(error: Error): void {
+        this.onError(error);
+        if (this._isDestroyed) {
+            return;
+        }
+        this.platform.triggerEvent('soundFontLoadFailed', error);
+    }
+
+    /**
      * This event is fired when a Midi file is being loaded.
      *
      * @remarks
@@ -4901,10 +4961,15 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         if (!e.stopped && e.state === PlayerState.Paused) {
-            const currentBeat = this._currentBeat;
+            const cursorBeat = this._currentBeat;
             const tickCache = this._tickCache;
-            if (currentBeat && tickCache) {
-                this._player.tickPosition = tickCache.getBeatStart(currentBeat.beat);
+            if (cursorBeat && tickCache) {
+                // the cursor may be behind the position, and the position in bars which are not displayed
+                const tick = this._player.tickPosition;
+                const beat = tickCache.findBeatWithChecker(this._beatVisibilityChecker, tick, cursorBeat);
+                if (beat && tick >= beat.start && tick < beat.end) {
+                    this._player.tickPosition = beat.start;
+                }
                 this.scrollToCursor();
             }
         }

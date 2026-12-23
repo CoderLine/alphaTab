@@ -4,6 +4,7 @@ using Android.Animation;
 using Android.Content;
 using Android.Content.Res;
 using Android.Graphics;
+using Android.OS;
 using Android.Views;
 using Android.Views.Animations;
 using Android.Widget;
@@ -31,6 +32,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     private readonly OverScroller _scroller;
     private readonly NestedScrollingChildHelper _nested;
     private readonly GestureDetector _gestures;
+    private readonly Java.Lang.Runnable _hold;
     private readonly ScrollPort _port;
     private readonly int[] _consumed = new int[2];
     private readonly int[] _offsetInWindow = new int[2];
@@ -41,6 +43,8 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     private readonly Paint _selectionPaint = new();
 
     private AlphaTabSurface? _surface;
+    private float _touchX;
+    private float _touchY;
     private ValueAnimator? _scrollAnimationX;
     private ValueAnimator? _scrollAnimationY;
 
@@ -49,7 +53,9 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     {
         _scroller = new OverScroller(context);
         _nested = new NestedScrollingChildHelper(this);
-        _gestures = new GestureDetector(context, new GestureListener(this));
+        // the time of the long press of the detector cannot be changed
+        _gestures = new GestureDetector(context, new GestureListener(this)) { IsLongpressEnabled = false };
+        _hold = new Java.Lang.Runnable(StartSelection);
         _port = new ScrollPort(this);
         _connection = new SurfaceConnection(_port, _bitmaps)
         {
@@ -324,12 +330,24 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
                 _scroller.ForceFinished(true);
                 StopScrollAnimations();
                 StartNestedScroll(ScrollAxis.Horizontal | ScrollAxis.Vertical, ViewCompat.TypeTouch);
+                _touchX = e.GetX();
+                _touchY = e.GetY();
+                RemoveCallbacks(_hold);
+                if (ShownSurface is { } surface)
+                {
+                    PostDelayed(_hold, (long)surface.TouchHoldTime(ViewConfiguration.LongPressTimeout));
+                }
+
+                break;
+            case MotionEventActions.PointerDown:
+                RemoveCallbacks(_hold);
                 break;
             case MotionEventActions.Move when _connection.IsPointerDown:
                 _connection.PointerMove(ContentX(e), ContentY(e));
                 return true;
             case MotionEventActions.Up:
             case MotionEventActions.Cancel:
+                RemoveCallbacks(_hold);
                 StopNestedScroll(ViewCompat.TypeTouch);
                 if (_connection.IsPointerDown)
                 {
@@ -373,20 +391,26 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         PerformClick();
     }
 
-    private void StartSelection(MotionEvent e)
+    /// <summary>Starts a selection where the finger or pen rests; the touch is no tap, scroll or fling anymore.</summary>
+    private void StartSelection()
     {
         if (ShownSurface == null)
         {
             return;
         }
 
+        var now = SystemClock.UptimeMillis();
+        var cancel = MotionEvent.Obtain(now, now, MotionEventActions.Cancel, _touchX, _touchY, 0)!;
+        _gestures.OnTouchEvent(cancel);
         StopNestedScroll(ViewCompat.TypeTouch);
         Parent?.RequestDisallowInterceptTouchEvent(true);
-        _connection.PointerDown(ContentX(e), ContentY(e));
+        _connection.PointerDown(ContentX(cancel), ContentY(cancel));
+        cancel.Recycle();
     }
 
     private void DragBy(float distanceX, float distanceY)
     {
+        RemoveCallbacks(_hold);
         var dx = (int)distanceX;
         var dy = (int)distanceY;
         if (DispatchNestedPreScroll(dx, dy, _consumed, _offsetInWindow, ViewCompat.TypeTouch))
@@ -494,11 +518,6 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         {
             _view.Tap(e);
             return true;
-        }
-
-        public override void OnLongPress(MotionEvent e)
-        {
-            _view.StartSelection(e);
         }
     }
 
