@@ -29,6 +29,7 @@ import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
@@ -902,6 +903,8 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         if (voice !== null) {
             voice.addBeat(newBeat);
+            // tied drum notes look for their origin while reading, before the beats of the voice are linked
+            newBeat.previousBeat = newBeat.index > 0 ? voice.beats[newBeat.index - 1] : null;
         }
         const duration: number = IOHelper.readSInt8(this.data);
         switch (duration) {
@@ -1544,7 +1547,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
 
         if (bar.staff.isPercussion) {
-            Gp3To5Importer._fretToPercussionArticulation(bar.staff, newNote);
+            Gp3To5Importer._assignPercussionArticulation(bar.staff, newNote);
         }
         if (swapAccidentals) {
             const accidental = ModelUtils.computeAccidental(
@@ -1657,12 +1660,33 @@ export class Gp3To5Importer extends ScoreImporter {
             : note.fret;
         let articulation = PercussionMapper.getArticulationById(midi);
         if (articulation === null) {
-            // Guitar Pro keeps notes with a key it does not know, but draws no note head and no tie for them
+            // Guitar Pro keeps notes with a key it does not know, but draws no note head for them
             articulation = PercussionMapper.createKeyArticulation(midi, 0, false);
-            note.isTieDestination = false;
         }
         note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(articulation);
         note.fret = Number.NaN;
+    }
+
+    /**
+     * Tied drum notes continue the drum of the previous note on their string. The key stored for them has no meaning:
+     * it is 0 or left over from the note the tie has replaced. Without a drum to continue they are silent.
+     */
+    private static _assignPercussionArticulation(staff: Staff, note: Note): void {
+        if (note.isTieDestination) {
+            const origin = Note.findTieOrigin(note);
+            if (
+                origin !== null &&
+                PercussionMapper.getArticulation(origin)!.noteHeadDefault !== MusicFontSymbol.NoteheadNull
+            ) {
+                note.tieOrigin = origin;
+                note.percussionArticulation = origin.percussionArticulation;
+                note.fret = Number.NaN;
+                return;
+            }
+            note.isTieDestination = false;
+            note.fret = 0;
+        }
+        Gp3To5Importer._fretToPercussionArticulation(staff, note);
     }
 
     private _readFret(staff: Staff, note: Note): void {
