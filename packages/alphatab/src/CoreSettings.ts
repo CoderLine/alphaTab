@@ -48,10 +48,11 @@ export enum FontFileFormat {
  */
 export class CoreSettings {
     /**
-     * The full URL to the alphaTab JavaScript file.
+     * The URL to the alphaTab JavaScript file.
      * @remarks
-     * AlphaTab needs to know the full URL to the script file it is contained in to launch the web workers. AlphaTab will do its best to auto-detect
-     * this path but in case it fails, this setting can be used to explicitly define it. Altenatively also a global variable `ALPHATAB_ROOT` can
+     * AlphaTab needs to know the URL to the script file it is contained in to launch the web workers. AlphaTab will do its best to auto-detect
+     * this path but in case it fails, this setting can be used to explicitly define it. A relative URL is resolved against the
+     * address of the page. Alternatively also a global variable `ALPHATAB_ROOT` can
      * be defined before initializing. Please be aware that bundling alphaTab together with other scripts might cause errors
      * in case those scripts are not suitable for web workers. e.g. if there is a script bundled together with alphaTab that accesses the DOM,
      * this will cause an error when alphaTab starts this script as worker.

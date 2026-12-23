@@ -86,17 +86,20 @@ if (alphaTab.Environment.isRunningInWorker) {
                 );
             }
 
-            try {
-                alphaTab.Logger.debug('AlphaTab', 'Creating Blob worker');
-                const script: string = `importScripts('${settings.core.scriptFile}')`;
-                const blob: Blob = new Blob([script], {
-                    type: 'application/javascript'
-                });
-                return new Worker(URL.createObjectURL(blob));
-            } catch {
-                alphaTab.Logger.warning('Rendering', 'Could not create inline worker, fallback to normal worker');
-                return new Worker(settings.core.scriptFile!);
+            // inside a blob worker, relative URLs have no base
+            const scriptUrl = new URL(settings.core.scriptFile, document.baseURI);
+            // a file URL has no origin to compare, browsers return 'null' or 'file://'
+            if (scriptUrl.protocol.startsWith('http') && scriptUrl.origin === window.origin) {
+                alphaTab.Logger.debug('AlphaTab', 'Creating worker');
+                return new Worker(scriptUrl);
             }
+
+            alphaTab.Logger.debug('AlphaTab', 'Creating Blob worker');
+            const script: string = `importScripts(${JSON.stringify(scriptUrl)})`;
+            const blob: Blob = new Blob([script], {
+                type: 'application/javascript'
+            });
+            return new Worker(URL.createObjectURL(blob));
         },
 
         (context, settings) => {
