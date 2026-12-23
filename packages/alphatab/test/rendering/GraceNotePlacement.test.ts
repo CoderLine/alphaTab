@@ -1,0 +1,110 @@
+/** @target web */
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import { Settings } from '@coderline/alphatab/Settings';
+import { describe, expect, it } from 'vitest';
+import { VisualTestHelper } from '../visualTests/VisualTestHelper';
+
+// Grace notes without a following beat in their voice stand right before the bar line, or before the beats which other
+// voices and staves have at their time.
+describe('GraceNotePlacement', () => {
+    interface Placement {
+        /** The right edges of the bars. */
+        barEnds: number[];
+        /** The right edges of the last grace notehead of each voice. */
+        graceEnds: number[];
+        /** The left edges of the first grace notehead of each voice. */
+        graceStarts: number[];
+        /** The edges of the noteheads which are no grace notes. */
+        noteStarts: number[];
+        noteEnds: number[];
+    }
+
+    /** The noteheads of the first bar. */
+    async function place(tex: string, width: number = 600): Promise<Placement> {
+        await VisualTestHelper.prepareAlphaSkia();
+        const settings = new Settings();
+        VisualTestHelper.prepareSettingsForTest(settings);
+        settings.core.engine = 'svg';
+        settings.core.includeNoteBounds = true;
+        const score = ScoreLoader.loadAlphaTex(tex, settings);
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = width;
+        renderer.renderScore(
+            score,
+            score.tracks.map(t => t.index)
+        );
+
+        const placement: Placement = { barEnds: [], graceEnds: [], graceStarts: [], noteStarts: [], noteEnds: [] };
+        for (const bar of renderer.boundsLookup!.staffSystems[0].bars[0].bars) {
+            placement.barEnds.push(bar.visualBounds.x + bar.visualBounds.w);
+            for (const beat of bar.beats) {
+                const head = beat.notes![0].noteHeadBounds;
+                if (beat.beat.graceType === GraceType.None) {
+                    placement.noteStarts.push(head.x);
+                    placement.noteEnds.push(head.x + head.w);
+                } else {
+                    if (beat.beat.graceIndex === 0) {
+                        placement.graceStarts.push(head.x);
+                    }
+                    if (beat.beat.graceIndex === beat.beat.graceGroup!.beats.length - 1) {
+                        placement.graceEnds.push(head.x + head.w);
+                    }
+                }
+            }
+        }
+        return placement;
+    }
+
+    /** Expects all grace groups at the same small distance before the bar line, behind all other notes. */
+    function expectAtBarLine(placement: Placement, groups: number): void {
+        expect(placement.graceEnds.length).toBe(groups);
+        for (const end of placement.graceEnds) {
+            expect(placement.barEnds[0] - end).toBeGreaterThan(0);
+            expect(placement.barEnds[0] - end).toBeLessThan(15);
+            expect(end).toBeCloseTo(placement.graceEnds[0], 3);
+        }
+        expect(Math.min(...placement.graceStarts)).toBeGreaterThan(Math.max(...placement.noteEnds));
+    }
+
+    it('one-voice', async () => {
+        expectAtBarLine(await place('C5.2 C5.2 D5 {gr} E5 {gr} | C5.1'), 1);
+    });
+
+    it('other-voice-with-later-notes', async () => {
+        expectAtBarLine(await place('\\voice C5.2 C5.2 D5 {gr} E5 {gr} | C5.1 \\voice C4.4 C4.4 C4.4 C4.4 | C4.1'), 1);
+    });
+
+    it('two-voices-with-groups', async () => {
+        expectAtBarLine(await place('\\voice C5.1 D5 {gr} E5 {gr} | C5.1 \\voice C4.2 C4.2 D4 {gr} E4 {gr} | C4.1'), 2);
+    });
+
+    it('two-tracks-with-groups', async () => {
+        const tracks = (first: string, second: string) =>
+            `\\track "A" \\staff {score} ${first} | C5.1 \\track "B" \\staff {score} ${second} | C4.1`;
+        const one = await place(tracks('C5.1 D5 {gr} E5 {gr}', 'C4.1'));
+        const two = await place(tracks('C5.1 D5 {gr} E5 {gr}', 'C4.1 D4 {gr} E4 {gr}'));
+        expectAtBarLine(one, 1);
+        expectAtBarLine(two, 2);
+        // a second group shares the room of the first one
+        expect(two.barEnds[0]).toBeCloseTo(one.barEnds[0], 3);
+    });
+
+    it('justified-systems', async () => {
+        const tex = 'C5.2 C5.2 D5 {gr} E5 {gr} | C5.1 | C5.1 | C5.1 | C5.1 | C5.1 | C5.1';
+        const wide = await place(tex, 900);
+        const narrow = await place(tex, 400);
+        expectAtBarLine(wide, 1);
+        expectAtBarLine(narrow, 1);
+        expect(wide.barEnds[0]).not.toBeCloseTo(narrow.barEnds[0], 0);
+        expect(wide.barEnds[0] - wide.graceEnds[0]).toBeCloseTo(narrow.barEnds[0] - narrow.graceEnds[0], 3);
+    });
+
+    it('before-a-note-of-another-voice', async () => {
+        const placement = await place('\\voice C5.2 D5 {gr} E5 {gr} | C5.1 \\voice C4.2 C4.2 | C4.1');
+        const lastNote = Math.max(...placement.noteStarts);
+        expect(lastNote - placement.graceEnds[0]).toBeGreaterThan(0);
+        expect(lastNote - placement.graceEnds[0]).toBeLessThan(15);
+    });
+});

@@ -93,7 +93,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     private _onTimePositions: number[] = BarLayoutingInfo._noOnTimePositions;
     private _previousOnTimeForce: number = Number.NaN;
     private _previousOnTimePositions: number[] = BarLayoutingInfo._noOnTimePositions;
-    private _incompleteGraceRodsWidth: number = 0;
+    /** The room before the bar line for the widest grace group without any beat at its time or later in the bar. */
+    private _endingGraceWidth: number = 0;
     private _beatSizes: Map<number, BarLayoutingInfoBeatSizes> = new Map();
 
     /**
@@ -346,7 +347,6 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     }
 
     // The rods are keyed by the first beat of the grace group: the groups are created again whenever the score is finished.
-    public incompleteGraceRods: Map<Beat, Spring[]> = new Map();
     public allGraceRods: Map<Beat, Spring[]> = new Map();
     public springs: Map<number, Spring> = new Map();
 
@@ -437,10 +437,6 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 this.allGraceRods.set(firstGraceBeat, new Array<Spring>(beat.graceGroup!.beats.length));
             }
 
-            if (!beat.graceGroup!.isComplete && !this.incompleteGraceRods.has(firstGraceBeat)) {
-                this.incompleteGraceRods.set(firstGraceBeat, new Array<Spring>(beat.graceGroup!.beats.length));
-            }
-
             const existingSpring = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
             if (existingSpring) {
                 if (existingSpring.postSpringWidth < gracePostBeatSize) {
@@ -454,9 +450,6 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 graceSpring.timePosition = start;
                 graceSpring.postSpringWidth = gracePostBeatSize;
                 graceSpring.preBeatWidth = preBeatSize;
-                if (!beat.graceGroup!.isComplete) {
-                    this.incompleteGraceRods.get(firstGraceBeat)![beat.graceIndex] = graceSpring;
-                }
                 this.allGraceRods.get(firstGraceBeat)![beat.graceIndex] = graceSpring;
             }
         } else {
@@ -524,7 +517,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     }
 
     public finish(): void {
-        for (const [_, s] of this.allGraceRods) {
+        this._endingGraceWidth = 0;
+        for (const [firstGraceBeat, s] of this.allGraceRods) {
             // for grace beats we store the offset
             // in the 'graceBeatWidth' for later use during applying
             // beat positions
@@ -534,13 +528,11 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 sp.graceBeatWidth = x;
                 x += sp.postSpringWidth;
             }
-        }
-        this._incompleteGraceRodsWidth = 0;
-        for (const s of this.incompleteGraceRods.values()) {
-            // padding to the beat before the grace group (see MultiVoiceContainerGlyph)
-            this._incompleteGraceRodsWidth += this.beatContentPadding;
-            for (const sp of s) {
-                this._incompleteGraceRodsWidth += sp.preBeatWidth + sp.postSpringWidth;
+            const target = this.springs.get(firstGraceBeat.absoluteDisplayStart);
+            if (target === undefined) {
+                this._endingGraceWidth = Math.max(this._endingGraceWidth, this.beatContentPadding + x);
+            } else {
+                target.graceBeatWidth = Math.max(target.graceBeatWidth, x);
             }
         }
 
@@ -802,7 +794,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             return -1;
         }
         space -= this._timeSortedSprings[0].preSpringWidth;
-        space -= this._incompleteGraceRodsWidth;
+        space -= this._endingGraceWidth;
         if (space < 0) {
             space = 0;
         }
@@ -849,7 +841,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         if (this._timeSortedSprings.length > 0) {
             width += this._timeSortedSprings[0].preSpringWidth;
         }
-        width += this._incompleteGraceRodsWidth;
+        width += this._endingGraceWidth;
         return width;
     }
 
