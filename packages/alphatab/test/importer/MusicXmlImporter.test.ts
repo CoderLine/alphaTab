@@ -1151,6 +1151,19 @@ describe('MusicXmlImporterTests', () => {
             expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
         });
 
+        it('first-tempo-within-the-first-bar', () => {
+            const score = load([
+                [quarters(1) + measureSound(60) + quarters(1) + measureSound(180) + quarters(2), quarters(4)]
+            ]);
+            // the first tempo applies from the start of the song
+            expect(tempos(score)).toBe('0=60 hidden, 0.25=60 hidden, 0.5=180 hidden');
+            expect(score.tempo).toBe(60);
+
+            const generator = new MidiFileGenerator(score, null, new FlatMidiEventGenerator());
+            generator.generate();
+            expect(generator.tickLookup.getMasterBarStartTime(score.masterBars[1])).toBeCloseTo(2666.67, 1);
+        });
+
         it('playback', () => {
             const score = load([[measureSound(90) + quarters(2) + measureSound(60) + quarters(2), quarters(4)]]);
             const handler = new FlatMidiEventGenerator();
@@ -3023,7 +3036,7 @@ describe('MusicXmlImporterTests', () => {
                     ],
                     2
                 );
-                return score.masterBars[0].tempoAutomations.filter(a => a.value === 90)[0].ratioPosition;
+                return score.masterBars[0].tempoAutomations.filter(a => a.isVisible)[0].ratioPosition;
             };
             expect(tempoPosition('')).toBe(0.25);
             expect(tempoPosition(' sound="yes"')).toBe(0.5);

@@ -779,6 +779,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * importer: an alphaTex track color that is no RGB color, such as `\track { color "red" }`, is reported as error AT213. Before, it was accepted, the track had no color, and the Guitar Pro and alphaTex exports failed.
 * model: `Color.fromJson` returns `null` for hex colors with invalid digits, such as `#gg0000`. Before, it returned black.
 * importer: MusicXML files with a tempo directly in a measure, as Finale writes it, play at this tempo. Before, it was ignored and the song played at 120. At one position there is one tempo now: a `<sound tempo>` wins over a `<metronome>`, also when they are in different elements or parts.
+* player: the times of bars and beats are right when the first bar starts without a tempo and has different tempos later in the bar, see [`getMasterBarStartTime`](/docs/reference/types/midi/miditicklookup#getmasterbarstarttime). Before, they followed the first of these tempos.
 * player: grace notes before the beat at the end of a bar play before the bar line. They take their time from the previous beat, but never more than half of it. Before, they sounded together with the first beat of the next bar.
 * importer: MusicXML grace notes at the end of a measure, and grace notes with `steal-time-previous`, are grace notes before the beat.
 * importer: staccato and accents that a MusicXML file writes on the first note of a chord apply to the whole chord, as MuseScore means them. Files from Guitar Pro keep them per note.
