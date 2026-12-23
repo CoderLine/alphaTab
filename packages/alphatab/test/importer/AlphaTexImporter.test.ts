@@ -2081,6 +2081,39 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    function trackColor(color: string): string {
+        return parseTex(`\\track { color "${color}" } . 3.3.4`).tracks[0].color.rgba;
+    }
+
+    it('track-color-formats', () => {
+        expect(trackColor('#0f0')).toBe('#00FF00');
+        expect(trackColor('#00ff00')).toBe('#00FF00');
+        expect(trackColor('#00ff0080')).toBe(`rgba(0,255,0,${128 / 255})`);
+        expect(trackColor('rgb(1,2,3)')).toBe('#010203');
+        expect(trackColor('rgba(1,2,3,0.5)')).toBe(`rgba(1,2,3,${127 / 255})`);
+    });
+
+    it('track-color-invalid', () => {
+        const colors: string[] = [
+            'rgb',
+            'red',
+            '',
+            '#12',
+            '#gg0000',
+            'rgb()',
+            'rgb(1 2 3)',
+            'var(--x)'
+        ];
+        for (const color of colors) {
+            const importer = new AlphaTexImporter();
+            importer.initFromString(`\\track { color "${color}" } . 3.3.4`, new Settings());
+            expect(() => importer.readScore()).toThrow();
+            expect(importer.semanticDiagnostics.errors.length).toBe(1);
+            expect(importer.semanticDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT213);
+            expect(importer.state.score.tracks[0].color.rgba).toBe('#C80000');
+        }
+    });
+
     it('track-properties', () => {
         const score = parseTex(`
             \\track "First" {

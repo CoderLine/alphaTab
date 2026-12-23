@@ -50,4 +50,16 @@ describe('ColorTests', () => {
     it('toJson-fromJson-null', () => {
         expect(Color.fromJson(Color.toJson(null))).toBe(null);
     });
+
+    it('fromJson-malformed-hex', () => {
+        const values: string[] = ['#', '#12', '#12345', '#ggg', '#gg0000', '#0000001g', '#+1+2+3'];
+        for (const value of values) {
+            expect(Color.fromJson(value)).toBe(null);
+        }
+    });
+
+    it('fromJson-empty', () => {
+        expect(Color.fromJson('')).toBe(null);
+        expect(Color.fromJson(' ')).toBe(null);
+    });
 });

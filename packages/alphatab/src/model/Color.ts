@@ -87,6 +87,12 @@ export class Color {
             case 'string': {
                 const json = v as string;
                 if (json.startsWith('#')) {
+                    for (let i = 1; i < json.length; i++) {
+                        if (Number.isNaN(Number.parseInt(json.charAt(i), 16))) {
+                            return null;
+                        }
+                    }
+
                     if (json.length === 4) {
                         // #RGB
                         return new Color(

@@ -1697,9 +1697,15 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
             switch (p.property.text.toLowerCase()) {
                 case 'color':
+                    let color: Color | null;
                     try {
-                        track.color = Color.fromJson((p.arguments!.arguments[0] as AlphaTexTextNode).text)!;
+                        color = Color.fromJson((p.arguments!.arguments[0] as AlphaTexTextNode).text);
                     } catch {
+                        color = null;
+                    }
+                    if (color !== null) {
+                        track.color = color;
+                    } else {
                         importer.addSemanticDiagnostic({
                             code: AlphaTexDiagnosticCode.AT213,
                             message: `Invalid format for color`,
