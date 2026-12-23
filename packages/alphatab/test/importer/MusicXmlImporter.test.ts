@@ -14,6 +14,7 @@ import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
@@ -1127,6 +1128,85 @@ describe('MusicXmlImporterTests', () => {
                 .filter(e => e instanceof FlatTempoEvent)
                 .map(e => `${e.tick}=${(e as FlatTempoEvent).tempo}`);
             expect(tempoChanges.join(', ')).toBe('0=90, 1920=60');
+        });
+    });
+
+    describe('grace-type', () => {
+        function grace(attributes: string = '', chord: string = ''): string {
+            return `<note><grace${attributes}/>${chord}<pitch><step>D</step><octave>5</octave></pitch><voice>1</voice><type>eighth</type></note>`;
+        }
+
+        function half(staff: number = 1): string {
+            return `<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>half</type><staff>${staff}</staff></note>`;
+        }
+
+        const rest = '<note><rest/><duration>2</duration><voice>1</voice><type>half</type></note>';
+
+        function load(measures: string[]): Score {
+            let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">`;
+            for (let i = 0; i < measures.length; i++) {
+                const attributes =
+                    i === 0
+                        ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+                        : '';
+                xml += `<measure number="${i + 1}">${attributes}${measures[i]}</measure>`;
+            }
+            xml += '</part></score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        // the type (n = none, o = on beat, b = before beat), playback start and duration of the beats
+        function beats(score: Score, barIndex: number, staffIndex: number = 0): string {
+            return score.tracks[0].staves[staffIndex].bars[barIndex].voices[0].beats
+                .map(
+                    b =>
+                        `${b.graceType === GraceType.None ? 'n' : b.graceType === GraceType.OnBeat ? 'o' : 'b'}${b.playbackStart}+${b.playbackDuration}`
+                )
+                .join(' ');
+        }
+
+        it('before-a-note', () => {
+            const score = load([half() + grace() + half(), grace() + half() + grace(' slash="yes"') + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120 n2040+1800');
+            expect(beats(score, 1)).toBe('o0+120 n120+1680 b1800+120 n1920+1920');
+        });
+
+        it('before-a-rest', () => {
+            expect(beats(load([half() + grace() + rest]), 0)).toBe('n0+1920 o1920+120 n2040+1800');
+        });
+
+        it('end-of-the-bar', () => {
+            const score = load([half() + half() + grace(), half() + half() + grace() + grace(), half() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+            expect(beats(score, 1)).toBe('n0+1920 n1920+1800 b3720+60 b3780+60');
+            expect(beats(score, 2)).toBe('n0+1920 n1920+1920');
+        });
+
+        it('end-of-the-bar-chord', () => {
+            const score = load([half() + half() + grace() + grace('', '<chord/>')]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+        });
+
+        it('end-of-the-bar-of-a-staff', () => {
+            const score = load([
+                `${half() + half() + grace()}<backup><duration>4</duration></backup>${half(2)}${half(2)}`
+            ]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1800 b3720+120');
+            expect(beats(score, 0, 1)).toBe('n0+1920 n1920+1920');
+        });
+
+        it('before-a-note-of-another-staff', () => {
+            const score = load([half() + grace() + half(2)]);
+            expect(beats(score, 0)).toBe('n0+1920 o1920+120');
+        });
+
+        it('only-graces-in-the-bar', () => {
+            const score = load([half() + half(), grace(), half() + half()]);
+            expect(beats(score, 0)).toBe('n0+1920 n1920+1920');
+            expect(beats(score, 1)).toBe('o0+120');
         });
     });
 

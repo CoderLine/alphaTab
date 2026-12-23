@@ -1478,6 +1478,11 @@ export class MusicXmlImporter extends ScoreImporter {
     private _lastBeat: Beat | null = null;
 
     /**
+     * The grace beats which are not followed by a note yet.
+     */
+    private _openGraceBeats: Beat[] = [];
+
+    /**
      * The harmonic groups of the last created beat, by their group number.
      */
     private _harmonicGroups = new Map<string, MusicXmlHarmonicGroup>();
@@ -1528,6 +1533,8 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'bookmark': Not supported
             }
         }
+
+        this._finishOpenGraceBeats();
 
         // parse barline at end of bar (to apply style to all bars of all staves)
         for (const barLine of barLines) {
@@ -2932,7 +2939,20 @@ export class MusicXmlImporter extends ScoreImporter {
         }
     }
 
+    /**
+     * Grace notes without any following note belong to the end of the previous note.
+     */
+    private _finishOpenGraceBeats() {
+        for (const beat of this._openGraceBeats) {
+            if (beat.voice.beats.some(b => b.graceType === GraceType.None)) {
+                beat.graceType = GraceType.BeforeBeat;
+            }
+        }
+        this._openGraceBeats = [];
+    }
+
     private _parseBackup(element: XmlNode) {
+        this._finishOpenGraceBeats();
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'duration':
@@ -3333,8 +3353,10 @@ export class MusicXmlImporter extends ScoreImporter {
             // duration only after we added it into the tree
             if (graceType !== GraceType.None) {
                 beat.graceType = graceType;
+                this._openGraceBeats.push(beat);
                 this._applyBeatDurationFromTicks(beat, graceDurationInDivisions, null, false);
             } else {
+                this._openGraceBeats = [];
                 beat.tupletNumerator = tupletNumerator;
                 beat.tupletDenominator = tupletDenominator;
                 beat.dots = dots;
