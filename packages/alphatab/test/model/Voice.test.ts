@@ -431,4 +431,45 @@ describe('VoiceTests', () => {
             expect(await countDynamicsAfterPause(DynamicValue.PP)).toBe(1);
         });
     });
+
+    describe('grace-ticks', () => {
+        // the playback start and duration of every beat of the first voice of a bar
+        function ticks(score: Score, barIndex: number): string {
+            return score.tracks[0].staves[0].bars[barIndex].voices[0].beats
+                .map(b => `${b.playbackStart}+${b.playbackDuration}`)
+                .join(' ');
+        }
+
+        function load(tex: string): Score {
+            return ScoreLoader.loadAlphaTex(tex, new Settings());
+        }
+
+        it('before-beat-within-the-bar', () => {
+            const score = load('3.3.2 1.1{gr} 3.3.2');
+            expect(ticks(score, 0)).toBe('0+1800 1800+120 1920+1920');
+        });
+
+        it('before-beat-first-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 | 1.1{gr} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1800');
+            expect(ticks(score, 1)).toBe('-120+120 0+3840');
+        });
+
+        it('on-beat-within-the-bar', () => {
+            const score = load('3.3.2 1.1{gr ob} 3.3.2');
+            expect(ticks(score, 0)).toBe('0+1920 1920+120 2040+1800');
+        });
+
+        it('on-beat-first-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 | 1.1{gr ob} 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1920');
+            expect(ticks(score, 1)).toBe('0+120 120+3720');
+        });
+
+        it('on-beat-last-in-the-bar', () => {
+            const score = load('3.3.2 3.3.2 1.1{gr ob} | 3.3.1');
+            expect(ticks(score, 0)).toBe('0+1920 1920+1920 3840+120');
+            expect(ticks(score, 1)).toBe('0+3840');
+        });
+    });
 });
