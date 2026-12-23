@@ -25,6 +25,7 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -36,6 +37,7 @@ import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
     FlatBendEvent,
@@ -323,6 +325,36 @@ describe('MidiFileGeneratorTest', () => {
             127,
             1
         ]);
+    });
+
+    it('plays no melodic track on a percussion channel', () => {
+        let tex = '';
+        for (let i = 0; i < 13; i++) {
+            tex += `\\track "T${i}" 3.3{b (0 4)}.4 5.3 r r\n`;
+        }
+        const score = parseTex(tex);
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const percussionTracks: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.channel % 16 === SynthConstants.PercussionChannel) {
+                percussionTracks.push(event.track);
+            }
+        }
+        expect(percussionTracks).toEqual([]);
+        // the fifth track continues after the percussion channel
+        expect(score.tracks[4].playbackInfo.primaryChannel).toBe(8);
+        expect(score.tracks[4].playbackInfo.secondaryChannel).toBe(10);
+    });
+
+    it('keeps the percussion channel a file sets for a track', () => {
+        const score = parseTex('\\track "A" C4 \\track "B" C4');
+        const info = score.tracks[1].playbackInfo;
+        info.primaryChannel = SynthConstants.PercussionChannel;
+        info.secondaryChannel = SynthConstants.PercussionChannel;
+        ModelUtils.consolidate(score);
+        expect(info.primaryChannel).toBe(SynthConstants.PercussionChannel);
+        expect(info.secondaryChannel).toBe(SynthConstants.PercussionChannel);
     });
 
     describe('silent-notes', () => {
