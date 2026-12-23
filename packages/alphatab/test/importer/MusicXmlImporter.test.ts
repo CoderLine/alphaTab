@@ -7,7 +7,7 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
-import type { Beat } from '@coderline/alphatab/model/Beat';
+import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { BendType } from '@coderline/alphatab/model/BendType';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
@@ -3308,6 +3308,57 @@ describe('MusicXmlImporterTests', () => {
                     }
                 }
             }
+        });
+    });
+
+    describe('beams', () => {
+        function eighth(beam: string, staff: number = 1, content: string = ''): string {
+            const pitch = content === '<rest/>' ? '' : '<pitch><step>C</step><octave>4</octave></pitch>';
+            const duration = content === '<grace/>' ? '' : '<duration>1</duration>';
+            const beams = beam.length > 0 ? `<beam number="1">${beam}</beam>` : '';
+            return `<note>${content}${pitch}${duration}<voice>1</voice><type>eighth</type><staff>${staff}</staff>${beams}</note>`;
+        }
+
+        // the modes of the notes in one 4/4 measure on two staves
+        function modes(notes: string, staff: number = 0): BeatBeamingMode[] {
+            const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>
+        ${notes}
+    </measure></part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            return score.tracks[0].staves[staff].bars[0].voices[0].beats
+                .filter(b => !b.isEmpty && !b.isRest && b.graceType === GraceType.None)
+                .map(b => b.beamingMode);
+        }
+
+        const merge = BeatBeamingMode.ForceMergeWithNext;
+        const split = BeatBeamingMode.ForceSplitToNext;
+
+        it('end-on-other-staff', () => {
+            const notes = eighth('begin') + eighth('continue') + eighth('end', 2) + eighth('');
+            expect(modes(notes)).toEqual([merge, split, split]);
+            expect(modes(notes, 1)).toEqual([split]);
+        });
+
+        it('returns-from-other-staff', () => {
+            const notes = eighth('begin') + eighth('continue', 2) + eighth('end') + eighth('');
+            expect(modes(notes)).toEqual([merge, split, split]);
+        });
+
+        it('without-end', () => {
+            const notes = eighth('begin') + eighth('continue') + eighth('begin') + eighth('continue') + eighth('');
+            expect(modes(notes)).toEqual([merge, split, merge, split, split]);
+        });
+
+        it('over-rests-and-grace-notes', () => {
+            const rest = eighth('', 1, '<rest/>');
+            const grace = eighth('', 1, '<grace/>');
+            const notes = eighth('begin') + rest + eighth('continue') + grace + eighth('end');
+            expect(modes(notes)).toEqual([merge, merge, split]);
         });
     });
 

@@ -798,6 +798,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * importer: names, titles and other texts of MusicXML files contain normal spaces instead of no-break spaces.
 * importer: MusicXML drum parts are percussion staves with any clef, not only with a percussion clef.
 * importer: MusicXML drum notes without a `<notehead>` have a note head when the part names its instruments. Before, only the stem was drawn.
+* importer: a MusicXML beam ends at the last note which belongs to it. Before, beams with their end on another staff, or without an end in the file, continued to the next note.
 * importer: a MusicXML `<measure-repeat>` of two measures is read from its number, not from its slashes.
 * importer: MusicXML rests are drawn at their written position.
 * render: rests with [`restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) sit on the right line in keys with six or seven accidentals. Before, some of them were one step off.

@@ -3219,6 +3219,7 @@ export class MusicXmlImporter extends ScoreImporter {
         let graceDurationInDivisions = 0;
         let graceSlash = false;
         let beamMode: BeatBeamingMode | null = null;
+        let continuesBeam = false;
 
         let durationInTicks = -1;
         let beatDuration: Duration | null = null;
@@ -3339,9 +3340,11 @@ export class MusicXmlImporter extends ScoreImporter {
                                 break;
                             case 'continue':
                                 beamMode = BeatBeamingMode.ForceMergeWithNext;
+                                continuesBeam = true;
                                 break;
                             case 'end':
                                 beamMode = BeatBeamingMode.ForceSplitToNext;
+                                continuesBeam = true;
                                 break;
                         }
                     }
@@ -3396,6 +3399,9 @@ export class MusicXmlImporter extends ScoreImporter {
                 this._applyBeatDurationFromTicks(beat, graceDurationInDivisions, null, false);
             } else {
                 this._openGraceBeats = [];
+                if (!continuesBeam && !beat.isRest) {
+                    MusicXmlImporter._endBeamBefore(beat);
+                }
                 beat.tupletNumerator = tupletNumerator;
                 beat.tupletDenominator = tupletDenominator;
                 beat.dots = dots;
@@ -3425,6 +3431,22 @@ export class MusicXmlImporter extends ScoreImporter {
             ) {
                 note.harmonicType = HarmonicType.Natural;
                 note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
+            }
+        }
+    }
+
+    /**
+     * Ends the beam of the note before the given beat in its voice, for beams whose end is on another staff or missing.
+     */
+    private static _endBeamBefore(beat: Beat) {
+        const beats = beat.voice.beats;
+        for (let i = beats.length - 2; i >= 0; i--) {
+            const previous = beats[i];
+            if (!previous.isRest && previous.graceType === GraceType.None) {
+                if (previous.beamingMode === BeatBeamingMode.ForceMergeWithNext) {
+                    previous.beamingMode = BeatBeamingMode.ForceSplitToNext;
+                }
+                break;
             }
         }
     }
