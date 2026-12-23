@@ -307,6 +307,56 @@ describe('AlphaSynthCompatTests', () => {
         expect(samples / 2).toBeGreaterThan((endTime * 44100) / 1000);
     });
 
+    it('notes-start-within-64-samples', async () => {
+        const synthOutput = new TestOutput();
+        const synth = new AlphaSynth(synthOutput, 500);
+        synth.loadSoundFont(await TestPlatform.loadFile('test-data/audio/bank-select.sf2'), false);
+        synth.loadMidiFile(
+            generate(
+                ScoreLoader.loadAlphaTex(`
+                    \\tempo 125
+                    .
+                    \\track "T1" { instrument 0 }
+                        \\staff { score }
+                        \\ts 4 4
+                        :16 A4 r A4 r A4 r A4 r A4 r A4 r A4 r A4 r |
+                        A4 r A4 r A4 r A4 r A4 r A4 r A4 r A4 r
+                `)
+            )
+        );
+        synth.play();
+        // 16 notes, one every 240 ms
+        const noteFrames = 10584;
+        while (synthOutput.sampleCount < noteFrames * 16 * 2) {
+            synthOutput.next();
+        }
+        synth.destroy();
+        const samples = new Float32Array(synthOutput.sampleCount);
+        let offset = 0;
+        for (const chunk of synthOutput.samples) {
+            samples.set(chunk, offset);
+            offset += chunk.length;
+        }
+        let peak = 0;
+        for (let i = 0; i < noteFrames * 2; i++) {
+            peak = Math.max(peak, Math.abs(samples[i]));
+        }
+
+        // the first note starts exactly at frame 0, the others are measured against it
+        let firstOnset = 0;
+        for (let note = 0; note < 16; note++) {
+            let frame = Math.max(0, note * noteFrames - 500);
+            while (Math.abs(samples[frame * 2]) < peak * 0.2) {
+                frame++;
+            }
+            const onset = frame - note * noteFrames;
+            if (note === 0) {
+                firstOnset = onset;
+            }
+            expect(Math.abs(onset - firstOnset), `note ${note}`).toBeLessThan(64);
+        }
+    });
+
     async function expectReadyRightAfterLoading(soundFont: string) {
         const data = await TestPlatform.loadFile(soundFont);
         const tex: string = `

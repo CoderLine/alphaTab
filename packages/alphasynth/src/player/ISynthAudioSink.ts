@@ -1,7 +1,7 @@
 /**
  * Destination for rendered PCM, owned by the platform host.
  *
- * {@link SynthWorkerHandler} writes 128-frame blocks while `writableFrames >= 128`
+ * {@link SynthWorkerHandler} writes 64-frame blocks while `writableFrames >= 64`
  * and stops; the host calls `SynthWorkerHandler.requestRender()` whenever the
  * consumer frees space, and forwards the consumer's position reports to
  * `SynthWorkerHandler.onSamplesPlayed(epoch, totalFrames)`. The sink bounds the

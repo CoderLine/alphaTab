@@ -155,11 +155,15 @@ export interface SynthWorkerOutput {
  * @internal
  */
 export class SynthWorkerHandler {
-    private static readonly _renderBlock: number = 128;
+    /**
+     * Frames per block, matching `Synthesizer`'s internal ControlBlockSize. Events take effect at the
+     * start of their block, so a note starts less than one block early.
+     */
+    private static readonly _renderBlock: number = 64;
     /** Default for {@link decodePacketsPerSlice}. */
     static readonly DefaultDecodePacketsPerSlice: number = 48;
     /** Bounds one render burst (≈ 3-14 ms CPU) so control messages are not held back. */
-    private static readonly _maxBlocksPerTick: number = 16;
+    private static readonly _maxBlocksPerTick: number = 32;
     /** Consumer-side fade for seek / stop / load flushes (3 ms). */
     private static readonly _flushFadeSeconds: number = 0.003;
     /** Minimum output time between two periodic `played` reports. */
@@ -249,7 +253,7 @@ export class SynthWorkerHandler {
     private _reportedPart: PlayedPart = PlayedPart.Song;
     /** Whether a report went out since the last command. */
     private _reportedSinceCommand: boolean = false;
-    private static readonly _maxSelectedFrames: number = 256;
+    private static readonly _maxSelectedFrames: number = 512;
     /**
      * End frames of the rendered blocks that dispatched an event the filter selects and that
      * the output has not played yet, oldest first, as a ring; a report goes out when the output

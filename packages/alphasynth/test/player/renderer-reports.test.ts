@@ -227,8 +227,8 @@ describe('SynthWorkerHandler transport reports', () => {
         // the pass ends at the first block boundary at or after tick 20000; the render loop finds
         // the end at the start of the next block, renders that block without advancing, fades it
         // out and starts the next pass after it
-        const passEnd = Math.ceil(20000 / 128) * 128;
-        const seamFrame = passEnd + 128;
+        const passEnd = Math.ceil(20000 / 64) * 64;
+        const seamFrame = passEnd + 64;
         const seamReports = rig.output.reports.filter((r: RendererReport) => r.seams > 0);
         expect(seamReports.length).toBeGreaterThan(0);
         const first = seamReports[0];
@@ -255,7 +255,7 @@ describe('SynthWorkerHandler transport reports', () => {
         rig.transport(TransportAction.PlayWithCountIn, 0);
         rig.consume(4 * 44100 + 4096);
         // the song starts after the block in which the count-in ended
-        const countInFrames = Math.ceil((4 * 44100) / 128) * 128;
+        const countInFrames = Math.ceil((4 * 44100) / 64) * 64;
         const countIn = rig.reportsOf(PlayedPart.CountIn);
         const song = rig.reportsOf(PlayedPart.Song);
         expect(countIn.length).toBeGreaterThan(0);
@@ -265,7 +265,8 @@ describe('SynthWorkerHandler transport reports', () => {
             expect(r.frames).toBeLessThan(countInFrames);
         }
         expect(song.length).toBeGreaterThan(0);
-        expect(song[0].frames).toBe(countInFrames);
+        // reports come every 128 consumed frames
+        expect(song[0].frames).toBe(Math.ceil(countInFrames / 128) * 128);
         expect(song[0].periodic).toBe(true);
         for (const r of song) {
             expect(r.sample).toBe(176400 + r.frames - countInFrames);

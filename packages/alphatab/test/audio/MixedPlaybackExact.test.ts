@@ -44,14 +44,14 @@ import { describe, expect, it } from 'vitest';
  * sample by sample.
  *
  * The material makes the comparison exact: at 48 kHz and 125, 150, 100 or 90 BPM every beat
- * starts on a multiple of the 128-frame render block (and of the export's 64-frame block), and
- * the notes are moved one tick (20 to 33 frames) after their beat, so every note starts inside
- * the first half of a render block in both renders. A follower more than one tick early or more
- * than about 2 ms late moves notes into other blocks and the comparison fails. Each step keeps
- * the media on a multiple of the render block.
+ * starts on a multiple of 128 frames, two 64-frame render blocks of the player and the export,
+ * and the notes are moved one tick (20 to 33 frames) after their beat, so every note starts well
+ * inside a render block in both renders. A follower more than one tick early or more than about
+ * 0.6 ms late moves notes into other blocks and the comparison fails. Each step keeps the media
+ * on a multiple of the render block.
  */
 describe('MixedPlaybackExactTests', () => {
-    /** 4 bars and an empty one at 125 BPM: a quarter is 480 ms, 23040 frames, 180 render blocks. */
+    /** 4 bars and an empty one at 125 BPM: a quarter is 480 ms, 23040 frames, 360 render blocks. */
     function songTex(tempi: number[], syncMs: number[]): string {
         const guitar = [
             ':8 E4 G4 B4 G4 E4 G4 B4 G4',
@@ -223,7 +223,7 @@ describe('MixedPlaybackExactTests', () => {
         const song = MixedExactSong.create(songTex(plainTempi, changedBarStarts));
         const soundFont = await MixedExactRig.soundFont();
         // the bass only: its quarters stay on the render blocks of both renders, whose events start
-        // at block boundaries (64 frames in the export, 128 live)
+        // at boundaries of 64-frame blocks
         const audio = MixedExactAudio.renderAlong(song, soundFont);
         const rig = MixedExactRig.createWithoutMedia(song, soundFont);
         rig.play();
@@ -287,7 +287,7 @@ describe('MixedPlaybackExactTests', () => {
  */
 class MixedExactTimes {
     public static readonly SampleRate: number = 48000;
-    /** The frames the device plays per step, one render block. */
+    /** The frames the device plays per step, two render blocks. */
     public static readonly StepFrames: number = 128;
 
     /** The frames of `ms` milliseconds. */
@@ -705,7 +705,7 @@ class MixedExactOutputFactory implements ISynthPlayerOutputFactory {
 
 /**
  * A player in `EnabledBackingTrackWithSynthesizer` on a {@link MixedExactMedia}, the guitar
- * muted. Each step plays one render block on the device: the clock moves 128 frames, the
+ * muted. Each step plays two render blocks on the device: the clock moves 128 frames, the
  * media with it at its rate, the media reports its time every 18 to 20 steps (about 50 ms)
  * and the device consumes 128 frames. The media frame heard at each device frame is logged.
  * @internal
