@@ -69,7 +69,8 @@ export interface IUiFacade<TSettings> {
     getScrollContainer(): IContainer;
 
     /**
-     * Calculates the relative offset of a container to the scroll element.
+     * Calculates the relative offset of a container to the scroll element: the scroll position that shows the start of
+     * the container at the start of the scroll element.
      * @param scrollElement The parent scroll element to which the relative position is computed.
      * @param container The container element for which the relative position is calculated.
      * @returns
