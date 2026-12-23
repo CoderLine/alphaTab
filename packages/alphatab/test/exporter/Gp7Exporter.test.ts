@@ -15,6 +15,7 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
@@ -759,6 +760,171 @@ describe('Gp7ExporterTest', () => {
             const id = beat.getAttribute('id');
             expect(referencedBeatIds.has(id)).toBe(true);
         }
+    });
+
+    /**
+     * The struck and tied notes of the bars per voice as `position pitch`, grace notes without position.
+     */
+    function notePositions(score: Score): string[] {
+        const positions: string[] = [];
+        for (const track of score.tracks) {
+            for (const staff of track.staves) {
+                for (const bar of staff.bars) {
+                    for (const voice of bar.voices) {
+                        for (const beat of voice.beats) {
+                            const position =
+                                beat.graceType === GraceType.None
+                                    ? `${Math.round(beat.absoluteDisplayStart)} ${Math.round(beat.absolutePlaybackStart)}`
+                                    : 'grace';
+                            for (const note of beat.notes) {
+                                positions.push(
+                                    `track ${track.index} staff ${staff.index} bar ${bar.index} voice ${voice.index}: ${position} ${note.realValue}`
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return positions;
+    }
+
+    for (const name of [
+        'musicxml-testsuite/46e-PickupMeasure-SecondVoiceStartsLater.xml',
+        'musicxml-testsuite/03f-Rhythm-Forward.xml',
+        'musicxml-testsuite/24h-GraceNote-Simultaneous.xml',
+        'musicxml-samples/BrahWiMeSample.xml',
+        'musicxml-samples/Dichterliebe01.xml',
+        'musicxml4/partwise-staff-change.xml'
+    ]) {
+        it(`voice-gaps-keep-note-positions ${name}`, async () => {
+            const score = (await loadScore(name))!;
+            const expected = notePositions(score);
+            expect(expected.length).toBeGreaterThan(0);
+            expect(notePositions(ScoreLoader.loadScoreFromBytes(exportGp7(score)))).toEqual(expected);
+        });
+    }
+
+    /**
+     * Exports a 4/4 bar with a whole note in voice 1 and the given content in voice 2 (840 divisions per quarter)
+     * and reads the beats of voice 2 back: `r` or `n`, the position, the duration, dots and tuplet numerator.
+     */
+    function exportSecondVoice(content: string): string[] {
+        const musicXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>840</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>3360</duration><voice>1</voice><type>whole</type></note>
+      <backup><duration>3360</duration></backup>
+      ${content}
+    </measure>
+  </part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(musicXml));
+        const beats: string[] = [];
+        for (const voice of ScoreLoader.loadScoreFromBytes(exportGp7(score)).tracks[0].staves[0].bars[0].voices) {
+            if (voice.index === 1 && !voice.isEmpty) {
+                for (const beat of voice.beats) {
+                    const grace = beat.graceType === GraceType.None ? '' : 'grace ';
+                    const tuplet = beat.hasTuplet ? `/${beat.tupletNumerator}` : '';
+                    beats.push(
+                        `${grace}${beat.isRest ? 'r' : 'n'} ${beat.displayStart} ${beat.duration as number}${'.'.repeat(beat.dots)}${tuplet}`
+                    );
+                }
+            }
+        }
+        return beats;
+    }
+
+    function forward(duration: number): string {
+        return `<forward><duration>${duration}</duration></forward>`;
+    }
+
+    function voice2Note(duration: number, type: string, timeModification: string = ''): string {
+        return `<note><pitch><step>E</step><octave>4</octave></pitch><duration>${duration}</duration><voice>2</voice><type>${type}</type>${timeModification}</note>`;
+    }
+
+    function timeModification(actual: number, normal: number): string {
+        return `<time-modification><actual-notes>${actual}</actual-notes><normal-notes>${normal}</normal-notes></time-modification>`;
+    }
+
+    it('voice-gap-at-start', () => {
+        expect(exportSecondVoice(forward(840) + voice2Note(840, 'quarter'))).toEqual(['r 0 4', 'n 960 4']);
+        expect(exportSecondVoice(forward(2520) + voice2Note(840, 'quarter'))).toEqual([
+            'r 0 2',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+    });
+
+    it('voice-gap-in-middle', () => {
+        const quarter = voice2Note(840, 'quarter');
+        expect(exportSecondVoice(quarter + forward(1680) + quarter)).toEqual([
+            'n 0 4',
+            'r 960 4',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+        // no single note value has this length
+        expect(exportSecondVoice(voice2Note(210, '16th') + forward(1890) + quarter)).toEqual([
+            'n 0 16',
+            'r 240 16',
+            'r 480 8',
+            'r 960 4',
+            'r 1920 8',
+            'n 2400 4'
+        ]);
+    });
+
+    it('voice-gap-at-end', () => {
+        // nothing follows which could move
+        expect(exportSecondVoice(forward(840) + voice2Note(840, 'quarter') + forward(1680))).toEqual([
+            'r 0 4',
+            'n 960 4'
+        ]);
+    });
+
+    it('voice-gap-in-tuplets', () => {
+        const triplet = voice2Note(280, 'eighth', timeModification(3, 2));
+        expect(exportSecondVoice(forward(280) + triplet + triplet)).toEqual(['r 0 8/3', 'n 320 8/3', 'n 640 8/3']);
+        expect(exportSecondVoice(triplet + forward(1120) + triplet + triplet)).toEqual([
+            'n 0 8/3',
+            'r 320 8/3',
+            'r 640 8/3',
+            'r 960 4/3',
+            'n 1600 8/3',
+            'n 1920 8/3'
+        ]);
+        // 7:4 sixteenths have no whole length in ticks
+        const septuplet = voice2Note(120, '16th', timeModification(7, 4));
+        expect(
+            exportSecondVoice(forward(120) + septuplet + septuplet + forward(480) + voice2Note(840, 'quarter')).map(
+                b => b.split(' ')[0] + b.split(' ')[2]
+            )
+        ).toEqual(['r16/7', 'n16/7', 'n16/7', 'r16/7', 'r8/7', 'r16/7', 'n4']);
+    });
+
+    it('voice-gap-next-to-grace-notes', () => {
+        const grace = `<note><grace slash="yes"/><pitch><step>D</step><octave>4</octave></pitch><voice>2</voice><type>eighth</type></note>`;
+        const quarter = voice2Note(840, 'quarter');
+        expect(exportSecondVoice(forward(840) + grace + quarter + forward(840) + quarter)).toEqual([
+            'r 0 4',
+            'grace n 960 8',
+            'n 960 4',
+            'r 1920 4',
+            'n 2880 4'
+        ]);
+    });
+
+    it('voice-of-gaps-only-is-unused', () => {
+        const hidden = voice2Note(840, 'quarter').replace('<note>', '<note print-object="no">');
+        expect(exportSecondVoice(forward(840) + hidden)).toEqual([]);
     });
 
     // GP7/8 defaults an unset <Fret> to Int32.MinValue and playback breaks —

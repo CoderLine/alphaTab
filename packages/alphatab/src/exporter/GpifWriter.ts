@@ -10,7 +10,7 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { type Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { type Bar, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
-import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Clef } from '@coderline/alphatab/model/Clef';
@@ -243,9 +243,10 @@ export class GpifWriter {
                             }
                         }
 
-                        this._writeVoiceNode(voices, voice);
+                        const voiceBeats = GpifWriter._fillGaps(voice);
+                        this._writeVoiceNode(voices, voiceBeats);
 
-                        for (const beat of voice.beats) {
+                        for (const beat of voiceBeats) {
                             if (assigner !== null) {
                                 assigner.assign(beat);
                             }
@@ -2100,12 +2101,108 @@ export class GpifWriter {
         return activeVoices;
     }
 
-    private _writeVoiceNode(parent: XmlNode, voice: Voice) {
-        if (voice.isEmpty) {
-            return;
-        }
+    private _writeVoiceNode(parent: XmlNode, voiceBeats: Beat[]) {
         const voiceNode = parent.addElement('Voice');
         voiceNode.attributes.set('id', (this._nextVoiceId++).toString());
-        voiceNode.addElement('Beats').innerText = voice.beats.map((_, i) => this._nextBeatId + i).join(' ');
+        voiceNode.addElement('Beats').innerText = voiceBeats.map((_, i) => this._nextBeatId + i).join(' ');
+    }
+
+    /**
+     * The beats of the voice with rests in place of the gaps. In Guitar Pro the beats of a voice follow each other,
+     * a pause exists only as rests.
+     */
+    private static _fillGaps(voice: Voice): Beat[] {
+        const beats: Beat[] = [];
+        for (const beat of voice.beats) {
+            if (beat.isEmpty && beat.notes.length === 0 && beat.overrideDisplayDuration !== undefined) {
+                GpifWriter._addGapRests(beats, beat);
+            } else {
+                beats.push(beat);
+            }
+        }
+        return beats;
+    }
+
+    private static readonly _gapTuplets: number[][] = [
+        [1, 1],
+        [3, 2],
+        [5, 4],
+        [7, 4],
+        [9, 8],
+        [11, 8],
+        [13, 8]
+    ];
+
+    /**
+     * Fills the whole quarters of the gap with plain rests and the parts of a quarter around them with the first
+     * tuplet which has rests for both ends.
+     */
+    private static _addGapRests(beats: Beat[], gap: Beat) {
+        const quarter = MidiUtils.QuarterTime;
+        const gapEnd = Math.round(gap.displayStart + gap.displayDuration);
+        let start = Math.round(gap.displayStart);
+        while (start < gapEnd) {
+            const quarterStart = start - (start % quarter);
+            let end = gapEnd - (gapEnd % quarter);
+            if (start > quarterStart || end === start) {
+                end = Math.min(gapEnd, quarterStart + quarter);
+            }
+
+            let tuplet = GpifWriter._gapTuplets[0];
+            for (const t of GpifWriter._gapTuplets) {
+                if (
+                    GpifWriter._isRestPosition(start - quarterStart, t) &&
+                    GpifWriter._isRestPosition(end - quarterStart, t)
+                ) {
+                    tuplet = t;
+                    break;
+                }
+            }
+            const offset = tuplet[0] === 1 ? 0 : quarterStart;
+            GpifWriter._addRests(
+                beats,
+                gap,
+                GpifWriter._toRestPosition(start - offset, tuplet),
+                GpifWriter._toRestPosition(end - offset, tuplet),
+                tuplet
+            );
+            start = end;
+        }
+    }
+
+    /**
+     * The closest position on the grid of 256th notes, in the ticks the notes of the tuplet have without it.
+     */
+    private static _toRestPosition(ticks: number, tuplet: number[]): number {
+        const shortest = MidiUtils.toTicks(Duration.TwoHundredFiftySixth);
+        return Math.round((ticks * tuplet[0]) / tuplet[1] / shortest) * shortest;
+    }
+
+    private static _isRestPosition(ticks: number, tuplet: number[]): boolean {
+        // positions of tuplets are not always whole ticks
+        return Math.abs((ticks * tuplet[0]) / tuplet[1] - GpifWriter._toRestPosition(ticks, tuplet)) <= 1;
+    }
+
+    /**
+     * Adds rests from start to end, each at a multiple of its own length.
+     */
+    private static _addRests(beats: Beat[], gap: Beat, start: number, end: number, tuplet: number[]) {
+        let position = start;
+        while (position < end) {
+            let duration = Duration.Whole;
+            while (position % MidiUtils.toTicks(duration) !== 0 || position + MidiUtils.toTicks(duration) > end) {
+                duration = (duration * 2) as Duration;
+            }
+            const rest = new Beat();
+            rest.voice = gap.voice;
+            rest.dynamics = gap.dynamics;
+            rest.duration = duration;
+            if (tuplet[0] > 1) {
+                rest.tupletNumerator = tuplet[0];
+                rest.tupletDenominator = tuplet[1];
+            }
+            beats.push(rest);
+            position += MidiUtils.toTicks(duration);
+        }
     }
 }
