@@ -17,9 +17,7 @@ and what effects they have.
 This documentation will not go through all the individual properties of the data model but rather describe the rough structure and where to find what. 
 We recommend to have a look at the code documentation (TS doc, XML doc). 
 
-Direct modification of this data model is usually not easily possible. The importers do the complicated job there to build the right structure and wrap-up 
-the consistency of the model. While some modifications might be possible and are reflected after a re-rendering, others might fully break the rendering pipeline 
-due to the inconsistencies or unexpected values. 
+You can change a loaded score in code, see [Change a loaded score](#change-a-loaded-score).
 
 ## Main Hierarchy
 
@@ -167,3 +165,35 @@ The `Settings` related to display will me merged over time into the stylesheet. 
 The stylesheet doesn't have yet a reference documentation pages here hence the documentation on code level is the best reference:
 
 https://github.com/CoderLine/alphaTab/blob/develop/src/model/RenderStylesheet.ts
+
+## Change a loaded score {#change-a-loaded-score}
+
+alphaTab does not watch the model. After a change, finish the whole score, then update the notation and the playback:
+
+```js
+const note = api.score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+note.fret = 5;
+
+api.score.finish(api.settings);
+api.render();
+api.loadMidiForScore();
+```
+
+[`score.finish(settings)`](/docs/reference/types/model/score/#finish) calculates the times, links beats and notes, and groups tuplets and grace notes. Call it after one or more changes; it can run again on the same score. Finishing a single bar or voice does not link its beats. [`renderScore`](/docs/reference/api/renderscore) with the score that is already shown only renders: the playback changes with [`loadMidiForScore`](/docs/reference/api/loadmidiforscore).
+
+This is enough for frets, durations, tuplets, bends and time signatures, and for adding beats, notes, ties, hammer-ons and slides.
+
+`finish` keeps the links between notes that exist already. When you remove one of these effects, clear its links too:
+
+| Remove | Code for a `note` |
+|---|---|
+| Tie to the previous note | `note.isTieDestination = false; note.tieOrigin.tieDestination = null; note.tieOrigin = null;` |
+| Hammer-on or pull-off | `note.isHammerPullOrigin = false; note.hammerPullDestination.hammerPullOrigin = null; note.hammerPullDestination = null; note.effectSlurDestination = null;` |
+| Legato or shift slide | `note.slideOutType = alphaTab.model.SlideOutType.None; note.slideTarget.slideOrigin = null; note.slideTarget = null; note.effectSlurDestination = null;` |
+| Let ring | `note.isLetRing = false;` and, when no other note of the beat rings, `note.beat.isLetRing = false;`. Do the same for the rests after the beat. |
+
+The links can be `null`, for example for a hammer-on in the last beat of a song. Check them before you use them.
+
+- To insert a beat between two notes with a tie, hammer-on or slide, clear the link first. The flag of the effect can stay: `finish` then links the note to the new beat.
+- To remove a note, call [`beat.removeNote(note)`](/docs/reference/types/model/beat/#removenote). It clears the tie, slur, slide and hammer-on links of the note. When you render without a worker (Node.js, or `core.useWorkers` is `false`), also set `effectSlurDestination = null` on the note before it that leads to it with a hammer-on or slide. Remove the notes of a beat this way before you remove the beat from `voice.beats`.
+- To move a note to another string, remove it with `removeNote`, set `string`, and add it again with [`addNote`](/docs/reference/types/model/beat/#addnote).

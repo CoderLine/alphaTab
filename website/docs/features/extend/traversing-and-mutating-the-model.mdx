@@ -90,7 +90,7 @@ For read-only analysis, a plain nested `for` loop is the clearest form and reads
 
 ## What triggers a re-render
 
-Changes to display-only fields (`style.colors`, chord names, `Beat.text`) require `api.render()` to appear. Changes to musical content (note pitch, duration, added or removed beats) require `api.render()` and — for scores that will be played — a follow-up `api.loadMidiForScore()` so the synth picks up the new pitches. Structural changes (adding bars, changing time signature) require finishing the score again with `score.finish(api.settings)` before the render.
+Changes to display-only fields (`style.colors`, chord names, `Beat.text`) require `api.render()` to appear. After changes to the music (pitches, durations, added or removed notes and beats, ties, hammer-ons, tuplets, time signatures), call `score.finish(api.settings)` on the whole score before `api.render()`. For scores that will be played, call `api.loadMidiForScore()` as well, so the synth picks up the change. [Change a loaded score](/docs/reference/score#change-a-loaded-score) lists the links between notes that you clear yourself when you remove an effect.
 
 ## Re-render only what changed {#rerender-changed-bars}
 
@@ -114,7 +114,7 @@ function editThirdBar() {
       }
     }
   }
-  bar.finish(api.settings);
+  api.score.finish(api.settings);
 
   api.render({ firstChangedMasterBar: barIndex, reuseViewport: true });
   api.loadMidiForScore();
