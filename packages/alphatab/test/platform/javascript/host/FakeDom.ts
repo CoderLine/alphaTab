@@ -456,6 +456,7 @@ export class FakeWindow {
     >();
     private _timeoutId: number = 0;
     public readonly navigator = { userAgent: 'Fake' };
+    public readonly listeners: ListenerList = new ListenerList();
     public frames: ((time: number) => void)[] = [];
     private _firstFrameId: number = 1;
     public readonly intersectionObservers: FakeIntersectionObserver[] = [];
@@ -486,6 +487,14 @@ export class FakeWindow {
                 window.resizeObservers.push(this);
             }
         };
+    }
+
+    public addEventListener(type: string, listener: Listener): void {
+        this.listeners.add(type, listener);
+    }
+
+    public removeEventListener(type: string, listener: Listener): void {
+        this.listeners.remove(type, listener);
     }
 
     public requestAnimationFrame(callback: (time: number) => void): number {

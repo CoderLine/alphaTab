@@ -5,7 +5,8 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 /**
  * The scroll viewport of the web host: the element of `player.scrollElement` (CSS pixels).
  * @remarks
- * The element is resolved on first use and kept; `html` and `body` resolve to the document's scrolling element.
+ * The element is resolved on first use and kept; `html` and `body` resolve to the document's scrolling element,
+ * whose viewport is the window.
  * The content offset is the position of the alphaTab element inside the scrolled content, measured on every read
  * so layout shifts around the element are followed.
  *
@@ -28,7 +29,7 @@ export class WebScrollPort implements IScrollPort {
     /**
      * @param root The alphaTab element.
      * @param player The current player settings.
-     * @param resized Called when the scroll element resized.
+     * @param resized Called when the scroll element or the window resized.
      */
     public constructor(
         root: HTMLElement,
@@ -56,11 +57,11 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get viewportWidth(): number {
-        return this.element.getBoundingClientRect().width;
+        return this.element.clientWidth;
     }
 
     public get viewportHeight(): number {
-        return this.element.getBoundingClientRect().height;
+        return this.element.clientHeight;
     }
 
     public get scrollX(): number {
@@ -85,12 +86,15 @@ export class WebScrollPort implements IScrollPort {
             this._resized();
         });
         this._resizeObserver.observe(this.element);
+        // the box of the page has the height of its content and does not follow the height of the window
+        this._window.addEventListener('resize', this._resized);
     }
 
     public stop(): void {
         this._activeAnimations.clear();
         this._resizeObserver?.disconnect();
         this._resizeObserver = null;
+        this._window.removeEventListener('resize', this._resized);
     }
 
     public scrollToX(offset: number, durationMs: number): void {

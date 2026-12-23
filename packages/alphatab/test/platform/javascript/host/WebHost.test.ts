@@ -654,7 +654,9 @@ describe('WebScrollPort', () => {
     it('measures-the-content-offset-on-every-read', () => {
         const f = new HostFixture();
         const scroller = f.window.document.createElement('div');
-        scroller.rect = { left: 10, top: 50, width: 400, height: 300 };
+        scroller.rect = { left: 10, top: 50, width: 415, height: 315 };
+        scroller.clientWidth = 400;
+        scroller.clientHeight = 300;
         scroller.scrollTop = 100;
         f.window.document.selectors.set('#scroller', scroller);
         f.player.scrollElement = '#scroller';
@@ -677,6 +679,30 @@ describe('WebScrollPort', () => {
         f.root.rect = { left: 30, top: 0, width: 1000, height: 600 };
         expect(port.contentTop).toBe(0 + 20 + 100 - 70);
         port.stop();
+    });
+
+    it('measures-the-window-as-the-viewport-of-the-page', () => {
+        const window = new FakeWindow();
+        const page = window.document.scrollingElement;
+        page.rect = { left: 0, top: 0, width: 1000, height: 2930 };
+        page.clientWidth = 1000;
+        page.clientHeight = 600;
+        const f = new HostFixture(window);
+        const sizes: string[] = [];
+        f.surface.viewportResized.on(() => sizes.push(`${f.surface.viewportWidth}x${f.surface.viewportHeight}`));
+
+        // the page grows with its content
+        page.rect = { left: 0, top: 0, width: 1000, height: 3530 };
+        window.resizeObserverOf(page).callback();
+        expect(sizes).toEqual([]);
+
+        // the box of the page stays when only the height of the window changes
+        page.clientHeight = 800;
+        window.listeners.fire('resize', {});
+        expect(sizes).toEqual(['1000x800']);
+
+        f.host.detach();
+        expect(window.listeners.count('resize')).toBe(0);
     });
 
     it('tweens-on-animation-frames-and-cancels', () => {
