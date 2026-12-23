@@ -44,7 +44,7 @@ The same clamping applies whenever a click seeks while a range stays active, for
 On the web, holding a finger or pen on the score and then dragging [selects a range](./range-selection#select-with-a-finger-or-pen). An app with its own hold gesture runs both, and the range is applied twice. There are two ways to keep only yours:
 
 - Set `player.enablePlaybackRangeSelection` to `false`. This turns off the selection with the mouse too.
-- Call `preventDefault()` on the `pointerdown` of the finger. The mouse keeps selecting. The browser then sends no mouse events for this touch either, so a tap no longer seeks and your code has to do it.
+- Call `preventDefault()` on the `pointerdown` of the finger. The mouse keeps selecting. The browser then sends no `mousedown` and `mouseup` for this touch either, so a tap no longer seeks and your code has to do it, for example on `click`.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
