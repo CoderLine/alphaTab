@@ -1105,6 +1105,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Lays out again at the current root width. A root without width keeps its layout until it has one again.
      * @internal
      */
     public triggerResize(): void {
@@ -1114,7 +1115,7 @@ export class AlphaTabApiBase<TSettings> {
                 'AlphaTab container was invisible while autosizing, waiting for element to become visible'
             );
             this.surface.whenVisible(this._resizeOnceVisible);
-        } else {
+        } else if (this.surface.rootWidth > 0) {
             const resizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
             resizeEventInfo.oldWidth = this._renderer.width;
             resizeEventInfo.newWidth = this.surface.rootWidth;
