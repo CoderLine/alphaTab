@@ -31,9 +31,7 @@ Other scripts (run from `packages/playground/`):
 Every player demo takes `?engine=svg|html5` and `?loglevel=debug|info|warning|error` in its address;
 they apply on top of the UI's settings and survive a settings reset. In the browser console,
 `window.api` is the demo's `AlphaTabApi` and `window.alphaTab` the alphaTab module. On the Control
-demo, CapsLock shows a crosshair following the mouse. With `?touch` in its address, the Control demo sets the
-hold time of the touch selection and lists the touch, beat and range events. To open it on a phone in the same
-network, run `npx vite --host` in `packages/playground` and use the network address it prints.
+demo, CapsLock shows a crosshair following the mouse.
 
 ## Architecture at a glance
 
