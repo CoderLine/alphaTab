@@ -1344,7 +1344,7 @@ describe('MusicXmlImporterTests', () => {
             return `<note>${isChord ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${notations.length > 0 ? `<notations>${notations}</notations>` : ''}</note>`;
         }
 
-        function articulations(names: string[]): string {
+        function articulationsXml(names: string[]): string {
             return `<articulations>${names.map(n => `<${n}/>`).join('')}</articulations>`;
         }
 
@@ -1366,7 +1366,7 @@ describe('MusicXmlImporterTests', () => {
 
         it('chord-first-note-only', () => {
             const beat = load(
-                note('C', false, articulations(['staccato', 'accent'])) +
+                note('C', false, articulationsXml(['staccato', 'accent'])) +
                     note('E', true) +
                     note('G', true) +
                     note('C', false)
@@ -1385,15 +1385,15 @@ describe('MusicXmlImporterTests', () => {
         });
 
         it('chord-at-the-end-of-the-measure', () => {
-            const beat = load(note('C', false, articulations(['tenuto'])) + note('E', true));
+            const beat = load(note('C', false, articulationsXml(['tenuto'])) + note('E', true));
             expect(beat.notes.map(n => n.accentuated)).toEqual([AccentuationType.Tenuto, AccentuationType.Tenuto]);
         });
 
         it('chord-several-notes', () => {
             const beat = load(
-                note('C', false, articulations(['staccato', 'accent'])) +
+                note('C', false, articulationsXml(['staccato', 'accent'])) +
                     note('E', true) +
-                    note('G', true, articulations(['staccatissimo']))
+                    note('G', true, articulationsXml(['staccatissimo']))
             );
             expect(beat.notes.map(n => n.accentuated)).toEqual([
                 AccentuationType.Normal,
@@ -1408,30 +1408,30 @@ describe('MusicXmlImporterTests', () => {
         });
 
         it('chord-not-the-first-note', () => {
-            const beat = load(note('C', false) + note('E', true, articulations(['staccato'])));
+            const beat = load(note('C', false) + note('E', true, articulationsXml(['staccato'])));
             expect(beat.notes.map(n => n.staccato)).toEqual([StaccatoType.None, StaccatoType.Staccato]);
         });
 
         it('detached-legato', () => {
-            const beat = load(note('C', false, articulations(['detached-legato'])));
+            const beat = load(note('C', false, articulationsXml(['detached-legato'])));
             expect(beat.notes[0].accentuated).toBe(AccentuationType.Tenuto);
             expect(beat.notes[0].staccato).toBe(StaccatoType.Staccato);
         });
 
         it('slides', () => {
-            expect(load(note('C', false, articulations(['scoop']))).notes[0].slideInType).toBe(
+            expect(load(note('C', false, articulationsXml(['scoop']))).notes[0].slideInType).toBe(
                 SlideInType.IntoFromBelow
             );
-            expect(load(note('C', false, articulations(['plop']))).notes[0].slideInType).toBe(
+            expect(load(note('C', false, articulationsXml(['plop']))).notes[0].slideInType).toBe(
                 SlideInType.IntoFromAbove
             );
-            expect(load(note('C', false, articulations(['doit']))).notes[0].slideOutType).toBe(SlideOutType.OutUp);
-            expect(load(note('C', false, articulations(['falloff']))).notes[0].slideOutType).toBe(SlideOutType.OutDown);
+            expect(load(note('C', false, articulationsXml(['doit']))).notes[0].slideOutType).toBe(SlideOutType.OutUp);
+            expect(load(note('C', false, articulationsXml(['falloff']))).notes[0].slideOutType).toBe(SlideOutType.OutDown);
         });
 
         it('slide-to-the-next-note-wins', () => {
             const beat = load(
-                note('C', false, `<slide type="start"/>${articulations(['doit'])}`) +
+                note('C', false, `<slide type="start"/>${articulationsXml(['doit'])}`) +
                     note('E', false, '<slide type="stop"/>')
             );
             expect(beat.notes[0].slideOutType).toBe(SlideOutType.Shift);
