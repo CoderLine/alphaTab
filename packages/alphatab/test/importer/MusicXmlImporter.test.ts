@@ -1024,6 +1024,112 @@ describe('MusicXmlImporterTests', () => {
         });
     });
 
+    describe('tempo-sources', () => {
+        function metronome(perMinute: number): string {
+            return `<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${perMinute}</per-minute></metronome></direction-type></direction>`;
+        }
+
+        function directionSound(tempo: number): string {
+            return `<direction><direction-type><words>Andante</words></direction-type><sound tempo="${tempo}"/></direction>`;
+        }
+
+        function measureSound(tempo: number): string {
+            return `<sound tempo="${tempo}"/>`;
+        }
+
+        function quarters(count: number): string {
+            return '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>'.repeat(
+                count
+            );
+        }
+
+        // parts of 4/4 measures
+        function load(parts: string[][]): Score {
+            let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<score-part id="P${i + 1}"><part-name>P${i + 1}</part-name></score-part>`;
+            }
+            xml += '</part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<part id="P${i + 1}">`;
+                for (let j = 0; j < parts[i].length; j++) {
+                    const attributes =
+                        j === 0
+                            ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+                            : '';
+                    xml += `<measure number="${j + 1}">${attributes}${parts[i][j]}</measure>`;
+                }
+                xml += '</part>';
+            }
+            xml += '</score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        function tempos(score: Score, barIndex: number = 0): string {
+            return score.masterBars[barIndex].tempoAutomations
+                .map(a => `${a.ratioPosition}=${a.value}${a.isVisible ? '' : ' hidden'}`)
+                .join(', ');
+        }
+
+        it('measure-sound', () => {
+            const score = load([[measureSound(90) + quarters(4), measureSound(63.5) + quarters(4)]]);
+            expect(tempos(score, 0)).toBe('0=90 hidden');
+            expect(tempos(score, 1)).toBe('0=63.5 hidden');
+            expect(score.tempo).toBe(90);
+        });
+
+        it('measure-sound-within-the-bar', () => {
+            const score = load([
+                [measureSound(90) + quarters(1) + measureSound(60) + quarters(2) + measureSound(70) + quarters(1)]
+            ]);
+            expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
+        });
+
+        it('same-tempo-of-every-part', () => {
+            const bars = [measureSound(90) + quarters(4), quarters(2) + measureSound(60) + quarters(2)];
+            const score = load([bars, bars, bars]);
+            expect(tempos(score, 0)).toBe('0=90 hidden');
+            expect(tempos(score, 1)).toBe('0.5=60 hidden');
+        });
+
+        it('sound-wins-over-a-separate-metronome', () => {
+            expect(tempos(load([[metronome(120) + measureSound(90) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[measureSound(90) + metronome(120) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[metronome(120) + directionSound(90) + quarters(4)]]))).toBe('0=90');
+            expect(tempos(load([[directionSound(90) + metronome(120) + quarters(4)]]))).toBe('0=90');
+            // also over the one of another part
+            expect(tempos(load([[measureSound(90) + quarters(4)], [metronome(120) + quarters(4)]]))).toBe('0=90');
+        });
+
+        it('last-tempo-of-one-kind-wins', () => {
+            expect(tempos(load([[measureSound(90) + measureSound(60) + quarters(4)]]))).toBe('0=60 hidden');
+            expect(tempos(load([[metronome(90) + metronome(60) + quarters(4)]]))).toBe('0=60');
+        });
+
+        it('direction-and-measure-sound', () => {
+            const score = load([[directionSound(90) + measureSound(90) + quarters(4)]]);
+            expect(tempos(score)).toBe('0=90');
+        });
+
+        it('sorted-by-position', () => {
+            const score = load([
+                [measureSound(90) + quarters(3) + measureSound(70) + quarters(1), quarters(4)],
+                [quarters(1) + measureSound(60) + quarters(3), quarters(4)]
+            ]);
+            expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
+        });
+
+        it('playback', () => {
+            const score = load([[measureSound(90) + quarters(2) + measureSound(60) + quarters(2), quarters(4)]]);
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generate();
+            const tempoChanges = handler.midiEvents
+                .filter(e => e instanceof FlatTempoEvent)
+                .map(e => `${e.tick}=${(e as FlatTempoEvent).tempo}`);
+            expect(tempoChanges.join(', ')).toBe('0=90, 1920=60');
+        });
+    });
+
     describe('sound-directions', () => {
         function loadMeasures(measures: string[]): Score {
             let xml = `<?xml version="1.0" encoding="UTF-8"?>

@@ -1756,17 +1756,11 @@ export class MusicXmlImporter extends ScoreImporter {
             this._nextBeatAutomations.push(automation);
         }
 
-        if (element.attributes.has('tempo')) {
-            if (!this._nextBeatAutomations) {
-                this._nextBeatAutomations = [];
-            }
-
-            const automation = new Automation();
-            automation.type = AutomationType.Tempo;
-            automation.value = MusicXmlImporter._interpolatePercent(
-                Number.parseFloat(element.attributes.get('tempo')!)
-            );
-            this._nextBeatAutomations.push(automation);
+        // no marking is written in the measure for such a tempo
+        const tempo = Number.parseFloat(element.getAttribute('tempo', ''));
+        if (tempo > 0) {
+            const ratioPosition = this._musicalPosition / masterBar.calculateDuration(false);
+            this._addTempo(masterBar, ratioPosition, tempo, false, false);
         }
     }
 
@@ -1910,6 +1904,10 @@ export class MusicXmlImporter extends ScoreImporter {
         }
     }
 
+    /**
+     * The tempos which are only known from a `<metronome>`.
+     */
+    private _metronomeTempos: Set<Automation> = new Set<Automation>();
     private _nextBeatAutomations: Automation[] | null = null;
     private _nextBeatChord: Chord | null = null;
     private _nextBeatText: string | null = null;
@@ -2692,14 +2690,7 @@ export class MusicXmlImporter extends ScoreImporter {
         const soundRatioPosition = offsetAffectsSound ? displayRatioPosition : this._musicalPosition / totalDuration;
 
         if (tempo > 0) {
-            const tempoAutomation = new Automation();
-            tempoAutomation.type = AutomationType.Tempo;
-            tempoAutomation.value = tempo;
-            tempoAutomation.ratioPosition = soundRatioPosition;
-
-            if (!this._hasSameTempo(masterBar, tempoAutomation)) {
-                masterBar.tempoAutomations.push(tempoAutomation);
-            }
+            this._addTempo(masterBar, soundRatioPosition, tempo, true, false);
         }
 
         let previousWords: string = '';
@@ -2846,26 +2837,46 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         if (unit !== null && perMinute > 0) {
-            const tempoAutomation: Automation = new Automation();
-            tempoAutomation.type = AutomationType.Tempo;
             // alphaTab tempos are quarter notes per minute
             const quartersPerUnit = (MidiUtils.toTicks(unit) / MidiUtils.QuarterTime) * (2 - Math.pow(0.5, dots));
-            tempoAutomation.value = perMinute * quartersPerUnit;
-            tempoAutomation.ratioPosition = ratioPosition;
-
-            if (!this._hasSameTempo(masterBar, tempoAutomation)) {
-                masterBar.tempoAutomations.push(tempoAutomation);
-            }
+            this._addTempo(masterBar, ratioPosition, perMinute * quartersPerUnit, true, true);
         }
     }
 
-    private _hasSameTempo(masterBar: MasterBar, tempoAutomation: Automation) {
-        for (const existing of masterBar.tempoAutomations) {
-            if (tempoAutomation.ratioPosition === existing.ratioPosition && tempoAutomation.value === existing.value) {
-                return true;
-            }
+    /**
+     * Adds a tempo to the master bar: there is one tempo per position, `<sound tempo>` wins over `<metronome>`,
+     * and among the same kind the last one wins.
+     */
+    private _addTempo(
+        masterBar: MasterBar,
+        ratioPosition: number,
+        value: number,
+        isVisible: boolean,
+        isMetronome: boolean
+    ) {
+        const tempos = masterBar.tempoAutomations;
+        let index = 0;
+        while (index < tempos.length && tempos[index].ratioPosition < ratioPosition) {
+            index++;
         }
-        return false;
+
+        if (index === tempos.length || tempos[index].ratioPosition !== ratioPosition) {
+            const automation = Automation.buildTempoAutomation(false, ratioPosition, value, 2, isVisible);
+            tempos.splice(index, 0, automation);
+            if (isMetronome) {
+                this._metronomeTempos.add(automation);
+            }
+            return;
+        }
+
+        const existing = tempos[index];
+        existing.isVisible = existing.isVisible || isVisible;
+        if (!isMetronome || this._metronomeTempos.has(existing)) {
+            existing.value = value;
+        }
+        if (!isMetronome) {
+            this._metronomeTempos.delete(existing);
+        }
     }
 
     private _parseDynamics(element: XmlNode) {
