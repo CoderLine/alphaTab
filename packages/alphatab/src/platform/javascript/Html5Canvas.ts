@@ -21,8 +21,26 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicFont?: Font;
     private _lineWidth: number = 0;
+    private _settings!: Settings;
+    /** The colors resolved since the start of the render; parts loaded later get the same ones. */
+    private readonly _resolvedColors: Map<string, string> = new Map();
 
-    public settings!: Settings;
+    /**
+     * The element whose styles CSS colors are resolved with; by default the root element of the page.
+     */
+    public container: HTMLElement | null = null;
+
+    public get settings(): Settings {
+        return this._settings;
+    }
+
+    /**
+     * Set by the renderer at the start of every render.
+     */
+    public set settings(value: Settings) {
+        this._settings = value;
+        this._resolvedColors.clear();
+    }
 
     public destroy() {
         // nothing to do
@@ -76,8 +94,31 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     }
 
     private _applyColor(): void {
-        this._context.strokeStyle = this._color.rgba;
-        this._context.fillStyle = this._color.rgba;
+        const css = this._color.css;
+        const style = css === null ? this._color.rgba : this._resolveColor(css);
+        this._context.strokeStyle = style;
+        this._context.fillStyle = style;
+    }
+
+    /**
+     * Canvas contexts know no variables, so an element in the container resolves the color. Its `fill` gives the same
+     * result as the SVG engine, also for undefined variables: they are black, while `color` inherits the text color.
+     */
+    private _resolveColor(css: string): string {
+        let resolved = this._resolvedColors.get(css);
+        if (resolved === undefined) {
+            const probe = document.createElement('div');
+            probe.style.display = 'none';
+            probe.style.fill = css;
+            (this.container ?? document.documentElement).appendChild(probe);
+            // contexts ignore values which are no color
+            this._context.fillStyle = Color.BlackRgb;
+            this._context.fillStyle = getComputedStyle(probe).fill;
+            resolved = this._context.fillStyle as string;
+            probe.remove();
+            this._resolvedColors.set(css, resolved);
+        }
+        return resolved;
     }
 
     public get lineWidth(): number {
