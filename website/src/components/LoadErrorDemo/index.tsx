@@ -168,9 +168,9 @@ export const LoadErrorDemo: React.FC<LoadErrorDemoProps> = ({
 
   const code = `api.error.on((error) => {
   if (error instanceof alphaTab.importer.UnsupportedFormatError) {
-    // wrong file type
-  } else if (error instanceof alphaTab.FormatError) {
-    // malformed content (bad alphaTex, corrupted GP archive)
+    // wrong file type or bad alphaTex
+  } else if (error.type === alphaTab.AlphaTabErrorType.Format) {
+    // damaged file, for example a truncated GP archive
   } else if (error instanceof alphaTab.FileLoadError) {
     // network / HTTP failure — inspect error.xhr.status
   } else {
