@@ -446,12 +446,13 @@ export class ScoreBarRenderer extends LineBarRenderer {
         if (helper.preferredBeamDirection !== null) {
             return helper.preferredBeamDirection!;
         }
-        // rests of several voices keep to the side set for the stems of their voice
-        if (helper.isRestBeamHelper && helper.voice.bar.isMultiVoice) {
-            const direction = ScoreBarRenderer._nearestPreferredDirection(helper.beats[0]);
-            if (direction !== null) {
-                return direction;
-            }
+        // rests of several voices keep to the side of the stems before them, the first rests to the first side set
+        const voice = helper.voice!;
+        if (voice.preferredBeamDirection !== null && helper.isRestBeamHelper && voice.bar.isMultiVoice) {
+            const index = helper.beats[0].index;
+            return index > 0
+                ? this.helpers.getBeamingHelperForBeat(voice.beats[index - 1])!.beamDirection
+                : voice.preferredBeamDirection!;
         }
         // on multi-voice setups secondary voices are always down
         if (helper.voice.index > 0) {
@@ -487,20 +488,6 @@ export class ScoreBarRenderer extends LineBarRenderer {
         }
 
         return this._invertBeamDirection(helper, BeamDirection.Up);
-    }
-
-    /** The direction set on the beat of the voice nearest to the given one, the earlier beat at equal distance. */
-    private static _nearestPreferredDirection(beat: Beat): BeamDirection | null {
-        let direction: BeamDirection | null = null;
-        let distance = beat.voice.beats.length;
-        for (const b of beat.voice.beats) {
-            const d = Math.abs(b.index - beat.index);
-            if (b.preferredBeamDirection !== null && d < distance) {
-                direction = b.preferredBeamDirection;
-                distance = d;
-            }
-        }
-        return direction;
     }
 
     private _getNoteCenterYBeforeLayouting(note: Note): number {

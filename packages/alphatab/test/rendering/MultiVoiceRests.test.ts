@@ -182,6 +182,20 @@ describe('MultiVoiceRestsTests', () => {
         lowerRest.expectOffset(0, 1, 2);
     });
 
+    it('stem-direction-of-leading-rests', () => {
+        const upperNotes = 'C5.4 {beam up} B4.4 {beam up} C5.2 {beam up}';
+        const layout = new RestLayout(['r.4 r.4 E4.2 {beam down}', upperNotes]);
+        layout.expectOffset(0, 0, 2);
+        layout.expectOffset(0, 1, 2);
+    });
+
+    it('stem-direction-of-the-beam-before-the-rest', () => {
+        const lower = 'E4.4 {beam down} B4.4 {beam down} E4.2 {beam down}';
+        const upper = 'C5.8 {beam up} D5.8 {beam down} r.4 C5.2';
+        const layout = new RestLayout([lower, upper]);
+        layout.expectOffset(1, 2, -2);
+    });
+
     it('bar-rest-clears-the-whole-bar', () => {
         const upper = new RestLayout(['r.1', 'C5.4 D5.4 E5.4 F5.4']);
         upper.expectOffset(0, 0, -3);

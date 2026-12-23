@@ -4,6 +4,7 @@ import { Duration } from '@coderline/alphatab/model/Duration';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 import { GraceGroup } from '@coderline/alphatab/model/GraceGroup';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -103,6 +104,13 @@ export class Voice {
      * @json_ignore
      */
     public shortestDuration = Duration.DoubleWhole;
+
+    /**
+     * The first stem direction set on a beat of this voice, null if none is set.
+     * @internal
+     * @json_ignore
+     */
+    public preferredBeamDirection: BeamDirection | null = null;
 
     public insertBeat(after: Beat, newBeat: Beat): void {
         newBeat.nextBeat = after.nextBeat;
@@ -222,7 +230,11 @@ export class Voice {
         // every tuplet member of this voice has a whole length. Display ticks keep the exact position,
         // playback ticks round it to whole MIDI ticks.
         let tickResolution: number = 1;
+        this.preferredBeamDirection = null;
         for (const beat of this.beats) {
+            if (this.preferredBeamDirection === null) {
+                this.preferredBeamDirection = beat.preferredBeamDirection;
+            }
             if (beat.tupletNumerator > 0) {
                 tickResolution = Voice._leastCommonMultiple(tickResolution, beat.tupletNumerator);
             }
