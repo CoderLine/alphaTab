@@ -74,9 +74,9 @@ export class WebSurfacePainter {
         const style = this._element.style;
         const width = `${model.totalWidth * model.coordinateScale}px`;
         // A plain width is also a minimum for the flex, grid and table layouts around the container. A width with a
-        // percentage does not count there; the empty grid column does, with the full width but no minimum.
+        // percentage does not count there; the empty grid column of the ::before element of the shared styles, which
+        // inherits it, does, with the full width but no minimum.
         style.width = fitsWidth ? `calc(${width} + 0%)` : width;
-        style.display = fitsWidth ? 'grid' : '';
         style.gridTemplateColumns = fitsWidth ? `minmax(0, ${width})` : '';
         style.height = `${model.totalHeight * model.coordinateScale}px`;
     }

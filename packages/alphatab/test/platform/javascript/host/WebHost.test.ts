@@ -245,14 +245,12 @@ describe('WebSurfacePainter', () => {
         f.fitsWidth = true;
         f.layout(partials(2));
         expect(style.width).toBe('calc(1000px + 0%)');
-        expect(style.display).toBe('grid');
         expect(style.gridTemplateColumns).toBe('minmax(0, 1000px)');
         expect(style.height).toBe('500px');
 
         f.fitsWidth = false;
         f.layout(partials(2));
         expect(style.width).toBe('1000px');
-        expect(style.display).toBe('');
         expect(style.gridTemplateColumns).toBe('');
     });
 

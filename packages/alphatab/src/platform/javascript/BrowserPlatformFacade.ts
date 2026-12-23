@@ -464,6 +464,11 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
                     vertical-align: top;
                     overflow: visible;
                 }
+                .at-surface::before {
+                    content: '';
+                    display: grid;
+                    grid-template-columns: inherit;
+                }
                 .at-surface-svg text {
                     dominant-baseline: alphabetic;
                     white-space:pre;
