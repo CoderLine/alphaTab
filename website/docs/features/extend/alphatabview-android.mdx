@@ -154,7 +154,7 @@ While playing, the engine holds the audio focus. It pauses when another app take
 
 ## Scrolling and gestures
 
-The score scrolls horizontally and vertically at once and cooperates with nested-scrolling parents such as a `CoordinatorLayout` with a collapsing app bar. A tap seeks to the tapped beat, a long press followed by a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection).
+The score scrolls horizontally and vertically at once and cooperates with nested-scrolling parents such as a `CoordinatorLayout` with a collapsing app bar. A tap seeks to the tapped beat, a long press followed by a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The long press takes the touch-and-hold time of the system, or the time in [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds).
 
 ## Jetpack Compose
 

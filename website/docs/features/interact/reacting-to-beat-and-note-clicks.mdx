@@ -33,6 +33,18 @@ Beats always resolve. Notes resolve only when `core.includeNoteBounds` is enable
 
 The underlying `IMouseEventArgs` reaches your platform bridge on the `on-<event>` DOM event and exposes `preventDefault()`, `isLeftMouseButton`, and relative `getX(container)` / `getY(container)` — call `preventDefault()` if you handle the click yourself and want to suppress the built-in seek and selection behavior.
 
+## Taps, swipes and holds
+
+With a finger or pen on the web, a tap fires the down and the up event once the finger lifts. A swipe scrolls the page and fires nothing. Holding and then dragging [selects a range](./range-selection#select-with-a-finger-or-pen) and fires the down, move and up events like a drag with the mouse, unless range selection is off.
+
+Browsers delay a tap by about a third of a second when a double tap could zoom the page. A viewport of `width=device-width` avoids this in most cases. If taps still feel late, turn the double-tap zoom off for the score:
+
+```css
+.at-surface {
+  touch-action: manipulation;
+}
+```
+
 ## Click to seek
 
 Set `tickPosition` to the beat's `absolutePlaybackStart` and playback jumps to that beat. This is the pattern alphaTab uses internally when `player.enableSeekToClick` is on; wire it yourself when the flag is off.

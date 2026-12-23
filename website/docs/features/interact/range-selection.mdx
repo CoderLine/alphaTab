@@ -62,7 +62,24 @@ On the other platforms, set the selection color of the control to a transparent 
 
 ## The built-in drag-select
 
-With `player.enablePlaybackRangeSelection` on, alphaTab drives the same overlay from mouse drags. A drag becomes a range once it reaches a second beat; a press and release on one beat stays a click. By default that click clears the range. Set `player.resetPlaybackRangeOnClick` to `false` to keep the range and seek inside it instead. The two-beat threshold and `resetPlaybackRangeOnClick` are available since 1.9.0. [Enabling and disabling interaction](./enabling-and-disabling-interaction#keep-the-range-on-click) covers the details.
+With `player.enablePlaybackRangeSelection` on, alphaTab drives the same overlay from drags with the mouse, a finger or a pen. A drag becomes a range once it reaches a second beat; a press and release on one beat stays a click. By default that click clears the range. Set `player.resetPlaybackRangeOnClick` to `false` to keep the range and seek inside it instead. The two-beat threshold and `resetPlaybackRangeOnClick` are available since 1.9.0. [Enabling and disabling interaction](./enabling-and-disabling-interaction#keep-the-range-on-click) covers the details.
+
+## Select with a finger or pen *(new in 1.10)* {#select-with-a-finger-or-pen}
+
+A swipe scrolls the page, so a selection by touch starts with a hold: rest a finger or pen on a beat for half a second, then drag. Near an edge of the viewport the score scrolls along. A second finger before the drag starts cancels the hold.
+
+[`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) sets how long the finger must rest. The default, `null`, uses the time of the platform. alphaTab reads the setting at every touch, so a change through `updateSettings()` applies at once.
+
+| Platform | Hold time with `null` | Finger lifted after the hold, without a drag |
+| --- | --- | --- |
+| Web | 500 ms | nothing happens, so a long-press menu of your app keeps working |
+| Android (`AlphaTabView`, Compose, MAUI) | the touch-and-hold time in the accessibility settings of the system | seeks like a tap |
+| Avalonia | 500 ms | seeks like a tap |
+| WPF, WinForms | the setting has no effect: Windows sends touches as mouse input, so a drag selects at once | |
+
+On the web, the gesture needs an enabled player with a cursor. While range selection is on, the text of the music sheet cannot be selected.
+
+If your app has a touch selection of its own, turn one of the two off. [Opt out of the touch selection](./enabling-and-disabling-interaction#opt-out-of-the-touch-selection) shows how.
 
 ## The editor pattern
 
