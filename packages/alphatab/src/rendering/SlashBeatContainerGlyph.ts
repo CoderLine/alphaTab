@@ -48,8 +48,20 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
         }
     }
 
+    /** The staff shows the slashes of the first voice only. */
+    protected override showsNote(note: Note): boolean {
+        return super.showsNote(note) && note.beat.voice.index === 0;
+    }
+
     /** A tie leaves the slash at its right edge. */
-    protected override clearTieX(box: NoteBox, _y: number, _up: boolean, _inner: boolean, toward: number, x: number): number {
+    protected override clearTieX(
+        box: NoteBox,
+        _y: number,
+        _up: boolean,
+        _inner: boolean,
+        toward: number,
+        x: number
+    ): number {
         return toward > 0 ? BowEnds.beyond(x, box.right, toward) : x;
     }
 

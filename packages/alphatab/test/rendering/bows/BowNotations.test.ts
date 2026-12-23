@@ -1,3 +1,4 @@
+import type { Note } from '@coderline/alphatab/model/Note';
 import { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { type Bow, BowEnd, BowKind } from '@coderline/alphatab/rendering/bows/Bow';
 import { BowEnds } from '@coderline/alphatab/rendering/bows/BowEnds';
@@ -122,6 +123,50 @@ describe('BowNotationsTests', () => {
         const system = renderer.layout!.systems[0];
         expect(bowsOf(system.allStaves[0]).length).toBe(1);
         expect(bowsOf(system.allStaves[1]).length).toBe(0);
+    });
+
+    it('slash-ties-connect-only-notes-of-the-first-voice', async () => {
+        const settings = new Settings();
+        VisualTestHelper.prepareSettingsForTest(settings);
+        settings.display.barsPerRow = 1;
+        const score = await VisualTestHelper.loadTex(
+            `\\staff {slash}
+            \\voice (C4 E4).4 (C4{t} E4).4 r.2 | C4.1 | C4.1 | C4.1
+            \\voice r.4 C5.4 G4.4 G4.4 | r.1 | C5.1 | r.1`,
+            settings
+        );
+        const bars = score.tracks[0].staves[0].bars;
+        const link = (from: Note, to: Note): void => {
+            from.tieDestination = to;
+            to.tieOrigin = from;
+            to.isTieDestination = true;
+        };
+        const upper = bars[0].voices[0].beats;
+        const lower = bars[0].voices[1].beats;
+        // in the bar from the first to the second voice and back, then across bars in both directions
+        link(upper[0].notes[1], lower[1].notes[0]);
+        link(bars[1].voices[0].beats[0].notes[0], bars[2].voices[1].beats[0].notes[0]);
+        link(bars[2].voices[1].beats[0].notes[0], bars[3].voices[0].beats[0].notes[0]);
+
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 1300;
+        renderer.error.on(e => {
+            throw e;
+        });
+        renderer.renderScore(score, [0]);
+        const systems = renderer.layout!.systems;
+        const first = bowsOf(systems[0].allStaves[0]);
+        expect(first.length).toBe(1);
+        expect(first[0].startNote).toBe(upper[0].notes[0]);
+        for (const system of systems) {
+            expect(system.allStaves[0].openBows.length).toBe(0);
+        }
+
+        // rendering from the last bar meets only the tie from the bar before
+        settings.display.startBar = 4;
+        renderer.updateSettings(settings);
+        renderer.renderScore(score, [0]);
+        expect(bowsOf(renderer.layout!.systems[0].allStaves[0]).length).toBe(0);
     });
 
     it('numbered-chord-ties-stand-each-over-its-own-number', async () => {
