@@ -7,6 +7,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import type { TupletGroup } from '@coderline/alphatab/model/TupletGroup';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
@@ -53,10 +54,12 @@ export class BeamingHelper {
     public beats: Beat[] = [];
     public shortestDuration: Duration = Duration.QuadrupleWhole;
 
-    /**
-     * an indicator whether any beat has a tuplet on it.
-     */
-    public hasTuplet: boolean = false;
+    /** The tuplet of the first beat with one; `null` when no beat has a tuplet. */
+    public tupletGroup: TupletGroup | null = null;
+
+    public get hasTuplet(): boolean {
+        return this.tupletGroup !== null;
+    }
 
     public slashBeats: Beat[] | null = null;
     public restBeats: Beat[] | null = null;
@@ -187,8 +190,8 @@ export class BeamingHelper {
                 this.preferredBeamDirection = beat.preferredBeamDirection;
             }
 
-            if (beat.hasTuplet) {
-                this.hasTuplet = true;
+            if (beat.hasTuplet && this.tupletGroup === null) {
+                this.tupletGroup = beat.tupletGroup;
             }
 
             if (beat.graceType !== GraceType.None) {

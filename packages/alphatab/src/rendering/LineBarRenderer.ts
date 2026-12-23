@@ -1109,7 +1109,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         if (!this.shouldPaintBeamingHelper(h)) {
             // Beam isn't drawn, but a rest-only tuplet still draws a bracket.
             if (hasTuplet && h.isRestBeamHelper) {
-                const tupletGroup = h.beats[0].tupletGroup!;
+                const tupletGroup = h.tupletGroup!;
                 const tupletFirst = tupletGroup.beats[0];
                 const tupletLast = tupletGroup.beats[tupletGroup.beats.length - 1];
                 const tupletDirection = this.getTupletBeamDirection(h);
@@ -1236,6 +1236,25 @@ export abstract class LineBarRenderer extends BarRendererBase {
                         this.addObstacle(shape.xStart(k), shape.xEnd(k), top, bottom, voice, 0, -1);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Raises the skyline over every tuplet of the bar, from its first to its last beat, to at least `top` above and
+     * `bottom` below the bar.
+     */
+    protected emitTupletSkyline(top: number, bottom: number): void {
+        const groups = this.voiceContainer.tupletGroups;
+        if (groups === null) {
+            return;
+        }
+        for (const list of groups.values()) {
+            for (const group of list) {
+                const xStart = this.getBeatX(group.beats[0], BeatXPosition.PreNotes);
+                const xEnd = this.getBeatX(group.beats[group.beats.length - 1], BeatXPosition.PostNotes);
+                this.insertSkylineTop(xStart, xEnd, top);
+                this.insertSkylineBottom(xStart, xEnd, bottom);
             }
         }
     }

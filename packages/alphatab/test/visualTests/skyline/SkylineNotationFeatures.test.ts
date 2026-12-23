@@ -2,7 +2,7 @@
  * Skyline coverage tests for individual notation features.
  */
 import { describe, expect, it } from 'vitest';
-import { SkylineTestHarness } from './SkylineTestHarness';
+import { type BarSkylineSnapshot, SkylineTestHarness } from './SkylineTestHarness';
 
 describe('SkylineNotationFeatures — stems', () => {
     it('high-pitch up-stem on a quarter note registers above the staff', async () => {
@@ -136,6 +136,46 @@ describe('SkylineNotationFeatures — tuplets', () => {
         const tupletRegion = SkylineTestHarness.maxUpHeightInRange(bar0, 0, w * 0.4);
         const restRegion = SkylineTestHarness.maxUpHeightInRange(bar0, w * 0.7, w);
         expect(tupletRegion).toBeGreaterThan(restRegion);
+    });
+});
+
+describe('SkylineNotationFeatures — tuplets joined with other beats', () => {
+    async function bars(tex: string): Promise<BarSkylineSnapshot[]> {
+        const snap = await SkylineTestHarness.renderSkylineOnce(`\\track "Track" ${tex}`);
+        return snap.map(s => s.bars[0]);
+    }
+
+    /** The bar's skyline is as high over the tuplet, the last three of four eighths, with the joining as without. */
+    async function expectTupletReserved(staff: string, up: boolean): Promise<void> {
+        const tuplet = '3.3{tu 3} 3.3{tu 3}';
+        const joined = (await bars(`\\staff {${staff}} :8 3.3{beam merge} 3.3{tu 3 beam merge} ${tuplet} | r.1`))[0];
+        const split = (await bars(`\\staff {${staff}} :8 3.3{beam split} 3.3{tu 3 beam merge} ${tuplet} | r.1`))[0];
+        const height = (bar: BarSkylineSnapshot): number => (up ? bar.upMax : bar.downMax);
+        const w = joined.rendererWidth;
+        const over = up
+            ? SkylineTestHarness.maxUpHeightInRange(joined, w * 0.6, w * 0.7)
+            : SkylineTestHarness.maxDownHeightInRange(joined, w * 0.6, w * 0.7);
+        expect(height(split)).toBeGreaterThan(0);
+        expect(height(joined)).toBeCloseTo(height(split), 6);
+        expect(over).toBeCloseTo(height(split), 6);
+    }
+
+    it('slash-beam-starting-before-the-tuplet', async () => {
+        await expectTupletReserved('slash', true);
+    });
+
+    it('tab-beam-starting-before-the-tuplet', async () => {
+        await expectTupletReserved('tabs', false);
+    });
+
+    it('rests-starting-before-the-tuplet', async () => {
+        for (const staff of ['score', 'tabs', 'slash', 'numbered']) {
+            const rests = 'r{tu 3} r{tu 3} r{tu 3}';
+            const joined = (await bars(`\\staff {${staff}} :8 r{beam merge} ${rests} | r.1`))[0];
+            const split = (await bars(`\\staff {${staff}} :8 r{beam split} ${rests} | r.1`))[0];
+            expect(joined.upMax, staff).toBeCloseTo(split.upMax, 6);
+            expect(joined.downMax, staff).toBeCloseTo(split.downMax, 6);
+        }
     });
 });
 
