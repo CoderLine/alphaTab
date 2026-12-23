@@ -6,7 +6,9 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
  * The scroll viewport of the web host: the element of `player.scrollElement` (CSS pixels).
  * @remarks
  * The element is resolved on first use and kept until the setting changes; `html` and `body` resolve to the
- * document's scrolling element, whose viewport is the window.
+ * document's scrolling element, whose viewport is the window. The viewport of another element is at most as large as
+ * the window: the space the smooth scroll modes add after the score follows the viewport, and would enlarge an
+ * element as high or wide as its content without end.
  * The content offset is the position of the alphaTab element inside the scrolled content, measured on every read
  * so layout shifts around the element are followed.
  *
@@ -67,11 +69,11 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get viewportWidth(): number {
-        return this.element.clientWidth;
+        return Math.min(this.element.clientWidth, this._window.innerWidth);
     }
 
     public get viewportHeight(): number {
-        return this.element.clientHeight;
+        return Math.min(this.element.clientHeight, this._window.innerHeight);
     }
 
     public get scrollX(): number {
@@ -187,18 +189,33 @@ export class WebScrollPort implements IScrollPort {
         if (scrollElement === element) {
             return new Bounds(0, 0, bounds.width, bounds.height);
         }
-        const view = element.ownerDocument.defaultView!;
-        let top: number = bounds.top + view.pageYOffset;
-        let left: number = bounds.left + view.pageXOffset;
-        if (scrollElement) {
-            const nodeName: string = scrollElement.nodeName.toLowerCase();
-            if (nodeName !== 'html' && nodeName !== 'body') {
-                const scrollElementOffset: Bounds = WebScrollPort.offsetOf(null, scrollElement);
-                top = top + scrollElement.scrollTop - scrollElementOffset.y - scrollElement.clientTop;
-                left = left + scrollElement.scrollLeft - scrollElementOffset.x - scrollElement.clientLeft;
-            }
+        const document = element.ownerDocument;
+        if (scrollElement && scrollElement !== document.scrollingElement) {
+            // client rects contain the transforms and the zoom of the scroll element, its scroll offsets do not
+            const view: DOMRect = scrollElement.getBoundingClientRect();
+            const x = (bounds.left - view.left) / WebScrollPort._scaleOf(view.width, scrollElement.offsetWidth);
+            const y = (bounds.top - view.top) / WebScrollPort._scaleOf(view.height, scrollElement.offsetHeight);
+            return new Bounds(
+                x - scrollElement.clientLeft + scrollElement.scrollLeft,
+                y - scrollElement.clientTop + scrollElement.scrollTop,
+                bounds.width,
+                bounds.height
+            );
         }
-        return new Bounds(left, top, bounds.width, bounds.height);
+        const window = document.defaultView!;
+        return new Bounds(
+            bounds.left + window.pageXOffset,
+            bounds.top + window.pageYOffset,
+            bounds.width,
+            bounds.height
+        );
+    }
+
+    /**
+     * The scale of an element from its size in the window and its layout size, which browsers round.
+     */
+    private static _scaleOf(shown: number, laidOut: number): number {
+        return Math.abs(shown - laidOut) < 1 ? 1 : shown / laidOut;
     }
 
     private get _isNativeSmoothScroll(): boolean {

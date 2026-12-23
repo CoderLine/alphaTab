@@ -681,6 +681,8 @@ describe('WebScrollPort', () => {
         const f = new HostFixture();
         const scroller = f.window.document.createElement('div');
         scroller.rect = { left: 10, top: 50, width: 415, height: 315 };
+        scroller.offsetWidth = 415;
+        scroller.offsetHeight = 315;
         scroller.clientWidth = 400;
         scroller.clientHeight = 300;
         scroller.scrollTop = 100;
@@ -745,12 +747,62 @@ describe('WebScrollPort', () => {
         expect(sizes).toEqual([]);
 
         // the box of the page stays when only the height of the window changes
+        window.innerHeight = 800;
         page.clientHeight = 800;
         window.listeners.fire('resize', {});
         expect(sizes).toEqual(['1000x800']);
 
         f.host.detach();
         expect(window.listeners.count('resize')).toBe(0);
+    });
+
+    it('limits-the-viewport-of-an-element-to-the-window', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.clientWidth = 3000;
+        scroller.clientHeight = 1500;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        expect(f.host.port.viewportWidth).toBe(1000);
+        expect(f.host.port.viewportHeight).toBe(600);
+    });
+
+    it('smooth-scroll-space-does-not-enlarge-an-element-without-a-fixed-height', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.clientHeight = 400;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        const sizes: number[] = [];
+        // the element is as high as its content
+        f.surface.viewportResized.on(() => {
+            sizes.push(f.surface.viewportHeight);
+            scroller.clientHeight = 400 + f.surface.viewportHeight;
+        });
+        for (let i = 0; i < 4; i++) {
+            f.window.listeners.fire('resize', {});
+        }
+        expect(sizes).toEqual([400, 600]);
+    });
+
+    it('measures-the-content-offset-in-the-pixels-of-a-scaled-element', () => {
+        const f = new HostFixture();
+        const scroller = f.window.document.createElement('div');
+        scroller.rect = { left: 10, top: 50, width: 250, height: 200 };
+        scroller.offsetWidth = 500;
+        scroller.offsetHeight = 400;
+        scroller.scrollLeft = 60;
+        scroller.scrollTop = 1000;
+        // 30 and 80 pixels before the score, shown at half the size
+        f.root.rect = { left: 10 + (30 - 60) / 2, top: 50 + (80 - 1000) / 2, width: 500, height: 3000 };
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        expect(f.host.port.contentLeft).toBe(30);
+        expect(f.host.port.contentTop).toBe(80);
+
+        // the layout size is rounded, which is no scale
+        scroller.rect = { left: 10, top: 50, width: 500, height: 400.6 };
+        scroller.offsetHeight = 401;
+        f.root.rect = { left: 10 + 30 - 60, top: 50 + 80 - 1000, width: 1000, height: 6000 };
+        expect(f.host.port.contentLeft).toBe(30);
+        expect(f.host.port.contentTop).toBe(80);
     });
 
     it('tweens-on-animation-frames-and-cancels', () => {
