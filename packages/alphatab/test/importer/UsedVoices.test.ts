@@ -52,7 +52,7 @@ describe('UsedVoicesTests', () => {
                 findViolations(`${folder}/${file}`, score, violations);
             }
         }
-        expect(violations).toEqual([]);
+        expect(violations.join('\n')).toBe('');
         expect(scores).toBeGreaterThanOrEqual(minimumScores);
     }
 

@@ -271,7 +271,7 @@ describe('VoiceTests', () => {
                 svg += r.renderResult as string;
             });
             renderer.renderScore(score, [0]);
-            expect(errors.map(e => e.message)).toEqual([]);
+            expect(errors.map(e => e.message).join('\n')).toBe('');
 
             for (const bar of staff.bars) {
                 expect(renderer.boundsLookup!.findBeat(bar.voices[0].beats[0])).not.toBe(null);
@@ -407,18 +407,18 @@ describe('VoiceTests', () => {
             expect(tex.split('dy pp').length - 1).toBe(1);
         });
 
-        it('dynamics-after-pause', async () => {
-            const drawn = async (dynamics: DynamicValue): Promise<number> => {
-                const score = gapScore();
-                const bars = score.tracks[0].staves[0].bars;
-                bars[0].voices[1].beats[0].dynamics = DynamicValue.PP;
-                bars[3].voices[1].beats[0].dynamics = dynamics;
-                score.finish(new Settings());
-                const svg = await render(score, true);
-                return svg.split(`&#${MusicFontSymbol.DynamicPP as number};`).length - 1;
-            };
+        async function countDynamicsAfterPause(dynamics: DynamicValue): Promise<number> {
+            const score = gapScore();
+            const bars = score.tracks[0].staves[0].bars;
+            bars[0].voices[1].beats[0].dynamics = DynamicValue.PP;
+            bars[3].voices[1].beats[0].dynamics = dynamics;
+            score.finish(new Settings());
+            const svg = await render(score, true);
+            return svg.split(`&#${MusicFontSymbol.DynamicPP as number};`).length - 1;
+        }
 
-            expect(await drawn(DynamicValue.PP)).toBe(1);
+        it('dynamics-after-pause', async () => {
+            expect(await countDynamicsAfterPause(DynamicValue.PP)).toBe(1);
         });
     });
 });

@@ -2,11 +2,20 @@ import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
+
+/**
+ * @internal
+ */
+class ReparsedRenderHints implements RenderHints {
+    public reuseViewport?: boolean;
+    public firstChangedMasterBar?: number;
+}
 
 // An app re-parses its text after every edit and renders from the edited bar on: the kept bars show the beats of
 // the earlier score, all lookups are done with the beats of the new one.
@@ -38,7 +47,9 @@ describe('ReparsedPartialUpdateTests', () => {
         renderer.renderScore(parse(6, settings), [0, 1]);
 
         const score = parse(7, settings);
-        renderer.renderScore(score, [0, 1], { firstChangedMasterBar: 5 });
+        const hints = new ReparsedRenderHints();
+        hints.firstChangedMasterBar = 5;
+        renderer.renderScore(score, [0, 1], hints);
 
         const lookup = renderer.boundsLookup!;
         for (const track of score.tracks) {

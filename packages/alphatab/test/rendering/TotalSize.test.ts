@@ -1,5 +1,6 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -62,6 +63,14 @@ class SizeRecorder {
     }
 }
 
+/**
+ * @internal
+ */
+class TotalSizeRenderHints implements RenderHints {
+    public reuseViewport?: boolean;
+    public firstChangedMasterBar?: number;
+}
+
 describe('TotalSizeTests', () => {
     function testSizes(layoutMode: LayoutMode, scale: number) {
         const recorder = new SizeRecorder(layoutMode, scale);
@@ -71,7 +80,10 @@ describe('TotalSizeTests', () => {
         const height = recorder.totalHeight;
         const width = recorder.totalWidth;
 
-        renderer.render({ firstChangedMasterBar: 12, reuseViewport: true });
+        const hints = new TotalSizeRenderHints();
+        hints.firstChangedMasterBar = 12;
+        hints.reuseViewport = true;
+        renderer.render(hints);
         recorder.expectSizeOfPartials('partial render');
         expect(recorder.totalWidth).toBe(width);
         expect(recorder.totalHeight).toBe(height);

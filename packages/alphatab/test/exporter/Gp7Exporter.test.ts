@@ -939,7 +939,7 @@ describe('Gp7ExporterTest', () => {
 
     it('voice-of-gaps-only-is-unused', () => {
         const hidden = voice2Note(840, 'quarter').replace('<note>', '<note print-object="no">');
-        expect(exportSecondVoice(forward(840) + hidden)).toEqual([]);
+        expect(exportSecondVoice(forward(840) + hidden).length).toBe(0);
     });
 
     it('ties-between-voices-as-struck-notes', async () => {
