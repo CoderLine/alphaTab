@@ -169,6 +169,20 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         this._reserveSlot();
     }
 
+    private _addRestLegerLine(): void {
+        const restGlyph = this.restGlyph;
+        const sr = this.renderer as ScoreBarRenderer;
+        if (!restGlyph || sr.drawnLineCount === 0) {
+            return;
+        }
+        const position = sr.getLinePosition(this.y + restGlyph.y);
+        // a double whole rest stands between its line and the one above
+        const topPosition = this.container.beat.duration === Duration.DoubleWhole ? position - 2 : position;
+        if (position % 2 === 0 && (sr.isLedgerPosition(position) || sr.isLedgerPosition(topPosition))) {
+            restGlyph.addLegerLine();
+        }
+    }
+
     /**
      * Reserves the extent of the notes or the rest with their stem and tuplet. Notes without a stem count with the
      * stem they would have, so that the rests of the other voices keep to their side of the notes.
@@ -208,6 +222,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
     public doMultiVoiceLayout(): void {
         if (this._isAutomaticRest) {
             this._placeAmongVoices();
+            this._addRestLegerLine();
         }
         this.noteHeads?.doMultiVoiceLayout();
         this._whammy?.doMultiVoiceLayout();
@@ -237,6 +252,9 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         // the other rests follow in the multi-voice layout, once all notes and manual rests are reserved
         if (this.renderer.bar.isMultiVoice && !this._isAutomaticRest) {
             this._placeAmongVoices();
+        }
+        if (this._hasManualRestPosition) {
+            this._addRestLegerLine();
         }
     }
 

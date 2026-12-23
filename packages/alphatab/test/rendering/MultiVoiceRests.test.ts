@@ -65,6 +65,9 @@ class RestLayout {
 }
 
 describe('MultiVoiceRestsTests', () => {
+    const restDoubleWhole = 0xe4e2;
+    const restWhole = 0xe4e3;
+    const restHalf = 0xe4e4;
     const restQuarter = 0xe4e5;
 
     /** Expects the offsets of the rests on the first beat of two voices and voice 1 above voice 2. */
@@ -210,5 +213,39 @@ describe('MultiVoiceRestsTests', () => {
 
         const free = new RestLayout(['"Hi-Hat (closed)".4 "Hi-Hat (closed)".4 r.2', 'r.4 "Kick (hit)".4 r.2'], staff);
         free.expectOffset(1, 0, 0);
+    });
+
+    /** Expects the number of the rests without and with a leger line. */
+    function expectRests(layout: RestLayout, rest: number, plain: number, withLegerLine: number): void {
+        expect(layout.countSymbol(rest)).toBe(plain);
+        // the symbols with leger lines follow in the same order: double whole, whole and half
+        expect(layout.countSymbol(rest + 0x11)).toBe(withLegerLine);
+    }
+
+    it('leger-lines-outside-the-staff', () => {
+        // above
+        expectRests(new RestLayout(['r.1', 'A5.4 A5.4 A5.2']), restWhole, 0, 1);
+        expectRests(new RestLayout(['r.2 E5.2', 'A5.2 A5.2']), restHalf, 0, 1);
+        // below
+        expectRests(new RestLayout(['C4.2 C4.2', 'r.2 C4.2']), restHalf, 0, 1);
+        // on the outer lines and inside
+        expectRests(new RestLayout(['r.1', 'B4.4 B4.4 B4.2']), restWhole, 1, 0);
+        expectRests(new RestLayout(['r.2 E5.2', 'D5.2 D5.2']), restHalf, 1, 0);
+        expectRests(new RestLayout(['r.1']), restWhole, 1, 0);
+    });
+
+    it('leger-lines-of-manual-positions', () => {
+        expectRests(new RestLayout(['r.2 {restdisplaypitch A5} C4.2']), restHalf, 0, 1);
+        expectRests(new RestLayout(['r.2 {restdisplaypitch C4} C4.2']), restHalf, 0, 1);
+        expectRests(new RestLayout(['r.2 {restdisplaypitch F5} C4.2']), restHalf, 1, 0);
+        // between two lines there is no line to hold the rest
+        expectRests(new RestLayout(['r.2 {restdisplaypitch B5} C4.2']), restHalf, 1, 0);
+        // the double whole rest stands between two lines
+        expectRests(new RestLayout(['\\ts (8 4) :-2 r {restdisplaypitch F5}']), restDoubleWhole, 0, 1);
+    });
+
+    it('no-leger-lines-of-short-rests', () => {
+        const layout = new RestLayout(['r.4 C6.4 C6.2', 'A5.4 A5.4 A5.2']);
+        expect(layout.countSymbol(restQuarter)).toBe(1);
     });
 });

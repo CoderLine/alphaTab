@@ -1811,6 +1811,10 @@ export class EngravingSettings {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, 0]
                 },
+                restDoubleWholeLegerLine: {
+                    bBoxNE: [1.176, 1.056],
+                    bBoxSW: [0, -0.1]
+                },
                 restHBarLeft: {
                     bBoxNE: [1.5, 1.048],
                     bBoxSW: [0, -1.08]
@@ -1827,6 +1831,10 @@ export class EngravingSettings {
                     bBoxNE: [1.128, 0.568],
                     bBoxSW: [0, -0.008]
                 },
+                restHalfLegerLine: {
+                    bBoxNE: [1.596, 0.568],
+                    bBoxSW: [-0.468, -0.052]
+                },
                 restLonga: {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, -0.996]
@@ -1838,6 +1846,10 @@ export class EngravingSettings {
                 restWhole: {
                     bBoxNE: [1.128, 0.036],
                     bBoxSW: [0, -0.54]
+                },
+                restWholeLegerLine: {
+                    bBoxNE: [1.596, 0.08],
+                    bBoxSW: [-0.468, -0.54]
                 },
                 segno: {
                     bBoxNE: [2.2, 3.036],

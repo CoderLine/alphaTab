@@ -5513,13 +5513,16 @@ public final class alphaTab/model/MusicFontSymbol : java/lang/Enum, alphaTab/cor
 	public static final field Rest64th LalphaTab/model/MusicFontSymbol;
 	public static final field Rest8th LalphaTab/model/MusicFontSymbol;
 	public static final field RestDoubleWhole LalphaTab/model/MusicFontSymbol;
+	public static final field RestDoubleWholeLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarLeft LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarMiddle LalphaTab/model/MusicFontSymbol;
 	public static final field RestHBarRight LalphaTab/model/MusicFontSymbol;
 	public static final field RestHalf LalphaTab/model/MusicFontSymbol;
+	public static final field RestHalfLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field RestLonga LalphaTab/model/MusicFontSymbol;
 	public static final field RestQuarter LalphaTab/model/MusicFontSymbol;
 	public static final field RestWhole LalphaTab/model/MusicFontSymbol;
+	public static final field RestWholeLegerLine LalphaTab/model/MusicFontSymbol;
 	public static final field Segno LalphaTab/model/MusicFontSymbol;
 	public static final field SixStringTabClef LalphaTab/model/MusicFontSymbol;
 	public static final field Space LalphaTab/model/MusicFontSymbol;
