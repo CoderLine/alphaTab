@@ -36,6 +36,7 @@ import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -1558,6 +1559,105 @@ describe('MusicXmlImporterTests', () => {
         });
     });
 
+    describe('rest-positions', () => {
+        const gClef = '<clef><sign>G</sign><line>2</line></clef>';
+
+        // a 4/4 measure with one rest at the given position
+        function load(position: string, type: string, clef: string = '', attributes: string = ''): Beat {
+            const display =
+                position.length > 0
+                    ? `<display-step>${position[0]}</display-step><display-octave>${position[1]}</display-octave>`
+                    : '';
+            const duration = type.length === 0 || type === 'whole' ? 4 : type === 'half' ? 2 : 1;
+            const rest = type.length === 0 ? `<rest measure="yes">${display}</rest>` : `<rest>${display}</rest>`;
+            const typeElement = type.length === 0 ? '' : `<type>${type}</type>`;
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions>${attributes}<time><beats>4</beats><beat-type>4</beat-type></time>${clef.length > 0 ? clef : gClef}</attributes>
+      <note>${rest}<duration>${duration}</duration>${typeElement}</note>
+    </measure>
+  </part>
+</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore()
+                .tracks[0].staves[0].bars[0].voices[0].beats[0];
+        }
+
+        // the staff step of the rest, 4 is the middle line, smaller is higher
+        function steps(beat: Beat): number {
+            return AccidentalHelper.calculateRestDisplaySteps(
+                beat.voice.bar,
+                beat.restDisplayTone,
+                beat.restDisplayOctave
+            );
+        }
+
+        it('without-position', () => {
+            expect(Number.isNaN(load('', 'quarter').restDisplayTone)).toBe(true);
+            expect(Number.isNaN(load('', 'quarter').restDisplayOctave)).toBe(true);
+        });
+
+        it('durations', () => {
+            const beat = load('D5', 'quarter');
+            expect(beat.restDisplayTone).toBe(2);
+            expect(beat.restDisplayOctave).toBe(5);
+            expect(steps(load('B4', 'quarter'))).toBe(4);
+            expect(steps(load('B4', 'half'))).toBe(4);
+            expect(steps(load('D5', 'eighth'))).toBe(2);
+        });
+
+        it('whole-and-measure-rests', () => {
+            // the file counts from the middle line, the rest hangs from the line above
+            expect(steps(load('B4', 'whole'))).toBe(2);
+            expect(steps(load('B4', ''))).toBe(2);
+            expect(steps(load('G4', ''))).toBe(4);
+            expect(steps(load('A3', ''))).toBe(10);
+        });
+
+        it('clefs', () => {
+            expect(steps(load('D3', 'quarter', '<clef><sign>F</sign><line>4</line></clef>'))).toBe(4);
+            expect(steps(load('C4', 'quarter', '<clef><sign>C</sign><line>3</line></clef>'))).toBe(4);
+            expect(steps(load('B4', 'quarter', '<clef><sign>percussion</sign></clef>'))).toBe(4);
+            expect(
+                steps(
+                    load(
+                        'B3',
+                        'quarter',
+                        '<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>'
+                    )
+                )
+            ).toBe(4);
+        });
+
+        it('keys', () => {
+            const key = (fifths: number) => `<key><fifths>${fifths}</fifths></key>`;
+            expect(steps(load('C5', 'quarter', gClef, key(7)))).toBe(3);
+            expect(steps(load('B4', 'quarter', gClef, key(-7)))).toBe(4);
+        });
+
+        it('hidden-rest', () => {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <note print-object="no"><rest><display-step>C</display-step><display-octave>7</display-octave></rest><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            expect(Number.isNaN(score.tracks[0].staves[0].bars[0].voices[0].beats[0].restDisplayTone)).toBe(true);
+        });
+
+        it('transposing-part', () => {
+            const beat = load('B4', 'quarter', `${gClef}<transpose><chromatic>-2</chromatic></transpose>`);
+            expect(steps(beat)).toBe(4);
+        });
+    });
+
     describe('percussion-staves', () => {
         // a drum part with a G clef, and a part mixing drums and pitched notes
         function load(clef: string, notes: string): Score {
@@ -1598,7 +1698,8 @@ describe('MusicXmlImporterTests', () => {
         });
 
         it('note-heads', () => {
-            const drumWithHead = (notehead: string) => drum.replace('</type>', `</type><notehead>${notehead}</notehead>`);
+            const drumWithHead = (notehead: string) =>
+                drum.replace('</type>', `</type><notehead>${notehead}</notehead>`);
             const staff = load('percussion', drum + drumWithHead('x') + drumWithHead('none') + drumWithHead('normal'))
                 .tracks[0].staves[0];
             // one sound at one position, the head is part of the note
