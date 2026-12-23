@@ -2741,7 +2741,7 @@ export class MusicXmlImporter extends ScoreImporter {
             switch (direction.localName) {
                 case 'rehearsal':
                     masterBar.section = new Section();
-                    masterBar.section.marker = direction.innerText;
+                    masterBar.section.marker = directionType.innerText;
                     break;
                 // <sound> jump attributes are the authoritative directions, the symbols are only their visual counterpart
                 // (e.g. a coda symbol printed next to "To Coda")

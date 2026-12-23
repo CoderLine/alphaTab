@@ -1607,6 +1607,20 @@ describe('MusicXmlImporterTests', () => {
             ).toBe('C7no3');
         });
 
+        it('rehearsal-mark-in-several-fonts', () => {
+            const score = load([
+                [
+                    `<direction><direction-type>
+                        <rehearsal>12</rehearsal>
+                        <rehearsal font-style="italic">bis</rehearsal>
+                    </direction-type></direction>${note(1, 4)}`,
+                    `<direction><direction-type><rehearsal>B</rehearsal></direction-type></direction>${text(['Fine'])}${note(1, 4)}`
+                ]
+            ]);
+            expect(score.masterBars.map(m => m.section!.marker)).toEqual(['12bis', 'B']);
+            expect(labels(score)).toBe('0.1.0=Fine');
+        });
+
         it('chord-hidden-degree', () => {
             const degree = '<degree-value>7</degree-value><degree-alter>0</degree-alter><degree-type>add</degree-type>';
             const kind = '<kind text="7sus4">suspended-fourth</kind>';
