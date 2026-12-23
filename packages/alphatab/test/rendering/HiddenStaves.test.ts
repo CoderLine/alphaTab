@@ -233,23 +233,32 @@ describe('HiddenStavesTests', () => {
             0,
             600
         );
-        expect(widths.length).toBe(4);
-        // the second system shows the second track only
-        expect(widths[1]).toBeLessThan(widths[0] - 50);
-        // without any notes the first staff is shown
-        expect(widths[2]).toBe(widths[3]);
-        expect(widths[2]).toBeGreaterThan(widths[1] + 50);
+        const single = await pageNameWidths(`${track1} C4.1`, 0, 600);
+        expect(widths).toEqual([single[0], single[0], single[0], single[0]]);
     });
 
-    it('track-name-after-a-bar-moved-to-the-next-system', async () => {
+    it('systems-start-at-the-same-position-with-empty-staves-hidden', async () => {
+        const settings = '\\hideEmptyStaves \\defaultSystemsLayout 1';
+        const track1 = `\\track "${longName}" "${longName}" \\staff {score} C4.1 | C4.1 | r.1 | C4.1`;
+        const track2 = '\\track "ace" "ace" \\staff {score} C4.1 | C4.1 | C4.1 | C4.1';
+        for (const nameMode of [TrackNameMode.FullName, TrackNameMode.ShortName]) {
+            for (const orientation of [TrackNameOrientation.Horizontal, TrackNameOrientation.Vertical]) {
+                const tex = `${settings} ${track1} ${track2}`;
+                const widths = await accoladeWidths(tex, LayoutMode.Parchment, nameMode, orientation, 0, 600);
+                const short = await accoladeWidths(track2, LayoutMode.Parchment, nameMode, orientation, 0, 600);
+                expect(widths).toEqual([widths[0], widths[0], widths[0], widths[0]]);
+                expect(widths[0]).toBeGreaterThan(short[0]);
+            }
+        }
+    });
+
+    it('track-names-of-systems-showing-different-tracks', async () => {
         const settings = '\\hideEmptyStaves \\hideEmptyStavesInFirstSystem';
         const track1 = '\\track "ace" \\staff {score}';
         const track2 = `\\track "${longName} ${longName}" \\staff {score}`;
         const widths = await pageNameWidths(`${settings} ${track1} r.1 | r.1 ${track2} r.1 | C4.1`, 0, 450);
-        const single = await pageNameWidths(`${track1} r.1`, 0, 450);
-        expect(widths.length).toBe(2);
-        expect(widths[0]).toBe(single[0]);
-        expect(widths[1]).toBeGreaterThan(widths[0] + 100);
+        const single = await pageNameWidths(`${track2} C4.1`, 0, 450);
+        expect(widths).toEqual([single[0], single[0]]);
     });
 
     function testAllHidden(layoutMode: LayoutMode): void {
