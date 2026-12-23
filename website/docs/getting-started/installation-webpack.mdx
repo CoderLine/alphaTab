@@ -205,8 +205,18 @@ new AlphaTabWebPackPlugin({
 ```
 
 :::warning
-Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, alphaTab renders and synthesizes on the main thread; set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`.
+Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`: alphaTab then renders on the main thread. The setting does not affect the player. The synthesizer always runs in the worker, so without one there is no playback.
 :::
+
+## Content Security Policy {#csp}
+
+With a policy that allows only your own origin, webpack builds render and play, but the audio plays through a ScriptProcessor on the main thread instead of the Audio Worklet, and alphaTab logs a warning. The Audio Worklet needs a small script which alphaTab creates at runtime. Add `blob:` to `script-src` to allow it:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'
+```
+
+[Installation (Web)](installation-web#csp) explains the other parts of the policy.
 
 ## Known limitations {#limitations}
 

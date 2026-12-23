@@ -209,6 +209,8 @@ export class CoreSettings {
      * @remarks
      * AlphaTab normally tries to render the music sheet asynchronously in a worker. This reduces the load on the UI side and avoids hanging. However sometimes it might be more desirable to have
      * a synchronous rendering behavior. This setting can be set to false to synchronously render the music sheet on the UI side.
+     *
+     * The setting only affects the rendering: the synthesizer of the player always runs in a worker or thread of its own.
      * @defaultValue `true`
      * @category Core
      * @since 0.9.6
