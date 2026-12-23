@@ -61,6 +61,8 @@ await fs.promises.writeFile('out.svg', svgChunks.join('\n'));
 
 Swap `engine` to `'skia'` and wire `Environment.enableAlphaSkia` plus an `AlphaSkiaCanvas` to emit PNG instead. The complete PNG walkthrough — Bravura loading, custom text fonts, and the final `toPng()` — lives in the Node.js guide linked below.
 
+The audio of a score needs no browser either: `AlphaSynthAudioExporter` renders it in Node.js, see [Audio export without an audio device](/docs/guides/lowlevel-apis#headless-audio-export).
+
 ## Text measurement {#text-measurement}
 
 An SVG only names its fonts; whatever displays it draws the glyphs. alphaTab still measures every text to lay out the score, and in Node.js it needs a text engine for that ([how SVG measures text](svg-output#text-measurement)):

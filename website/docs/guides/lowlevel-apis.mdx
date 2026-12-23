@@ -815,6 +815,8 @@ runBlocking {
 </TabItem>
 </Tabs>
 
+##### Without an audio device {#headless-audio-export}
+
 To render audio without a worker, a thread or an audio device, for example in Node.js or on a server, use [`AlphaSynthAudioExporter`](/docs/reference/types/synth/alphasynthaudioexporter). It synthesizes the requested milliseconds synchronously in the calling thread, and `render` returns no chunk at the end of the song. `exportAudio` of a constructed `AlphaSynth` (see [Custom output](#custom-output)) returns the same exporter, set up with the player's SoundFonts. The following Node.js script writes a Guitar Pro file as WAV file:
 
 <Tabs
