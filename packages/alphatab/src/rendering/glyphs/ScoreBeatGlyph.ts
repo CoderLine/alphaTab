@@ -250,10 +250,10 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         super.doLayout();
         this._updatePositions();
         // the other rests follow in the multi-voice layout, once all notes and manual rests are reserved
-        if (this.renderer.bar.isMultiVoice && !this._isAutomaticRest) {
-            this._placeAmongVoices();
-        }
-        if (this._hasManualRestPosition) {
+        if (!this._isAutomaticRest) {
+            if (this.renderer.bar.isMultiVoice) {
+                this._placeAmongVoices();
+            }
             this._addRestLegerLine();
         }
     }
