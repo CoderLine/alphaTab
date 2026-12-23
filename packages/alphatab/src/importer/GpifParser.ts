@@ -118,6 +118,7 @@ export class GpifParser {
      */
     private static readonly _channelStripPanIndex: number = 11;
     private static readonly _channelStripVolumeIndex: number = 12;
+    private static readonly _mixValueRange: number = 16;
 
     // tests have shown that Guitar Pro seem to always work with 44100hz for the frame offsets,
     // they are NOT using the sample rate of the input file.
@@ -136,6 +137,7 @@ export class GpifParser {
 
     private _masterTrackAutomations!: Map<number, Automation[]>;
     private _soundChangesByTrackId!: Map<string, GpifSoundChange[]>;
+    private _mixChangesByTrackIdAndBarIndex!: Map<string, Map<number, Automation[]>>;
     private _sustainPedalsPerTrackIdAndBarIndex!: Map<string, Map<number, SustainPedalMarker[]>>;
     private _tracksMapping!: string[];
     private _tracksById!: Map<string, Track>;
@@ -169,6 +171,7 @@ export class GpifParser {
     public parseXml(xml: string, settings: Settings): void {
         this._masterTrackAutomations = new Map<number, Automation[]>();
         this._soundChangesByTrackId = new Map<string, GpifSoundChange[]>();
+        this._mixChangesByTrackIdAndBarIndex = new Map<string, Map<number, Automation[]>>();
         this._sustainPedalsPerTrackIdAndBarIndex = new Map<string, Map<number, SustainPedalMarker[]>>();
         this._tracksMapping = [];
         this._tracksById = new Map<string, Track>();
@@ -209,6 +212,8 @@ export class GpifParser {
                 const track = this._tracksById.get(trackId)!;
                 this._applyLyrics(trackId, track);
                 this._applySoundChanges(trackId, track);
+                this._applyMixChanges(trackId, track, AutomationType.Volume);
+                this._applyMixChanges(trackId, track, AutomationType.Balance);
             }
         }
     }
@@ -610,6 +615,15 @@ export class GpifParser {
                     soundChanges.push(soundChange);
                 }
                 break;
+            case 'DSPParam_11':
+            case 'DSPParam_12':
+                const mixChange = new Automation();
+                mixChange.type = type === 'DSPParam_11' ? AutomationType.Balance : AutomationType.Volume;
+                mixChange.isLinear = isLinear;
+                mixChange.ratioPosition = ratioPosition;
+                mixChange.value = numberValue * GpifParser._mixValueRange;
+                newAutomations.push(mixChange);
+                break;
             case 'SustainPedal':
                 // we expect sustain pedals only on track automations
                 if (sustainPedals) {
@@ -740,7 +754,7 @@ export class GpifParser {
                     this._parseTranspose(trackId, track, c);
                     break;
                 case 'RSE':
-                    this._parseRSE(track, c);
+                    this._parseRSE(trackId, track, c);
                     break;
                 case 'Automations':
                     this._parseTrackAutomations(trackId, track, c);
@@ -799,7 +813,7 @@ export class GpifParser {
         changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
         let bank = track.playbackInfo.bank;
         for (const change of changes) {
-            const beat = GpifParser._soundChangeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
+            const beat = GpifParser._changeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
             if (!beat) {
                 continue;
             }
@@ -828,15 +842,74 @@ export class GpifParser {
     }
 
     /**
-     * The beat that plays a sound change at the given tick of a bar: the first beat played at or after it,
-     * on any staff and voice of the track. A position before a beat with grace notes before the beat belongs to
+     * Adds the volume or balance changes of a track to the beats at their positions. Guitar Pro ignores a single change
+     * of a type; of several, one at the start of the first bar is the starting value.
+     */
+    private _applyMixChanges(trackId: string, track: Track, type: AutomationType): void {
+        if (!this._mixChangesByTrackIdAndBarIndex.has(trackId)) {
+            return;
+        }
+        const allChanges = this._mixChangesByTrackIdAndBarIndex.get(trackId)!;
+        let count = 0;
+        for (const barChanges of allChanges.values()) {
+            count += barChanges.filter(c => c.type === type).length;
+        }
+        if (count < 2) {
+            return;
+        }
+
+        for (const [barIndex, barChanges] of allChanges) {
+            if (barIndex >= this.score.masterBars.length) {
+                continue;
+            }
+            const barDuration = this.score.masterBars[barIndex].calculateDuration(false);
+            const changes = barChanges.filter(c => c.type === type);
+            changes.sort((a, b) => a.ratioPosition - b.ratioPosition);
+            for (const change of changes) {
+                if (barIndex === 0 && change.ratioPosition <= 0) {
+                    if (type === AutomationType.Volume) {
+                        track.playbackInfo.volume = change.value;
+                    } else {
+                        track.playbackInfo.balance = change.value;
+                    }
+                    if (!change.isLinear) {
+                        continue;
+                    }
+                }
+
+                const tick = Math.round(change.ratioPosition * barDuration);
+                let beat = GpifParser._changeBeat(track, barIndex, tick);
+                if (beat && beat.graceType === GraceType.None && beat.playbackStart < tick) {
+                    // a change during the last beat must not apply to it from its start
+                    beat = GpifParser._changeBeat(track, barIndex + 1, 0);
+                }
+                if (!beat) {
+                    continue;
+                }
+                const existing = beat.getAutomation(type);
+                if (existing) {
+                    existing.value = change.value;
+                    existing.isLinear = change.isLinear;
+                } else {
+                    change.ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
+                    beat.automations.push(change);
+                }
+            }
+        }
+    }
+
+    /**
+     * The beat that plays a sound, volume or balance change at the given tick of a bar: the first beat played at or
+     * after it, on any staff and voice of the track, else the last beat of the bar. A position before a beat with grace notes before the beat belongs to
      * the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before it, else
      * to the first one.
      */
-    private static _soundChangeBeat(track: Track, barIndex: number, tick: number): Beat | null {
+    private static _changeBeat(track: Track, barIndex: number, tick: number): Beat | null {
         if (track.staves.length === 0 || barIndex >= track.staves[0].bars.length) {
             return null;
         }
+        // Guitar Pro writes positions with 6 significant digits
+        tick = Math.round(tick);
         let atOrAfter: Beat | null = null;
         let before: Beat | null = null;
         for (const staff of track.staves) {
@@ -869,7 +942,7 @@ export class GpifParser {
         if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
             const graces = atOrAfter.graceGroup.beats;
             const beatPosition = atOrAfter.playbackStart / MidiUtils.QuarterTime;
-            // Guitar Pro writes positions with 6 significant digits, whole ticks compare them exactly
+            // whole ticks compare the positions exactly
             const ticks = Math.round((tick / MidiUtils.QuarterTime) * GpifParser._ticksPerQuarter);
             let grace = graces[0];
             for (let i = 1; i < graces.length; i++) {
@@ -1513,8 +1586,16 @@ export class GpifParser {
         this._transposeKeySignaturePerTrack.set(trackId, transposeIndex);
     }
 
-    private _parseRSE(track: Track, node: XmlNode): void {
-        const mixer = node.findChildElement('ChannelStrip')?.findChildElement('Parameters');
+    private _parseRSE(trackId: string, track: Track, node: XmlNode): void {
+        const channelStrip = node.findChildElement('ChannelStrip');
+        const automations = channelStrip?.findChildElement('Automations');
+        if (automations) {
+            const mixChanges = new Map<number, Automation[]>();
+            this._mixChangesByTrackIdAndBarIndex.set(trackId, mixChanges);
+            this._parseAutomations(automations, mixChanges, null, null, null);
+        }
+
+        const mixer = channelStrip?.findChildElement('Parameters');
         if (!mixer) {
             return;
         }
@@ -1536,7 +1617,7 @@ export class GpifParser {
 
     private static _parseChannelStripValue(values: string[], index: number, fallback: number): number {
         const normalized = index < values.length ? GpifParser._parseFloatSafe(values[index], fallback) : fallback;
-        return normalized * 16;
+        return normalized * GpifParser._mixValueRange;
     }
 
     //

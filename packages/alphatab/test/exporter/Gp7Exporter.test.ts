@@ -583,6 +583,191 @@ describe('Gp7ExporterTest', () => {
         });
     });
 
+    describe('volume-and-balance', () => {
+        const volume = 'DSPParam_12';
+        const balance = 'DSPParam_11';
+
+        function channelStrips(gpif: XmlDocument): XmlNode[] {
+            const tracks = gpif.findChildElement('GPIF')!.findChildElement('Tracks')!;
+            const strips: XmlNode[] = [];
+            for (const track of tracks.childElements()) {
+                strips.push(track.findChildElement('RSE')!.findChildElement('ChannelStrip')!);
+            }
+            return strips;
+        }
+
+        /**
+         * The changes of a type as `bar:position value`, followed by `>` if they glide to the next one.
+         */
+        function stripChanges(strip: XmlNode, type: string): string[] {
+            const automations = strip.findChildElement('Automations');
+            const changes: string[] = [];
+            if (automations) {
+                for (const a of automations.childElements()) {
+                    if (a.findChildElement('Type')!.innerText === type) {
+                        const text = (name: string) => a.findChildElement(name)!.innerText;
+                        const glide = text('Linear') === 'true' ? '>' : '';
+                        changes.push(`${text('Bar')}:${text('Position')} ${text('Value')}${glide}`);
+                    }
+                }
+            }
+            return changes;
+        }
+
+        function modelChanges(score: Score, trackIndex: number, type: AutomationType): string[] {
+            const changes: string[] = [];
+            for (const staff of score.tracks[trackIndex].staves) {
+                for (const bar of staff.bars) {
+                    for (const voice of bar.voices) {
+                        for (const beat of voice.beats) {
+                            for (const a of beat.automations) {
+                                if (a.type === type) {
+                                    changes.push(
+                                        `${bar.index}:${beat.playbackStart} ${a.value}${a.isLinear ? '>' : ''}`
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return changes;
+        }
+
+        function importStrip(tex: string, parameters: string, changes: string[]): Score {
+            const gpif = readGpif(exportGp7(ScoreLoader.loadAlphaTex(tex)));
+            const strip = channelStrips(gpif)[0];
+            strip.findChildElement('Parameters')!.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${parameters}`;
+            const automations = strip.addElement('Automations');
+            for (const change of changes) {
+                const parts = change.split(' ');
+                const automation = automations.addElement('Automation');
+                automation.addElement('Type').innerText = parts[0];
+                automation.addElement('Linear').innerText = parts[3];
+                const position = parts[1].split(':');
+                automation.addElement('Bar').innerText = position[0];
+                automation.addElement('Position').innerText = position[1];
+                automation.addElement('Value').innerText = parts[2];
+            }
+            const parser = new GpifParser();
+            parser.parseXml(gpif.toFormattedString('', true), new Settings());
+            return parser.score;
+        }
+
+        it('changes-of-two-staves', () => {
+            const score = ScoreLoader.loadAlphaTex(`
+                \\track "Piano" { volume 8 balance 4 }
+                \\staff
+                \\ts 3 4
+                C4.4 C4.4 {volume 12} C4.4 | C4.4 {volume 6} C4.4 C4.4 {balance 12}
+                \\staff
+                \\ts 3 4
+                C3.2 C3.4 {volume 4} | C3.4 {volume 6} C3.2
+                \\track "Guitar"
+                3.3.4 3.3.4 3.3.4 | 3.3.4 3.3.4 3.3.4
+            `);
+            const exported = exportGp7(score);
+            const strips = channelStrips(readGpif(exported));
+            expect(stripChanges(strips[0], volume)).toEqual([
+                '0:0 0.5',
+                `0:${1 / 3} 0.75`,
+                `0:${2 / 3} 0.25`,
+                '1:0 0.375'
+            ]);
+            expect(stripChanges(strips[0], balance)).toEqual(['0:0 0.25', `1:${2 / 3} 0.75`]);
+            // no changes, no automations
+            expect(strips[1].findChildElement('Automations')).toBe(null);
+
+            const actual = ScoreLoader.loadScoreFromBytes(exported);
+            expect(actual.tracks[0].playbackInfo.volume).toBe(8);
+            expect(actual.tracks[0].playbackInfo.balance).toBe(4);
+            expect(modelChanges(actual, 0, AutomationType.Volume)).toEqual(['0:960 12', '0:1920 4', '1:0 6']);
+            expect(modelChanges(actual, 0, AutomationType.Balance)).toEqual(['1:1920 12']);
+        });
+
+        it('change-on-first-beat', () => {
+            // Guitar Pro ignores a single change
+            const single = exportGp7(ScoreLoader.loadAlphaTex('\\track { volume 8 } 3.3.4 {volume 4} 3.3.4'));
+            const strip = channelStrips(readGpif(single))[0];
+            expect(strip.findChildElement('Automations')).toBe(null);
+            expect(ScoreLoader.loadScoreFromBytes(single).tracks[0].playbackInfo.volume).toBe(4);
+
+            const several = exportGp7(
+                ScoreLoader.loadAlphaTex('\\track { volume 8 } 3.3.4 {volume 4} 3.3.4 {volume 2}')
+            );
+            expect(stripChanges(channelStrips(readGpif(several))[0], volume)).toEqual(['0:0 0.25', '0:0.25 0.125']);
+        });
+
+        it('glides', () => {
+            const score = ScoreLoader.loadAlphaTex('3.3.4 {volume 4} 3.3.4 {volume 2} 3.3.4 {volume 6}');
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            beats[0].automations[0].isLinear = true;
+            beats[1].automations[0].isLinear = true;
+            const exported = exportGp7(score);
+            expect(stripChanges(channelStrips(readGpif(exported))[0], volume)).toEqual([
+                '0:0 0.25>',
+                '0:0.25 0.125>',
+                '0:0.5 0.375'
+            ]);
+            const actual = ScoreLoader.loadScoreFromBytes(exported);
+            expect(actual.tracks[0].playbackInfo.volume).toBe(4);
+            expect(modelChanges(actual, 0, AutomationType.Volume)).toEqual(['0:0 4>', '0:960 2>', '0:1920 6']);
+        });
+
+        it('import-single-change-is-ignored', () => {
+            const score = importStrip('3.3.1 | 3.3.1', '0.25 0.5 0.5 0.5 0.5', [
+                `${volume} 1:0 0.75 false`,
+                `${balance} 0:0 0.75 false`
+            ]);
+            expect(score.tracks[0].playbackInfo.volume).toBe(8);
+            expect(score.tracks[0].playbackInfo.balance).toBe(4);
+            expect(modelChanges(score, 0, AutomationType.Volume)).toEqual([]);
+        });
+
+        it('import-positions', () => {
+            const score = importStrip('3.3.4 {tu 3} * 6 | 3.3.1 | 3.3.1', '0.25 0.5 0.5 0.5 0.5', [
+                `${volume} 0:0 0.75 false`,
+                // rounded up in the file
+                `${volume} 0:0.166667 0.625 true`,
+                // between two beats: the next one
+                `${volume} 0:0.4 0.5 false`,
+                // two changes for the same beat: the last one
+                `${volume} 1:0 0.25 false`,
+                `${volume} 1:0 0.125 false`,
+                // during the last beat of the bar
+                `${volume} 1:0.75 0.375 false`,
+                // after the last beat of the score
+                `${volume} 2:0.75 0 false`
+            ]);
+            expect(score.tracks[0].playbackInfo.volume).toBe(12);
+            expect(modelChanges(score, 0, AutomationType.Volume)).toEqual(['0:640 10>', '0:1920 8', '1:0 2', '2:0 6']);
+        });
+
+        it('guitar-pro-file', async () => {
+            const data = await TestPlatform.loadFile('test-data/conversion/full-song.gp');
+            const original = new XmlDocument();
+            original.parse(GpImporterTestHelper.extractGpif(data));
+            const expected = channelStrips(original);
+            const actual = channelStrips(readGpif(exportGp7(ScoreLoader.loadScoreFromBytes(data))));
+            // the tracks before have the target of a glide right before the next change, both for the same beat
+            for (let i = 2; i < expected.length; i++) {
+                const changes = stripChanges(expected[i], volume);
+                expect(stripChanges(actual[i], volume), `track ${i}`).toEqual(changes.length > 1 ? changes : []);
+            }
+        });
+
+        it('gp5', async () => {
+            const score = (await loadScore('audio/full-song.gp5'))!;
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            for (let i = 0; i < score.tracks.length; i++) {
+                expect(modelChanges(actual, i, AutomationType.Volume)).toEqual(
+                    modelChanges(score, i, AutomationType.Volume)
+                );
+            }
+            expect(modelChanges(score, 0, AutomationType.Volume).length).toBeGreaterThan(1);
+        });
+    });
+
     it('gp7-lyrics-null', async () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
     });

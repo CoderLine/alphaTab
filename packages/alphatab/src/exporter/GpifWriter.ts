@@ -59,10 +59,10 @@ import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import { XmlNode, XmlNodeType } from '@coderline/alphatab/xml/XmlNode';
 
 /**
- * An instrument or bank change of a track at a position, -1 for the part it does not change.
+ * The sound, volume and balance changes of a track at a position, -1 or null for the parts that do not change.
  * @internal
  */
-class GpifWriterSoundChange {
+class GpifWriterTrackChange {
     public barIndex: number;
     /**
      * The position in quarter notes from the start of the bar.
@@ -70,6 +70,8 @@ class GpifWriterSoundChange {
     public position: number;
     public program: number = -1;
     public bank: number = -1;
+    public volume: Automation | null = null;
+    public balance: Automation | null = null;
 
     public constructor(barIndex: number, position: number) {
         this.barIndex = barIndex;
@@ -1228,7 +1230,8 @@ export class GpifWriter {
         this._writeInstrumentSetNode(trackNode, track);
         this._writeTransposeNode(trackNode, track);
 
-        this._writeRseNode(trackNode, track);
+        const changes = GpifWriter._collectTrackChanges(track);
+        this._writeRseNode(trackNode, track, changes);
 
         trackNode.addElement('ForcedSound').innerText = '-1';
 
@@ -1248,10 +1251,10 @@ export class GpifWriter {
 
         this._writeStavesNode(trackNode, track);
 
-        this._writeSoundsAndAutomations(trackNode, track);
+        this._writeSoundsAndAutomations(trackNode, track, changes);
     }
 
-    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track) {
+    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track, trackChanges: GpifWriterTrackChange[]) {
         const soundsNode = trackNode.addElement('Sounds');
         const automationsNode = trackNode.addElement('Automations');
 
@@ -1262,7 +1265,7 @@ export class GpifWriter {
 
             // the automation at the start of the first bar names the starting sound; a change at the very
             // start of the track is the sound it starts with
-            const changes = GpifWriter._collectSoundChanges(track);
+            const changes = trackChanges.filter(c => c.program >= 0 || c.bank >= 0);
             let firstChange = 0;
             if (changes.length > 0 && changes[0].barIndex === 0 && changes[0].position <= 0) {
                 current = changes[0].soundAfter(sounds, current);
@@ -1280,12 +1283,13 @@ export class GpifWriter {
             for (const b of s.bars) {
                 for (const sustainPedal of b.sustainPedals) {
                     if (sustainPedal.pedalType !== SustainPedalMarkerType.Hold) {
-                        const automation = automationsNode.addElement('Automation');
-                        automation.addElement('Type').innerText = 'SustainPedal';
-                        automation.addElement('Linear').innerText = 'false';
-                        automation.addElement('Bar').innerText = b.index.toString();
-                        automation.addElement('Position').innerText = sustainPedal.ratioPosition.toString();
-                        automation.addElement('Visible').innerText = 'true';
+                        const automation = GpifWriter._writeTrackAutomation(
+                            automationsNode,
+                            'SustainPedal',
+                            false,
+                            b.index,
+                            sustainPedal.ratioPosition
+                        );
                         switch (sustainPedal.pedalType) {
                             case SustainPedalMarkerType.Down:
                                 automation.addElement('Value').innerText = '0 1';
@@ -1306,47 +1310,67 @@ export class GpifWriter {
         position: number,
         sound: GpifSoundEntry
     ) {
-        const automationNode = automationsNode.addElement('Automation');
-        automationNode.addElement('Type').innerText = 'Sound';
-        automationNode.addElement('Linear').innerText = 'false';
-        automationNode.addElement('Bar').innerText = barIndex.toString();
-        automationNode.addElement('Position').innerText = position.toString();
-        automationNode.addElement('Visible').innerText = 'true';
-        automationNode.addElement('Value').setCData(`${sound.path};${sound.name};${sound.role}`);
+        const automation = GpifWriter._writeTrackAutomation(automationsNode, 'Sound', false, barIndex, position);
+        automation.addElement('Value').setCData(`${sound.path};${sound.name};${sound.role}`);
+    }
+
+    private static _writeTrackAutomation(
+        automationsNode: XmlNode,
+        type: string,
+        isLinear: boolean,
+        barIndex: number,
+        position: number
+    ): XmlNode {
+        const automation = automationsNode.addElement('Automation');
+        automation.addElement('Type').innerText = type;
+        automation.addElement('Linear').innerText = isLinear ? 'true' : 'false';
+        automation.addElement('Bar').innerText = barIndex.toString();
+        automation.addElement('Position').innerText = position.toString();
+        automation.addElement('Visible').innerText = 'true';
+        return automation;
     }
 
     /**
-     * The instrument and bank changes of all staves and voices of the track in the order they are played,
+     * The sound, volume and balance changes of all staves and voices of the track in the order they are played,
      * one per position.
      */
-    private static _collectSoundChanges(track: Track): GpifWriterSoundChange[] {
-        const changes: GpifWriterSoundChange[] = [];
-        const changesByPosition = new Map<string, GpifWriterSoundChange>();
+    private static _collectTrackChanges(track: Track): GpifWriterTrackChange[] {
+        const changes: GpifWriterTrackChange[] = [];
+        const changesByPosition = new Map<string, GpifWriterTrackChange>();
         for (const staff of track.staves) {
             for (const bar of staff.bars) {
                 for (const voice of bar.voices) {
                     for (const beat of voice.beats) {
                         for (const automation of beat.automations) {
                             if (
-                                automation.type !== AutomationType.Instrument &&
-                                automation.type !== AutomationType.Bank
+                                automation.type === AutomationType.Tempo ||
+                                automation.type === AutomationType.SyncPoint
                             ) {
                                 continue;
                             }
-                            const position = GpifWriter._soundChangePosition(beat);
+                            const position = GpifWriter._changePosition(beat);
                             const key = `${bar.index}:${position}`;
-                            let change: GpifWriterSoundChange;
+                            let change: GpifWriterTrackChange;
                             if (changesByPosition.has(key)) {
                                 change = changesByPosition.get(key)!;
                             } else {
-                                change = new GpifWriterSoundChange(bar.index, position);
+                                change = new GpifWriterTrackChange(bar.index, position);
                                 changesByPosition.set(key, change);
                                 changes.push(change);
                             }
-                            if (automation.type === AutomationType.Instrument) {
-                                change.program = automation.value;
-                            } else {
-                                change.bank = automation.value;
+                            switch (automation.type) {
+                                case AutomationType.Instrument:
+                                    change.program = automation.value;
+                                    break;
+                                case AutomationType.Bank:
+                                    change.bank = automation.value;
+                                    break;
+                                case AutomationType.Volume:
+                                    change.volume = automation;
+                                    break;
+                                case AutomationType.Balance:
+                                    change.balance = automation;
+                                    break;
                             }
                         }
                     }
@@ -1358,10 +1382,10 @@ export class GpifWriter {
     }
 
     /**
-     * The position of a sound change on a beat in quarter notes from the bar start, for a grace note before a beat
+     * The position of a change on a beat in quarter notes from the bar start, for a grace note before a beat
      * the one Guitar Pro gives it.
      */
-    private static _soundChangePosition(beat: Beat): number {
+    private static _changePosition(beat: Beat): number {
         const group = beat.graceGroup;
         if (beat.graceType === GraceType.BeforeBeat && group && group.isComplete) {
             const main = group.beats[group.beats.length - 1].nextBeat;
@@ -1387,16 +1411,70 @@ export class GpifWriter {
         midiConnection.addElement('ForeOneChannelPerString').innerText = 'false';
     }
 
-    private _writeRseNode(trackNode: XmlNode, track: Track) {
+    private _writeRseNode(trackNode: XmlNode, track: Track, changes: GpifWriterTrackChange[]) {
         const rse = trackNode.addElement('RSE');
 
         const channelStrip = rse.addElement('ChannelStrip');
         channelStrip.attributes.set('version', 'E56');
 
         const channelStripParameters = channelStrip.addElement('Parameters');
-        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${
-            track.playbackInfo.balance / 16
-        } ${track.playbackInfo.volume / 16} 0.5 0.5 0.5`;
+        const info = track.playbackInfo;
+        const balance = this._writeMixChanges(
+            channelStrip,
+            track,
+            'DSPParam_11',
+            info.balance,
+            changes,
+            c => c.balance
+        );
+        const volume = this._writeMixChanges(channelStrip, track, 'DSPParam_12', info.volume, changes, c => c.volume);
+        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${balance / 16} ${
+            volume / 16
+        } 0.5 0.5 0.5`;
+    }
+
+    /**
+     * Writes the volume or balance changes of a track. Guitar Pro ignores a single change, hence the starting value is
+     * written as first one.
+     * @returns The value the track starts with.
+     */
+    private _writeMixChanges(
+        channelStrip: XmlNode,
+        track: Track,
+        type: string,
+        startValue: number,
+        changes: GpifWriterTrackChange[],
+        automationOf: (change: GpifWriterTrackChange) => Automation | null
+    ): number {
+        const mixChanges = changes.filter(c => automationOf(c) !== null);
+        if (mixChanges.length === 0) {
+            return startValue;
+        }
+
+        const isStartChange = mixChanges[0].barIndex === 0 && mixChanges[0].position <= 0;
+        const start = isStartChange ? automationOf(mixChanges[0])!.value : startValue;
+        if (isStartChange && mixChanges.length === 1) {
+            return start;
+        }
+
+        const automations = channelStrip.findChildElement('Automations') ?? channelStrip.addElement('Automations');
+        if (!isStartChange) {
+            GpifWriter._writeTrackAutomation(automations, type, false, 0, 0).addElement('Value').innerText = (
+                startValue / 16
+            ).toString();
+        }
+        for (const change of mixChanges) {
+            const automation = automationOf(change)!;
+            const barDuration = track.score.masterBars[change.barIndex].calculateDuration(false);
+            GpifWriter._writeTrackAutomation(
+                automations,
+                type,
+                automation.isLinear,
+                change.barIndex,
+                Math.max(0, (change.position * MidiUtils.QuarterTime) / barDuration)
+            ).addElement('Value').innerText = (automation.value / 16).toString();
+        }
+        return start;
     }
 
     private _writeStavesNode(trackNode: XmlNode, track: Track) {
