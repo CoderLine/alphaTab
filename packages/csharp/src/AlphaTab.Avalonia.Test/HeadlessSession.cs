@@ -84,6 +84,14 @@ public static class HeadlessSession
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Runs the dispatcher with its timers for <paramref name="milliseconds"/>.</summary>
+    public static void RunFor(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(milliseconds));
+        Dispatcher.UIThread.PushFrame(frame);
+    }
+
     /// <summary>Pumps for <paramref name="milliseconds"/>.</summary>
     public static void PumpFor(int milliseconds)
     {
