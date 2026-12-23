@@ -357,10 +357,12 @@ export class GpifWriter {
             noteNode.addElement('Accent').innerText = accentFlags.toString();
         }
 
-        if (note.isTieOrigin || note.isTieDestination) {
+        const isTieOrigin = GpifWriter._isInVoiceOf(note, note.tieDestination);
+        const isTieDestination = GpifWriter._isInVoiceOf(note, note.tieOrigin);
+        if (isTieOrigin || isTieDestination) {
             const tie = noteNode.addElement('Tie');
-            tie.attributes.set('origin', note.isTieOrigin ? 'true' : 'false');
-            tie.attributes.set('destination', note.isTieDestination ? 'true' : 'false');
+            tie.attributes.set('origin', isTieOrigin ? 'true' : 'false');
+            tie.attributes.set('destination', isTieDestination ? 'true' : 'false');
         }
 
         this._writeNotePlayback(noteNode, note);
@@ -456,14 +458,22 @@ export class GpifWriter {
     }
 
     /**
+     * Whether the note at the other end of a tie is in the same voice. Guitar Pro has no ties between voices, both
+     * notes are struck there.
+     */
+    private static _isInVoiceOf(note: Note, tied: Note | null): boolean {
+        return tied !== null && tied.beat.voice.index === note.beat.voice.index;
+    }
+
+    /**
      * The nominal playback length the duration ratio of the note applies to: the whole tied note for a tie origin.
      */
     private static _playbackSpan(note: Note): number {
-        if (!note.isTieOrigin || note.isTieDestination) {
+        if (GpifWriter._isInVoiceOf(note, note.tieOrigin)) {
             return note.beat.playbackDuration;
         }
         let last: Note = note;
-        while (last.tieDestination !== null) {
+        while (GpifWriter._isInVoiceOf(note, last.tieDestination)) {
             last = last.tieDestination!;
         }
         return last.beat.absolutePlaybackStart + last.beat.playbackDuration - note.beat.absolutePlaybackStart;

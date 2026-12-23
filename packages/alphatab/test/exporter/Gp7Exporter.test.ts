@@ -927,6 +927,47 @@ describe('Gp7ExporterTest', () => {
         expect(exportSecondVoice(forward(840) + hidden)).toEqual([]);
     });
 
+    it('ties-between-voices-as-struck-notes', async () => {
+        const score = (await loadScore('tabledit/voices-ties.tef'))!;
+        const exported = exportGp7(score);
+        const actual = ScoreLoader.loadScoreFromBytes(exported);
+        expect(notePositions(actual)).toEqual(notePositions(score));
+
+        const fingering = (s: Score) => {
+            const notes: string[] = [];
+            for (const bar of s.tracks[0].staves[0].bars) {
+                for (const voice of bar.voices) {
+                    for (const beat of voice.beats) {
+                        for (const note of beat.notes) {
+                            notes.push(`${note.string} ${note.fret}`);
+                        }
+                    }
+                }
+            }
+            return notes;
+        };
+        expect(fingering(actual)).toEqual(fingering(score));
+
+        const bars = actual.tracks[0].staves[0].bars;
+        // bar 1: a tie into voice 2, bar 3: a tie into voice 1, bar 4: a chord with ties into its own and two other voices
+        expect(bars[0].voices[1].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[2].voices[0].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[3].voices[0].beats[1].notes[0].isTieDestination).toBe(true);
+        expect(bars[3].voices[1].beats[1].notes[0].isTieDestination).toBe(false);
+        expect(bars[3].voices[2].beats[1].notes[0].isTieDestination).toBe(false);
+
+        const xml = new XmlDocument();
+        xml.parse(GpImporterTestHelper.extractGpif(exported));
+        const ties: string[] = [];
+        for (const note of xml.findChildElement('GPIF')!.findChildElement('Notes')!.childElements()) {
+            const tie = note.findChildElement('Tie');
+            if (tie !== null) {
+                ties.push(`${tie.getAttribute('origin')} ${tie.getAttribute('destination')}`);
+            }
+        }
+        expect(ties).toEqual(['true false', 'false true']);
+    });
+
     // GP7/8 defaults an unset <Fret> to Int32.MinValue and playback breaks —
     // piano notes must carry valid String+Fret consistent with the emitted Tuning.
     it('musicxml-piano-notes-get-string-and-fret', () => {
