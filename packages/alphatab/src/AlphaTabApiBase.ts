@@ -1461,11 +1461,12 @@ export class AlphaTabApiBase<TSettings> {
      *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, currentBeatBounds.barBounds.masterBarBounds.realBounds.y, 0);
      *   },
-     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, relativePosition, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
+     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
      *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, startBeat.barBounds.masterBarBounds.realBounds.y, 0);
-     *   }
-     * }
+     *   },
+     *   [Symbol.dispose]() {}
+     * };
      * ```
      *
      * @example
