@@ -117,12 +117,51 @@ describe('GraceNotePlacement', () => {
         expect(lastNote - placement.graceEnds[0]).toBeLessThan(15);
     });
 
+    it('space-between-the-last-grace-note-and-its-main-note', async () => {
+        for (const staves of ['tabs', 'numbered']) {
+            for (const graces of ['3.1 {gr}', '3.1 {gr} 5.1 {gr}']) {
+                const placement = await place(`\\staff {${staves}} 1.1.2 ${graces} 7.1.2`);
+                expect(placement.noteStarts[1] - placement.graceEnds[0]).toBeGreaterThan(3);
+            }
+        }
+        // the flag of a single grace note stands between the heads, beams do not
+        const flag = await place('C5.2 C5 {gr} C5.2');
+        const beams = await place('C5.2 C5 {gr} C5 {gr} C5.2');
+        const difference = flag.noteStarts[1] - flag.graceEnds[0] - (beams.noteStarts[1] - beams.graceEnds[0]);
+        expect(difference).toBeGreaterThan(3);
+    });
+
+    it('equal-durations-keep-equal-distances', async () => {
+        // a bar at its natural width, and one stretched to fill the system; bars end on full pixels
+        for (const nextBars of ['', ' | 1.1.1 | 1.1.1 | 1.1.1 | 1.1.1 | 1.1.1 | 1.1.1 | 1.1.1']) {
+            for (const staves of ['score', 'tabs', 'score tabs']) {
+                const quarters = (graces: string) =>
+                    place(`\\staff {${staves}} 1.1.4 ${graces} 3.1.4 5.1.4 7.1.4${nextBars}`);
+                const plain = await quarters('');
+                for (const graces of ['3.1 {gr}', '3.1.16 {gr} 5.1.16 {gr} 3.1.16 {gr} 5.1.16 {gr}']) {
+                    const x = (await quarters(graces)).noteStarts;
+                    expect(x[1] - x[0]).toBeGreaterThan(plain.noteStarts[1] - plain.noteStarts[0] - 0.01);
+                    expect(x[2] - x[1]).toBeCloseTo(x[1] - x[0], 0);
+                    expect(x[3] - x[2]).toBeCloseTo(x[1] - x[0], 0);
+                }
+            }
+        }
+    });
+
+    it('free-space-before-a-grace-note-is-used-first', async () => {
+        const placement = await place('C5.2 C5 {gr} C5.2');
+        const without = await place('C5.2 C5.2');
+        expect(placement.barEnds[0]).toBeCloseTo(without.barEnds[0], 3);
+        expect(placement.noteStarts[1]).toBeCloseTo(without.noteStarts[1], 3);
+    });
+
     it('bent-grace-note-before-another-one', async () => {
         // the label of the bend needs room behind the first grace note only
         for (const staves of ['score tabs', 'tabs']) {
             const placement = await place(`\\staff {${staves}} 1.4.2 5.4 {b (0 4)} {gr} 6.4 {gr} 7.4.2`);
             for (let i = 0; i < placement.graceStarts.length; i++) {
                 expect(placement.graceStarts[i]).toBeGreaterThan(placement.noteEnds[i * 2]);
+                expect(placement.graceEnds[i]).toBeLessThan(placement.noteStarts[i * 2 + 1]);
             }
         }
     });

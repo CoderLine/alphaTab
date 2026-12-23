@@ -69,6 +69,12 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
         return super.postBeatStretch + this._flagStretch;
     }
 
+    /** A grace beat drawn without a flag has the width of one as its room, see {@link postBeatStretch}. */
+    protected override get graceRoom(): number {
+        const sr = this.renderer as SlashBarRenderer;
+        return sr.hasFlag(this.beat) && sr.drawsStem(this.beat) ? super.graceRoom : 0;
+    }
+
     protected override updateWidth(): void {
         super.updateWidth();
         this.width += this._flagStretch;

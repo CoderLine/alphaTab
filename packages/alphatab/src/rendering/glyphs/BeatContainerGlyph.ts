@@ -776,11 +776,17 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         return this.onNotes.computedWidth - this.onNotes.onTimeX;
     }
 
+    /** The room a grace beat needs between its content and the next beat, 0 for any other beat. */
+    protected get graceRoom(): number {
+        return this.beat.graceType === GraceType.None ? 0 : this.renderer.smuflMetrics.beatContentPadding * this.scale;
+    }
+
     public registerLayoutingInfo(layoutings: BarLayoutingInfo): void {
         const preNotes = this.preNotes;
         const preBeatStretch: number = preNotes ? preNotes.computedWidth + this.onNotes.onTimeX : this.onNotes.onTimeX;
 
-        layoutings.addBeatSpring(this, preBeatStretch, this.postBeatStretch, this._tieRoom);
+        const room = Math.max(this._tieRoom, this.graceRoom);
+        layoutings.addBeatSpring(this, preBeatStretch, this.postBeatStretch, room);
 
         // store sizes for usages in effects
         // we might have empty content in the individual bar renderers, but need to know
