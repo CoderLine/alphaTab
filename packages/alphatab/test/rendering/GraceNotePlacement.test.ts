@@ -117,6 +117,36 @@ describe('GraceNotePlacement', () => {
         expect(lastNote - placement.graceEnds[0]).toBeLessThan(15);
     });
 
+    it('simultaneous-grace-notes-stand-above-each-other', async () => {
+        const pair = 'D5.16 {gr} E5.16 {gr}';
+        const aligned = [
+            // the last ones of groups with a flag, with beams and without both, inside and at the start of a bar
+            [`C5.2 D5.16 {gr} C5.2`, `C5.2 ${pair} C5.2`],
+            [`C5.2 D5.16 {gr} C5.2`, `C5.2 D5.4 {gr} C5.2`],
+            [`D5.16 {gr} C5.2 C5.2`, `${pair} C5.2 C5.2`],
+            // all of groups of equal size
+            [`C5.2 ${pair} C5.2`, `C5.2 D5.16 {gr} F#5.16 {gr} C5.2`]
+        ];
+        for (const [first, second] of aligned) {
+            const staves = await place(`\\track "A" \\staff {score} ${first} \\track "B" \\staff {score} ${second}`);
+            const voices = await place(`\\staff {score} \\voice ${first} \\voice ${second}`);
+            for (const placement of [staves, voices]) {
+                expect(placement.graceEnds.length).toBe(2);
+                expect(placement.graceEnds[1]).toBeCloseTo(placement.graceEnds[0], 3);
+            }
+        }
+        const [first, second] = aligned[3];
+        const equal = await place(`\\track "A" \\staff {score} ${first} \\track "B" \\staff {score} ${second}`);
+        expect(equal.graceStarts[1]).toBeCloseTo(equal.graceStarts[0], 3);
+
+        // the space at the start of the bar does not come between the grace notes of the longer group
+        const alone = await place(`${pair} C5.2 C5.2`);
+        const start = await place(
+            `\\track "A" \\staff {score} D5.16 {gr} C5.2 C5.2 \\track "B" \\staff {score} ${pair} C5.2 C5.2`
+        );
+        expect(start.graceEnds[1] - start.graceStarts[1]).toBeCloseTo(alone.graceEnds[0] - alone.graceStarts[0], 3);
+    });
+
     it('space-between-the-last-grace-note-and-its-main-note', async () => {
         for (const staves of ['tabs', 'numbered']) {
             for (const graces of ['3.1 {gr}', '3.1 {gr} 5.1 {gr}']) {

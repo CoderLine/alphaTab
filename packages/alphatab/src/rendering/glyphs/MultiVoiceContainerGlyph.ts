@@ -159,13 +159,8 @@ export class MultiVoiceContainerGlyph extends Glyph {
                             graceEnd = positions[graceTargetSpring.index] - preBeatStretch;
                         }
 
-                        const graceSprings = layoutingInfo.allGraceRods.get(firstGraceBeat)!;
-                        const lastSpring = graceSprings[graceSprings.length - 1];
-                        // the last grace beat stands before the end, the others at their distance before the last one
-                        const beforeLast =
-                            lastSpring.graceBeatWidth - graceSprings[currentBeatGlyph.graceIndex].graceBeatWidth;
-                        currentBeatGlyph.x =
-                            graceEnd - lastSpring.postSpringWidth - beforeLast - currentBeatGlyph.onTimeX;
+                        const graceRod = layoutingInfo.getGraceRod(graceGroup.beats[currentBeatGlyph.graceIndex]);
+                        currentBeatGlyph.x = graceEnd - graceRod.graceBeatWidth - currentBeatGlyph.onTimeX;
                         break;
                 }
 

@@ -319,9 +319,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPreBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const firstGraceBeat = beat.graceGroup!.beats[0];
-            const graceRod = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
-            return graceRod.preBeatWidth;
+            return this.getGraceRod(beat).preBeatWidth;
         }
         const start: number = beat.absoluteDisplayStart;
         if (!this.springs.has(start)) {
@@ -333,9 +331,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPostBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const firstGraceBeat = beat.graceGroup!.beats[0];
-            const graceRod = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
-            return graceRod.postSpringWidth;
+            return this.getGraceRod(beat).postSpringWidth;
         }
         const start: number = beat.absoluteDisplayStart;
         if (!this.springs.has(start)) {
@@ -346,9 +342,16 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         return spring.postSpringWidth + spring.postRoom;
     }
 
-    // The rods are keyed by the first beat of the grace group: the groups are created again whenever the score is finished.
-    public allGraceRods: Map<Beat, Spring[]> = new Map();
+    /**
+     * The rods of the grace beats by their time, the last beat of the group first. The groups of all voices and staves
+     * share them, so that simultaneous grace beats stand above each other.
+     */
+    public allGraceRods: Map<number, Spring[]> = new Map();
     public springs: Map<number, Spring> = new Map();
+
+    public getGraceRod(beat: Beat): Spring {
+        return this.allGraceRods.get(beat.absoluteDisplayStart)![beat.graceGroup!.beats.length - 1 - beat.graceIndex];
+    }
 
     /**
      * @param isEmptyBeat Whether the spring is added for a placeholder beat of an empty voice. Its duration
@@ -431,43 +434,24 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             // For grace beats we just remember the the sizes required for them
             // these sizes are then considered when the target beat is added.
 
-            const firstGraceBeat = beat.graceGroup!.beats[0];
-
-            if (!this.allGraceRods.has(firstGraceBeat)) {
-                this.allGraceRods.set(firstGraceBeat, new Array<Spring>(beat.graceGroup!.beats.length));
+            let graceRods = this.allGraceRods.get(start);
+            if (graceRods === undefined) {
+                graceRods = [];
+                this.allGraceRods.set(start, graceRods);
             }
-
-            const existingSpring = this.allGraceRods.get(firstGraceBeat)![beat.graceIndex];
-            if (existingSpring) {
-                if (existingSpring.postSpringWidth < gracePostBeatSize) {
-                    existingSpring.postSpringWidth = gracePostBeatSize;
-                }
-                if (existingSpring.preBeatWidth < preBeatSize) {
-                    existingSpring.preBeatWidth = preBeatSize;
-                }
-            } else {
-                const graceSpring = new Spring();
-                graceSpring.timePosition = start;
-                graceSpring.postSpringWidth = gracePostBeatSize;
-                graceSpring.preBeatWidth = preBeatSize;
-                this.allGraceRods.get(firstGraceBeat)![beat.graceIndex] = graceSpring;
+            const index = beat.graceGroup!.beats.length - 1 - beat.graceIndex;
+            while (graceRods.length <= index) {
+                graceRods.push(new Spring());
+            }
+            const graceRod = graceRods[index];
+            graceRod.postSpringWidth = Math.max(graceRod.postSpringWidth, gracePostBeatSize);
+            graceRod.preBeatWidth = Math.max(graceRod.preBeatWidth, preBeatSize);
+            if (beat.graceIndex > 0) {
+                graceRod.innerPreBeatWidth = Math.max(graceRod.innerPreBeatWidth, preBeatSize);
             }
         } else {
-            let graceBeatSize = 0;
-            if (beat.graceGroup && this.allGraceRods.has(beat.graceGroup.beats[0])) {
-                for (const graceBeat of this.allGraceRods.get(beat.graceGroup.beats[0])!) {
-                    graceBeatSize += graceBeat.springWidth;
-                }
-            }
-
-            const spring = this.addSpring(
-                start,
-                beat.displayDuration,
-                graceBeatSize,
-                preBeatSize,
-                postBeatSize,
-                beat.isEmptyBeat
-            );
+            // the room of the grace beats before it is added in finish
+            const spring = this.addSpring(start, beat.displayDuration, 0, preBeatSize, postBeatSize, beat.isEmptyBeat);
             spring.postRoom = Math.max(spring.postRoom, room);
             beat.spring = spring;
         }
@@ -518,21 +502,23 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public finish(): void {
         this._endingGraceWidth = 0;
-        for (const [firstGraceBeat, s] of this.allGraceRods) {
-            // for grace beats we store the offset
+        for (const [start, graceRods] of this.allGraceRods) {
+            // for grace beats we store the distance of their on-time position to the end of the group
             // in the 'graceBeatWidth' for later use during applying
             // beat positions
             let x = 0;
-            for (const sp of s) {
-                x += sp.preBeatWidth;
-                sp.graceBeatWidth = x;
-                x += sp.postSpringWidth;
+            let width = 0;
+            for (const rod of graceRods) {
+                x += rod.postSpringWidth;
+                rod.graceBeatWidth = x;
+                width = Math.max(width, x + rod.preBeatWidth);
+                x += rod.innerPreBeatWidth;
             }
-            const target = this.springs.get(firstGraceBeat.absoluteDisplayStart);
+            const target = this.springs.get(start);
             if (target === undefined) {
-                this._endingGraceWidth = Math.max(this._endingGraceWidth, this.beatContentPadding + x);
+                this._endingGraceWidth = Math.max(this._endingGraceWidth, this.beatContentPadding + width);
             } else {
-                target.graceBeatWidth = Math.max(target.graceBeatWidth, x);
+                target.graceBeatWidth = Math.max(target.graceBeatWidth, width);
             }
         }
 

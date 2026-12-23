@@ -22,6 +22,8 @@ export class Spring {
 
     public preBeatWidth: number = 0;
     public graceBeatWidth: number = 0;
+    /** The {@link preBeatWidth} of the grace beats at this position that follow another one of their group. */
+    public innerPreBeatWidth: number = 0;
 
     public postSpringWidth: number = 0;
     /**
