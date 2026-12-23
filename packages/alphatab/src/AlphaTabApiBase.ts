@@ -4147,7 +4147,7 @@ export class AlphaTabApiBase<TSettings> {
             if (!startBeat || !endBeat) {
                 return undefined;
             }
-            beats = this._sortBeats({ startBeat, endBeat });
+            beats = this._sortBeats({ startBeat: startBeat!, endBeat: endBeat! });
         }
         return this._areBeatsShown(cache, beats) ? beats : undefined;
     }
