@@ -10,6 +10,7 @@ keywords:
   - auto-scroll
   - ScrollMode
   - scrollToCursor
+  - scrollToBeat
 ---
 
 import { ScrollModeSwitch } from '@site/src/components/ScrollModeSwitch';
@@ -33,9 +34,50 @@ The right mode depends on the surface. Continuous suits a follow-along viewer. O
 
 The modes follow the playing cursor. Loading a song, placing the cursor and re-layouts after a resize or a settings change keep the scroll position while the song does not play, so a freshly loaded song shows its beginning with the title.
 
-## Forcing a scroll manually
+## Scroll back to the cursor
 
-`api.scrollToCursor()` scrolls to the current beat immediately, regardless of the mode — useful for a "back to playhead" button or after the reader manually pans away.
+`api.scrollToCursor()` scrolls to the cursor, also while the song does not play. Use it for a "back to playhead" button. It scrolls like the current mode: `OffScreen` scrolls only if the bar of the cursor is not fully visible, and `Off` does nothing.
+
+## Scroll to a bar or beat
+
+`api.scrollToBeat(beat)` scrolls to any beat of the score. It needs no cursor and no player, and it works at once. After a seek, the cursor moves a moment later, so `scrollToCursor()` right after setting `tickPosition` still scrolls to the old place. `scrollToBeat` does not have to wait.
+
+```js
+// the first beat of a bar, 0 is the first bar; api.tracks are the displayed tracks
+const firstBeat = barIndex => api.tracks[0].staves[0].bars[barIndex].voices[0].beats[0];
+
+// bar 17
+api.scrollToBeat(firstBeat(16));
+
+// a section by its name
+const chorus = api.score.masterBars.find(bar => bar.section?.text === 'Chorus');
+if (chorus) {
+  api.scrollToBeat(firstBeat(chorus.index));
+}
+
+// seek to a tick and show it
+api.tickPosition = tick;
+const found = api.tickCache?.findBeat(new Set(api.tracks.map(track => track.index)), tick);
+if (found) {
+  api.scrollToBeat(found.beat);
+}
+
+// the start of a selection
+api.highlightPlaybackRange(startBeat, endBeat);
+api.scrollToBeat(startBeat);
+
+// a link to a bar: once, after the first render
+const unsubscribe = api.postRenderFinished.on(() => {
+  unsubscribe();
+  api.scrollToBeat(firstBeat(16));
+});
+```
+
+- The beat goes to the place where the mode puts the played beat, with `scrollOffsetX` and `scrollOffsetY`. `OffScreen` scrolls only if the bar is not fully visible. `Off` scrolls like `Continuous`.
+- The method returns `false` if there is nothing to scroll to: the score is not rendered yet, or `display.startBar` and `display.barCount` leave the bar out. Call it in `postRenderFinished` after you load a score or change what is displayed.
+- A beat of a track that is not displayed, or in a multi-bar rest, scrolls to its bar.
+- While the song plays, the next played beat scrolls back to the cursor, unless the mode is `Off`.
+- A seek alone does not scroll while the song does not play.
 
 ## Show it in code
 
@@ -65,4 +107,4 @@ runtimes.
 - [Scroll target and offsets](./scroll-target-and-offsets) — choose the element that scrolls and tune the offsets.
 - [A custom scroll handler](./custom-scroll-handler) — replace the scroll strategy entirely.
 - [Lazy loading](./lazy-loading) — how off-screen chunks stay out of the DOM until the scroll approaches them.
-- [`scrollMode`](/docs/reference/settings/player/scrollmode) and [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in the reference, plus the [`ScrollMode`](/docs/reference/types/scrollmode) enum.
+- [`scrollMode`](/docs/reference/settings/player/scrollmode), [`scrollToBeat()`](/docs/reference/api/scrolltobeat) and [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in the reference, plus the [`ScrollMode`](/docs/reference/types/scrollmode) enum.
