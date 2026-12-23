@@ -1,5 +1,5 @@
 import { Environment } from '@coderline/alphatab/Environment';
-import { FileLoadError } from '@coderline/alphatab/FileLoadError';
+import { FileDownload } from '@coderline/alphatab/FileDownload';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import type { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
@@ -42,37 +42,17 @@ export class ScoreLoader {
         error: (error: any) => void,
         settings?: Settings
     ): void {
-        const xhr: XMLHttpRequest = new XMLHttpRequest();
-        xhr.open('GET', path, true, null, null);
-        xhr.responseType = 'arraybuffer';
-        xhr.onreadystatechange = () => {
-            if (xhr.readyState === XMLHttpRequest.DONE) {
-                const response: unknown = xhr.response;
-                if (xhr.status === 200 || (xhr.status === 0 && response)) {
-                    try {
-                        const buffer: ArrayBuffer = xhr.response;
-                        const reader: Uint8Array = new Uint8Array(buffer);
-                        const score: Score = ScoreLoader.loadScoreFromBytes(reader, settings);
-                        success(score);
-                    } catch (e) {
-                        error(e);
-                    }
-                } else if (xhr.status === 0) {
-                    error(new FileLoadError('You are offline!!\n Please Check Your Network.', xhr));
-                } else if (xhr.status === 404) {
-                    error(new FileLoadError('Requested URL not found.', xhr));
-                } else if (xhr.status === 500) {
-                    error(new FileLoadError('Internel Server Error.', xhr));
-                } else if (xhr.statusText === 'parsererror') {
-                    error(new FileLoadError('Error.\nParsing JSON Request failed.', xhr));
-                } else if (xhr.statusText === 'timeout') {
-                    error(new FileLoadError('Request Time out.', xhr));
-                } else {
-                    error(new FileLoadError(`Unknow Error: ${xhr.responseText}`, xhr));
+        FileDownload.start(
+            path,
+            data => {
+                try {
+                    success(ScoreLoader.loadScoreFromBytes(data, settings));
+                } catch (e) {
+                    error(e);
                 }
-            }
-        };
-        xhr.send();
+            },
+            error
+        );
     }
 
     /**

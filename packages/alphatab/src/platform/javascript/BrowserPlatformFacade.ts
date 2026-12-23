@@ -9,7 +9,7 @@ import {
     type IEventEmitter,
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
-import { FileLoadError } from '@coderline/alphatab/FileLoadError';
+import { FileDownload } from '@coderline/alphatab/FileDownload';
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -267,7 +267,8 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
     /**
      * Downloads the SoundFont at `url` into the player, reporting the progress through {@link soundFontLoad} and the
-     * `alphaTab.soundFontLoad` DOM event.
+     * `alphaTab.soundFontLoad` DOM event. A failed download fires `soundFontLoadFailed` and leaves the loaded
+     * SoundFonts in place.
      */
     public loadSoundFontFromUrl(url: string, append: boolean): void {
         const player = this._api.player;
@@ -279,26 +280,24 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         this._deprecatedSoundFontUrls.check(url);
 
         Logger.debug('AlphaSynth', `Start loading Soundfont from url ${url}`);
-        const request: XMLHttpRequest = new XMLHttpRequest();
-        request.open('GET', url, true, null, null);
-        request.responseType = 'arraybuffer';
-        request.onload = _ => {
-            const buffer: Uint8Array = new Uint8Array(request.response);
-            this._api.loadSoundFont(buffer, append);
-        };
-        request.onerror = e => {
-            Logger.error('AlphaSynth', `Loading failed: ${(e as any).message}`);
-            (player.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(
-                new FileLoadError((e as any).message, request)
-            );
-        };
-        request.onprogress = e => {
-            Logger.trace('AlphaSynth', `Soundfont downloading: ${e.loaded}/${e.total} bytes`);
-            const args = new ProgressEventArgs(e.loaded, e.total);
-            (this.soundFontLoad as EventEmitterOfT<ProgressEventArgs>).trigger(args);
-            this.triggerEvent('soundFontLoad', args);
-        };
-        request.send();
+        FileDownload.start(
+            url,
+            data => this._api.loadSoundFont(data, append),
+            error => {
+                if (!this._isDestroyed) {
+                    (player.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(error);
+                }
+            },
+            e => {
+                if (this._isDestroyed) {
+                    return;
+                }
+                Logger.trace('AlphaSynth', `Soundfont downloading: ${e.loaded}/${e.total} bytes`);
+                const args = new ProgressEventArgs(e.loaded, e.total);
+                (this.soundFontLoad as EventEmitterOfT<ProgressEventArgs>).trigger(args);
+                this.triggerEvent('soundFontLoad', args);
+            }
+        );
     }
 
     public createWorkerRenderer(): IScoreRenderer {
