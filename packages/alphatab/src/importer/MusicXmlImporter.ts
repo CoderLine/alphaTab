@@ -151,6 +151,8 @@ class StaffContext {
     public lastDynamics: DynamicValue | null = null;
     public transpose: number = 0;
     public isExplicitlyBeamed = false;
+    /** Some programs write the beams of normal notes only, missing beams of grace notes are then not known. */
+    public isGraceExplicitlyBeamed = false;
     public hasPercussionNotes = false;
     public hasPitchedNotes = false;
 }
@@ -3371,13 +3373,15 @@ export class MusicXmlImporter extends ScoreImporter {
 
         // a chord note joins the already completed beat of the previous note
         if (!isChord) {
+            const isGrace = graceType !== GraceType.None;
+            const context = this._getStaffContext(staff);
             if (beamMode === null) {
-                beat.beamingMode = this._getStaffContext(staff).isExplicitlyBeamed
-                    ? BeatBeamingMode.ForceSplitToNext
-                    : BeatBeamingMode.Auto;
+                const isExplicitlyBeamed = isGrace ? context.isGraceExplicitlyBeamed : context.isExplicitlyBeamed;
+                beat.beamingMode = isExplicitlyBeamed ? BeatBeamingMode.ForceSplitToNext : BeatBeamingMode.Auto;
             } else {
                 beat.beamingMode = beamMode;
-                this._getStaffContext(staff).isExplicitlyBeamed = true;
+                context.isExplicitlyBeamed = true;
+                context.isGraceExplicitlyBeamed = context.isGraceExplicitlyBeamed || isGrace;
             }
 
             if (durationInTicks < 0 && beatDuration !== null) {
@@ -3387,10 +3391,15 @@ export class MusicXmlImporter extends ScoreImporter {
                 }
             }
 
-            beat.size = MusicXmlImporter._resolveBeatSize(typeSize, isCue, graceType !== GraceType.None);
+            beat.size = MusicXmlImporter._resolveBeatSize(typeSize, isCue, isGrace);
 
             // duration only after we added it into the tree
-            if (graceType !== GraceType.None) {
+            if (isGrace) {
+                const previous = beat.previousBeat;
+                // the grace note before the first note of a beam is not part of it
+                if (beamMode !== null && !continuesBeam && previous !== null && previous.graceType !== GraceType.None) {
+                    previous.beamingMode = BeatBeamingMode.ForceSplitToNext;
+                }
                 beat.graceType = graceType;
                 beat.graceSlash = graceSlash;
                 this._openGraceBeats.push(beat);

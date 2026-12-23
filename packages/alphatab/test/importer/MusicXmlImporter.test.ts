@@ -1298,6 +1298,32 @@ describe('MusicXmlImporterTests', () => {
             ]);
         });
 
+        it('beams', () => {
+            const beamed = (value: string) =>
+                grace().replace('</note>', value === '' ? '</note>' : `<beam number="1">${value}</beam></note>`);
+            const eighth = (value: string) =>
+                `<note><pitch><step>C</step><octave>5</octave></pitch><duration>0.5</duration><voice>1</voice><type>eighth</type><beam number="1">${value}</beam></note>`;
+            // whether each beat is joined with the next one: + yes, - no, ? not defined by the file
+            const joins = (measure: string) =>
+                load([measure])
+                    .tracks[0].staves[0].bars[0].voices[0].beats.map(b =>
+                        b.beamingMode === BeatBeamingMode.Auto
+                            ? '?'
+                            : b.beamingMode === BeatBeamingMode.ForceMergeWithNext
+                              ? '+'
+                              : '-'
+                    )
+                    .join('');
+            // without beams
+            expect(joins(half() + beamed('') + beamed('') + half())).toBe('????');
+            // beams of other notes say nothing about grace notes
+            expect(joins(eighth('begin') + eighth('end') + beamed('') + beamed('') + half())).toBe('+-??-');
+            // beams on earlier grace notes do
+            expect(joins(beamed('begin') + beamed('end') + half() + beamed('') + beamed('') + half())).toBe('+-----');
+            // a beam starts at its first note
+            expect(joins(half() + beamed('') + beamed('begin') + beamed('end') + half())).toBe('?-+--');
+        });
+
         it('one-slash-within-a-group', () => {
             const score = load([half() + grace() + grace(' slash="yes"') + grace() + half()]);
             expect(beats(score, 0)).toBe('n0+1920 o1920+40 o/1960+40 o2000+40 n2040+1800');
