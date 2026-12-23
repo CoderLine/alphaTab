@@ -24,6 +24,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
@@ -228,6 +229,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _playbackSpeed = 1;
     private _midiEventsPlayedFilter: MidiEventType[] = [];
     private readonly _channelVolumes: Map<number, number> = new Map<number, number>();
+    /** The live programs and pans as {@link SynthPlayer.setProgram} and {@link SynthPlayer.setPan} take them. */
+    private readonly _channelPrograms: Map<number, number> = new Map<number, number>();
+    private readonly _channelPans: Map<number, number> = new Map<number, number>();
     private readonly _transposition: ChannelTransposition = new ChannelTransposition();
 
     private _loadedMidiInfoSource: PlaybackPosition | null = null;
@@ -747,10 +751,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     private _oneShotOptions(): OneShotOptions {
-        const volumes = new Map<number, number>();
-        for (const [channel, volume] of this._channelVolumes) {
-            volumes.set(channel, volume);
-        }
         const transpositions = new Map<number, number>();
         for (const channel of this._transposition.channels()) {
             transpositions.set(channel, this._transposition.keyShift(channel));
@@ -758,9 +758,19 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         return {
             masterVolume: this._masterVolume * this._synthesizerVolume * SynthPlayerAdapter.MasterVolumeUnity,
             playbackSpeed: this._playbackSpeed,
-            channelVolumes: volumes,
+            channelVolumes: SynthPlayerAdapter._copy(this._channelVolumes),
+            channelPrograms: SynthPlayerAdapter._copy(this._channelPrograms),
+            channelPans: SynthPlayerAdapter._copy(this._channelPans),
             channelTranspositions: transpositions
         };
+    }
+
+    private static _copy(map: Map<number, number>): Map<number, number> {
+        const copy = new Map<number, number>();
+        for (const [key, value] of map) {
+            copy.set(key, value);
+        }
+        return copy;
     }
 
     /**
@@ -903,6 +913,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     public resetChannelStates(): void {
         this._transposition.clear();
+        this._channelPrograms.clear();
+        this._channelPans.clear();
         this._player.resetChannelStates();
     }
 
@@ -914,6 +926,34 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         const value = Math.max(volume, SynthConstants.MinVolume);
         this._channelVolumes.set(channel, value);
         this._player.setVolume(channel, value);
+    }
+
+    public setChannelProgram(channel: number, program: number | null): void {
+        const value = SynthPlayerAdapter.toProgram(program);
+        this._channelPrograms.set(channel, value);
+        this._player.setProgram(channel, value);
+    }
+
+    public setChannelBalance(channel: number, balance: number | null): void {
+        const value = SynthPlayerAdapter.toPan(balance);
+        this._channelPans.set(channel, value);
+        this._player.setPan(channel, value);
+    }
+
+    /** The program alphasynth plays for `program`; -1 plays the one of the song. */
+    public static toProgram(program: number | null): number {
+        if (program == null) {
+            return -1;
+        }
+        return Math.max(0, Math.min(127, program)) | 0;
+    }
+
+    /** The CC10 value the MIDI generator gives `balance`; -1 plays the one of the song. */
+    public static toPan(balance: number | null): number {
+        if (balance == null) {
+            return -1;
+        }
+        return MidiFileGenerator.toChannelShort(balance);
     }
 
     // ---- events -----------------------------------------------------------

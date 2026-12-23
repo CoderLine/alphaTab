@@ -37,6 +37,12 @@ export interface AudioExportOptions {
      */
     channelVolume: Map<number, number>;
 
+    /** Per-channel program (0–127) played instead of the bank and program of the song. */
+    channelProgram: Map<number, number>;
+
+    /** Per-channel pan (CC10, 0–127) played instead of the pan of the song. */
+    channelPan: Map<number, number>;
+
     /**
      * Per-channel key shift in semitones (the song layer of
      * `SynthPlayer.applyTranspositionPitches`). Only entries present in the

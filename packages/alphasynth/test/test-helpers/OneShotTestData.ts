@@ -57,6 +57,8 @@ export class OneShotTestData {
             masterVolume: 16383,
             playbackSpeed: 1,
             channelVolumes: new Map<number, number>(),
+            channelPrograms: new Map<number, number>(),
+            channelPans: new Map<number, number>(),
             channelTranspositions: new Map<number, number>()
         };
     }

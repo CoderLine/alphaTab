@@ -17,6 +17,12 @@ export interface OneShotOptions {
     /** Mix volume (linear, 1 = unity) per MIDI channel; channels not listed play at 1. */
     channelVolumes: Map<number, number>;
 
+    /** Program (0–127) per MIDI channel played instead of the bank and program of the events. */
+    channelPrograms: Map<number, number>;
+
+    /** Pan (CC10, 0–127) per MIDI channel played instead of the pan of the events. */
+    channelPans: Map<number, number>;
+
     /**
      * Key shift in semitones per MIDI channel, the song and live transposition
      * layers combined as the song plays them; channels not listed are not shifted.

@@ -818,6 +818,20 @@ describe('AlphaSynthCompatTests', () => {
         const midi = generate(ScoreLoader.loadAlphaTex(eighthsTex));
         const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
 
+        options.trackBalance.set(0, 0);
+        const left = new AlphaSynthAudioExporter(options);
+        left.loadMidiFile(midi);
+        left.loadSoundFont(soundFont);
+        const leftSamples = left.render(500)!.samples;
+        let leftPeak = 0;
+        let rightPeak = 0;
+        for (let i = 0; i < leftSamples.length; i += 2) {
+            leftPeak = Math.max(leftPeak, Math.abs(leftSamples[i]));
+            rightPeak = Math.max(rightPeak, Math.abs(leftSamples[i + 1]));
+        }
+        expect(rightPeak).toBeLessThan(leftPeak * 0.3);
+        options.trackBalance.clear();
+
         const full = new AlphaSynthAudioExporter(options);
         full.loadMidiFile(midi);
         full.loadSoundFont(soundFont);

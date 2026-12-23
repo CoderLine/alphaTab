@@ -24,7 +24,7 @@ export class Channel {
     /**
      * Raw MIDI CC values indexed 0–127. Updated by `handleControlChange`;
      * read directly by the voice engine for volume (CC7), expression (CC11),
-     * sustain (CC64), and pan (CC10) routing.
+     * sustain (CC64), and pan (CC10) routing. CC10 holds the pan override while one is set.
      */
     readonly ccValues: Int32Array;
 
@@ -94,6 +94,11 @@ export class Channel {
 
     /** DAW-level output gain in [0, 1], independent of MIDI CC7. */
     mixVolume: number = 1.0;
+    /** MIDI program played instead of the song's bank and program; -1 = as in the song. */
+    programOverride: number = -1;
+    private _panOverride: number = -1;
+    /** The song's CC10, tracked while `_panOverride` replaces it in `ccValues`. */
+    private _songPan: number = 64;
     /** When true, this channel produces no audio output. */
     muted: boolean = false;
     /** When true, only channels with `solo = true` are audible. */
@@ -136,11 +141,15 @@ export class Channel {
      *
      * Percussion channels (channel 9 by default, or any channel switched via
      * GS SysEx "Use for Rhythm Part") return 128 in every mode; other channels
-     * combine CC0 and CC32 as `mode` defines ({@link Channel.melodicBank}).
+     * combine CC0 and CC32 as `mode` defines ({@link Channel.melodicBank}), or use
+     * bank 0 while {@link programOverride} is set.
      */
     getBank(mode: BankSelectMode): number {
         if (this.isPercussion) {
             return 128;
+        }
+        if (this.programOverride >= 0) {
+            return 0;
         }
         return Channel.melodicBank(mode, this.ccValues[0], this.ccValues[32]);
     }
@@ -157,6 +166,21 @@ export class Channel {
             return ((msb & 0x7f) << 7) | (lsb & 0x7f);
         }
         return msb & 0x7f;
+    }
+
+    /** CC10 value replacing the song's; -1 = as in the song. */
+    get panOverride(): number {
+        return this._panOverride;
+    }
+
+    set panOverride(pan: number) {
+        this._panOverride = pan;
+        this._updatePan();
+        this.modulationVersion++;
+    }
+
+    private _updatePan(): void {
+        this.ccValues[10] = this._panOverride >= 0 ? this._panOverride : this._songPan;
     }
 
     /** Pitch wheel position in 14-bit units (0–16383, 8192 = centre); modulator source 14 (SF2 §8.2.1). */
@@ -274,7 +298,10 @@ export class Channel {
         this.ccValues[safeCc] = safeVal;
         this.modulationVersion++;
 
-        if (safeCc === 6 || safeCc === 38) {
+        if (safeCc === 10) {
+            this._songPan = safeVal;
+            this._updatePan();
+        } else if (safeCc === 6 || safeCc === 38) {
             this._applyDataEntry();
         } else if (safeCc === 96 || safeCc === 97) {
             this._handleDataIncDec(safeCc === 96);
@@ -291,14 +318,15 @@ export class Channel {
      * Resets all CC values and internal state to GM defaults.
      *
      * Called on CC121 (Reset All Controllers) and during construction.
-     * Mix controls (`mixVolume`, `muted`, `solo`, `transposeSemitones`) are
-     * intentionally left unchanged, as they are DAW-level settings.
+     * Mix controls (`mixVolume`, `programOverride`, `panOverride`, `muted`, `solo`,
+     * `transposeSemitones`) are intentionally left unchanged, as they are DAW-level settings.
      */
     resetControllers(): void {
         this.modulationVersion++;
         this.ccValues.fill(0);
         this.ccValues[7] = 100; // Channel Volume
-        this.ccValues[10] = 64; // Pan (centre)
+        this._songPan = 64; // Pan (centre)
+        this._updatePan();
         this.ccValues[11] = 127; // Expression
         this.ccValues[71] = 64; // Filter Resonance (neutral)
         this.ccValues[72] = 64; // Release Time (neutral)

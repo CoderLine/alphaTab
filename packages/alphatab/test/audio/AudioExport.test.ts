@@ -185,6 +185,48 @@ describe('AudioExportTests', () => {
         expect(peak).toBeGreaterThan(0.025);
     });
 
+    it('export-uses-only-the-program-and-balance-of-the-options', async () => {
+        const score = ScoreLoader.loadAlphaTex(eighthsTex);
+        const channel = score.tracks[0].playbackInfo.primaryChannel;
+        const synth = SynthPlayerFactory.createPlayer(new InProcessSynthOutputFactory(), new Settings());
+        synth.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        synth.setChannelBalance(channel, 0);
+        synth.setChannelProgram(channel, 40);
+
+        const song = await exportAudio(score, _options => {}, synth, false);
+        const reference = await exportAudio(score, _options => {});
+        let differences = 0;
+        for (let i = 0; i < reference.samples.length; i++) {
+            if (song.samples[i] !== reference.samples[i]) {
+                differences++;
+            }
+        }
+        expect(differences).toBe(0);
+
+        const right = await exportAudio(
+            score,
+            options => {
+                options.trackBalance.set(channel, 16);
+                options.trackProgram.set(channel, 40);
+            },
+            synth,
+            false
+        );
+        synth.destroy();
+        let leftEnergy = 0;
+        let rightEnergy = 0;
+        for (let i = 0; i < right.samples.length; i += 2) {
+            leftEnergy += right.samples[i] * right.samples[i];
+            rightEnergy += right.samples[i + 1] * right.samples[i + 1];
+        }
+        // the reverb is on both sides
+        expect(leftEnergy).toBeLessThan(rightEnergy * 0.1);
+        // the violin holds each eighth, the piano has faded by half
+        expect(right.peak(200, 240) / right.peak(0, 100)).toBeGreaterThan(
+            (reference.peak(200, 240) / reference.peak(0, 100)) * 1.2
+        );
+    });
+
     it('export-silent-with-metronome', async () => {
         const score = ScoreLoader.loadAlphaTex(eighthsTex);
         const halfVolume = (options: AudioExportOptions) => {

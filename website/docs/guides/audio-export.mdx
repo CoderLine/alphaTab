@@ -63,6 +63,8 @@ The [`AudioExportOptions`](/docs/reference/types/synth/audioexportoptions/index.
 * [`metronomeVolume`](/docs/reference/types/synth/audioexportoptions#metronomevolume) controls the volume of the metronome ticks. (keep in mind that the use of `useSyncPoints` changes the audio duration, the metronome is aligned with the music notes, not with the synthesized audio)
 * [`playbackRange`](/docs/reference/types/synth/audioexportoptions#playbackrange) controls the audio range which is exported. 
 * [`trackVolume`](/docs/reference/types/synth/audioexportoptions#trackvolume) controls the volume of every track (percentage-wise to the already configured absolute volume)
+* [`trackProgram`](/docs/reference/types/synth/audioexportoptions#trackprogram) plays tracks with another instrument (MIDI program 0-127) than in the song.
+* [`trackBalance`](/docs/reference/types/synth/audioexportoptions#trackbalance) moves tracks to the left (0), center (8) or right (16) instead of the balance of the song.
 * [`trackTranspositionPitches`](/docs/reference/types/synth/audioexportoptions#tracktranspositionpitches) controls an additional transposition pitch for the tracks. 
 
 ## Example

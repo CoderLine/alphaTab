@@ -56,7 +56,14 @@ export function renderSong(bank: ArrayBuffer, midi: ArrayBuffer, effects: boolea
     }
     if (synth.isSf3Bank(info.bankId)) {
         const decoder = new VorbisDecoder();
-        for (const r of DecodeRequestPlanner.fromEvents(midiFile.events, midiFile.portCount, BankSelectMode.Gs, null)) {
+        const requests = DecodeRequestPlanner.fromEvents(
+            midiFile.events,
+            midiFile.portCount,
+            BankSelectMode.Gs,
+            null,
+            new Map()
+        );
+        for (const r of requests) {
             const req = new SampleDecodeRequest();
             req.midiBank = r.midiBank;
             req.midiProgram = r.midiProgram;

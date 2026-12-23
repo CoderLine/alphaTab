@@ -87,6 +87,8 @@ export class Synthesizer implements ISynthesizer {
             if (i < this._channelCount && i < previousCount) {
                 const kept = previous[i];
                 channel.mixVolume = kept.mixVolume;
+                channel.programOverride = kept.programOverride;
+                channel.panOverride = kept.panOverride;
                 channel.muted = kept.muted;
                 channel.solo = kept.solo;
                 channel.transposeSemitones = kept.transposeSemitones;
@@ -332,7 +334,7 @@ export class Synthesizer implements ISynthesizer {
     }
 
     /**
-     * Triggers a note, resolving the channel's current bank/program to a preset,
+     * Triggers a note, resolving the channel's current bank/program (or its program override) to a preset,
      * finding all matching regions, and allocating one voice per region.
      *
      * Velocity 0 is treated as a note-off (MIDI spec §5.2). Exclusive class
@@ -355,7 +357,8 @@ export class Synthesizer implements ISynthesizer {
         }
         const chIdx = channel;
         const ch = this._channels[chIdx];
-        const preset = this._bankManager.findPreset(ch.getBank(this._bankSelectMode), this._programs[chIdx]);
+        const program = ch.programOverride >= 0 ? ch.programOverride : this._programs[chIdx];
+        const preset = this._bankManager.findPreset(ch.getBank(this._bankSelectMode), program);
         if (preset === null) {
             return;
         }
@@ -810,6 +813,33 @@ export class Synthesizer implements ISynthesizer {
             return;
         }
         this._channels[channel].mixVolume = volume < 0 ? 0 : volume;
+    }
+
+    /**
+     * Plays the notes started from now on with `program` instead of the channel's own bank and
+     * program: in bank 0, on percussion channels as drum kit in bank 128.
+     *
+     * @param channel MIDI channel index (0–portCount×16−1).
+     * @param program MIDI program number (0–127); negative = the channel's own.
+     */
+    setProgramOverride(channel: number, program: number): void {
+        if (channel < 0 || channel >= this._channelCount) {
+            return;
+        }
+        this._channels[channel].programOverride = program < 0 ? -1 : program & 0x7f;
+    }
+
+    /**
+     * Pans a channel, sounding notes included, to `pan` instead of its own CC10.
+     *
+     * @param channel MIDI channel index (0–portCount×16−1).
+     * @param pan     CC10 value (0–127); negative = the channel's own.
+     */
+    setPanOverride(channel: number, pan: number): void {
+        if (channel < 0 || channel >= this._channelCount) {
+            return;
+        }
+        this._channels[channel].panOverride = pan < 0 ? -1 : pan & 0x7f;
     }
 
     /**

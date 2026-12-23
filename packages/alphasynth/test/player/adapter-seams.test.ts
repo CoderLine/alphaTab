@@ -150,7 +150,7 @@ describe('SF3 decode request planning', () => {
             { ticks: 0, type: 'programChange', channel: 2, program: 5 }
         ];
 
-        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null);
+        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null, new Map<number, number>());
 
         expect(requests.length).toBe(2);
         expect(requests[0].midiBank).toBe(8);
@@ -175,12 +175,37 @@ describe('SF3 decode request planning', () => {
         transposition.setLive(0, -5);
         transposition.setLive(9, 7);
 
-        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, transposition);
+        const requests = DecodeRequestPlanner.fromEvents(
+            events,
+            1,
+            BankSelectMode.Gs,
+            transposition,
+            new Map<number, number>()
+        );
 
         expect(requests.length).toBe(2);
         expect(Array.from(requests[0].keys!)).toEqual([57, 57]);
         expect(Array.from(requests[0].velocities!)).toEqual([40, 100]);
         expect(Array.from(requests[1].keys!)).toEqual([36]);
+    });
+
+    it('plans live programs instead of every program of the channel, in bank 0 or as drum kit', () => {
+        const events: Array<MidiEvent> = [
+            { ticks: 0, type: 'controlChange', channel: 1, cc: 0, value: 8 },
+            { ticks: 0, type: 'programChange', channel: 1, program: 25 },
+            { ticks: 0, type: 'noteOn', channel: 1, key: 64, velocity: 90 },
+            { ticks: 0, type: 'programChange', channel: 1, program: 26 },
+            { ticks: 0, type: 'noteOn', channel: 1, key: 65, velocity: 90 },
+            { ticks: 0, type: 'noteOn', channel: 9, key: 36, velocity: 90 }
+        ];
+        const programs = new Map<number, number>();
+        programs.set(1, 40);
+        programs.set(9, 16);
+
+        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null, programs);
+
+        expect(requests.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['0:40', '128:16']);
+        expect(Array.from(requests[0].keys!)).toEqual([64, 65]);
     });
 
     it('combines CC0 and CC32 into 14-bit banks in MMA mode, in either order', () => {
@@ -195,10 +220,10 @@ describe('SF3 decode request planning', () => {
             { ticks: 0, type: 'noteOn', channel: 9, key: 36, velocity: 90 }
         ];
 
-        const mma = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Mma, null);
+        const mma = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Mma, null, new Map<number, number>());
         expect(mma.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['1000:0', '77:0', '128:0']);
 
-        const gs = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null);
+        const gs = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null, new Map<number, number>());
         expect(gs.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['7:0', '0:0', '128:0']);
     });
 });

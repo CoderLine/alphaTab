@@ -1091,7 +1091,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * Starts a new score with the notated mix: no mute, solo or live transposition, and a mix factor of 1 on the
+     * Starts a new score with the notated mix: no program, balance, mute, solo or live transposition, and a mix factor of 1 on the
      * channels of its tracks. Before `scoreLoaded`, so mixer changes made there apply.
      */
     private _resetTrackMix(score: Score): void {
@@ -2564,8 +2564,9 @@ export class AlphaTabApiBase<TSettings> {
      * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
      * {@link loadMidiForScore}, and when the player changes. It can be set before a player exists. A new score starts
      * with the factor `1` for its tracks, before {@link scoreLoaded} fires, so a factor set in `scoreLoaded` applies to
-     * it. The same applies to {@link changeTrackSolo}, {@link changeTrackMute} and
-     * {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and live transposition.
+     * it. The same applies to {@link changeTrackProgram}, {@link changeTrackBalance}, {@link changeTrackSolo},
+     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts with its own instruments and
+     * balance and without solo, mute and live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2597,6 +2598,104 @@ export class AlphaTabApiBase<TSettings> {
         for (const track of tracks) {
             this._player.setChannelVolume(track.playbackInfo.primaryChannel, volume);
             this._player.setChannelVolume(track.playbackInfo.secondaryChannel, volume);
+        }
+    }
+
+    /**
+     * Plays the given tracks with another instrument while the song plays, without changing the song.
+     * @param tracks The tracks for which the instrument should be changed.
+     * @param program The MIDI program (0-127) the tracks play with, on percussion tracks the drum kit, or `null` to play
+     * the instruments of the song again.
+     *
+     * @remarks
+     * The program replaces every instrument and bank the tracks have in the song, from the next note on. The data model
+     * does not change: files exported from the score keep the instruments of the song, and {@link exportAudio} uses only
+     * {@link AudioExportOptions.trackProgram}. {@link playBeat} and {@link playNote} play with the program.
+     *
+     * With a SoundFont of compressed samples (SF3), notes of a new instrument stay silent until its samples are decoded.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The program stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own instruments.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackProgram([api.score.tracks[0]], 30); // distortion guitar
+     * api.changeTrackProgram([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, 30); // distortion guitar
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 30.0); // distortion guitar
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackProgram(tracks: Track[], program: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelProgram(track.playbackInfo.primaryChannel, program);
+            this._player.setChannelProgram(track.playbackInfo.secondaryChannel, program);
+        }
+    }
+
+    /**
+     * Moves the given tracks to the left or right while the song plays, without changing the song.
+     * @param tracks The tracks for which the balance should be changed.
+     * @param balance The balance the tracks play with: `0` is left, `8` the center, `16` right, like
+     * {@link PlaybackInformation.balance}. `null` plays the balance of the song again.
+     *
+     * @remarks
+     * The balance replaces every balance the tracks have in the song; sounding notes move at once. The data model does
+     * not change: files exported from the score keep the balance of the song, and {@link exportAudio} uses only
+     * {@link AudioExportOptions.trackBalance}. {@link playBeat} and {@link playNote} play with the balance.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The balance stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own balance.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackBalance([api.score.tracks[0]], 0); // left
+     * api.changeTrackBalance([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, 0); // left
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 0.0); // left
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackBalance(tracks: Track[], balance: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelBalance(track.playbackInfo.primaryChannel, balance);
+            this._player.setChannelBalance(track.playbackInfo.secondaryChannel, balance);
         }
     }
 
@@ -5533,6 +5632,22 @@ export class AlphaTabApiBase<TSettings> {
                 const track = this.score.tracks[trackIndex];
                 optionsWithChannels.trackVolume.set(track.playbackInfo.primaryChannel, volume);
                 optionsWithChannels.trackVolume.set(track.playbackInfo.secondaryChannel, volume);
+            }
+        }
+
+        for (const [trackIndex, program] of options.trackProgram) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackProgram.set(track.playbackInfo.primaryChannel, program);
+                optionsWithChannels.trackProgram.set(track.playbackInfo.secondaryChannel, program);
+            }
+        }
+
+        for (const [trackIndex, balance] of options.trackBalance) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackBalance.set(track.playbackInfo.primaryChannel, balance);
+                optionsWithChannels.trackBalance.set(track.playbackInfo.secondaryChannel, balance);
             }
         }
 

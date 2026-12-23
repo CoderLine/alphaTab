@@ -47,6 +47,9 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.setPlaybackRange'; startTick: number; endTick: number }
     | { cmd: 'alphasynth.setLoopEnabled'; enabled: boolean }
     | { cmd: 'alphasynth.setVolume'; channel: number; volume: number }
+    // -1 = as in the song
+    | { cmd: 'alphasynth.setProgram'; channel: number; program: number }
+    | { cmd: 'alphasynth.setPan'; channel: number; pan: number }
     | { cmd: 'alphasynth.setMute'; channel: number; muted: boolean }
     | { cmd: 'alphasynth.setSolo'; channel: number; solo: boolean }
     | { cmd: 'alphasynth.setMetronome'; volume: number }

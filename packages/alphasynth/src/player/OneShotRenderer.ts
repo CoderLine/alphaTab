@@ -107,6 +107,8 @@ export class OneShotRenderer {
         const channels = ports * SynthConstants.MidiChannelsPerPort;
         for (let ch = 0; ch < channels; ch++) {
             synth.setMixVolume(ch, options.channelVolumes.get(ch) ?? 1);
+            synth.setProgramOverride(ch, options.channelPrograms.get(ch) ?? -1);
+            synth.setPanOverride(ch, options.channelPans.get(ch) ?? -1);
         }
         this._transposition.setSong(options.channelTranspositions);
 

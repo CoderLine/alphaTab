@@ -252,6 +252,8 @@ class PlayerContractTestPlayer implements IAlphaSynth {
     public setChannelSolo(_channel: number, _solo: boolean): void {}
 
     public setChannelVolume(_channel: number, _volume: number): void {}
+    public setChannelProgram(_channel: number, _program: number | null): void {}
+    public setChannelBalance(_channel: number, _balance: number | null): void {}
 }
 
 /**
@@ -360,6 +362,8 @@ describe('PlayerContractTests', () => {
 
         const options = new AudioExportOptions();
         options.trackVolume.set(0, 0.5);
+        options.trackProgram.set(0, 30);
+        options.trackBalance.set(0, 4);
         options.trackTranspositionPitches.set(0, 2);
         const exporter = await api.exportAudio(options);
         expect(await exporter.render(500)).toBeTruthy();
@@ -371,6 +375,10 @@ describe('PlayerContractTests', () => {
         const exportOptions = player.exportOptions[0];
         expect(exportOptions.trackVolume.get(track.playbackInfo.primaryChannel)).toBe(0.5);
         expect(exportOptions.trackVolume.get(track.playbackInfo.secondaryChannel)).toBe(0.5);
+        expect(exportOptions.trackProgram.get(track.playbackInfo.primaryChannel)).toBe(30);
+        expect(exportOptions.trackProgram.get(track.playbackInfo.secondaryChannel)).toBe(30);
+        expect(exportOptions.trackBalance.get(track.playbackInfo.primaryChannel)).toBe(4);
+        expect(exportOptions.trackBalance.get(track.playbackInfo.secondaryChannel)).toBe(4);
         expect(exportOptions.trackTranspositionPitches.get(track.playbackInfo.primaryChannel)).toBe(2);
         // the API passes the song generated from its score
         expect(player.exportMidis[0].events.length).toBeGreaterThan(0);

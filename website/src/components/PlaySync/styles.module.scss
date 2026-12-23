@@ -104,7 +104,7 @@
 
 .mixerRow {
   display: grid;
-  grid-template-columns: minmax(6rem, 1fr) 3fr auto auto auto;
+  grid-template-columns: minmax(6rem, 1fr) 2fr 1fr auto auto auto auto;
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0;
@@ -113,6 +113,24 @@
 
   &:last-child {
     border-bottom: none;
+  }
+
+  input,
+  select {
+    min-width: 0;
+  }
+
+  @media (max-width: 767px) {
+    grid-template-columns: repeat(4, 1fr);
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    > :nth-child(2),
+    > :nth-child(3) {
+      grid-column: span 2;
+    }
   }
 }
 

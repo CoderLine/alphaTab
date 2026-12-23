@@ -175,6 +175,8 @@ export class SynthWorkerHandler {
     private _sequencer!: MidiSequencer;
     /** Song and live key shift applied by the sequencer to every note (main song and count-in). */
     private readonly _transposition: ChannelTransposition = new ChannelTransposition();
+    /** Live programs by channel, for planning the decode requests; the synthesizer plays them. */
+    private readonly _programOverrides: Map<number, number> = new Map<number, number>();
     private readonly _vorbisDecoder: IOggVorbisDecoder | null;
     /** Decode requests not yet fully decoded, oldest first; the head is worked on. */
     private readonly _decodeQueue: Array<SampleDecodeRequest> = [];
@@ -509,14 +511,7 @@ export class SynthWorkerHandler {
                     this._output.sendToMain({ cmd: 'alphasynth.bankInfo', bankId: info.bankId, name: info.name });
                     this._output.sendToMain({ cmd: 'alphasynth.bankLoaded' });
                     if (this._midiLoaded) {
-                        this._enqueueDecode(
-                            DecodeRequestPlanner.fromEvents(
-                                this._savedEvents,
-                                this._synth.portCount,
-                                this._synth.bankSelectMode,
-                                this._transposition
-                            )
-                        );
+                        this._enqueueSongDecode();
                     }
                 } catch (err) {
                     const message = err instanceof Error ? err.message : String(err);
@@ -550,6 +545,22 @@ export class SynthWorkerHandler {
 
             case 'alphasynth.setVolume':
                 this._synth.setMixVolume(msg.channel, msg.volume);
+                break;
+
+            case 'alphasynth.setProgram':
+                this._synth.setProgramOverride(msg.channel, msg.program);
+                if (msg.program < 0) {
+                    this._programOverrides.delete(msg.channel);
+                } else {
+                    this._programOverrides.set(msg.channel, msg.program);
+                }
+                if (this._midiLoaded && this._hasSf3Bank()) {
+                    this._enqueueSongDecode();
+                }
+                break;
+
+            case 'alphasynth.setPan':
+                this._synth.setPanOverride(msg.channel, msg.pan);
                 break;
 
             case 'alphasynth.setMute':
@@ -598,14 +609,7 @@ export class SynthWorkerHandler {
                     this._synth.setBankSelectMode(msg.mode);
                     // The SF3 presets planned at MIDI load were resolved with the previous mode.
                     if (this._midiLoaded) {
-                        this._enqueueDecode(
-                            DecodeRequestPlanner.fromEvents(
-                                this._savedEvents,
-                                this._synth.portCount,
-                                msg.mode,
-                                this._transposition
-                            )
-                        );
+                        this._enqueueSongDecode();
                     }
                 }
                 break;
@@ -657,9 +661,12 @@ export class SynthWorkerHandler {
                 // voices, controllers and the playback position stay.
                 const channels = this._synth.portCount * SynthConstants.MidiChannelsPerPort;
                 for (let ch = 0; ch < channels; ch++) {
+                    this._synth.setProgramOverride(ch, -1);
+                    this._synth.setPanOverride(ch, -1);
                     this._synth.setMute(ch, false);
                     this._synth.setSolo(ch, false);
                 }
+                this._programOverrides.clear();
                 this._changeTransposition(null, -1, 0, true);
                 break;
             }
@@ -835,9 +842,7 @@ export class SynthWorkerHandler {
             }
         }
         if (shifted && this._midiLoaded && this._hasSf3Bank()) {
-            this._enqueueDecode(
-                DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount, this._synth.bankSelectMode, t)
-            );
+            this._enqueueSongDecode();
         }
     }
 
@@ -1243,14 +1248,7 @@ export class SynthWorkerHandler {
         this._countInDraining = false;
         this._midiLoaded = true;
         this._updateEndSamples();
-        this._enqueueDecode(
-            DecodeRequestPlanner.fromEvents(
-                events,
-                this._synth.portCount,
-                this._synth.bankSelectMode,
-                this._transposition
-            )
-        );
+        this._enqueueSongDecode();
 
         Logger.info('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
     }
@@ -1620,7 +1618,13 @@ export class SynthWorkerHandler {
             const transposition = new ChannelTransposition();
             transposition.setSong(options.channelTranspositions);
             this._enqueueDecode(
-                DecodeRequestPlanner.fromEvents(events, portCount, this._synth.bankSelectMode, transposition)
+                DecodeRequestPlanner.fromEvents(
+                    events,
+                    portCount,
+                    this._synth.bankSelectMode,
+                    transposition,
+                    options.channelPrograms
+                )
             );
         }
         this._scheduleOneShot();
@@ -1716,6 +1720,19 @@ export class SynthWorkerHandler {
     }
 
     // ─── Incremental SF3 decode ──────────────────────────────────────
+
+    /** Queues the presets and zones the loaded song plays with the current mixer state. */
+    private _enqueueSongDecode(): void {
+        this._enqueueDecode(
+            DecodeRequestPlanner.fromEvents(
+                this._savedEvents,
+                this._synth.portCount,
+                this._synth.bankSelectMode,
+                this._transposition,
+                this._programOverrides
+            )
+        );
+    }
 
     private _enqueueDecode(requests: SerializedDecodeRequest[]): void {
         if (this._vorbisDecoder === null) {

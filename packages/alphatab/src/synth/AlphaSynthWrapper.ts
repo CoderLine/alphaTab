@@ -47,6 +47,8 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     private _isMediaEnabled: boolean = true;
     private _mediaVolume: number = 1;
     private readonly _channelVolumes: Map<number, number> = new Map<number, number>();
+    private readonly _channelPrograms: Map<number, number> = new Map<number, number>();
+    private readonly _channelBalances: Map<number, number> = new Map<number, number>();
     private readonly _channelMutes: Map<number, boolean> = new Map<number, boolean>();
     private readonly _channelSolos: Map<number, boolean> = new Map<number, boolean>();
     private readonly _channelTranspositionPitches: Map<number, number> = new Map<number, number>();
@@ -173,6 +175,12 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         value.midiEventsPlayedFilter = this._midiEventsPlayedFilter;
         for (const [channel, volume] of this._channelVolumes) {
             value.setChannelVolume(channel, volume);
+        }
+        for (const [channel, program] of this._channelPrograms) {
+            value.setChannelProgram(channel, program);
+        }
+        for (const [channel, balance] of this._channelBalances) {
+            value.setChannelBalance(channel, balance);
         }
         for (const [channel, mute] of this._channelMutes) {
             value.setChannelMute(channel, mute);
@@ -507,6 +515,8 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     }
 
     public resetChannelStates(): void {
+        this._channelPrograms.clear();
+        this._channelBalances.clear();
         this._channelMutes.clear();
         this._channelSolos.clear();
         this._channelTranspositionPitches.clear();
@@ -528,6 +538,30 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         this._channelVolumes.set(channel, volume);
         if (this._instance) {
             this._instance!.setChannelVolume(channel, volume);
+        }
+    }
+
+    /** Kept across instances: applied to each instance when it is ready. */
+    public setChannelProgram(channel: number, program: number | null): void {
+        if (program == null) {
+            this._channelPrograms.delete(channel);
+        } else {
+            this._channelPrograms.set(channel, program);
+        }
+        if (this._instance) {
+            this._instance!.setChannelProgram(channel, program);
+        }
+    }
+
+    /** Kept across instances: applied to each instance when it is ready. */
+    public setChannelBalance(channel: number, balance: number | null): void {
+        if (balance == null) {
+            this._channelBalances.delete(channel);
+        } else {
+            this._channelBalances.set(channel, balance);
+        }
+        if (this._instance) {
+            this._instance!.setChannelBalance(channel, balance);
         }
     }
 

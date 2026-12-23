@@ -615,7 +615,7 @@ export interface IAlphaSynth {
     setChannelMute(channel: number, mute: boolean): void;
 
     /**
-     * Resets mute, solo and the transposition pitches of all channels. The channel volumes stay.
+     * Resets the program, balance, mute, solo and the transposition pitches of all channels. The channel volumes stay.
      * @remarks
      * The API object calls it for every new score, before {@link AlphaTabApiBase.scoreLoaded}.
      */
@@ -634,6 +634,26 @@ export interface IAlphaSynth {
      * @param volume The volume of of the channel (0.0-1.0)
      */
     setChannelVolume(channel: number, volume: number): void;
+
+    /**
+     * Sets the MIDI program a channel plays instead of the bank and program of the song.
+     * @param channel The channel number.
+     * @param program The program (0-127), on a percussion channel the drum kit, or `null` to play as in the song.
+     * @remarks
+     * It applies from the next note on. {@link resetChannelStates} resets it.
+     * @since 1.10.0
+     */
+    setChannelProgram(channel: number, program: number | null): void;
+
+    /**
+     * Sets the balance a channel plays with instead of the one of the song.
+     * @param channel The channel number.
+     * @param balance The balance (0 = left, 8 = center, 16 = right), or `null` to play as in the song.
+     * @remarks
+     * Sounding notes move at once. {@link resetChannelStates} resets it.
+     * @since 1.10.0
+     */
+    setChannelBalance(channel: number, balance: number | null): void;
 
     /**
      * This event is fired when the player is ready to be interacted with.

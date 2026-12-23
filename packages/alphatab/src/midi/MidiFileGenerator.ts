@@ -381,8 +381,8 @@ export class MidiFileGenerator {
                 : -track.staves[0].transpositionPitch;
         this.transpositionPitches.set(channel, transpositionPitch);
 
-        const volume: number = MidiFileGenerator._toChannelShort(playbackInfo.volume);
-        const balance: number = MidiFileGenerator._toChannelShort(playbackInfo.balance);
+        const volume: number = MidiFileGenerator.toChannelShort(playbackInfo.volume);
+        const balance: number = MidiFileGenerator.toChannelShort(playbackInfo.balance);
         this._handler.addControlChange(track.index, 0, channel, ControllerType.VolumeCoarse, volume);
         this._handler.addControlChange(track.index, 0, channel, ControllerType.PanCoarse, balance);
         this._handler.addControlChange(track.index, 0, channel, ControllerType.ExpressionControllerCoarse, 127);
@@ -709,7 +709,11 @@ export class MidiFileGenerator {
         }
     }
 
-    private static _toChannelShort(data: number): number {
+    /**
+     * The 7-bit MIDI controller value of a volume or balance of the data model (0-16).
+     * @internal
+     */
+    public static toChannelShort(data: number): number {
         return Math.max(0, Math.min(127, data * 8)) | 0;
     }
 
@@ -2537,7 +2541,7 @@ export class MidiFileGenerator {
                 this._generateSoundChange(beat, automation, startMove);
                 break;
             case AutomationType.Balance:
-                const balance: number = MidiFileGenerator._toChannelShort(automation.value);
+                const balance: number = MidiFileGenerator.toChannelShort(automation.value);
                 this._handler.addControlChange(
                     beat.voice.bar.staff.track.index,
                     beat.playbackStart + startMove,
@@ -2554,7 +2558,7 @@ export class MidiFileGenerator {
                 );
                 break;
             case AutomationType.Volume:
-                const volume: number = MidiFileGenerator._toChannelShort(automation.value);
+                const volume: number = MidiFileGenerator.toChannelShort(automation.value);
                 this._handler.addControlChange(
                     beat.voice.bar.staff.track.index,
                     beat.playbackStart + startMove,
@@ -2626,7 +2630,7 @@ export class MidiFileGenerator {
         this._handler.addTimeSignature(0, masterBar.timeSignatureNumerator, masterBar.timeSignatureDenominator);
         this._handler.addTempo(0, tempo);
 
-        const volumeCoarse: number = MidiFileGenerator._toChannelShort(volume);
+        const volumeCoarse: number = MidiFileGenerator.toChannelShort(volume);
         this._handler.addControlChange(
             0,
             0,

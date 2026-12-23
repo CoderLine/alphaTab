@@ -579,11 +579,21 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.setChannelVolume(channel, volume);
     }
 
+    /** @inheritdoc */
+    public setChannelProgram(channel: number, program: number | null): void {
+        this._player.setChannelProgram(channel, program);
+    }
+
+    /** @inheritdoc */
+    public setChannelBalance(channel: number, balance: number | null): void {
+        this._player.setChannelBalance(channel, balance);
+    }
+
     /**
      * Creates a new audio exporter, initialized with the given data, rendering synchronously in the calling
      * thread without worker or audio device.
      * @param options The export options to use.
-     * The track volumes and transposition pitches must be keyed by MIDI channel.
+     * The track volumes, programs, balances and transposition pitches must be keyed by MIDI channel.
      * Without sound fonts in the options, the sound fonts loaded into this synthesizer are used.
      * @param midi The midi file to use.
      * @param syncPoints The sync points to use
@@ -754,6 +764,8 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
         options.metronomeVolume = this._options.metronomeVolume;
         options.soundFonts = this._soundFonts;
         options.trackVolume = this._channelVolumes;
+        options.trackProgram = this._options.trackProgram;
+        options.trackBalance = this._options.trackBalance;
         options.trackTranspositionPitches = this._channelTranspositions;
         options.useSyncPoints = this._syncPoints !== null;
         if (this._range) {
