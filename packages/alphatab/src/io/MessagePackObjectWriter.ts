@@ -2,6 +2,7 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 import type { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 
 /**
  * The application-specific extension type (MessagePack spec, "ext format family") used for `undefined`,
@@ -23,6 +24,7 @@ export const messagePackUndefinedExtType = 0;
  * @internal
  */
 export class MessagePackObjectWriter implements IObjectWriter {
+    public readonly noteLinkNumbers: NoteLinkNumbers = new NoteLinkNumbers();
     private _buffer: Uint8Array;
     private _view: DataView;
     private _position: number = 0;
