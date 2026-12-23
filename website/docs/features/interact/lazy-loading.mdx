@@ -34,7 +34,9 @@ On .NET and Android, lazy loading works the same way, but the controls also draw
 
 ## Background tabs
 
-A score in a background tab is loaded and laid out, and all events fire. With lazy loading on, its chunks stay empty because nothing is visible. The browser reports the visible chunks as soon as the tab is shown, and they are drawn then. No code is needed for this.
+A score that you load with [`load`](/docs/reference/api/load) or [`tex`](/docs/reference/api/tex) in a background tab is loaded and laid out at once. With lazy loading on, its chunks stay empty because nothing is visible. The browser reports the visible chunks as soon as the tab is shown, and they are drawn then. No code is needed for this.
+
+The score of [`core.file`](/docs/reference/settings/core/file) and [`core.tex`](/docs/reference/settings/core/tex) starts loading when the tab is shown. During playback in a background tab, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) fires as usual, while the cursor, [`playedBeatChanged`](/docs/reference/api/playedbeatchanged) and [`activeBeatsChanged`](/docs/reference/api/activebeatschanged) follow when the tab is shown.
 
 ## Print, PDF and screenshots
 

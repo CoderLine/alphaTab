@@ -78,10 +78,6 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     private _file: string | null = null;
     private _initialTrackIndexes: number[] = [];
     private _isDestroyed: boolean = false;
-    /**
-     * The actions of {@link beginInvoke} not run yet.
-     */
-    private readonly _invokes: (() => void)[] = [];
     private _webFont!: RegisteredWebFont;
     private _unsubscribeMusicFont: (() => void) | null = null;
 
@@ -386,16 +382,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     }
 
     public beginInvoke(action: () => void): void {
-        const invokes = this._invokes;
-        invokes.push(action);
-        // every callback runs the oldest action, so the order is kept when the page is hidden or shown in between
-        const run = () => invokes.shift()!();
-        // animation frames are paused while the page is hidden
-        if (document.hidden) {
-            Environment.globalThis.setTimeout(run, 0);
-        } else {
-            window.requestAnimationFrame(run);
-        }
+        window.requestAnimationFrame(action);
     }
 
     public throttle(action: () => void, delay: number): () => void {
