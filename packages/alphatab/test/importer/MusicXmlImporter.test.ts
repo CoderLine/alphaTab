@@ -1375,6 +1375,188 @@ describe('MusicXmlImporterTests', () => {
         });
     });
 
+    describe('texts-and-chords', () => {
+        function note(staff: number = 1, quarters: number = 1): string {
+            return `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${quarters}</duration><voice>${staff}</voice><type>${quarters === 4 ? 'whole' : 'quarter'}</type><staff>${staff}</staff></note>`;
+        }
+
+        function text(words: string[], extra: string = ''): string {
+            return `<direction>${words.map(w => `<direction-type><words xml:space="preserve">${w}</words></direction-type>`).join('')}${extra}</direction>`;
+        }
+
+        function staff(index: number): string {
+            return `<staff>${index}</staff>`;
+        }
+
+        function backup(quarters: number): string {
+            return `<backup><duration>${quarters}</duration></backup>`;
+        }
+
+        function harmony(content: string, step: string = 'C'): string {
+            return `<harmony><root><root-step>${step}</root-step></root>${content}</harmony>`;
+        }
+
+        // parts of 4/4 measures on two staves
+        function load(parts: string[][]): Score {
+            let xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<score-part id="P${i + 1}"><part-name>Part  No ${i + 1}</part-name></score-part>`;
+            }
+            xml += '</part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<part id="P${i + 1}">`;
+                for (let j = 0; j < parts[i].length; j++) {
+                    const attributes =
+                        j === 0
+                            ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>'
+                            : '';
+                    xml += `<measure number="${j + 1}">${attributes}${parts[i][j]}</measure>`;
+                }
+                xml += '</part>';
+            }
+            xml += '</score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        // position and text or chord of all beats of a part
+        function labels(score: Score, trackIndex: number = 0): string {
+            const all: string[] = [];
+            for (const s of score.tracks[trackIndex].staves) {
+                for (const b of s.bars) {
+                    for (const beat of b.voices[0].beats) {
+                        const position = `${s.index}.${b.index}.${beat.index}`;
+                        if (beat.text) {
+                            all.push(`${position}=${beat.text}`);
+                        }
+                        if (beat.chord !== null) {
+                            all.push(`${position}=[${beat.chord.name}]`);
+                        }
+                    }
+                }
+            }
+            return all.join(' | ');
+        }
+
+        function chordName(content: string): string {
+            return load([[harmony(content) + note(1, 4)]]).tracks[0].staves[0].bars[0].voices[0].beats[0].chord!.name;
+        }
+
+        it('words-of-one-direction', () => {
+            expect(labels(load([[text(['Tempo ', '1', 'o']) + note(1, 4)]]))).toBe('0.0.0=Tempo 1o');
+        });
+
+        it('words-after-an-empty-direction-type', () => {
+            const score = load([
+                [
+                    `<direction><direction-type></direction-type><direction-type><words>dolce</words></direction-type></direction>${note(1, 4)}`
+                ]
+            ]);
+            expect(labels(score)).toBe('0.0.0=dolce');
+        });
+
+        it('words-around-a-metronome', () => {
+            const metronome =
+                '<direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome></direction-type>';
+            const direction = (before: string, after: string) =>
+                `<direction><direction-type><words>${before}</words></direction-type>${metronome}<direction-type><words>${after}</words></direction-type></direction>`;
+            expect(labels(load([[direction('Allegro (', ')') + note(1, 4)]]))).toBe('0.0.0=Allegro');
+            expect(labels(load([[direction('( poco più mosso ', ')') + note(1, 4)]]))).toBe('0.0.0=( poco più mosso )');
+            expect(labels(load([[direction('(', ')') + note(1, 4)]]))).toBe('');
+        });
+
+        it('several-directions', () => {
+            expect(labels(load([[text(['Allegro']) + text(['con brio']) + note() + text(['rit.']) + note()]]))).toBe(
+                '0.0.0=Allegro con brio | 0.0.1=rit.'
+            );
+        });
+
+        it('repeated-direction', () => {
+            expect(labels(load([[text(['solo']) + text(['dolce']) + text(['solo']) + note(1, 4)]]))).toBe(
+                '0.0.0=solo dolce'
+            );
+        });
+
+        it('staff-of-the-direction', () => {
+            const score = load([
+                [text(['lower'], staff(2)) + text(['upper'], staff(1)) + note(1, 4) + backup(4) + note(2, 4)]
+            ]);
+            expect(labels(score)).toBe('0.0.0=upper | 1.0.0=lower');
+        });
+
+        it('direction-after-its-notes', () => {
+            const score = load([
+                [
+                    note() + note() + note() + note() + backup(3) + text(['upper'], staff(1)) + backup(1) + note(2, 4),
+                    note(1, 4)
+                ]
+            ]);
+            expect(labels(score)).toBe('0.0.1=upper');
+        });
+
+        it('direction-at-the-end-of-the-measure', () => {
+            // belongs to the start of the next measure, also if another voice follows
+            const score = load([[note(1, 4) + text(['next']) + backup(4) + note(2, 4), note(1, 4)]]);
+            expect(labels(score)).toBe('0.1.0=next');
+        });
+
+        it('end-of-the-part', () => {
+            const score = load([
+                [note(1, 4), note() + note() + text(['Fine']) + harmony('<kind>minor</kind>')],
+                [note(1, 4), note(1, 4)]
+            ]);
+            expect(labels(score)).toBe('0.1.1=Fine | 0.1.1=[Cm]');
+            expect(labels(score, 1)).toBe('');
+        });
+
+        it('sound-at-the-end-of-the-part', () => {
+            const score = load([
+                [
+                    note(1, 4) +
+                        '<sound><midi-instrument id="P1-I1"><midi-program>31</midi-program></midi-instrument></sound>'
+                ],
+                [note(1, 4)]
+            ]);
+            expect(score.tracks[1].playbackInfo.program).toBe(0);
+        });
+
+        it('chord-of-a-staff', () => {
+            const score = load([[harmony('<kind>major</kind><staff>2</staff>') + note(1, 4) + backup(4) + note(2, 4)]]);
+            expect(labels(score)).toBe('1.0.0=[C]');
+        });
+
+        it('chord-bass', () => {
+            expect(chordName('<kind>major</kind><bass><bass-step>G</bass-step></bass>')).toBe('C/G');
+            expect(
+                chordName('<kind>minor-seventh</kind><bass><bass-step>E</bass-step><bass-alter>-1</bass-alter></bass>')
+            ).toBe('Cm7/Eb');
+            expect(
+                chordName(
+                    '<kind text="7">dominant</kind><bass><bass-step>B</bass-step></bass><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree>'
+                )
+            ).toBe('C7♭9/B');
+            // the text already names the bass
+            expect(chordName('<kind text="m/E">minor</kind><bass><bass-step>E</bass-step></bass>')).toBe('Cm/E');
+        });
+
+        it('chord-kinds', () => {
+            expect(chordName('<kind>none</kind>')).toBe('N.C.');
+            expect(chordName('<kind text="NC">none</kind>')).toBe('NC');
+            expect(chordName('<kind>other</kind>')).toBe('C');
+            expect(chordName('<kind>power</kind>')).toBe('C5');
+            expect(chordName('<kind>German</kind>')).toBe('CGer⁺⁶');
+            expect(
+                chordName(
+                    '<kind>dominant</kind><degree><degree-value>3</degree-value><degree-alter>0</degree-alter><degree-type>subtract</degree-type></degree>'
+                )
+            ).toBe('C7no3');
+        });
+
+        it('names-with-spaces', () => {
+            const score = load([[note(1, 4)]]);
+            expect(score.tracks[0].name).toBe('Part  No 1');
+        });
+    });
+
     describe('sound-directions', () => {
         function loadMeasures(measures: string[]): Score {
             let xml = `<?xml version="1.0" encoding="UTF-8"?>
