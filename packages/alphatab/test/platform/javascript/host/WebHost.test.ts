@@ -7,6 +7,8 @@
 import { PlayerMode, PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import type { IHtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
 import { WebHost } from '@coderline/alphatab/platform/javascript/host/WebHost';
 import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -765,6 +767,46 @@ describe('WebScrollPort', () => {
         f.surface.scrollToX(400, 300);
         expect(element.scrollToCalls.length).toBe(1);
         expect(f.window.frames.length).toBe(1);
+    });
+
+    it('follows-a-changed-scroll-element', () => {
+        const f = new HostFixture();
+        const port = f.host.port;
+        const page = port.element as unknown as FakeElement;
+        f.surface.scrollToY(500, 100);
+        f.window.runFrame(1000);
+
+        const scroller = f.window.document.createElement('div');
+        scroller.clientWidth = 400;
+        scroller.clientHeight = 300;
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        f.surface.scrollToY(200, 0);
+        f.window.runFrame(1050);
+        expect(scroller.scrollTop).toBe(200);
+        expect(page.scrollTop).toBe(0);
+
+        const observer = f.window.resizeObserverOf(scroller);
+        expect(observer.targets).toEqual([scroller]);
+        observer.callback();
+        expect(f.surface.viewportHeight).toBe(300);
+
+        f.host.detach();
+        expect(observer.targets).toEqual([]);
+    });
+
+    it('the-ui-facade-scrolls-a-changed-scroll-element', () => {
+        const f = new HostFixture();
+        // the constructor requires a browser
+        const facade = Object.create(BrowserUiFacade.prototype) as BrowserUiFacade;
+        (facade as unknown as Record<string, unknown>).browser = { host: f.host };
+        const page = facade.getScrollContainer();
+        expect((page as IHtmlElementContainer).element).toBe(f.window.document.scrollingElement);
+        expect(facade.getScrollContainer()).toBe(page);
+
+        const scroller = f.window.document.createElement('div');
+        f.player.scrollElement = scroller as unknown as HTMLElement;
+        facade.scrollToY(facade.getScrollContainer(), 200, 0);
+        expect(scroller.scrollTop).toBe(200);
     });
 
     it('stops-the-tween-when-detached', () => {

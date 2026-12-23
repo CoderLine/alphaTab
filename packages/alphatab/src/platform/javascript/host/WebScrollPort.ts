@@ -5,8 +5,8 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 /**
  * The scroll viewport of the web host: the element of `player.scrollElement` (CSS pixels).
  * @remarks
- * The element is resolved on first use and kept; `html` and `body` resolve to the document's scrolling element,
- * whose viewport is the window.
+ * The element is resolved on first use and kept until the setting changes; `html` and `body` resolve to the
+ * document's scrolling element, whose viewport is the window.
  * The content offset is the position of the alphaTab element inside the scrolled content, measured on every read
  * so layout shifts around the element are followed.
  *
@@ -22,6 +22,8 @@ export class WebScrollPort implements IScrollPort {
     private readonly _player: () => PlayerSettings;
     private readonly _resized: () => void;
     private _element: HTMLElement | null = null;
+    /** The setting {@link _element} was resolved from. */
+    private _scrollElement: string | HTMLElement = '';
     private _resizeObserver: ResizeObserver | null = null;
     private _animationId: number = 0;
     private _activeAnimations: Map<HTMLElement, number> = new Map<HTMLElement, number>();
@@ -44,10 +46,18 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get element(): HTMLElement {
-        let element = this._element;
-        if (element === null) {
-            element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, this._player().scrollElement);
-            this._element = element;
+        const scrollElement = this._player().scrollElement;
+        const current = this._element;
+        if (current !== null && this._scrollElement === scrollElement) {
+            return current;
+        }
+        const element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, scrollElement);
+        this._element = element;
+        this._scrollElement = scrollElement;
+        if (current !== null) {
+            this.stopScrollingElement(current);
+            this._resizeObserver?.unobserve(current);
+            this._resizeObserver?.observe(element);
         }
         return element;
     }

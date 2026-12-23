@@ -184,11 +184,6 @@ class CountingUiFacade extends TestUiFacade {
         return super.createCanvasContainer();
     }
 
-    protected override createScrollContainer(): IContainer {
-        this.created.push('scroll');
-        return super.createScrollContainer();
-    }
-
     protected override createCursors(): Cursors {
         this.created.push('cursors');
         return super.createCursors();

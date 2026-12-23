@@ -29,7 +29,6 @@ export abstract class PlatformBindingBase {
     private _surface: AlphaTabSurface | null = null;
     private _rootContainer: IContainer | null = null;
     private _canvasContainer: IContainer | null = null;
-    private _scrollContainer: IContainer | null = null;
     private _cursors: Cursors | null = null;
     private _rootContainerBecameVisible: IEventEmitter | null = null;
 
@@ -111,12 +110,7 @@ export abstract class PlatformBindingBase {
      * container.
      */
     public getScrollContainer(): IContainer {
-        let container = this._scrollContainer;
-        if (container === null) {
-            container = this.createScrollContainer();
-            this._scrollContainer = container;
-        }
-        return container;
+        return this.rootContainer;
     }
 
     /**
@@ -165,10 +159,6 @@ export abstract class PlatformBindingBase {
 
     protected createCanvasContainer(): IContainer {
         return new SurfaceCanvasContainer(this);
-    }
-
-    protected createScrollContainer(): IContainer {
-        return this.rootContainer;
     }
 
     protected createCursors(): Cursors {
