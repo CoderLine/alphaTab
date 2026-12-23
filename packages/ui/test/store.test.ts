@@ -100,6 +100,52 @@ describe('PlayerStore', () => {
         }
     });
 
+    it('combines the drum tracks, which share a channel', () => {
+        const drums = scoreFromTex(
+            '\\track "Kit 1" \\instrument percussion 38 \\track "Kit 2" \\instrument percussion 36 \\track "Lead" \\instrument 25 C4'
+        );
+        api.score = drums;
+        api.scoreLoaded.trigger(drums);
+        const [kit1, kit2, lead] = drums.tracks;
+        expect(kit1.playbackInfo.primaryChannel).toBe(kit2.playbackInfo.primaryChannel);
+
+        // the state of the channels after all calls, as the synthesizer keeps it
+        const channels = (change: { mock: { calls: unknown[][] } }, track: alphaTab.model.Track) => {
+            let last: unknown;
+            for (const [tracks, value] of change.mock.calls) {
+                for (const t of tracks as alphaTab.model.Track[]) {
+                    if (t.playbackInfo.primaryChannel === track.playbackInfo.primaryChannel) {
+                        last = value;
+                    }
+                }
+            }
+            return last;
+        };
+
+        store.setTrackMute(kit1, true);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackMute, kit1)).toBe(false);
+        store.setTrackMute(kit2, true);
+        expect(channels(api.changeTrackMute, kit1)).toBe(true);
+        expect(channels(api.changeTrackMute, lead)).toBe(false);
+        store.setTrackMute(kit1, false);
+        expect(channels(api.changeTrackMute, kit1)).toBe(false);
+        expect(store.getSnapshot().trackMix[1].mute).toBe(true);
+
+        store.setTrackSolo(kit1, true);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackSolo, kit1)).toBe(true);
+        store.setTrackSolo(kit1, false);
+        expect(channels(api.changeTrackSolo, kit1)).toBe(false);
+
+        // the channel has one volume, the one set last
+        store.setTrackVolume(kit1, 0.25);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackVolume, kit1)).toBe(0.25);
+        expect(store.getSnapshot().trackMix[1].volume).toBe(0.25);
+        expect(store.getSnapshot().trackMix[2].volume).toBe(1);
+    });
+
     it('keeps the mix when the same piece is parsed again and resets it for another one', () => {
         const bass = api.score!.tracks[1];
         store.setTrackMute(bass, true);
