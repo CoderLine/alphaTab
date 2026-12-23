@@ -809,6 +809,11 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * importer: a MusicXML `<measure-repeat>` of two measures is read from its number, not from its slashes.
 * importer: MusicXML rests are drawn at their written position.
 * render: rests with [`restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) sit on the right line in keys with six or seven accidentals. Before, some of them were one step off.
+* render: the first bar of a score rendered from a later bar on ([`display.startBar`](/docs/reference/settings/display/startbar)) shows the time signature, the tempo with its text and, if active, triplet feel, free time and capo. Numbered staves also show their key label. Before, these were only drawn on the bar where they were written. See [Rendering a slice](/docs/features/render/bar-range#what-the-first-bar-shows)
+* render: octave signs below the staff (`8vb` and `15mb`) are drawn, with their dashed line, below the standard notation. Before, the notes were moved up on the staff without the sign
+* render: a single 256th note with the stem down has the 256th flag. Before, it had the 128th flag
+* render: the `html5` engine renders whammy bars and bends also in the horizontal layout and when title and tuning are hidden. Before, also in 1.9, such a score failed with an error
+* render: bends, pre-bends, whammys and pre-dives with fewer points than usual, such as `3.3{b prebend (4)}.1`, render on tablature. Before, also in 1.9, such a score failed with an error
 
 ### Upgrade Notes
 
@@ -835,6 +840,8 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * Augmentation dots in the rhythm of tabs move up: on top of the beams of beamed notes, at the tip of flags, and onto the stem end instead of below it for notes without beams or flags.
 * The Page layout no longer applies forced line breaks ([`Track.lineBreaks`](/docs/reference/types/model/track/#linebreaks)): the system and page breaks of MusicXML files, the line breaks of TablEdit files, and line breaks set from code or in the score JSON no longer start a new system. Set [`display.layoutMode`](/docs/reference/settings/display/layoutmode) to `LayoutMode.Parchment` to keep them.
 * MusicXML files with system breaks, with a page and a width for every measure, or with a `<supports>` declaration of their system breaks show the systems of the file in the Parchment layout instead of three bars per system.
+* Scores rendered from a later bar on ([`display.startBar`](/docs/reference/settings/display/startbar)) show the time signature and the tempo on their first bar, so this bar is slightly wider and higher. An app that pages through a score shows them on every page. [What the first bar shows](/docs/features/render/bar-range#what-the-first-bar-shows) explains how to hide them.
+* Scores with `8vb` or `15mb` show the sign below the standard notation, so the staff can get taller. Set [`NotationElement.EffectOttavia`](/docs/reference/types/notationelement#effectottavia) to `false` in [`notation.elements`](/docs/reference/settings/notation/elements) to hide all octave signs.
 * The Parchment layout applies the systems layout from the first bar of the score, also when [`display.startBar`](/docs/reference/settings/display/startbar) starts the rendering later: the first system holds the remaining bars of the system that contains the start bar. Earlier versions applied the first value of `systemsLayout` to the start bar.
 * In bars with several voices, rests that would overlap notes or rests of another voice move further away, now also rests of the first voice. A staff can get slightly higher or lower. To keep a rest at a fixed place, set [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave) (alphaTex: `restDisplayPitch`); such a rest is no longer moved.
 * In the Parchment layout, a multi-bar rest ends at a forced line break, so the next system starts where the line break is.
