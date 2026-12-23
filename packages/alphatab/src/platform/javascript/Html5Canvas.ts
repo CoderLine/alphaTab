@@ -54,6 +54,7 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
         this._context.fontKerning = 'normal';
         this._context.scale(renderScale * scale, renderScale * scale);
         this._context.lineWidth = this._lineWidth;
+        this._applyColor();
     }
 
     public endRender(): unknown {
@@ -71,8 +72,12 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
             return;
         }
         this._color = value;
-        this._context.strokeStyle = value.rgba;
-        this._context.fillStyle = value.rgba;
+        this._applyColor();
+    }
+
+    private _applyColor(): void {
+        this._context.strokeStyle = this._color.rgba;
+        this._context.fillStyle = this._color.rgba;
     }
 
     public get lineWidth(): number {

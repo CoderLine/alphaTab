@@ -5,6 +5,7 @@
  * @target web
  */
 
+import { Color } from '@coderline/alphatab/model/Color';
 import { Font } from '@coderline/alphatab/model/Font';
 import { TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
@@ -21,6 +22,8 @@ class FakeContext {
     public textBaseline = 'alphabetic';
     public textAlign = 'left';
     public lineWidth = 1;
+    public fillStyle = '#000000';
+    public strokeStyle = '#000000';
     public readonly drawnY: number[] = [];
     private readonly _hangingMetrics: FakeMetrics;
 
@@ -72,5 +75,34 @@ describe('Html5CanvasTests', () => {
 
     it('top-text-without-font-metrics-unchanged', () => {
         expect(drawTopText({ alphabeticBaseline: undefined, fontBoundingBoxAscent: undefined })).toBe(10);
+    });
+
+    it('new-canvas-starts-with-the-current-color', () => {
+        const contexts: FakeContext[] = [];
+        vi.stubGlobal('document', {
+            createElement: () => ({
+                style: {},
+                getContext: () => {
+                    const context = new FakeContext({
+                        alphabeticBaseline: undefined,
+                        fontBoundingBoxAscent: undefined
+                    });
+                    contexts.push(context);
+                    return context;
+                }
+            })
+        });
+
+        const canvas = new Html5Canvas();
+        canvas.settings = new Settings();
+        canvas.settings.display.resources.smuflFontFamilyName = 'Bravura';
+        contexts.length = 0;
+        for (let i = 0; i < 3; i++) {
+            canvas.beginRender(100, 100);
+            canvas.color = new Color(255, 255, 255);
+            canvas.endRender();
+        }
+        expect(contexts.map(c => c.fillStyle)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+        expect(contexts.map(c => c.strokeStyle)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
     });
 });
