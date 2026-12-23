@@ -1426,7 +1426,9 @@ describe('MusicXmlImporterTests', () => {
                 SlideInType.IntoFromAbove
             );
             expect(load(note('C', false, articulationsXml(['doit']))).notes[0].slideOutType).toBe(SlideOutType.OutUp);
-            expect(load(note('C', false, articulationsXml(['falloff']))).notes[0].slideOutType).toBe(SlideOutType.OutDown);
+            expect(load(note('C', false, articulationsXml(['falloff']))).notes[0].slideOutType).toBe(
+                SlideOutType.OutDown
+            );
         });
 
         it('slide-to-the-next-note-wins', () => {
