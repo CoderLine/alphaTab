@@ -43,8 +43,17 @@ export class ReservedLayoutArea {
         return sorted;
     }
 
+    /** The first offset from `startOffset` on, in multiples of `step`, at which the range is free of the slots. */
+    public moveClear(topY: number, bottomY: number, startOffset: number, step: number): number {
+        let offset = startOffset;
+        while (this._overlapsSlot(topY + offset, bottomY + offset)) {
+            offset += step;
+        }
+        return offset;
+    }
+
     /** Whether the range reaches into a reserved slot. A range that only touches a slot does not. */
-    public overlapsSlot(topY: number, bottomY: number): boolean {
+    private _overlapsSlot(topY: number, bottomY: number): boolean {
         const top = topY + ReservedLayoutArea._touchTolerance;
         const bottom = bottomY - ReservedLayoutArea._touchTolerance;
         const slots = this.slots;
@@ -156,23 +165,18 @@ export class BarCollisionHelper {
      * never share their horizontal space with beats at other times.
      */
     public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
+        if (!rest.isFullBarRest) {
+            return this._areaOf(rest).moveClear(topY, bottomY, 0, step);
+        }
         let offset = 0;
-        while (this._overlapsSlot(rest, topY + offset, bottomY + offset)) {
-            offset += step;
-        }
-        return offset;
-    }
-
-    private _overlapsSlot(rest: Beat, topY: number, bottomY: number): boolean {
-        const reservedAreas = this.reservedLayoutAreasByDisplayTime;
-        if (!rest.isFullBarRest || reservedAreas === null) {
-            return this._areaOf(rest).overlapsSlot(topY, bottomY);
-        }
-        for (const area of reservedAreas.values()) {
-            if (area.overlapsSlot(topY, bottomY)) {
-                return true;
+        let previousOffset: number;
+        do {
+            previousOffset = offset;
+            for (const area of this.reservedLayoutAreasByDisplayTime!.values()) {
+                offset = area.moveClear(topY, bottomY, offset, step);
             }
-        }
-        return false;
+            // a move can reach into the slots of an earlier time
+        } while (offset !== previousOffset);
+        return offset;
     }
 }

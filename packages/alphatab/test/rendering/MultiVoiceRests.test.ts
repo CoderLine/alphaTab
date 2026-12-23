@@ -199,6 +199,8 @@ describe('MultiVoiceRestsTests', () => {
     it('bar-rest-clears-the-whole-bar', () => {
         const upper = new RestLayout(['r.1', 'C5.4 D5.4 E5.4 F5.4']);
         upper.expectOffset(0, 0, -3);
+        const descending = new RestLayout(['r.1', 'F5.4 E5.4 D5.4 C5.4']);
+        descending.expectOffset(0, 0, -3);
         const lower = new RestLayout(['F5.4 E5.4 C4.4 C5.4', 'r.1']);
         lower.expectOffset(1, 0, 5);
     });
