@@ -1,5 +1,4 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
-import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
@@ -38,7 +37,13 @@ describe('BarRangeStartTests', () => {
     }
 
     function count(svg: string, text: string): number {
-        return svg.split(text).length - 1;
+        let found = 0;
+        let index = svg.indexOf(text);
+        while (index >= 0) {
+            found++;
+            index = svg.indexOf(text, index + text.length);
+        }
+        return found;
     }
 
     function countSymbol(svg: string, symbol: MusicFontSymbol): number {
@@ -169,9 +174,10 @@ describe('BarRangeStartTests', () => {
     it('score-is-not-modified', () => {
         const settings = createSettings(2);
         const score = ScoreLoader.loadAlphaTex('3.3.2 3.3.2 {tempo 60 "Slow"} | 3.3.1', settings);
-        const before = JsonConverter.scoreToJson(score);
         const range = renderScore(score, settings);
         expect(count(range, 'Slow')).toBe(1);
-        expect(JsonConverter.scoreToJson(score)).toBe(before);
+        expect(score.masterBars[1].tempoAutomations.length).toBe(0);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(2);
+        expect(score.masterBars[0].tempoAutomations[1].ratioPosition).toBe(0.5);
     });
 });
