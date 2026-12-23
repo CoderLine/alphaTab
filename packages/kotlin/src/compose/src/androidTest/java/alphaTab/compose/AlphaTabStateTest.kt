@@ -13,8 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -137,6 +141,54 @@ class AlphaTabSourceTest {
         rule.runOnUiThread {
             assertNotSame(firstScore, state.api.score)
             assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class AlphaTabTouchTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theHoldTimeOfTheSettingsStartsTheSelection() {
+        lateinit var state: AlphaTabState
+        var appTimeout = 0L
+        rule.setContent {
+            state = rememberAlphaTabState()
+            appTimeout = LocalViewConfiguration.current.longPressTimeoutMillis
+            AlphaTab(state, Modifier.fillMaxSize().testTag("score"), source = AlphaTabSource.tex(TEX))
+        }
+        rule.waitUntil(30_000) { state.api.score != null }
+        rule.waitForIdle()
+
+        val log = ArrayList<String>()
+        rule.runOnUiThread {
+            state.api.surface.pointerPressed.on { log.add("down") }
+            state.api.surface.pointerReleased.on { log.add("up") }
+        }
+        for (setting in listOf(null, 100L, 2 * appTimeout)) {
+            val time = setting ?: appTimeout
+            log.clear()
+            rule.runOnUiThread {
+                state.api.settings.player.touchHoldTimeInMilliseconds = setting?.toDouble()
+            }
+            rule.onNodeWithTag("score").performTouchInput {
+                down(center)
+                advanceEventTime(time - 50)
+                move()
+            }
+            rule.waitForIdle()
+            assertEquals(emptyList<String>(), log)
+            rule.onNodeWithTag("score").performTouchInput {
+                advanceEventTime(60)
+                move()
+            }
+            rule.waitForIdle()
+            assertEquals(listOf("down"), log)
+            rule.onNodeWithTag("score").performTouchInput { up() }
+            rule.waitForIdle()
+            assertEquals(listOf("down", "up"), log)
         }
     }
 }

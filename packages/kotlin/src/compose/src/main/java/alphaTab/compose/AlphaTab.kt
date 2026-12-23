@@ -6,6 +6,7 @@ import alphaTab.TrackSelection
 import alphaTab.model.Beat
 import alphaTab.model.Note
 import alphaTab.platform.android.AndroidRenderImages
+import alphaTab.platform.hosted.AlphaTabSurface
 import alphaTab.platform.hosted.RenderSurfaceChange
 import alphaTab.platform.hosted.SurfaceConnection
 import alphaTab.rendering.utils.Bounds
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -47,6 +49,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
@@ -178,72 +182,87 @@ public fun AlphaTab(
     }
 
     val overscroll = rememberOverscrollEffect()
+    val viewConfiguration = LocalViewConfiguration.current
+    val scoreViewConfiguration = remember(viewConfiguration, surface) {
+        ScoreViewConfiguration(viewConfiguration, surface)
+    }
 
-    Layout(
-        modifier = modifier
-            .clipToBounds()
-            .onSizeChanged { scroller.setViewport(it.width, it.height) }
-            .semantics {
-                if (description != null) {
-                    contentDescription = description
-                }
-                horizontalScrollAxisRange = ScrollAxisRange(
-                    value = { scroller.scrollX.toFloat() },
-                    maxValue = { scroller.maxScrollX.toFloat() }
-                )
-                verticalScrollAxisRange = ScrollAxisRange(
-                    value = { scroller.scrollY.toFloat() },
-                    maxValue = { scroller.maxScrollY.toFloat() }
-                )
-                scrollBy { x, y ->
-                    scope.launch { scroller.animateScrollBy(Offset(-x, -y)) }
-                    true
-                }
-            }
-            .overscroll(overscroll)
-            .scrollable2D(scroller, overscrollEffect = overscroll)
-            .pointerInput(host) {
-                detectTapGestures(onTap = { host.tap(it) })
-            }
-            .pointerInput(host) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { host.selectionStart(it) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        host.selectionMove(change.position)
-                    },
-                    onDragEnd = { host.selectionEnd() },
-                    onDragCancel = { host.selectionEnd() }
-                )
-            }
-            .drawBehind {
-                // read for invalidation: the models are no snapshot state themselves
-                host.contentVersion
-                host.cursorVersion
-                frameTime
-                if (host.isAttached) {
-                    translate(
-                        left = (scroller.paddingLeft - scroller.scrollX).toFloat(),
-                        top = (scroller.paddingTop - scroller.scrollY).toFloat()
-                    ) {
-                        drawScore(api, host.bounds)
-                        drawCursors(api, colors, host.bounds)
+    CompositionLocalProvider(LocalViewConfiguration provides scoreViewConfiguration) {
+        Layout(
+            modifier = modifier
+                .clipToBounds()
+                .onSizeChanged { scroller.setViewport(it.width, it.height) }
+                .semantics {
+                    if (description != null) {
+                        contentDescription = description
+                    }
+                    horizontalScrollAxisRange = ScrollAxisRange(
+                        value = { scroller.scrollX.toFloat() },
+                        maxValue = { scroller.maxScrollX.toFloat() }
+                    )
+                    verticalScrollAxisRange = ScrollAxisRange(
+                        value = { scroller.scrollY.toFloat() },
+                        maxValue = { scroller.maxScrollY.toFloat() }
+                    )
+                    scrollBy { x, y ->
+                        scope.launch { scroller.animateScrollBy(Offset(-x, -y)) }
+                        true
                     }
                 }
+                .overscroll(overscroll)
+                .scrollable2D(scroller, overscrollEffect = overscroll)
+                .pointerInput(host) {
+                    detectTapGestures(onTap = { host.tap(it) })
+                }
+                .pointerInput(host) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { host.selectionStart(it) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            host.selectionMove(change.position)
+                        },
+                        onDragEnd = { host.selectionEnd() },
+                        onDragCancel = { host.selectionEnd() }
+                    )
+                }
+                .drawBehind {
+                    // read for invalidation: the models are no snapshot state themselves
+                    host.contentVersion
+                    host.cursorVersion
+                    frameTime
+                    if (host.isAttached) {
+                        translate(
+                            left = (scroller.paddingLeft - scroller.scrollX).toFloat(),
+                            top = (scroller.paddingTop - scroller.scrollY).toFloat()
+                        ) {
+                            drawScore(api, host.bounds)
+                            drawCursors(api, colors, host.bounds)
+                        }
+                    }
+                }
+        ) { _, constraints ->
+            val width = if (constraints.hasBoundedWidth) {
+                constraints.maxWidth
+            } else {
+                constraints.constrainWidth(scroller.contentWidth + scroller.paddingLeft + scroller.paddingRight)
             }
-    ) { _, constraints ->
-        val width = if (constraints.hasBoundedWidth) {
-            constraints.maxWidth
-        } else {
-            constraints.constrainWidth(scroller.contentWidth + scroller.paddingLeft + scroller.paddingRight)
+            val height = if (constraints.hasBoundedHeight) {
+                constraints.maxHeight
+            } else {
+                constraints.constrainHeight(scroller.contentHeight + scroller.paddingTop + scroller.paddingBottom)
+            }
+            layout(width, height) {}
         }
-        val height = if (constraints.hasBoundedHeight) {
-            constraints.maxHeight
-        } else {
-            constraints.constrainHeight(scroller.contentHeight + scroller.paddingTop + scroller.paddingBottom)
-        }
-        layout(width, height) {}
     }
+}
+
+/** The view configuration of the app with the hold time of the player settings, read on every touch. */
+private class ScoreViewConfiguration(
+    private val configuration: ViewConfiguration,
+    private val surface: AlphaTabSurface
+) : ViewConfiguration by configuration {
+    override val longPressTimeoutMillis: Long
+        get() = surface.touchHoldTime(configuration.longPressTimeoutMillis.toDouble()).toLong()
 }
 
 private fun DrawScope.drawScore(api: AlphaTabApi, bounds: Bounds) {
