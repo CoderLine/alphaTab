@@ -839,6 +839,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * The html5 engine kerns text with the canvas setting `fontKerning: 'normal'`, like the text of the page. Text in fonts whose kerning the canvas default handled differently, for example Liberation Sans (Arial on many Linux systems), can become slightly narrower.
 * MusicXML `<cue/>` notes are shown, at cue size unless `<type size>` sets another size, and grace notes with `<type size="full">` are drawn at full size. Earlier versions dropped cue notes and drew every grace note small ([#3159](https://github.com/CoderLine/alphaTab/pull/3159), [#3157](https://github.com/CoderLine/alphaTab/issues/3157)).
 * MusicXML files show their rests at the written position, note heads on all drum notes, joined texts, chord names with a bass note, and arpeggio arrows in the right direction. Remove own code that swaps the arpeggio direction after loading, it would reverse it again.
+* Right-hand fingers on piano tracks are drawn as letters (`p`, `i`, `m`, `a`, `c`), like on all other tracks and in Guitar Pro 8. Earlier versions drew digits, also for the plucking fingers of MusicXML files which name no instrument. The digits stay for the left hand, and [`notation.fingeringMode`](/docs/reference/settings/notation/fingeringmode) `ScoreForcePiano` draws them for both hands.
 * MusicXML grace notes are drawn with the slash the file has. A slashed grace note with `steal-time-following` is played on the beat.
 
 #### Lyrics
