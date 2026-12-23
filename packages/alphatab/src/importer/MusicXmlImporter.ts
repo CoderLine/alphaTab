@@ -2013,15 +2013,22 @@ export class MusicXmlImporter extends ScoreImporter {
 
     private _parseHarmony(element: XmlNode, _track: Track) {
         const chord = new Chord();
+        let hasRoot = true;
+        let bass = '';
         let degreeParenthesis = false;
         let degree = '';
         for (const childNode of element.childElements()) {
             switch (childNode.localName) {
                 case 'root':
-                    chord.name = this._parseHarmonyRoot(childNode);
+                    chord.name = this._parseHarmonyPitch(childNode, 'root');
+                    break;
+                case 'bass':
+                    bass = this._parseHarmonyPitch(childNode, 'bass');
                     break;
                 case 'kind':
-                    chord.name = chord.name + this._parseHarmonyKind(childNode);
+                    const kind = this._parseHarmonyKind(childNode);
+                    hasRoot = childNode.innerText !== 'none';
+                    chord.name = hasRoot ? chord.name + kind : kind;
                     if (childNode.getAttribute('parentheses-degrees', 'no') === 'yes') {
                         degreeParenthesis = true;
                     }
@@ -2037,6 +2044,9 @@ export class MusicXmlImporter extends ScoreImporter {
 
         if (degree) {
             chord.name += degreeParenthesis ? `(${degree})` : degree;
+        }
+        if (hasRoot && bass && chord.name.indexOf('/') < 0) {
+            chord.name += `/${bass}`;
         }
 
         if (element.getAttribute('print-frame', 'no') === 'yes') {
@@ -2073,7 +2083,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     break;
                 case 'degree-type':
-                    type += c.getAttribute('text', '');
+                    type += c.getAttribute('text', c.innerText === 'subtract' ? 'no' : '');
                     break;
             }
         }
@@ -2081,15 +2091,15 @@ export class MusicXmlImporter extends ScoreImporter {
         return `${type}${alter}${value}`;
     }
 
-    private _parseHarmonyRoot(element: XmlNode): string {
+    private _parseHarmonyPitch(element: XmlNode, prefix: string): string {
         let rootStep: string = '';
         let rootAlter: string = '';
         for (const c of element.childElements()) {
-            switch (c.localName) {
-                case 'root-step':
+            switch (c.localName.substring(prefix.length)) {
+                case '-step':
                     rootStep = c.innerText;
                     break;
-                case 'root-alter':
+                case '-alter':
                     switch (Number.parseFloat(c.innerText)) {
                         case -2:
                             rootAlter = 'bb';
@@ -2211,7 +2221,16 @@ export class MusicXmlImporter extends ScoreImporter {
                     resultKind = 'Fr⁺⁶';
                     break;
                 case 'German':
-                    resultKind = 'Fr⁺⁶';
+                    resultKind = 'Ger⁺⁶';
+                    break;
+                case 'power':
+                    resultKind = '5';
+                    break;
+                case 'none':
+                    resultKind = 'N.C.';
+                    break;
+                case 'other':
+                    resultKind = '';
                     break;
                 default:
                     resultKind = kindContent;
