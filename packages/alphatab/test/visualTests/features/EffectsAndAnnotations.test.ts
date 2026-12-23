@@ -28,6 +28,19 @@ describe('EffectsAndAnnotationsTests', () => {
         );
     });
 
+    it('ottavia-below', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\staff {score tabs}
+            :4 0.6 {ot 8vb dy mf spd} 3.6 {ot 8vb} 0.5 {ot 8vb} 2.5 {ot 8vb spu} |
+            0.4 {ot 15mb dy p cre} 2.4 {ot 15mb cre} 0.3 {ot 15mb cre} 2.3 {ot 15mb dy f} |
+            5.1 0.6 {ot 8vb} 8.1 3.6 |
+            0.6 {ot 8vb dy ff spd} 1.6 {ot 8vb} 3.6 5.6 {spu}
+        `,
+            'test-data/visual-tests/effects-and-annotations/ottavia-below.png'
+        );
+    });
+
     it('beat-tempo-change', async () => {
         await VisualTestHelper.runVisualTest('effects-and-annotations/beat-tempo-change.gp');
     });
