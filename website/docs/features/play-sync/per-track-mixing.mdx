@@ -1,6 +1,6 @@
 ---
 title: "Per-track mixing"
-description: "Volume, balance, instrument, solo, mute, transposition per track; live mixer demo."
+description: "Build a practice mixer: volume, mute, solo, balance, instrument and transposition per track, live demo."
 sidebar_custom_props:
   feature_chapter: mixer
   feature_order: 20
@@ -14,96 +14,121 @@ keywords:
   - instrument
 ---
 
-import { TrackMixerDemo } from '@site/src/components/PlaySync';
+import { TrackMixerDemo, Riffs } from '@site/src/components/PlaySync';
 
-A channel-strip mixer — one row per track, each with a volume fader, a balance slider, an instrument, a Solo and a Mute button, plus a transpose readout — is a standard practice-tool feature. Mute the drums to hear the bass line alone. Solo the vocal against a click. Transpose the guitar track down a whole step to match a capo. Six methods on `AlphaTabApi` control that fader stage, each accepting an array of tracks so you can adjust one, several, or all of them in a single call.
+A guitarist mutes the guitar and plays along with the band. A bassist listens to the bass alone. A singer needs the song two semitones lower. Give your users a mixer with one row per track. Six methods change how a track sounds while the song plays.
 
-<TrackMixerDemo file="/files/Bach_Prelude_BWV999.gp" showCode={false} />
+<TrackMixerDemo tex={Riffs.MULTI_TRACK_ENSEMBLE} showCode={false} />
 
 ## The six methods
 
-- **`changeTrackVolume(tracks, volume)`** — scale the level of one or more tracks. The value is a multiplier applied on top of the score's own mix, not an absolute gain, so `1.0` leaves the track at its notated level and `0` silences it.
-- **`changeTrackBalance(tracks, balance)`** — move one or more tracks to the left or right: `0` is left, `8` the center, `16` right. Notes that are already sounding move too.
-- **`changeTrackProgram(tracks, program)`** — play one or more tracks with another instrument, a MIDI program from `0` to `127`. It applies from the next note on. On a drum track the program selects the drum kit.
-- **`changeTrackSolo(tracks, solo)`** — when `true`, other non-solo tracks are muted so the selected tracks play alone. Multiple tracks can be solo at once — they all sound; everything else falls silent.
-- **`changeTrackMute(tracks, mute)`** — silence the given tracks without touching their volume. Mute and solo are independent flags: a muted track stays silent even when another track is solo.
-- **`changeTrackTranspositionPitch(tracks, semitones)`** — shift the playback pitch of a track without moving what's rendered on the staff. Use it to accommodate a capo, a re-tuned guitar, or a singer's key.
+Each method takes an array of tracks, so one control can change several tracks.
 
-Each call takes effect within a moment, also during playback. Passing an empty array is a no-op.
-
-The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI, and when the player changes, for example from the synthesizer to an external media and back. They can be set before a player exists: with [`EnabledAutomatic`](/docs/reference/types/playermode) alphaTab creates the player only after `scoreLoaded`, and then applies them to it. A new score starts with the notated mix: volume factor `1`, its own balance and instruments, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score. alphaTab cannot tell how a new score relates to the previous one, for example whether tracks were reordered, added or reconfigured, so carrying mixer settings over is up to your app: keep them per track and apply them again in `scoreLoaded`.
-
-## When to reach for each
-
-`changeTrackVolume` is the everyday fader — bind it to a slider in your mixer UI. `changeTrackBalance` is the pan knob above it. `changeTrackSolo` and `changeTrackMute` are the buttons next to it. `changeTrackProgram` lets listeners try another sound, for example a clean guitar instead of a distorted one. `changeTrackTranspositionPitch` is not a mixer knob per se; it's the transposition control that lets playback follow a physical instrument's tuning without re-rendering the score.
+- **[`changeTrackVolume(tracks, volume)`](/docs/reference/api/changetrackvolume)** — the volume slider. `1` is the volume the track has in the song, `0` is silent, higher values are louder.
+- **[`changeTrackMute(tracks, mute)`](/docs/reference/api/changetrackmute)** — silence a track, for example the part the user plays.
+- **[`changeTrackSolo(tracks, solo)`](/docs/reference/api/changetracksolo)** — play only the tracks that are solo. A muted track stays silent.
+- **[`changeTrackBalance(tracks, balance)`](/docs/reference/api/changetrackbalance)** — move a track between the speakers: `0` is left, `8` the center, `16` right.
+- **[`changeTrackProgram(tracks, program)`](/docs/reference/api/changetrackprogram)** — play a track with another General MIDI instrument, from `0` to `127`.
+- **[`changeTrackTranspositionPitch(tracks, semitones)`](/docs/reference/api/changetracktranspositionpitch)** — play a track higher or lower, for example for a capo or for a singer. The notes on the sheet stay the same.
 
 ## Show it in code
+
+This mixer has one strip per track with volume, mute and solo. All drum tracks share one strip, because the synthesizer plays them on the same channel: a change to one drum track changes all of them.
+
+```html
+<div id="mixer"></div>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const mixer = document.getElementById('mixer');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
-  player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
 });
 
+function addControl(strip, label, attributes) {
+  const input = Object.assign(document.createElement('input'), attributes);
+  const element = document.createElement('label');
+  element.append(label, input);
+  strip.append(element);
+  return input;
+}
+
+function addStrip(name, tracks) {
+  const strip = document.createElement('div');
+  strip.append(name);
+  mixer.append(strip);
+
+  const volume = addControl(strip, 'Volume', { type: 'range', min: 0, max: 2, step: 0.05, value: 1 });
+  volume.addEventListener('input', () => api.changeTrackVolume(tracks, volume.valueAsNumber));
+
+  const mute = addControl(strip, 'Mute', { type: 'checkbox' });
+  mute.addEventListener('change', () => api.changeTrackMute(tracks, mute.checked));
+
+  const solo = addControl(strip, 'Solo', { type: 'checkbox' });
+  solo.addEventListener('change', () => api.changeTrackSolo(tracks, solo.checked));
+}
+
 api.scoreLoaded.on((score) => {
-  api.changeTrackSolo([score.tracks[0]], true);
-  api.changeTrackMute([score.tracks[1]], true);
-  api.changeTrackVolume([score.tracks[2]], 0.5);
-  api.changeTrackTranspositionPitch([score.tracks[3]], -2);
-  api.changeTrackBalance([score.tracks[2]], 0);
-  api.changeTrackProgram([score.tracks[2]], 25);
-});
-```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
-
-## Balance and instrument replace the ones of the song
-
-The volume factor and the transposition come on top of the song. Balance and instrument replace what the song has, also when the song changes them in the middle. alphaTab keeps following the song in the background. Pass `null` to play as in the song again: you hear the instrument and balance the song has at the current position.
-
-```js
-api.changeTrackProgram([api.score.tracks[0]], 73); // flute
-api.changeTrackBalance([api.score.tracks[0]], 16); // right
-
-api.changeTrackProgram([api.score.tracks[0]], null); // as in the song
-api.changeTrackBalance([api.score.tracks[0]], null);
-```
-
-The score does not change. [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play with the changed instrument and balance, but a file you export from the score keeps the ones of the song. An [audio export](/docs/features/export/export-audio-to-wav) uses only the values in its options. In an editor, where the change belongs to the song, change [the instruments](./synthesizer#instrument-changes) and [`playbackInfo.balance`](/docs/reference/types/model/playbackinformation#balance) in the score and call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) instead.
-
-Two limits:
-
-- The instrument comes from the General MIDI bank of the SoundFont. Other banks can be selected only in the score.
-- With an SF3 SoundFont, alphaTab decodes the samples of a new instrument when you select it. Notes that start before the samples are ready stay silent.
-
-## Volume, mute and solo of the file
-
-A file can store a volume, a mute and a solo state per track. alphaTab treats them differently:
-
-- [`playbackInfo.volume`](/docs/reference/types/model/playbackinformation#volume) (0 to 16) belongs to the music. It is part of the generated MIDI, and the factor of `changeTrackVolume` comes on top. Start your sliders at `1`, not at `playbackInfo.volume / 16`, which would apply the volume of the file twice. If you change `playbackInfo.volume` in your code, call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) to hear it.
-- [`playbackInfo.isMute`](/docs/reference/types/model/playbackinformation#ismute) and [`playbackInfo.isSolo`](/docs/reference/types/model/playbackinformation#issolo) are the mixer buttons as the author left them when saving the file. alphaTab does not apply them, so the song plays with all its tracks. If your mixer shows these states, apply them too:
-
-```js
-api.scoreLoaded.on((score) => {
+  mixer.replaceChildren();
   for (const track of score.tracks) {
-    api.changeTrackMute([track], track.playbackInfo.isMute);
-    api.changeTrackSolo([track], track.playbackInfo.isSolo);
+    if (!track.isPercussion) {
+      addStrip(track.name, [track]);
+    }
+  }
+  const drums = score.tracks.filter((track) => track.isPercussion);
+  if (drums.length > 0) {
+    addStrip('Drums', drums);
   }
 });
 ```
 
-## Drum tracks share a channel
+When the user opens another song, all its tracks start with the mix of that song. Build the mixer in `scoreLoaded`, as shown here, and it always fits the song. To keep values from the last song, apply them there too.
 
-The six methods act on the MIDI channels of a track. All tracks with a single percussion staff play on the same channel, so volume, balance, drum kit, solo and mute of one drum track change all of them, and the last call wins. A mixer that shows several drum tracks can combine them before it calls alphaTab: mute the channel only if all its tracks are muted, and set it solo if one of them is. The snippet above does not do this: with a muted and an unmuted drum track, the later one decides.
+## Start with the mix of the file
 
-`changeTrackTranspositionPitch` has no effect on drum tracks.
+The volume a track has in the file is part of the song. Start the volume sliders at `1`, whatever [`playbackInfo.volume`](/docs/reference/types/model/playbackinformation#volume) says.
+
+A file can also store which tracks its author muted or set to solo. alphaTab plays all tracks and leaves this choice to you. To start with the state of the file, add these lines at the end of `addStrip`:
+
+```js
+mute.checked = tracks.every((track) => track.playbackInfo.isMute);
+solo.checked = tracks.some((track) => track.playbackInfo.isSolo);
+api.changeTrackMute(tracks, mute.checked);
+api.changeTrackSolo(tracks, solo.checked);
+```
+
+## Let users try another instrument or balance {#instrument-and-balance}
+
+Instrument and balance replace the ones of the song. Offer an entry *As in the song* and pass `null` for it: the track then follows the song again, including instrument changes in the middle of the song.
+
+```js
+const [track] = api.score.tracks;
+
+api.changeTrackProgram([track], 73); // flute
+api.changeTrackBalance([track], 0); // left
+
+api.changeTrackProgram([track], null); // as in the song
+api.changeTrackBalance([track], null);
+```
+
+On a drum track, the number selects the drum kit. The bundled SoundFont contains the standard kit; for others, load [another SoundFont](./custom-soundfonts).
+
+## Listener or editor
+
+The mixer changes what users hear, not the score. In an editor, where the new instrument, volume or balance belongs to the song, change [`playbackInfo`](/docs/reference/types/model/playbackinformation) of the track, as shown in [Change the instrument of a track](./synthesizer#instrument-changes).
+
+A file you export from the score therefore has the instruments and the balance of the song. For an audio file with the mix of the user, pass the values to the [audio export](/docs/features/export/export-audio-to-wav).
 
 ## Where to look next
 
-- [Master and monitoring volumes](./master-and-monitoring-volumes) — the master fader every track feeds into.
-- [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature) — transpose what's rendered as well, with tab notes moved to playable strings.
-- [Selecting and switching tracks](/docs/features/import-load/selecting-and-switching-tracks) — control which tracks render on screen, independent of the mix.
-- [`changeTrackVolume`](/docs/reference/api/changetrackvolume), [`changeTrackBalance`](/docs/reference/api/changetrackbalance), [`changeTrackProgram`](/docs/reference/api/changetrackprogram), [`changeTrackSolo`](/docs/reference/api/changetracksolo), [`changeTrackMute`](/docs/reference/api/changetrackmute), and [`changeTrackTranspositionPitch`](/docs/reference/api/changetracktranspositionpitch) reference entries.
+- [Master and monitoring volumes](./master-and-monitoring-volumes) — the volume of the whole song, the metronome and the count-in.
+- [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature) — transpose the notes on the sheet too.
+- [Selecting and switching tracks](/docs/features/import-load/selecting-and-switching-tracks) — choose which tracks are on screen.
+- [Synthesizer with a recording](./synthesizer-with-a-recording) — play single tracks together with a recording.

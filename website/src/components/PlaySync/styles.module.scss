@@ -115,13 +115,14 @@
     border-bottom: none;
   }
 
+  label,
   input,
   select {
     min-width: 0;
   }
 
-  @media (max-width: 767px) {
-    grid-template-columns: repeat(4, 1fr);
+  @media (max-width: 1199px) {
+    grid-template-columns: 1.5fr 1fr 1fr auto;
 
     > :first-child {
       grid-column: 1 / -1;

@@ -46,6 +46,7 @@ const INSTRUMENTS: [number, string][] = [
 
 export interface TrackMixerDemoProps {
   file?: string;
+  tex?: string;
   showCode?: boolean;
 }
 
@@ -96,84 +97,101 @@ const TrackMixer: React.FC = () => {
         return (
           <div key={track.index} className={styles.mixerRow}>
             <span>{track.name}</span>
-            <input
-              type="range"
-              min={0}
-              max={2}
-              step={0.05}
-              value={s.volume}
-              onChange={(e) =>
-                update(track.index, { volume: parseFloat(e.target.value) })
-              }
-              aria-label={`Volume for ${track.name}`}
-            />
-            <input
-              type="range"
-              min={0}
-              max={16}
-              step={1}
-              value={s.balance ?? track.playbackInfo.balance}
-              onChange={(e) =>
-                update(track.index, { balance: parseInt(e.target.value, 10) })
-              }
-              onDoubleClick={() => update(track.index, { balance: null })}
-              title="Balance. Double-click for the balance of the song."
-              aria-label={`Balance for ${track.name}`}
-            />
-            <select
-              value={s.program ?? ''}
-              onChange={(e) =>
-                update(track.index, {
-                  program: e.target.value === '' ? null : parseInt(e.target.value, 10),
-                })
-              }
-              aria-label={`Instrument for ${track.name}`}
-            >
-              <option value="">As in the song</option>
-              {INSTRUMENTS.map(([program, name]) => (
-                <option key={program} value={program}>{name}</option>
-              ))}
-            </select>
+            <label className={styles.field}>
+              Volume
+              <input
+                type="range"
+                min={0}
+                max={2}
+                step={0.05}
+                value={s.volume}
+                onChange={(e) => update(track.index, { volume: parseFloat(e.target.value) })}
+                aria-label={`Volume for ${track.name}`}
+              />
+            </label>
+            <label className={styles.field}>
+              Balance
+              <input
+                type="range"
+                min={0}
+                max={16}
+                step={1}
+                value={s.balance ?? track.playbackInfo.balance}
+                onChange={(e) => update(track.index, { balance: parseInt(e.target.value, 10) })}
+                aria-label={`Balance for ${track.name}`}
+              />
+            </label>
+            <label className={styles.field}>
+              Instrument
+              <select
+                value={s.program ?? ''}
+                onChange={(e) =>
+                  update(track.index, {
+                    program: e.target.value === '' ? null : parseInt(e.target.value, 10),
+                  })
+                }
+                aria-label={`Instrument for ${track.name}`}
+              >
+                <option value="">As in the song</option>
+                {INSTRUMENTS.map(([program, name]) => (
+                  <option key={program} value={program}>{name}</option>
+                ))}
+              </select>
+            </label>
             <button
               className={`${styles.mixerBtn} ${s.solo ? styles.active : ''}`}
               onClick={() => update(track.index, { solo: !s.solo })}
+              aria-pressed={s.solo}
             >
               Solo
             </button>
             <button
               className={`${styles.mixerBtn} ${s.mute ? styles.active : ''}`}
               onClick={() => update(track.index, { mute: !s.mute })}
+              aria-pressed={s.mute}
             >
               Mute
             </button>
-            <span className={styles.transposeGroup}>
-              <button
-                className={styles.mixerBtn}
-                onClick={() => update(track.index, { transpose: s.transpose - 1 })}
-                aria-label="Transpose down"
-              >
-                −
-              </button>
-              <span className={styles.value} style={{ minWidth: '2.5rem', textAlign: 'center' }}>
-                {s.transpose > 0 ? `+${s.transpose}` : s.transpose}
+            <div className={styles.field}>
+              Transpose
+              <span className={styles.transposeGroup}>
+                <button
+                  className={styles.mixerBtn}
+                  onClick={() => update(track.index, { transpose: s.transpose - 1 })}
+                  aria-label="Transpose down"
+                >
+                  −
+                </button>
+                <span className={styles.value} style={{ minWidth: '2.5rem', textAlign: 'center' }}>
+                  {s.transpose > 0 ? `+${s.transpose}` : s.transpose}
+                </span>
+                <button
+                  className={styles.mixerBtn}
+                  onClick={() => update(track.index, { transpose: s.transpose + 1 })}
+                  aria-label="Transpose up"
+                >
+                  +
+                </button>
               </span>
-              <button
-                className={styles.mixerBtn}
-                onClick={() => update(track.index, { transpose: s.transpose + 1 })}
-                aria-label="Transpose up"
-              >
-                +
-              </button>
-            </span>
+            </div>
           </div>
         );
       })}
+      <button
+        className={styles.mixerBtn}
+        onClick={() => {
+          for (const track of tracks) { update(track.index, DEFAULT_STATE); }
+        }}
+      >
+        Back to the mix of the song
+      </button>
     </div>
   );
 };
 
 export const TrackMixerDemo: React.FC<TrackMixerDemoProps> = ({
-  file = '/files/Bach_Prelude_BWV999.gp',
+  file,
+  tex,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   showCode = true,
 }) => {
@@ -182,6 +200,7 @@ export const TrackMixerDemo: React.FC<TrackMixerDemoProps> = ({
     <div className={styles.wrapper}>
       <AlphaTabProvider
         file={file}
+        tex={tex}
         configureSettings={site.configureSettings}
         settings={site.settings}
       >
