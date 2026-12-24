@@ -15,7 +15,6 @@ Slash notation replaces pitched noteheads with rhythm slashes on a single-line s
 
 <AlphaTab tex={true}>{`
 \\bracketextendmode nobrackets
-.
 \\staff {score tabs slash}
 1.6.4 1.6.8 1.6.8 1.6.2 |
 1.6.4 {tu 3} 1.6.4 {tu 3} 1.6.4 {tu 3} r.2 |
@@ -30,7 +29,7 @@ Slashes tell a player *play the chord in this rhythm* without pinning down voici
 - Lead sheets that combine a melody staff on top and a slash comp staff below.
 - Backing parts in ensemble scores where fret-exact notation would be noisier than useful.
 
-The slash staff carries the same durations, flags, beams, ties, and rests as the standard staff. Chord names sit above it exactly as they do on any other staff. Set `showSlash = true` on a `Staff` and toggle `showStandardNotation` / `showTablature` off if you want a slash-only chart.
+The slash staff carries the same durations, flags, beams, ties, and rests as the standard staff. Chord names sit above it exactly as they do on any other staff. When a staff has several voices, the slash staff shows the first one. Set `showSlash = true` on a `Staff` and toggle `showStandardNotation` / `showTablature` off if you want a slash-only chart.
 
 ## Show it in code
 

@@ -1,6 +1,6 @@
 ---
 title: "Numbered notation (jiǎnpǔ)"
-description: "Cipher notation, showNumbered."
+description: "Show scores in numbered notation (jiǎnpǔ), alone or together with the five-line staff."
 sidebar_custom_props:
   feature_chapter: notation-types
   feature_order: 40
@@ -18,7 +18,6 @@ Numbered notation (jiǎnpǔ, 简谱) prints digits 1–7 for the seven scale deg
 \\title "Ode to Joy"
 \\subtitle "in jiǎnpǔ"
 \\tempo 92
-.
 \\track "Melody"
   \\staff {score numbered}
   :4 E4 E4 F4 G4 |
@@ -34,17 +33,15 @@ Numbered notation (jiǎnpǔ, 简谱) prints digits 1–7 for the seven scale deg
 ## How the staff reads
 
 - Digits `1` through `7` map to scale degrees relative to the current key signature. A rest is `0`.
-- Dots above or below a digit shift it up or down an octave; below a digit with duration lines, the dots go below the lines. Sharp and flat markers appear as prefixes when the pitch falls outside the key.
-- Duration is drawn as underlines below the digit — one line for eighths, two for sixteenths, and so on. Dotted rhythms add a trailing dot; ties and slurs curve above the digits with level ends, see [Ties and slurs](#ties-and-slurs).
-- Within a beam group, a line runs on to the next digit only if that digit has the line too, so in a group of sixteenth, sixteenth and eighth the second line ends at the second sixteenth. A `0` gets the lines of its duration and joins them with its neighbours like a digit.
+- Dots above or below a digit shift it up or down an octave. A sharp or flat stands before the digit when the pitch is outside the key.
+- Lines below a digit shorten it: one line for eighths, two for sixteenths, and so on. Dashes after a digit make it longer, a dot adds half of its value.
+- Ties and slurs curve above the digits.
 
 The numbered staff carries every rhythmic and structural detail the standard staff carries — ties, tuplets, repeats, dynamics, chord names — so you can hand a reader a jiǎnpǔ-only chart and preserve the full arrangement. Set `showNumbered = true` on the `Staff` and turn off the notations you don't need.
 
 ## Chords and multiple voices
 
-A chord is written as a stack of digits with the lowest note at the bottom; the rows of the stack line up across all chords of a line. Every digit keeps its own octave dots, accidental and augmentation dot; the duration lines and the dashes of longer notes belong to the lowest digit. Each note of a tied chord gets its own tie.
-
-When a staff has more than one voice, every voice is written on its own row: the first voice on top, the further voices below, with beats lined up in time across the rows. A voice keeps its row on the whole staff. Systems in which only the first voice has notes are written as a single row. The distance between the rows follows their content: octave dots, duration lines, chords, ties and tuplets move the rows apart, and so does a time signature, which is written in front of every row.
+Chords stack their digits, with the lowest note at the bottom. When a staff has several voices, every voice gets its own row, so piano music and choir parts stay readable.
 
 <AlphaTab tex={true}>{`
 \\track "Piano"
@@ -57,9 +54,7 @@ When a staff has more than one voice, every voice is written on its own row: the
 
 ## Ties and slurs
 
-Ties and slurs are drawn above the digits on every row, as the Chinese standard for numbered notation, GB/T 46845-2025, prescribes. They keep a gap to the digit and pass above its octave dots, and both ends of a slur sit at the same height. A slur between two chords is drawn once, above their top digits. In vocal music the slur shows the notes sung on one syllable.
-
-The numbered staff draws the slurs of the notes (alphaTex `slur`, MusicXML slurs) and the legato of Guitar Pro beats (alphaTex `legatoOrigin`), as well as hammer-ons, pull-offs and slides.
+Ties and slurs stand above the digits, as the Chinese standard for numbered notation (GB/T 46845) writes them. In vocal music, a slur shows the notes sung on one syllable. [Ties and slurs](./ties-and-slurs#write) shows how to write them.
 
 <AlphaTab tex={true}>{`
 \\track "Voice"
@@ -73,7 +68,7 @@ The numbered staff draws the slurs of the notes (alphaTex `slur`, MusicXML slurs
 
 ## Single note mode
 
-Guitar Pro writes a single digit per beat and only the first voice. To get this display, set the `notes` mode of the numbered staff to `NumberedNoteMode.SingleNote`: each beat then shows the highest note of its chord. The mode can be set for the whole score on `score.stylesheet.numberedConfig`, or per staff on `staff.numberedConfig`, which takes precedence. In alphaTex, use the `notes` property of [`\defaultStaffDisplay`](/docs/alphatex/score-metadata#defaultstaffdisplay) or [`\staffDisplay`](/docs/alphatex/staff-metadata#staffdisplay).
+For a sheet that shows only the melody, let the numbered staff write one digit per beat: the highest note of the first voice. Guitar Pro shows numbered notation in this way.
 
 <AlphaTab tex={true}>{`
 \\track "Piano"
@@ -85,17 +80,20 @@ Guitar Pro writes a single digit per beat and only the first voice. To get this 
     :8 C3 G3 E4 G3 F3 C4 A3 C4 | :4 G2 G3 :2 C3
 `}</AlphaTab>
 
+In alphaTex, set `notes singleNote` for one staff with [`\staffDisplay`](/docs/alphatex/staff-metadata#staffdisplay), or for the whole score with [`\defaultStaffDisplay`](/docs/alphatex/score-metadata#defaultstaffdisplay). In code, set the mode in `scoreLoaded`:
+
 ```js
 score.stylesheet.numberedConfig.notes = alphaTab.model.NumberedNoteMode.SingleNote;
 ```
+
+A [`numberedConfig`](/docs/reference/types/model/staff#numberedconfig) on a staff wins over the one of the score.
 
 ## Show it in code
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
@@ -109,8 +107,6 @@ api.scoreLoaded.on((score) => {
   }
 });
 ```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
 ## Where to look next
 
