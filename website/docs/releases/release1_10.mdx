@@ -408,7 +408,7 @@ https://github.com/CoderLine/alphaTab/pull/3169
 #### player: a new default SoundFont
 https://github.com/CoderLine/alphaTab/pull/3121
 
-`default.sf3` replaces the Sonivox SoundFonts. It holds the General MIDI instruments of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins and is free for any use, also commercial. On the web, change the file name in the URL:
+`default.sf3` replaces the Sonivox SoundFonts. It holds the General MIDI instruments and the standard drum kit of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins and is free for any use, also commercial. On the web, change the file name in the URL:
 
 ```js
 const api = new alphaTab.AlphaTabApi(element, {
@@ -630,7 +630,7 @@ The notes are grouped by what you use. The first two groups concern everybody.
 
 Scores look different in several places, so compare your reference images again. Where you can bring back the look of 1.9, the setting is named.
 
-* The attribution shows the logo "♪ αlphαTab". It can stand below the staff in small scores, and at the first bar in the horizontal layout. See [Attribution](/docs/attribution#built-in).
+* The attribution shows the logo "♪ αlphαTab". It can stand below the staff in scores with a single staff, and at the first bar in the horizontal layout. See [Attribution](/docs/attribution#built-in).
 * Numbered staves show all notes and voices, with the low octave dots below the lines. For one digit per beat, write `\defaultStaffDisplay numbered { notes singleNote }` or use the [single note mode](/docs/features/render/numbered-notation#single-note-mode).
 * Lyrics of tracks with only a tab stand below the tab. They show hyphens and melisma lines instead of a trailing `-`, and rows can be taller. [`lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) moves them above the staff.
 * Tabs without standard notation show staccato, tenuto and accents. Set [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) to `false` in [`notation.elements`](/docs/reference/settings/notation/elements) to hide them. The marks of a beat stack in a fixed order.
@@ -650,7 +650,7 @@ Scores look different in several places, so compare your reference images again.
 
 * Your page has its own hold gesture to select a range by touch: remove it, or [turn the built-in one off](/docs/features/interact/enabling-and-disabling-interaction#opt-out-of-the-touch-selection). Both together apply the range twice. Code that turns the mouse events of alphaTab into pointer events is not needed anymore.
 * You subtract the `outputLatency` of the audio context from the position, or delay your own cursor: remove that. alphaTab reports positions and events when they are heard. Start your own sounds [earlier by the latency](/docs/features/play-sync/effects-and-own-sounds#in-time) instead.
-* You play a video or another external media without sync points: pass the time of the media itself. Remove any division by the speed in `updatePosition` and any multiplication in `seekTo`, or the cursor is wrong at every speed but 100 %. See [Video sync](/docs/features/play-sync/video-sync#the-two-way-contract) ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* You play a video or another external media without sync points: pass the time of the media itself. Remove any division by the speed in `updatePosition` and any multiplication in `seekTo`, or the cursor is wrong at every speed but 100 %. Code that must also run with 1.9 sets one sync point with the offset 0 at the start of the first bar. See [Video sync](/docs/features/play-sync/video-sync#the-two-way-contract) ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * You use [`scrollOffsetY`](/docs/reference/settings/player/scrolloffsety) or [`scrollOffsetX`](/docs/reference/settings/player/scrolloffsetx) to make up for a page header: with the modes `OffScreen` and `Smooth`, and in the horizontal layout, remove that part. alphaTab counts the content before the score itself.
 * Your custom scroll handler uses [`uiFacade.getOffset`](/docs/reference/types/platform/iuifacade): the offset no longer contains the border of the scroll element. Do not subtract it.
 * You find beats by the CSS class `b{id}`: the class is gone. Use [`getBeatElements`](/docs/features/interact/styling-single-beats) for the elements of a beat, and [`boundsLookup.getBeatAtPos`](/docs/features/interact/bounds-lookup#look-up-a-position) for the beat at a position.
@@ -671,7 +671,7 @@ Scores look different in several places, so compare your reference images again.
 * The SVG engine does not work in the controls: they report an error and stay empty. Use the default engine. The engine `"gdi"` exists only on Windows; elsewhere the default engine draws.
 * WPF and WinForms: the player ends when the window closes or the control is disposed, and `control.Api` cannot be used afterwards. To keep it, create it with `CreateApi` and assign it to `Api`. Dispose forms you show with `ShowDialog`.
 * A control that is hidden and shown again renders only if its width changed.
-* WPF: a custom control template needs an `AlphaTabSurface` with the name `PART_Surface` inside of `PART_ScrollViewer`. See [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
+* WPF: a custom control template needs an `AlphaTabSurface` with the name `PART_Surface` inside of `PART_ScrollViewer` (`PART_ScrollView` in 1.9). See [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
 * WinForms: the control has no child controls anymore; it draws the score itself. The designer no longer writes `Settings` into the code.
 * Android: remove code that reaches the internal class `AlphaTabRenderSurface` through reflection, for example to set the size. The class is gone, and the view has the full size of the score.
 * Android: `api.load` and `api.loadSoundFont` work with URIs, streams and bytes. Remove your workarounds.
