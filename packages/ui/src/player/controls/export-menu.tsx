@@ -2,7 +2,9 @@ import { useAlphaTabApi } from '@coderline/alphatab-react';
 import * as alphaTab from '@coderline/alphatab';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useUiEnvironment } from '../../environment';
 import { downloadBytes, downloadMidi, withExtension } from '../../state/exports';
+import { themeColors } from '../../state/settings';
 import { IconClose, IconCode, IconDownload, IconFileMusic, IconPrinter, IconWaveform } from '../icons';
 import { usePlayerControls, usePlayerSelector } from '../PlayerProvider';
 import { IconButton } from '../primitives/icon-button';
@@ -20,6 +22,7 @@ export interface ExportMenuProps {
 export const ExportMenu: React.FC<ExportMenuProps> = ({ fileName = 'score' }) => {
     const api = useAlphaTabApi();
     const store = usePlayerControls();
+    const { theme } = useUiEnvironment();
     const currentScore = usePlayerSelector((s) => s.currentScore);
     const disabled = !api || !store || !currentScore;
     const [audioProgress, setAudioProgress] = useState<number | null>(null);
@@ -92,7 +95,8 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({ fileName = 'score' }) =>
                             icon={<IconPrinter size={13} />}
                             onSelect={() => {
                                 close();
-                                api!.print();
+                                // White notes are invisible on paper.
+                                api!.print(undefined, theme === 'dark' ? { display: { resources: themeColors('light') } } : null);
                             }}
                         >
                             Print…
