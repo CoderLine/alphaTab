@@ -8,8 +8,8 @@ import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import styles from './styles.module.scss';
 
 // Two bars are one line of the verse, which `defaultSystemsLayout` keeps on one row.
-const VERSE = `\\title "Twinkle, Twinkle, Little Star"
-\\subtitle "Melody: traditional, words: Jane Taylor (1806)"
+const VERSE = `\\title "The Star"
+\\subtitle "Words by Jane Taylor, 1806"
 \\tempo 100
 .
 \\track "Voice" { defaultSystemsLayout 2 }
