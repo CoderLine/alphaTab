@@ -183,7 +183,7 @@ Grace notes are drawn with the note values, beams and slashes of the file. They 
 C5.4 D5.16{gr} D5.4 E5.8{gr} C5.4 F5.32{gr} E5.32{gr} D5.32{gr} E5.4 | C5.4 G4.4 A4.4 B4.4 C5.16{gr} D5.16{gr} | C5.1
 `}</AlphaTab>
 
-In alphaTex, write a duration on the grace beat, and set the slash with [`graceSlash`](/docs/alphatex/beat-properties#graceslash). See [Grace notes](/docs/features/render/coverage-grace-tuplets-ornaments#grace).
+In alphaTex, write a duration on the grace beat, and set the slash with `graceSlash`; in code, use [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash). See [Grace notes](/docs/features/render/coverage-grace-tuplets-ornaments#grace).
 
 #### render: cue notes
 https://github.com/CoderLine/alphaTab/pull/3159
@@ -276,7 +276,7 @@ api.applySettings((settings) => {
 });
 ```
 
-With the SVG engine, the score follows a theme switch of the page at once. With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. See [CSS colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
+With the SVG engine, the score follows a theme switch of the page at once. With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. See [Colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
 
 #### render: attribution position, side and label
 https://github.com/CoderLine/alphaTab/pull/3161
@@ -295,7 +295,7 @@ See [Position and label](/docs/attribution#position-and-label).
 #### render: text gets the space it needs in SVG
 https://github.com/CoderLine/alphaTab/pull/3115
 
-The SVG engine measures text with the real font: with the browser on the web, with alphaSkia in Node.js, on .NET and on the JVM. Titles, lyrics and chord names in your own font no longer overlap or leave gaps. A font that alphaTab cannot find in the style sheets of your page is handed over with [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). See [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg) and [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
+The SVG engine measures text with the real font: with the browser on the web, with alphaSkia in Node.js, on .NET and on the JVM. Titles, lyrics and chord names in your own font no longer overlap or leave gaps. A font that alphaTab cannot find in the style sheets of your page is handed over with [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). See [Custom text fonts](/docs/features/render/custom-text-fonts#web-fonts-svg) and [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering#text-measurement).
 
 #### render: staff kind and staff lines in the bounds
 https://github.com/CoderLine/alphaTab/pull/3131
@@ -328,14 +328,14 @@ We thank the authors of TinySoundFont, the base of the synthesizer in 1.9 and be
 #### player: the synthesizer together with a recording
 https://github.com/CoderLine/alphaTab/pull/3078
 
-The synthesizer can play along with a backing track or a video, for example a click or a guide melody. Users can switch between the recording and the synthesizer while the song plays; the position stays.
+The synthesizer can play along with a backing track or a video, for example the part that is missing in the recording, or a click. Users can switch between the recording and the synthesizer while the song plays; the position stays.
 
 ```js
 api.settings.player.playerMode = alphaTab.PlayerMode.EnabledBackingTrackWithSynthesizer;
 api.updateSettings();
 
 api.isMediaEnabled = false; // only the synthesizer
-api.synthesizerVolume = 0.5; // the balance of the two
+api.synthesizerVolume = 0.5; // the balance to api.mediaVolume
 ```
 
 For a video, use `EnabledExternalMediaWithSynthesizer`. Songs with sync points also follow the timing of the recording when only the synthesizer plays; `api.useSyncPoints = false` turns this off. See [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording).
@@ -381,7 +381,7 @@ See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
 #### player: play and export without a score on the page
 https://github.com/CoderLine/alphaTab/pull/3088
 
-[`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) creates the player without an element and without rendering, for example for an ear training app. On .NET and Android you open the audio device yourself with `createWithAudioDevice`. [Audio exports](/docs/guides/lowlevel-apis#headless-audio-export) work in Node.js and on servers. See [Playing files](/docs/guides/lowlevel-apis#playing-files) in the low-level API guide.
+[`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) creates the player without an element and without rendering, for example for an ear training app. On .NET and Android you open the audio device yourself with `createWithAudioDevice`. [Audio exports](/docs/guides/lowlevel-apis#headless-audio-export) work in Node.js and on servers. See [Without the API object](/docs/guides/lowlevel-apis#alphasynth) in the low-level API guide.
 
 #### player: times of bars and beats
 https://github.com/CoderLine/alphaTab/pull/3087
@@ -403,7 +403,7 @@ On the web, users select a playback range by touch: hold a beat for half a secon
 #### player: scroll to a bar or beat
 https://github.com/CoderLine/alphaTab/pull/3169
 
-[`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) scrolls to any beat, also without a player: for a list of sections, a bar number or a link to a bar. See [Scroll to a bar](/docs/features/interact/scroll-to-a-bar).
+[`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) scrolls to any beat, also without a player: for a list of sections, a bar number or a link to a bar. See [Scroll to a bar or section](/docs/features/interact/scroll-to-a-bar).
 
 #### player: a new default SoundFont
 https://github.com/CoderLine/alphaTab/pull/3121
@@ -424,7 +424,7 @@ The file is larger than the Sonivox ones, so the first download takes longer. `s
 #### playback: instruments play as in Guitar Pro
 https://github.com/CoderLine/alphaTab/pull/3129
 
-A track starts with the instrument Guitar Pro starts it with, and changes of the instrument play at their exact position. A repeat back to the first bar brings the first instrument back. Exported Guitar Pro files keep every instrument change. In code, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) is the instrument a track starts with, on a drum track the drum kit. See [Instruments and instrument changes](/docs/features/play-sync/synthesizer#instrument-changes).
+A track starts with the instrument Guitar Pro starts it with, and changes of the instrument play at their exact position. A repeat back to the first bar brings the first instrument back. Exported Guitar Pro files keep every instrument change. In code, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) is the instrument a track starts with, on a drum track the drum kit. See [Change the instrument of a track](/docs/features/play-sync/synthesizer#instrument-changes).
 
 ### Platforms and Packages
 
@@ -528,6 +528,9 @@ api.applySettings((settings) => {
 * The new event [`soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) tells you that a SoundFont could not be loaded, for example to [load another one](/docs/features/play-sync/custom-soundfonts#fallback). A failed download keeps the loaded SoundFont ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) also fires with a backing track or a video ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * An [audio export](/docs/reference/api/exportaudio) with a backing track or a video uses the SoundFont you loaded into the player ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
+* A volume above `1` plays a backing track at full volume instead of failing with an error.
+* Listing the output devices with [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) no longer keeps the microphone on.
+* [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export) applies all its options, also the track volumes, the transposition, the playback range and the SoundFonts.
 
 #### Scrolling and selection
 
@@ -553,6 +556,7 @@ api.applySettings((settings) => {
 * Eighth notes in 2/2 are beamed per half note ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
 * Segno, coda and jump texts push up only what stands below them, so scores get a little shorter ([#3161](https://github.com/CoderLine/alphaTab/pull/3161)).
 * The names of hidden tracks take no space ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The tuning above the score disappears when you hide it after the score was rendered.
 
 #### Guitar Pro, MIDI and alphaTex files
 
@@ -564,11 +568,13 @@ api.applySettings((settings) => {
 * Exported Guitar Pro files contain bends with more than four points, the right octave for harmonics, tempo steps that do not glide, and voices that start late in a bar at their place ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files play the right drums when the score uses the ids of the default drum kit. Guitar Pro no longer crashes on drum sounds without a note head ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * Guitar Pro can turn the embedded audio of an exported file into a linked file, because the export keeps [`BackingTrack.originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath) ([#3024](https://github.com/CoderLine/alphaTab/pull/3024)).
+* Exported Guitar Pro files keep the double bar lines of MusicXML files.
 * [MIDI files](/docs/features/export/export-midi) of songs with many tracks keep every track on its own channel, and the highest bend and repeated notes are right ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * An alphaTex song without `\tempo` starts at 120 BPM, also when the tempo changes later in the first bar ([#3085](https://github.com/CoderLine/alphaTab/pull/3085)).
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* The alphaTex export with comments and without formatting keeps the whole song.
 
 #### Scores in code
 
@@ -704,12 +710,12 @@ Scores look different in several places, so compare your reference images again.
 * Web: `output.context` is read-only, do not close it. To insert effects, set `output.destination` instead of connecting the inner nodes. `activate()` takes no callback; listen to the `statechange` event of the context. See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
 * You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
 * [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
-* Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [Custom UI facade](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
+* Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
 * You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and a method with the name `applySettings` overrides the new one.
 * You implement [`ICanvas`](/docs/reference/types/platform/icanvas): `fillText` must support `TextBaseline.Alphabetic`, which lyrics use.
 * `Color.toJson` returns text for CSS colors. Its type is `unknown` in TypeScript, `object?` in C# and `Any?` in Kotlin.
 
-If you play without the API object, move your code like this. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) shows each way.
+If you play without the API object, move your code like this. The [low-level API guide](/docs/guides/lowlevel-apis#alphasynth) shows the new way.
 
 | 1.9 | 1.10 |
 |---|---|
@@ -739,6 +745,7 @@ The deprecated members still work, except where the table says that they have no
 | `NAudioSynthOutput` (.NET) | `DirectSoundSynthDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control) |
 | `sonivox.sf2`, `sonivox.sf3` | `default.sf3`; removed in 2.0 |
 | [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) | none; has no effect |
+| [`importer.mergePartGroupsInMusicXml`](/docs/reference/settings/importer/mergepartgroupsinmusicxml) | none; has had no effect since 1.5. Every part of a MusicXML file is a track of its own |
 | [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) | none; has no effect. The position is reported several times per second, and the cursor still moves smoothly |
 
 #### Packages {#upgrade-packages}
