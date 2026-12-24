@@ -1,6 +1,6 @@
 ---
-title: "Rendering a slice"
-description: "startBar / barCount to render partial scores."
+title: "Rendering a range of bars"
+description: "Show a long song page by page or a short excerpt of it with display.startBar and display.barCount."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 70
@@ -8,35 +8,110 @@ keywords:
   - alphaTab
   - partial
   - slice
+  - excerpt
+  - preview
+  - paging
+  - startBar
+  - barCount
 ---
 
+import { AlphaTab } from '@site/src/components/AlphaTab';
 import { BarRangeDemo } from '@site/src/components/BarRangeDemo';
+import * as Riffs from '@site/src/tex-riffs';
 
-`display.startBar` and `display.barCount` render a window of consecutive bars out of a larger score. Reach for them to build a practice UI that paginates a long piece four bars at a time, to isolate a phrase for a tutorial page, or to generate embedded thumbnails of specific passages — all without loading a different file each time.
+A musician on stage turns pages instead of scrolling. A lesson shows the four bars that the text talks about, and a song list shows the first bars as a preview. For all of them, load the whole song and show only some of its bars:
 
-<BarRangeDemo showCode={false} />
+- [`display.startBar`](/docs/reference/settings/display/startbar) is the number of the first bar to show. Bars are counted from `1`, which is the default.
+- [`display.barCount`](/docs/reference/settings/display/barcount) is the number of bars to show. The default `-1` shows all bars up to the end.
 
-## The two knobs
+<BarRangeDemo />
 
-- **`display.startBar`** — the first bar to render, one-based. `1` is the beginning of the score (the default), `5` starts the render at bar 5.
-- **`display.barCount`** — how many consecutive bars to include. `-1` (the default) renders every bar from `startBar` to the end.
+## Page through a long song {#paging}
 
-The rest of the score model is still loaded and available for playback, event hooks, and bounds lookup — only the visible render is trimmed. Playback still traverses the full score unless you also constrain `player.playbackRange`.
+Change `startBar` and render again. The song stays loaded, so turning a page needs no download:
 
-To change the visible slice at runtime, mutate `api.settings.display.startBar` and `api.settings.display.barCount`, then call `api.updateSettings()` followed by `api.render()`.
+```html
+<button id="previous">Previous bars</button>
+<button id="next">Next bars</button>
+<div id="alphaTab"></div>
+```
 
-## What the first bar shows
+```js
+import * as alphaTab from '@coderline/alphatab';
 
-The first rendered bar shows what applies there, also when it was written on an earlier bar:
+const barsPerPage = 8;
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  display: { startBar: 1, barCount: barsPerPage },
+});
 
-- the time signature
-- the last tempo mark before the range with its text, unless the file hides that mark
-- triplet feel, free time and capo, if they are active
-- the key label, such as `1 = C`, of numbered notation
+/** Shows the page with the bar of the given index; the first bar has the index 0. */
+function showPageOf(barIndex) {
+  const startBar = barIndex - (barIndex % barsPerPage) + 1;
+  const isOutside = barIndex < 0 || barIndex >= api.score.masterBars.length;
+  if (isOutside || startBar === api.settings.display.startBar) {
+    return;
+  }
+  api.settings.display.startBar = startBar;
+  api.updateSettings();
+  api.render();
+}
 
-Clef and key signature are drawn as on any first bar of a system. Dynamics are not repeated.
+document.getElementById('previous').addEventListener('click', () => {
+  showPageOf(api.settings.display.startBar - 1 - barsPerPage);
+});
+document.getElementById('next').addEventListener('click', () => {
+  showPageOf(api.settings.display.startBar - 1 + barsPerPage);
+});
+```
 
-A paging UI may not want to repeat the tempo and the time signature on every page. This hides both:
+If your page also plays the song, let the pages turn with the music. The [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) event gives you the position in the song, and the [tick cache](/docs/reference/api/tickcache) knows which bar is played there:
+
+```js
+api.playerPositionChanged.on(({ currentTick }) => {
+  const bar = api.tickCache?.masterBars.find((b) => currentTick >= b.start && currentTick < b.end);
+  if (bar) {
+    showPageOf(bar.masterBar.index);
+  }
+});
+```
+
+## Show an excerpt {#excerpt}
+
+An excerpt in a text usually needs no title. These are bars 5 to 8 of the Ode to Joy:
+
+<AlphaTab
+  tex={true}
+  settings={{
+    display: { startBar: 5, barCount: 4 },
+    notation: { elements: { scoreTitle: false, scoreSubTitle: false, trackNames: false, guitarTuning: false } },
+  }}
+>{Riffs.ODE_TO_JOY}</AlphaTab>
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/ode-to-joy.gp' },
+  display: { startBar: 5, barCount: 4 },
+  notation: {
+    elements: new Map([
+      [alphaTab.NotationElement.ScoreTitle, false],
+      [alphaTab.NotationElement.ScoreSubTitle, false],
+      [alphaTab.NotationElement.TrackNames, false],
+      [alphaTab.NotationElement.GuitarTuning, false],
+    ]),
+  },
+});
+```
+
+The player still plays the whole song. To play only the bars of the excerpt, [set the playback range](/docs/features/play-sync/looping-a-section) to them.
+
+## What the first bar shows {#what-the-first-bar-shows}
+
+A range can start anywhere, so its first bar repeats what the musician has to know there: clef, key signature, time signature, tempo, capo and swing feel.
+
+For an app that turns pages, tempo and time signature on every page can be too much. This hides both in the whole song:
 
 ```js
 api.settings.notation.elements.set(alphaTab.NotationElement.EffectTempo, false);
@@ -51,34 +126,11 @@ api.scoreLoaded.on((score) => {
 });
 ```
 
-These settings also hide the tempo marks and time signatures where they change. To hide the time signature on a single bar only, set it on the bar, for example `bar.scoreDisplay = { timeSignature: { isVisible: false } }`. [Staff element display](./staff-element-display) explains the levels.
-
-## Show it in code
-
-```js
-import * as alphaTab from '@coderline/alphatab';
-
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-  display: {
-    startBar: 4,
-    barCount: 8,
-  },
-});
-
-// Later — page forward eight bars
-document.getElementById('next-page').addEventListener('click', () => {
-  api.settings.display.startBar += 8;
-  api.updateSettings();
-  api.render();
-});
-```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+The musician then does not see a change of tempo or time signature either. If your songs have such changes, hide the time signature only [on the first bar of the page](./staff-element-display).
 
 ## Where to look next
 
-- [Page layout](./page-layout) — the wrapping mode this slice usually renders in.
-- [`display.startBar`](/docs/reference/settings/display/startbar) and [`display.barCount`](/docs/reference/settings/display/barcount) reference entries.
-- [`updateSettings`](/docs/reference/api/updatesettings) — apply setting mutations at runtime.
+- [Parchment layout](./parchment-layout) — keep the rows of the author, also when the range starts in the middle of the song.
+- [Scroll to a bar or section](/docs/features/interact/scroll-to-a-bar) — jump to a bar in the complete score instead.
+- [Lazy loading](/docs/features/interact/lazy-loading) — how alphaTab keeps long scores fast.
+- [Write thumbnails](/docs/tutorial/headless/write-thumbnails) — create preview images on a server.
