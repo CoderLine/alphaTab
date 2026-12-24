@@ -594,3 +594,20 @@ $sidebar-panel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
     border-radius: 8px;
   }
 }
+
+.theme-doc-markdown {
+  :is(video, iframe) {
+    display: block;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  video {
+    height: auto;
+  }
+
+  iframe[src*="youtube"] {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}

@@ -53,6 +53,16 @@ alphaTab has no built-in YouTube player. The size, the place and the consent of 
 <div id="alphaTab"></div>
 ```
 
+```css
+/* YouTube replaces the element with a frame of the same id and a fixed size. */
+#youtube {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+```
+
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
