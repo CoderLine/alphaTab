@@ -10,7 +10,6 @@
   }
   :global(.at-cursor-beat) {
     background: #00ffc8;
-    width: 3px;
     box-shadow: 0 0 8px #00ffc8;
   }
   :global(.at-highlight *) {
@@ -61,7 +60,6 @@
   }
   :global(.at-cursor-beat) {
     background: rgba(255, 152, 0, 0.9);
-    width: 4px;
   }
   :global(.at-highlight *) {
     fill: #f57c00 !important;
