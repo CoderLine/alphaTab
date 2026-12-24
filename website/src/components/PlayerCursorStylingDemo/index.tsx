@@ -25,7 +25,6 @@ const themes: Record<ThemeKey, Theme> = {
 }
 .player-cursor-demo .at-cursor-beat {
   background: rgba(64, 64, 255, 0.75);
-  width: 3px;
 }
 .player-cursor-demo .at-highlight * {
   fill: #0078ff;
@@ -39,7 +38,6 @@ const themes: Record<ThemeKey, Theme> = {
 }
 .player-cursor-demo .at-cursor-beat {
   background: rgba(13, 71, 161, 0.9);
-  width: 4px;
 }
 .player-cursor-demo .at-highlight * {
   fill: #1976d2;
@@ -53,7 +51,6 @@ const themes: Record<ThemeKey, Theme> = {
 }
 .player-cursor-demo .at-cursor-beat {
   background: rgba(230, 74, 25, 0.9);
-  width: 4px;
 }
 .player-cursor-demo .at-highlight * {
   fill: #e64a19;
@@ -67,7 +64,6 @@ const themes: Record<ThemeKey, Theme> = {
 }
 .player-cursor-demo .at-cursor-beat {
   background: rgba(224, 224, 224, 0.95);
-  width: 3px;
 }
 .player-cursor-demo .at-highlight * {
   fill: #ffca28;

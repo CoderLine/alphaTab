@@ -36,12 +36,11 @@ Usually some transparent background color is attached to the divs to visually in
       
 ## Beat Cursor (at-cursor-beat)
 
-During playback alphaTab will place a div element at the area of the currently played beat and will animate it accordingly to indicate the ongoing playback. This div element gets the CSS class `at-cursor-beat` assigned. The width of the cursor also should be specified otherwise it might not be visible. 
+During playback alphaTab will place a div element at the area of the currently played beat and will animate it accordingly to indicate the ongoing playback. This div element gets the CSS class `at-cursor-beat` assigned. The width of the cursor cannot be changed with CSS. For a wider cursor, use a [custom cursor handler](/docs/features/interact/custom-cursor-handler).
 
 ```css
 .at-cursor-beat {
     background: rgba(64, 64, 255, 0.75);
-    width: 3px;
 }
 ```
 
