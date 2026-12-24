@@ -98,7 +98,7 @@ const TrackMixer: React.FC = () => {
         return (
           <div key={track.index} className={styles.mixerRow}>
             <span>{track.name}</span>
-            <label className={styles.field}>
+            <label className="demo-field">
               Volume
               <input
                 type="range"
@@ -110,7 +110,7 @@ const TrackMixer: React.FC = () => {
                 aria-label={`Volume for ${track.name}`}
               />
             </label>
-            <label className={styles.field}>
+            <label className="demo-field">
               Balance
               <input
                 type="range"
@@ -122,7 +122,7 @@ const TrackMixer: React.FC = () => {
                 aria-label={`Balance for ${track.name}`}
               />
             </label>
-            <label className={styles.field}>
+            <label className="demo-field">
               Instrument
               <select
                 value={s.program ?? ''}
@@ -153,7 +153,7 @@ const TrackMixer: React.FC = () => {
             >
               Mute
             </button>
-            <div className={styles.field}>
+            <div className="demo-field">
               Transpose
               <span className={styles.transpose}>
                 <button

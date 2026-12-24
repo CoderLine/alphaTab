@@ -20,17 +20,17 @@
 .mixerRow {
   display: grid;
   grid-template-columns: minmax(6rem, 1fr) 2fr 1fr auto auto auto auto;
-  align-items: center;
+  align-items: end;
   gap: 8px;
   margin-bottom: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--at-line);
 
-  > button {
-    align-self: end;
+  > :first-child {
+    align-self: center;
   }
 
-  .field > * {
+  :global(.demo-field) > * {
     width: 100%;
     min-width: 0;
   }
@@ -49,15 +49,7 @@
   }
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  font-size: 13px;
-}
-
-.field .transpose {
+.transpose {
   display: flex;
   align-items: center;
   gap: 4px;
