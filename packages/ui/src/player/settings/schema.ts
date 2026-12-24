@@ -478,7 +478,6 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             entries: [
                 plain('importer.encoding', 'Text encoding', { type: 'text', placeholder: 'utf-8' }, 'reload'),
                 plain('importer.gp3To5encoding', 'Text encoding (Guitar Pro 3–5)', { type: 'text', placeholder: 'windows-1252' }, 'reload'),
-                plain('importer.mergePartGroupsInMusicXml', 'Merge MusicXML part groups', { type: 'toggle' }, 'reload'),
                 plain('importer.beatTextAsLyrics', 'Beat texts as lyrics', { type: 'toggle' }, 'reload'),
                 plain('importer.maxDecodingBufferSize', 'Max. decoding buffer (bytes)', { type: 'number', min: 1024, step: 1024 }, 'reload'),
             ],

@@ -48,6 +48,23 @@ Elaboration and edge cases come after those three. Concept content ("what alphaT
 
 Installation and configuration use parallel pages: Web, .NET, and Kotlin each get their own. Tutorials, and feature pages that adopt it, use the site-wide platform switch instead. Put `<PlatformSwitch />` at the top of the page (`variant="runtime"` for Node.js / .NET / JVM content) and wrap platform-specific prose and code in `<Platform only="js">` (values `js`, `net`, `kotlin`, space-separated for several). Screenshots go into `<PlatformImage>`, and tabs that follow the same choice use `<Tabs groupId="platform">` with the values `js`, `net`, `kotlin`. The components come from `@site/src/components/Platform`. Headings are never inside a platform block: the table of contents lists every heading for every platform, so headings name the concept, not the platform. Other tabs are reserved for package managers (npm / pnpm / yarn) and other truly interchangeable choices.
 
+## Feature pages {#feature-pages}
+
+A page under `features/` shows a developer what alphaTab can do and how to build with it. Use this order: situation, demo, the recommended way, one complete snippet, options, limits, links.
+
+- Name the reader's situation in the first sentence. If you cannot, the text does not belong on a feature page.
+- Recommend: *Use X when …*, not only *X does …*.
+- Show one task per snippet, in the way most readers need it. Add a demo if the neighbouring pages have one.
+- Give a limit one sentence, and only if the reader will meet it.
+- Leave out internals and measurements, unless the reader picks a value or a mode with them.
+- Do not justify the design, and do not argue against workarounds. Say what works.
+- Explain a topic on one page. Other pages link to it with one sentence.
+
+> Before: *Since 1.10 every enabled player holds its own SoundFont copy; we measured 561 MB with four scores.*<br/>
+> After: *Enable the player only for the score that plays. This keeps a page with many scores light.*
+
+The complete contract of a member goes to its reference page (the JSDoc), a task across several features to a guide, and every change of behaviour or fixed bug to the release notes.
+
 ## Tutorial pages
 
 A tutorial step teaches alphaTab concepts; the UI code around them is the vehicle. Every step follows the same order:

@@ -1,6 +1,6 @@
 ---
 title: "Sync points at runtime"
-description: "Attach or refresh backing-track sync points from code with FlatSyncPoint entries and api.updateSyncPoints()."
+description: "Set, change and shift the sync points between a score and its recording from code."
 sidebar_custom_props:
   feature_chapter: sync
   feature_order: 30
@@ -13,80 +13,94 @@ keywords:
 
 import { SyncPointsRuntimeDemo } from '@site/src/components/SyncPointsRuntimeDemo';
 
-Aligning a backing track to a score means putting a timestamp on each barline. The [Media Sync Editor](/docs/guides/media-sync-editor) is where that authoring workflow lives — load a waveform, tap the bar positions, export the resulting list of anchor points. Once you have that list (either from the editor or from your own UI), this page shows how to push it into a live alphaTab instance so playback follows the audio.
+Your app stores the timing of a recording in its own database, or lets the user correct it. Sync points connect a bar of the score with a time of the recording. You can set and change them in code, also while the song plays.
 
-The demo below loads Bach's Prelude in D Minor (BWV 999) against its audio recording and lets you flip between two sync-point layouts at runtime. "Linear" stretches the 4 bars evenly across the audio; "back-loaded" spends 70% of the audio on the first two bars and rushes through the last two. Press play and toggle — the cursor re-aligns without a reload because `api.updateSyncPoints()` refreshes the mapping on the running instance.
+The demo has two sets of sync points for the same recording. Press play and switch between them: the cursor moves to the new place at once.
 
 <SyncPointsRuntimeDemo />
 
-:::info Author sync points in the editor
-Building a full waveform-and-drag-handle editor from scratch rivals what the [Media Sync Editor](/docs/guides/media-sync-editor) already offers. The right workflow is: author sync points in the editor (or copy the exported list into your source), then use the runtime API below to load or refresh them on the running instance.
+:::tip Create the sync points in the editor
+The [Media Sync Editor](/docs/guides/media-sync-editor) shows the waveform and lets you mark the bars. Its **Export** menu gives you the sync points as code for your app.
 :::
 
-## The data shape
+## What a sync point contains
 
-Each sync point lives on `MasterBar.syncPoints` as an `Automation` whose `type` is `AutomationType.SyncPoint`, with the timestamp on the automation's `value`. For serialization and programmatic construction, use the flat form (`FlatSyncPoint`), which flattens that model into a plain object with four fields:
+A [`FlatSyncPoint`](/docs/reference/types/model/flatsyncpoint) has four numbers:
 
-- **`barIndex`** — the index of the target masterbar in `score.masterBars`.
-- **`barPosition`** — a `0..1` ratio inside the bar. `0` is the downbeat, `0.5` is the halfway point, `1` is the next barline.
-- **`barOccurence`** — the repeat count this sync point applies to (`0` for the first pass, `1` for the second pass through the same bar after a repeat).
-- **`millisecondOffset`** — the audio timestamp in milliseconds this point maps to.
+- **`barIndex`** — the bar, counted from `0`.
+- **`barPosition`** — the place in the bar from `0` (start) to `1` (end). `0.5` is the middle.
+- **`barOccurence`** — the pass in a repeat. `0` is the first time the bar is played, `1` the second time.
+- **`millisecondOffset`** — the time in the recording, in milliseconds.
 
-The `Score` model has two helpers for this shape: `applyFlatSyncPoints(list)` replaces every sync point on every masterbar with the entries you provide, and `exportFlatSyncPoints()` returns the reverse.
-
-## Refreshing after edits
-
-After applying the list, call `api.updateSyncPoints()` to regenerate the internal midi-time mapping. Without that call, alphaTab keeps using the sync points that existed at load time.
-
-The new sync points move either the media or the cursor, never both:
-
-- While a backing track or external media plays, the media keeps its time: it does not seek, so the audio does not jump and a video does not buffer again. The cursor jumps to the beat the media plays according to the new sync points. In the modes with the synthesizer, the synthesizer continues at that beat.
-- While playback is paused or stopped, the score position stays on its beat, and alphaTab sends the media to the new time of that beat. The same applies while the synthesizer plays without a media, for example with [`isMediaEnabled`](/docs/reference/api/ismediaenabled) set to `false`.
-
-## Sync points in every mode {#every-mode}
-
-Sync points apply in every player mode, also in `EnabledSynthesizer`: the synthesizer plays the song in the timing of the recording, and the cursor, the audio, the events and the metronome follow the sync points. Set [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) to `false` to play at the score's tempo instead; setting it to `true` again re-applies the score's sync points. The value also applies whenever alphaTab regenerates the MIDI. With `false`, `api.updateSyncPoints()` does nothing.
-
-```js
-api.useSyncPoints = false; // score tempo, ignore the recording's timing
-```
-
-[`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` stay the song's own time at the score tempo and the playback speed, also with sync points; the time of the recording is what a backing track or `IExternalMediaHandler` receives in `seekTo` and reports through `updatePosition`.
+One sync point at the start of each bar follows a band well. A recording made to a click needs only one at the start and one at the end.
 
 ## Show it in code
+
+Set the list in `scoreLoaded`:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-  player: {
-    playerMode: alphaTab.PlayerMode.EnabledBackingTrack,
-    soundFont: '/soundfont/default.sf3',
-  },
+const syncPoints = [
+  { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 1500 },
+  { barIndex: 1, barPosition: 0, barOccurence: 0, millisecondOffset: 4075 },
+  { barIndex: 2, barPosition: 0, barOccurence: 0, millisecondOffset: 6475 },
+  { barIndex: 3, barPosition: 0, barOccurence: 0, millisecondOffset: 8923 },
+  { barIndex: 3, barPosition: 1, barOccurence: 0, millisecondOffset: 11400 },
+];
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song-with-recording.gp' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledBackingTrack },
 });
 
 api.scoreLoaded.on((score) => {
-  const points = [
-    { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 },
-    { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 1500 },
-    { barIndex: 1, barPosition: 0, barOccurence: 0, millisecondOffset: 4075 },
-    { barIndex: 2, barPosition: 0, barOccurence: 0, millisecondOffset: 6475 },
-    { barIndex: 3, barPosition: 0, barOccurence: 0, millisecondOffset: 10223 },
-  ];
-
-  score.applyFlatSyncPoints(points);
-  api.updateSyncPoints();
+  score.applyFlatSyncPoints(syncPoints);
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+`applyFlatSyncPoints()` replaces all sync points of the score. `exportFlatSyncPoints()` returns the current list, for example to save it.
+
+## Change sync points later {#refreshing-after-edits}
+
+After a change to a loaded song, call [`api.updateSyncPoints()`](/docs/reference/api/updatesyncpoints):
+
+```js
+api.score.applyFlatSyncPoints(newSyncPoints);
+api.updateSyncPoints();
+```
+
+While the recording plays, it plays on and the cursor moves to the new place. While paused, the cursor stays and the recording moves.
+
+## Shift all sync points {#shift}
+
+The recording starts with an intro that the score does not contain, or the cursor is always a little ahead of the sound. Add the same time to all sync points. A positive value moves the score to a later time in the recording.
+
+```js
+function shiftSyncPoints(api, milliseconds) {
+  const points = api.score.exportFlatSyncPoints();
+  for (const point of points) {
+    point.millisecondOffset += milliseconds;
+  }
+  api.score.applyFlatSyncPoints(points);
+  api.updateSyncPoints();
+}
+
+shiftSyncPoints(api, 2000); // the recording has an intro of two seconds
+```
+
+## Sync points and the synthesizer {#every-mode}
+
+When a score has sync points, the synthesizer plays in the timing of the recording too. Set [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) to `false` to play at the written tempo.
+
+## Set sync points up to the end
+
+After the last sync point, the song goes on at the tempo between the last two. Set one at the end of the last bar (`barPosition: 1`), so that the cursor does not drift away from the recording.
 
 ## Where to look next
 
-- [Backing-track audio](backing-track-audio) — playing the recording the sync points describe.
-- [Video sync](video-sync) — the external-media variant that also relies on sync points.
-- [Media Sync Editor](/docs/guides/media-sync-editor) — the interactive editor that produces `FlatSyncPoint` lists against a waveform.
-- [`api.updateSyncPoints`](/docs/reference/api/updatesyncpoints) — the refresh call in the reference.
-- [`FlatSyncPoint`](/docs/reference/types/model/flatsyncpoint), [`SyncPointData`](/docs/reference/types/model/syncpointdata), and [`Automation`](/docs/reference/types/model/automation) in the model reference.
+- [Backing-track audio](./backing-track-audio) — play a score with its recording.
+- [Video sync](./video-sync) — connect a video of your page.
+- [Synthesizer with a recording](./synthesizer-with-a-recording) — hear both together.
+- [Media Sync Editor](/docs/guides/media-sync-editor) — create sync points on a waveform.
+- [`updateSyncPoints`](/docs/reference/api/updatesyncpoints) and [`FlatSyncPoint`](/docs/reference/types/model/flatsyncpoint) in the reference.

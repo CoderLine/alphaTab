@@ -7,10 +7,10 @@ import {
     AlphaTabProvider,
     useAlphaTabApi,
     useAlphaTabEvent,
-    useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
+import clsx from "clsx";
 import styles from "./styles.module.scss";
 
 export interface VisibilityBoundsDemoProps {
@@ -37,11 +37,6 @@ interface InnerProps {
 
 const Inner: React.FC<InnerProps> = ({ showNoteHeadOverlay }) => {
     const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue(
-            "playerStateChanged",
-            (e) => e.state === alphaTab.synth.PlayerState.Playing,
-        ) ?? false;
     const [includeNotes, setIncludeNotes] = useState(true);
     const [currentBeat, setCurrentBeat] = useState<alphaTab.model.Beat | null>(null);
     const [isVisible, setIsVisible] = useState<boolean | null>(null);
@@ -172,15 +167,9 @@ const Inner: React.FC<InnerProps> = ({ showNoteHeadOverlay }) => {
         isVisible === null ? "—" : isVisible ? "yes" : "no";
 
     return (
-        <div className={styles.wrapper}>
-            <div className={styles.toolbar}>
-                <button
-                    className="button button--primary"
-                    onClick={() => api?.playPause()}
-                    aria-label={isPlaying ? "Pause" : "Play"}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
+        <div>
+            <div className="demo-controls">
+                <DemoPlayButton />
                 <button
                     className="button button--secondary"
                     onClick={() => getScroller()?.scrollTo({ top: 0 })}
@@ -188,31 +177,21 @@ const Inner: React.FC<InnerProps> = ({ showNoteHeadOverlay }) => {
                     Scroll away from cursor
                 </button>
                 {showNoteHeadOverlay && (
-                    <ul className={`pills ${styles.pills}`}>
-                        <li
-                            className={`pills__item ${
-                                includeNotes ? "pills__item--active" : ""
-                            }`}
-                            onClick={() => setIncludeNotes(true)}
-                        >
-                            includeNoteBounds: on
-                        </li>
-                        <li
-                            className={`pills__item ${
-                                !includeNotes ? "pills__item--active" : ""
-                            }`}
-                            onClick={() => setIncludeNotes(false)}
-                        >
-                            includeNoteBounds: off
-                        </li>
-                    </ul>
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={includeNotes}
+                            onChange={(e) => setIncludeNotes(e.target.checked)}
+                        />
+                        includeNoteBounds
+                    </label>
                 )}
-            </div>
-            <div className={styles.readout}>
-                Current beat: <strong>{barLabel}</strong> — visible:{" "}
-                <strong className={isVisible === false ? styles.negative : ""}>
-                    {visibleLabel}
-                </strong>
+                <span>
+                    Current beat: <span className="demo-value">{barLabel}</span> — visible:{" "}
+                    <span className={clsx("demo-value", isVisible === false && styles.negative)}>
+                        {visibleLabel}
+                    </span>
+                </span>
             </div>
             <ApplyIncludeNoteBounds includeNotes={includeNotes} />
             <AlphaTabHost className={styles.scroller} />

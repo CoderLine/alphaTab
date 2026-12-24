@@ -341,6 +341,16 @@ describe('AlphaTexExporterTest', () => {
         expect(exporter.exportToString(score)).toBe(withComments);
     });
 
+    it('comments-without-formatting-keep-the-score', () => {
+        const score = ScoreLoader.loadAlphaTex('\\title "Song" . 3.3.4 5.3.4 r.2 | 7.3.1');
+        const tex = new AlphaTexExporter(exporterSettings(0, true)).exportToString(score);
+        expect(tex.indexOf('/*') >= 0).toBe(true);
+        const reloaded = ScoreLoader.loadAlphaTex(tex);
+        expect(reloaded.title).toBe('Song');
+        expect(reloaded.masterBars.length).toBe(2);
+        expect(reloaded.tracks[0].staves[0].bars[1].voices[0].beats[0].notes[0].fret).toBe(7);
+    });
+
     it('exact-contents-formatted-deprecated-settings', async () => {
         const score = await loadFormattedScore();
         const settings = new Settings();

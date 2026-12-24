@@ -487,6 +487,23 @@ describe('one-shot handler', () => {
         expect(h.sink.oneShotFades[0]).toBe(441);
     });
 
+    it('starts a note less than 64 frames before its time', () => {
+        const h = new OneShotHarness(300);
+        h.send({ cmd: 'alphasynth.loadBank', buffer: OneShotTestData.bank() });
+        h.playOneShot(
+            [
+                { ticks: 1023, type: 'noteOn', channel: 0, key: 60, velocity: 100 },
+                { ticks: 5000, type: 'noteOff', channel: 0, key: 60 }
+            ],
+            5000,
+            OneShotTestData.options()
+        );
+        h.runAll();
+        const samples = h.sink.oneShots[0];
+        expect(OneShotTestHelpers.peak(samples, 0, (1023 - 64) * 2)).toBe(0);
+        expect(OneShotTestHelpers.peak(samples, (1023 - 64) * 2, 1200 * 2)).toBeGreaterThan(0.01);
+    });
+
     it('a program change in the one-shot leaves the program of the song channel alone', () => {
         const h = new OneShotHarness(300);
         h.send({ cmd: 'alphasynth.loadBank', buffer: OneShotTestData.bank() });

@@ -350,7 +350,7 @@ The small "♪ alphaTab.net" above the end of the first system is the [attributi
 
 <Platform only="js">
 
-- In Node.js, there is no way to measure text without a browser, so the SVG engine estimates every character with the same width. A browser then draws the text with a real font: the widths differ slightly, and texts can sit a little off. That is why the Node.js sheet is taller than the one from .NET or the JVM. The PNG of the next step measures and draws with the same font and is exact.
+- In Node.js without alphaSkia or an `Environment.textMeasurer`, the SVG engine estimates every character with the same width. A browser then draws the text with a real font: the widths differ slightly, and texts can sit a little off. That is why the Node.js sheet is taller than the one from .NET or the JVM. The PNG of the next step measures and draws with the same font and is exact.
 
 </Platform>
 

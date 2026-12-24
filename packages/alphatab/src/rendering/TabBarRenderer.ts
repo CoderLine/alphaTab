@@ -547,20 +547,7 @@ export class TabBarRenderer extends LineBarRenderer {
             this.addPreBeatGlyph(new TabClefGlyph(0, this.getLineY(center)));
         }
         // Time Signature
-        const timeSignatureDisplay = this.resolveTimeSignatureDisplay();
-        if (
-            StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignatureDisplay) &&
-            (!this.bar.previousBar ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureNumerator !==
-                        this.bar.previousBar.masterBar.timeSignatureNumerator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureDenominator !==
-                        this.bar.previousBar.masterBar.timeSignatureDenominator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.isFreeTime &&
-                    this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime))
-        ) {
+        if (this.hasTimeSignature) {
             this._createTimeSignatureGlyphs();
         }
     }

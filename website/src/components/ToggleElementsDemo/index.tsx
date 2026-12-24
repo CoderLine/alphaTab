@@ -98,25 +98,9 @@ ${disabledEntries || "      // every element visible"}
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "0.75rem 1.25rem",
-          marginBottom: "0.75rem",
-        }}
-      >
+      <div className="demo-controls">
         {toggles.map((t) => (
-          <label
-            key={t.key}
-            style={{
-              cursor: "pointer",
-              userSelect: "none",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.35rem",
-            }}
-          >
+          <label key={t.key}>
             <input
               type="checkbox"
               checked={visibility[t.key]}

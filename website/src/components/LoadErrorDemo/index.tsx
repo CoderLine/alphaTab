@@ -91,10 +91,10 @@ const Inner: React.FC<InnerProps> = ({
 
   return (
     <>
-      <div className={styles.buttons}>
+      <div className="demo-controls">
         <button
           type="button"
-          className="button button--sm button--primary"
+          className="button button--primary"
           onClick={loadValid}
           disabled={!api}
         >
@@ -102,7 +102,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadWrongUrl}
           disabled={!api}
         >
@@ -110,7 +110,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadWrongFormat}
           disabled={!api}
         >
@@ -118,7 +118,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadBadTex}
           disabled={!api}
         >
@@ -179,7 +179,7 @@ export const LoadErrorDemo: React.FC<LoadErrorDemoProps> = ({
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         file={VALID_URL}
         configureSettings={site.configureSettings}

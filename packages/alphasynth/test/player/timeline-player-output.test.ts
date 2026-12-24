@@ -871,6 +871,11 @@ describe('TimelinePlayerOutput mixer of channels beyond the first port', () => {
             'mute'
         ).toBe(0);
         expect(peakOf(20, p => p.setVolume(20, 0.25), restart) / reference, 'volume').toBeCloseTo(0.25, 2);
+        // the center has both sides at a lower level than one side alone
+        expect(
+            peakOf(20, p => p.setPan(20, 127), restart),
+            'pan'
+        ).toBeGreaterThan(reference * 1.2);
         expect(
             peakOf(4, p => p.setSolo(20, true), restart),
             'solo of another channel'
@@ -881,7 +886,7 @@ describe('TimelinePlayerOutput mixer of channels beyond the first port', () => {
         ).toBeCloseTo(reference, 5);
     }
 
-    it('applies mute, solo and volume set before the song adds the channel', () => testMixer(false));
+    it('applies mute, solo, volume and pan set before the song adds the channel', () => testMixer(false));
 
     it('applies them on a renderer created after the song loaded', () => testMixer(true));
 });

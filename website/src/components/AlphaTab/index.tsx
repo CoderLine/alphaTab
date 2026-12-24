@@ -31,13 +31,15 @@ export const AlphaTab: React.FC<AlphaTabProps> = ({
         ? children
         : undefined;
 
+  const isPlayer = player === true || player === 'true';
   return (
     <CompactPlayer
       file={file}
       tex={texContent}
       tracks={tracks}
       settings={settings}
-      player={player === true || player === 'true'}
+      player={isPlayer}
+      scoreClassName={isPlayer ? 'playing-score' : 'still-score'}
     />
   );
 };

@@ -88,7 +88,6 @@ alphaTab creates the elements of the cursor in `.at-main`, but leaves their look
 
 .at-cursor-beat {
   background: rgba(64, 64, 255, 0.75);
-  width: 3px;
 }
 
 .at-highlight * {
@@ -99,7 +98,7 @@ alphaTab creates the elements of the cursor in `.at-main`, but leaves their look
 
 - `.at-cursor-bar` is the background of the bar that plays.
 - `.at-selection div` are the backgrounds of the selected range.
-- `.at-cursor-beat` is the thin line at the beat that plays; set its width here.
+- `.at-cursor-beat` is the thin line at the beat that plays. Its width is fixed.
 - `.at-highlight` marks the drawn symbols of the notes that sound, so `fill` and `stroke` colour them.
 
 </Platform>
@@ -761,7 +760,6 @@ body {
 
 .at-cursor-beat {
   background: rgba(64, 64, 255, 0.75);
-  width: 3px;
 }
 
 .at-highlight * {

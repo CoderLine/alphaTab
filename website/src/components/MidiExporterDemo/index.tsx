@@ -78,31 +78,9 @@ const MidiExporterControls: React.FC = () => {
   const type0 = alphaTab.midi.MidiFileFormat.SingleTrackMultiChannel;
   const type1 = alphaTab.midi.MidiFileFormat.MultiTrack;
 
-  const columnStyle: React.CSSProperties = {
-    flex: 1,
-    minWidth: "12rem",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: "0.5rem",
-  };
-
-  const captionStyle: React.CSSProperties = {
-    fontVariantNumeric: "tabular-nums",
-    color: "var(--ifm-color-emphasis-700)",
-    fontSize: "0.9em",
-  };
-
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: "1rem",
-        marginBottom: "0.75rem",
-      }}
-    >
-      <div style={columnStyle}>
+    <div className="demo-controls">
+      <div>
         <button
           className="button button--primary"
           onClick={() => download(type0)}
@@ -110,11 +88,11 @@ const MidiExporterControls: React.FC = () => {
         >
           Download (SMF Type 0)
         </button>
-        <span style={captionStyle}>
+        <span>
           {captions[type0] || "Single track, multi channel"}
         </span>
       </div>
-      <div style={columnStyle}>
+      <div>
         <button
           className="button button--primary"
           onClick={() => download(type1)}
@@ -122,7 +100,7 @@ const MidiExporterControls: React.FC = () => {
         >
           Download (SMF Type 1)
         </button>
-        <span style={captionStyle}>
+        <span>
           {captions[type1] || "One MIDI track per alphaTab track"}
         </span>
       </div>

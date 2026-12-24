@@ -222,7 +222,7 @@ export enum NotationElement {
     EffectMarker = 25,
 
     /**
-     * The ottava symbol and lines shown above the staff.
+     * The ottava symbol and lines shown above (8va, 15ma) or below (8vb, 15mb) the staff.
      */
     EffectOttavia = 26,
 

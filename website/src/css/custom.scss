@@ -6,6 +6,7 @@
 @use '@coderline/alphatab-ui/styles/tokens';
 @use './highlight.scss';
 @use './docs.scss';
+@use './demo-controls.scss';
 
 // Latin subsets only: each weight file otherwise also pulls in the Cyrillic, Greek,
 // Vietnamese and Devanagari faces, ~200 extra font assets the English site never uses.
@@ -73,15 +74,12 @@ button, input {
     font: var(--ifm-font-size-base) / var(--ifm-line-height-base) var(--ifm-font-family-base);
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
 [data-theme="dark"] {
-  --ifm-color-primary: #426d9d;
-  --ifm-color-primary-dark: #3b628d;
-  --ifm-color-primary-darker: #385d85;
-  --ifm-color-primary-darkest: #2e4c6e;
-  --ifm-color-primary-light: #4978ad;
-  --ifm-color-primary-lighter: #4c7db4;
-  --ifm-color-primary-lightest: #648ebe;
+  --ifm-color-primary: var(--at-accent);
+  --ifm-color-primary-dark: color-mix(in srgb, var(--at-accent) 88%, var(--at-ink));
+  --ifm-color-primary-darker: color-mix(in srgb, var(--at-accent) 82%, var(--at-ink));
+  --ifm-color-primary-darkest: color-mix(in srgb, var(--at-accent) 76%, var(--at-ink));
+  --ifm-color-primary-contrast-foreground: var(--at-accent-ink);
 }
 
 body {
@@ -213,7 +211,6 @@ li.types-item .menu__link {
   .at-cursor-beat {
     /* Defines the beat cursor */
     background: rgba(61, 142, 234, 0.75);
-    width: 3px;
   }
 
   .at-highlight * {
@@ -237,7 +234,6 @@ li.types-item .menu__link {
   .at-cursor-beat {
     /* Defines the beat cursor */
     background: rgba(64, 64, 255, 0.75);
-    width: 3px;
   }
 
   .at-highlight * {
@@ -320,12 +316,4 @@ li.types-item .menu__link {
 // docusaurus.config.mts to feature-catalog external-link stubs.
 .theme-doc-sidebar-menu .menu__list-item.sidebar-hidden {
   display: none;
-}
-
-// Infima's prose rule `.markdown li + li { margin-top: var(--ifm-list-item-margin); }`
-// applies to every non-first list item inside `.markdown`, including flex-row
-// pill selectors used across the demo components. In a flex row that shows up
-// as the first pill floating higher than the rest. Reset it here.
-.pills .pills__item {
-  margin-top: 0;
 }

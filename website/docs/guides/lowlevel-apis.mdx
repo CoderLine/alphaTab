@@ -1,377 +1,24 @@
 ---
-title: Low Level APIs
+title: Low-level APIs
+description: "Load, render, play and export scores without the API object, for example on a server or in an app without a score on screen."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import { StandalonePlayerSample } from '@site/src/components/StandalonePlayerSample';
 
-This guide explains how to use the low level APIs of alphaTab in case the full API object cannot be used or is not needed. 
+A server creates preview images. A command-line tool converts songs to MIDI. An ear training app plays chords without showing a score. For such programs, use the classes below the API object. This guide goes through the tasks one by one: load a score, render it, generate MIDI, play it, and export the audio.
 
-The full API object is linked to a UI through the controls alphaTab ships: the web `AlphaTabApi`, the Avalonia, MAUI, WPF
-and WinForms controls on .NET, and the `AlphaTabView` and the Compose control on Android. alphaTab 1.10 does not support custom
-hosts, see [Custom UI facade](/docs/features/extend/custom-ui-facade). On the JVM, `net.alphatab:alphaTab-core` has no UI
-integration, so these low level APIs are the way to use alphaTab there; see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm). 
+If your app shows a score to a user, use `AlphaTabApi` or one of the controls instead. They do all of this for you. [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade) helps you to pick.
 
-In scenarios where none of these UI platforms are used or if not even a UI exists, you will need to use the low level APIs 
-of alphaTab to setup the individual steps manually. The following examples show the
-most typical scenarios that you will likely need when using alphaTab.
-
-## Loading Files via ScoreLoader
-
-One of the most common tasks is to load a `Score` object from a binary buffer,
-the `AlphaTab.Importer.ScoreLoader` class offers an easy mechanism to take a buffer,
-and try loading it with the available importers. 
-Internally alphaTab has a list of `ScoreImporter` implementations for the different file formats 
-which are tried one after another to parse the provided buffer into a `Score` object. If the buffer cannot be converted
-a `AlphaTab.Importer.UnsupportedFormatError` is thrown.
-
-The `LoadScoreFromBytes` method accepts as first parameter the raw byte buffer and as second optional parameter 
-a `AlphaTab.Settings` object which might control some aspects of the import sequence. 
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
-
-```js
-const xhr = new XMLHttpRequest();
-xhr.open('GET', 'MyFile.gp', true);
-xhr.responseType = 'arraybuffer';
-xhr.onload = () => {
-    const data = new Uint8Array(xhr.response);
-    const settings = new alphaTab.Settings();
-    let score: Score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(data, settings);
-};
-xhr.send();
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-var data = System.IO.File.ReadAllBytes('MyFile.gp'); 
-var settings = new AlphaTab.Settings();
-var score = AlphaTab.Importer.ScoreLoader.LoadScoreFromBytes(data, settings);
-```
-
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-val data = java.io.File("MyFile.gp").readBytes()
-val settings = alphaTab.Settings()
-val score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(alphaTab.core.ecmaScript.Uint8Array(data.asUByteArray()), settings)
-```
-
-</TabItem>
-</Tabs>
-
-## Rendering Files via ScoreRenderer
-
-The `AlphaTab.Rendering.ScoreRenderer` is the main component which takes a `Score` and `Settings` as input, 
-and then generates a rendered music sheet. Setting up a `ScoreRenderer` is fairly easy if you know the following basics:
-
-1. The ScoreRenderer needs to know the target width if you use a Top-To-Bottom Layout
-2. The music sheet is rendered in individual chunks which are provided via the events `partialRenderFinished` and `renderFinished` 
-3. AlphaTab internally keeps the information about the rendered score when rendering with `renderScore`, afterwards optimized rendering with resizing can be done via `resizeRender`
-
-The ScoreRenderer does not provide rendering in a background worker (aka. Thread) out of the box.
-This logic is part of the `AlphaTabApi` which wraps a ScoreRenderer into a worker.
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
-
-```js
-// 1. Setup renderer
-const score = /* Load score here */;
-const settings = new alphaTab.Settings();
-settings.core.engine = 'svg';
-const renderer = new alphaTab.rendering.ScoreRenderer(settings);
-renderer.width = 1200;
-
-// 2. Listen to Events 
-let svgChunks = [];
-renderer.preRender.on(isResize => {
-    svgChunks = []; // clear on new rendering
-});
-// since 1.2.3 we need to request
-// rendering of each chunk layed out. 
-// you can defer rendering based on your needs. 
-renderer.partialLayoutFinished.on(r => {
-    renderer.renderResult(r.id);
-});
-renderer.partialRenderFinished.on(r => {
-    svgChunks.push({
-        svg: r.renderResult, // svg string
-        width: r.width,
-        height: r.height
-    });
-});
-renderer.renderFinished.on(r => {
-    displayResult(svgChunks, r.totalWidth, r.totalHeight);
-});
-
-// 3. Fire off rendering
-renderer.renderScore(score, [0]);
-
-// 4. resize
-renderer.width = 800;
-renderer.resizeRender();
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-// 1. Setup renderer
-var score = /* Load score here */;
-var settings = new AlphaTab.Settings();
-settings.Core.Engine = "svg";
-var renderer = new AlphaTab.Rendering.ScoreRenderer(settings);
-renderer.Width = 1200;
-
-// 2. Listen to Events 
-var svgChunks = new List<(string svg, double width, double height)>();
-renderer.PreRender.On(isResize => {
-    svgChunks.Clear(); // clear on new rendering
-});
-// since 1.2.3 we need to request
-// rendering of each chunk layed out. 
-// you can defer rendering based on your needs. 
-renderer.PartialLayoutFinished.On(r => {
-    renderer.RenderResult(r.Id);
-});
-renderer.PartialRenderFinished.On(r => {
-    svgChunks.Add((
-        svg: (string)r.RenderResult, // svg string
-        width: r.Width,
-        height: r.Height
-    ));
-});
-renderer.RenderFinished.On(r => {
-    DisplayResult(svgChunks, r.TotalWidth, r.TotalHeight);
-});
-
-// 3. Fire off rendering
-renderer.RenderScore(score, new List<double> { 0 });
-
-// 4. resize
-renderer.Width = 800;
-renderer.ResizeRender();
-```
-
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-// 1. Setup renderer
-val score: alphaTab.model.Score = /* Load score here */
-val settings = alphaTab.Settings()
-settings.core.engine = "svg"
-val renderer = alphaTab.rendering.ScoreRenderer(settings)
-renderer.width = 1200.0
-
-// 2. Listen to Events
-val svgChunks = mutableListOf<Triple<String, Double, Double>>() // svg, width, height
-renderer.preRender.on { isResize ->
-    svgChunks.clear() // clear on new rendering
-}
-// request rendering of each chunk layed out.
-// you can defer rendering based on your needs.
-renderer.partialLayoutFinished.on { r ->
-    renderer.renderResult(r.id)
-}
-renderer.partialRenderFinished.on { r ->
-    svgChunks.add(Triple(r.renderResult as String, r.width, r.height))
-}
-renderer.renderFinished.on { r ->
-    displayResult(svgChunks, r.totalWidth, r.totalHeight)
-}
-
-// 3. Fire off rendering
-renderer.renderScore(score, alphaTab.collections.DoubleList(0.0), null)
-
-// 4. resize
-renderer.width = 800.0
-renderer.resizeRender()
-```
-
-</TabItem>
-</Tabs>
-
-## Generating Midi Files via MidiFileGenerator
-
-AlphaTab has components for translating a `Score` object into a `MidiFile` which 
-can then be passed on to other components to write it to a file or feed it into a 
-Midi Synthesis engine. The main classes related to midi generation are: 
-
-1. The `AlphaTab.Midi.MidiFileGenerator` which contains all the logic for emitting the right midi events for a `Score` using an `IMidiFileHandler` 
-2. The `AlphaTab.Midi.AlphaSynthMidiFileHandler` which fills a `AlphaTab.Midi.MidiFile` object with events. 
-3. The `AlphaTab.Midi.MidiFile` representing a Sequence of Midi Events that can be passed on to the player or be written into a file. 
-
-The same `MidiFile` works for both. When it is written into a file, the channels are fitted into the 16 channels of a MIDI file, and bends of single notes become bends of their channel. See [Export MIDI](/docs/features/export/export-midi) for the file formats, the track names and the channels.
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
-
-```js
-const score = /* Load score here */;
-const settings = new alphaTab.Settings();
-
-// Setup generator and midi file handler
-const midiFile = new alphaTab.midi.MidiFile();
-const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
-const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
-
-// start generation
-generator.generate();
-
-// use midi file
-saveToFile(midiFile);
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-var score = /* Load score here */;
-var settings = new AlphaTab.Settings();
-
-// Setup generator and midi file handler
-var midiFile = new AlphaTab.Midi.MidiFile();
-var handler = new AlphaTab.Midi.AlphaSynthMidiFileHandler(midiFile);
-var generator = new AlphaTab.Midi.MidiFileGenerator(score, settings, handler);
-
-// start generation
-generator.Generate();
-
-// use midi file
-SaveToFile(midiFile);
-```
-
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-val score: alphaTab.model.Score = /* Load score here */
-val settings = alphaTab.Settings()
-
-// Setup generator and midi file handler
-val midiFile = alphaTab.midi.MidiFile()
-val handler = alphaTab.midi.AlphaSynthMidiFileHandler(midiFile)
-val generator = alphaTab.midi.MidiFileGenerator(score, settings, handler)
-
-// start generation
-generator.generate()
-
-// use midi file
-java.io.File("MyFile.mid").writeBytes(midiFile.toBinary().buffer.asByteArray())
-```
-
-</TabItem>
-</Tabs>
-
-## Playing MIDI files {#playing-files}
-
-alphaTab's synthesizer, alphaSynth, plays SoundFont 2 and SoundFont 3 files. Every player implements [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth): it loads a SoundFont and a `MidiFile`, plays, seeks, mixes the channels, follows a backing track or an external media, and exports audio. The player of the API object is one of them. Without an API object, [`AlphaSynth`](/docs/reference/types/synth/alphasynth) creates the same player.
-
-### With the API object
-
-To play a `MidiFile` that you generated yourself, use the player of an API instance. [`api.player`](/docs/reference/api/player) is an `IAlphaSynth`: load a SoundFont and the MIDI file into it and start playback once [`playerReady`](/docs/reference/api/playerready) fires. Loading a score into the same API instance replaces the MIDI file with the one alphaTab generates for the score. To render a song to audio samples instead, use [`api.exportAudio`](/docs/reference/api/exportaudio).
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
-
-```js
-const midiFile = /* Load score and convert it to midi here */;
-const soundFont = /* Load the SoundFont as Uint8Array here */;
-
-const api = new alphaTab.AlphaTabApi(element, {
-    player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer }
-});
-api.playerReady.on(() => api.player.play());
-api.player.loadSoundFont(soundFont, false);
-api.player.loadMidiFile(midiFile);
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-var midiFile = /* Load score and convert it to midi here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
-
-// api: the engine of your Avalonia, MAUI, WPF or WinForms control,
-// with Settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer
-api.PlayerReady.On(() => api.Player!.Play());
-api.Player!.LoadSoundFont(soundFont, false);
-api.Player!.LoadMidiFile(midiFile);
-```
-
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-val midiFile: alphaTab.midi.MidiFile = /* Load score and convert it to midi here */
-val soundFont: alphaTab.core.ecmaScript.Uint8Array = /* Load the SoundFont as Uint8Array here */
-
-// api: the AlphaTabApi of your AlphaTabView,
-// with settings.player.playerMode = PlayerMode.EnabledSynthesizer
-api.playerReady.on { api.player!!.play() }
-api.player!!.loadSoundFont(soundFont, false)
-api.player!!.loadMidiFile(midiFile)
-```
-
-</TabItem>
-</Tabs>
+The snippets show each task from the start. For complete first programs, see [Node.js](/docs/features/render/nodejs-headless-rendering), [.NET](/docs/getting-started/installation-net) and [the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
 
 {/* Anchor of this section in alphaTab 1.9, linked from outside the site. */}
-<a id="playing-files-via-alphasynth" />
+<a id="loading-files-via-scoreloader" />
 
-### Without the API object {#alphasynth}
+## Load a score {#load-a-score}
 
-[`AlphaSynth`](/docs/reference/types/synth/alphasynth) gives you a player without an API object, a UI or a score on screen. There are three ways to get one:
-
-- [`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) creates the player that the API object uses on the web. It synthesizes in a Web Worker or a thread of its own and plays through the platform's audio device where the package has one.
-- On .NET and Kotlin, `AlphaSynth.createWithAudioDevice(settings, …)` creates the same player and plays it through an audio device that you open.
-- `new AlphaSynth(output, bufferTimeInMilliseconds)` synthesizes in the calling thread and pushes the samples into an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) of your own.
-
-The two factories return an `IAlphaSynth`, not an instance of `AlphaSynth`. None of the three loads a SoundFont: call `loadSoundFont` and `loadMidiFile` once the player fires `ready`. The [MIDI generation](#generating-midi-files-via-midifilegenerator) above shows how to turn a score into a `MidiFile`.
-
-#### Platform player {#platform-player}
-
-`createWithPlatformOutput` reads the player options from the `Settings` you pass: [`player.playerMode`](/docs/reference/settings/player/playermode) selects the player, [`player.outputMode`](/docs/reference/settings/player/outputmode) and [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) configure its audio output, and [`core.logLevel`](/docs/reference/settings/core/loglevel) its logging. `playerMode` is `Disabled` by default, and the factory throws for it; set `EnabledSynthesizer` (or `EnabledAutomatic`) for a synthesizer player.
-
-- **Web.** The player synthesizes in alphaTab's Web Worker and plays through its Audio Worklet, as the API object does. The [webpack](/docs/getting-started/installation-webpack) and [Vite](/docs/getting-started/installation-vite) plugins set both up; without a bundler plugin, [`core.scriptFile`](/docs/reference/settings/core/scriptfile) points to alphaTab's script, see [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization). The factory throws where alphaTab's worker and worklet are not registered, for example with the `@coderline/alphatab/core` entry before `Environment.initializeMain`, and where there is no `AudioContext`, for example in Node.js. Start playback from a click or touch handler, so that the browser lets the audio context run.
-- **.NET.** A player of `CreateWithPlatformOutput` renders but plays nothing, because the core package opens no audio device on its own. `AlphaSynth.CreateWithAudioDevice(settings, openAudioDevice)` takes a function that opens the device for the player. The .NET 10 build of `AlphaTab` provides `WasapiSynthDevice.Open` (Windows) and `AlsaSynthDevice.Open` (Linux), which play through NAudio 3: add `NAudio.Wasapi` or `NAudio.Alsa` 3.x to an app without a UI package, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control). `AlphaTab.Windows` provides `DirectSoundSynthDevice.Open`, the DirectSound device of the WPF and WinForms controls, and `AlphaTab.Maui` provides `AudioTrackSynthDevice.Open` (Android); for other audio libraries, implement an `ISynthAudioDevice` as [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device) describes. The events are raised through the `SynchronizationContext` that is current when you create the player, directly on the synthesis threads without one; the optional third parameter sets your own dispatcher.
-- **Android and the JVM.** `alphaTab-core` has no audio device either. `AlphaSynth.createWithAudioDevice(settings, postToMain, openAudioDevice)` (import `alphaTab.synth.createWithAudioDevice`) takes a function that runs the events on your main thread and a function that opens the audio device. The Android library provides `alphaTab.platform.android.AudioTrackSynthDevice`, the `AudioTrack` device of the `AlphaTabView`. On the plain JVM, implement `alphaTab.platform.jvm.ISynthAudioDevice` for your sound API.
+`ScoreLoader` finds out the format of the file and returns a [`Score`](/docs/reference/types/model/score):
 
 <Tabs
   defaultValue="js"
@@ -386,43 +33,314 @@ The two factories return an `IAlphaSynth`, not an instance of `AlphaSynth`. None
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const midiFile = /* Load score and convert it to midi here */;
-const soundFont = /* Load the SoundFont as Uint8Array here */;
-
 const settings = new alphaTab.Settings();
-settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
-const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+const response = await fetch('/scores/song.gp');
+const data = new Uint8Array(await response.arrayBuffer());
+const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(data, settings);
+```
 
-player.ready.on(() => {
-    player.loadSoundFont(soundFont, false);
-    player.loadMidiFile(midiFile);
+In Node.js, read the file with `new Uint8Array(fs.readFileSync('song.gp'))`.
+
+</TabItem>
+<TabItem value="cs">
+
+```cs
+using System.IO;
+using AlphaTab;
+using AlphaTab.Importer;
+
+var settings = new Settings();
+var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes("song.gp"), settings);
+```
+
+</TabItem>
+<TabItem value="kt">
+
+```kotlin
+import alphaTab.Settings
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import java.io.File
+
+val settings = Settings()
+val data = Uint8Array(File("song.gp").readBytes())
+val score = ScoreLoader.loadScoreFromBytes(data, settings)
+```
+
+</TabItem>
+</Tabs>
+
+For alphaTex, call `ScoreLoader.loadAlphaTex(tex, settings)`. A file that alphaTab cannot read throws an error, see [the error types](/docs/features/import-load/handling-load-errors#the-error-types).
+
+## Render without a UI {#rendering-files-via-scorerenderer}
+
+`ScoreRenderer` draws the score in parts from top to bottom. Set the width, collect the parts, and use them when `renderFinished` fires. This code continues the one above:
+
+<Tabs
+  defaultValue="js"
+  values={[
+    { label: 'JavaScript', value: 'js', },
+    { label: 'C#', value: 'cs', },
+    { label: 'Kotlin', value: 'kt', }
+  ]
+}>
+<TabItem value="js">
+
+```js
+settings.core.engine = 'svg';
+settings.core.enableLazyLoading = false;
+
+const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+renderer.width = 1200;
+
+let parts = [];
+renderer.preRender.on(() => {
+  parts = [];
 });
-player.positionChanged.on(e => {
-    console.log(`${e.currentTime} / ${e.endTime} ms`);
+renderer.partialRenderFinished.on((part) => {
+  parts.push({ svg: part.renderResult, x: part.x, y: part.y });
+});
+renderer.renderFinished.on((result) => {
+  console.log(`${parts.length} parts, ${result.totalWidth} x ${result.totalHeight} pixels`);
 });
 
-document.querySelector('#play').addEventListener('click', () => player.playPause());
-document.querySelector('#stop').addEventListener('click', () => player.stop());
-document.querySelector('#speed').addEventListener('input', e => {
-    player.playbackSpeed = Number(e.target.value);
-});
+renderer.renderScore(score, [0]);
 ```
 
 </TabItem>
 <TabItem value="cs">
 
 ```cs
-using AlphaTab;
-using AlphaTab.Synth;
+using System;
+using System.Collections.Generic;
+using AlphaTab.Rendering;
 
-var midiFile = /* Load score and convert it to midi here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
+settings.Core.Engine = "svg";
+settings.Core.EnableLazyLoading = false;
+
+var renderer = new ScoreRenderer(settings);
+renderer.Width = 1200;
+
+var parts = new List<(string Svg, double X, double Y)>();
+renderer.PreRender.On(_ => parts.Clear());
+renderer.PartialRenderFinished.On(part => parts.Add(((string)part.RenderResult!, part.X, part.Y)));
+renderer.RenderFinished.On(result =>
+    Console.WriteLine($"{parts.Count} parts, {result.TotalWidth} x {result.TotalHeight} pixels"));
+
+renderer.RenderScore(score, new List<double> { 0 });
+```
+
+</TabItem>
+<TabItem value="kt">
+
+```kotlin
+import alphaTab.collections.DoubleList
+import alphaTab.rendering.ScoreRenderer
+
+settings.core.engine = "svg"
+settings.core.enableLazyLoading = false
+
+val renderer = ScoreRenderer(settings)
+renderer.width = 1200.0
+
+val parts = mutableListOf<Triple<String, Double, Double>>() // svg, x, y
+renderer.preRender.on { _ -> parts.clear() }
+renderer.partialRenderFinished.on { part ->
+    parts.add(Triple(part.renderResult as String, part.x, part.y))
+}
+renderer.renderFinished.on { result ->
+    println("${parts.size} parts, ${result.totalWidth} x ${result.totalHeight} pixels")
+}
+
+renderer.renderScore(score, DoubleList(0.0), null)
+```
+
+On the JVM, initialize alphaSkia first, also for SVG. [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm) shows how.
+
+</TabItem>
+</Tabs>
+
+- The second argument of `renderScore` lists the indexes of the tracks to show. `-1` shows all tracks.
+- For another width, set `width` and call `resizeRender()`. The events fire again.
+- Each part is an SVG of its own. The [Node.js page](/docs/features/render/nodejs-headless-rendering) puts them into one file, together with the music font.
+- For PNG images, use the engine `skia`, see [Choosing a backend](/docs/features/render/choosing-a-backend).
+
+The renderer works in the calling thread. A long score blocks it until the last part is drawn.
+
+{/* Used by links to earlier versions of this guide. */}
+<a id="generating-midi-files-via-midifilegenerator" />
+
+## Generate MIDI {#generate-midi}
+
+`MidiFileGenerator` turns the score into a `MidiFile`. You need it to play a song, to export its audio, or to write a `.mid` file:
+
+<Tabs
+  defaultValue="js"
+  values={[
+    { label: 'JavaScript', value: 'js', },
+    { label: 'C#', value: 'cs', },
+    { label: 'Kotlin', value: 'kt', }
+  ]
+}>
+<TabItem value="js">
+
+```js
+const midiFile = new alphaTab.midi.MidiFile();
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
+new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
+
+// The bytes of a .mid file. In Node.js: fs.writeFileSync('song.mid', bytes)
+const bytes = midiFile.toBinary();
+```
+
+</TabItem>
+<TabItem value="cs">
+
+```cs
+using System.IO;
+using AlphaTab.Midi;
+
+var midiFile = new MidiFile();
+var handler = new AlphaSynthMidiFileHandler(midiFile);
+new MidiFileGenerator(score, settings, handler).Generate();
+
+// The bytes of a .mid file
+var bytes = midiFile.ToBinary();
+```
+
+</TabItem>
+<TabItem value="kt">
+
+```kotlin
+import alphaTab.midi.AlphaSynthMidiFileHandler
+import alphaTab.midi.MidiFile
+import alphaTab.midi.MidiFileGenerator
+import java.io.File
+
+val midiFile = MidiFile()
+val handler = AlphaSynthMidiFileHandler(midiFile)
+MidiFileGenerator(score, settings, handler).generate()
+
+File("song.mid").writeBytes(midiFile.toBinary().buffer.asByteArray())
+```
+
+</TabItem>
+</Tabs>
+
+[Export MIDI](/docs/features/export/export-midi) explains the file formats, the track names and the channels.
+
+## Play a MIDI file {#playing-files}
+
+The player of alphaTab, [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), plays a `MidiFile` with a SoundFont in the format SF2 or SF3. If your page has an `AlphaTabApi`, use its player. Otherwise create one.
+
+### With the API object
+
+Use [`api.player`](/docs/reference/api/player) to play a `MidiFile` you built yourself. Load the SoundFont and the file, and start the playback in [`playerReady`](/docs/reference/api/playerready). This snippet uses the `midiFile` from above:
+
+```js
+const soundFontResponse = await fetch('/soundfont/default.sf3');
+const soundFont = new Uint8Array(await soundFontResponse.arrayBuffer());
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer },
+});
+api.playerReady.on(() => api.player.play());
+api.player.loadSoundFont(soundFont, false);
+api.player.loadMidiFile(midiFile);
+```
+
+If you load a score into the same `AlphaTabApi`, its song replaces your file. On .NET and Android, make the same calls on the API object of the control.
+
+{/* Anchor of this section in alphaTab 1.9, linked from outside the site. */}
+<a id="playing-files-via-alphasynth" />
+
+### Without the API object {#alphasynth}
+
+This player has no API object and no score on screen. Pick a SoundFont in the navigation bar, play the song, and export it as a WAV file:
+
+<StandalonePlayerSample />
+
+There are three ways to create such a player:
+
+| You want to | Use |
+| --- | --- |
+| play in the browser | [`AlphaSynth.createWithPlatformOutput(settings)`](#platform-player) |
+| play on .NET, Android or the JVM | [`AlphaSynth.createWithAudioDevice(settings, …)`](#platform-player) |
+| send the samples to a place of your own | [`new AlphaSynth(output, bufferTimeInMilliseconds)`](#custom-output) |
+
+#### Play a song {#platform-player}
+
+Set [`player.playerMode`](/docs/reference/settings/player/playermode) before you create the player, because `Disabled`, the default, throws an error. Load the SoundFont and the song when `ready` fires:
+
+<Tabs
+  defaultValue="js"
+  values={[
+    { label: 'JavaScript', value: 'js', },
+    { label: 'C#', value: 'cs', },
+    { label: 'Kotlin', value: 'kt', }
+  ]
+}>
+<TabItem value="js">
+
+```html
+<button id="play">Play</button>
+<button id="stop">Stop</button>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+async function load(url) {
+  const response = await fetch(url);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+const settings = new alphaTab.Settings();
+settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+
+const soundFont = await load('/soundfont/default.sf3');
+const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(await load('/scores/song.gp'), settings);
+const midiFile = new alphaTab.midi.MidiFile();
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
+const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
+generator.generate();
+
+const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+player.ready.on(() => {
+  player.loadSoundFont(soundFont, false);
+  player.loadMidiFile(midiFile);
+});
+player.positionChanged.on((e) => console.log(`${e.currentTime} / ${e.endTime} ms`));
+
+document.querySelector('#play').addEventListener('click', () => player.playPause());
+document.querySelector('#stop').addEventListener('click', () => player.stop());
+```
+
+- Start the playback from a click or a touch. Browsers block sound before that.
+- The player needs alphaTab's worker and worklet. The [webpack](/docs/getting-started/installation-webpack) and [Vite](/docs/getting-started/installation-vite) plugins set them up. Without a plugin, see [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization).
+- In Node.js there is no audio output, and the call throws an error. [Export the audio](#headless-audio-export) instead.
+
+</TabItem>
+<TabItem value="cs">
+
+```cs
+using System;
+using System.IO;
+using AlphaTab;
+using AlphaTab.Importer;
+using AlphaTab.Midi;
+using AlphaTab.Synth;
 
 var settings = new Settings();
 settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
-// DirectSoundSynthDevice is part of the AlphaTab.Windows package
-var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
 
+var soundFont = File.ReadAllBytes("default.sf3");
+var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes("song.gp"), settings);
+var midiFile = new MidiFile();
+new MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midiFile)).Generate();
+
+// WasapiSynthDevice is for Windows
+var player = AlphaSynth.CreateWithAudioDevice(settings, WasapiSynthDevice.Open);
 player.Ready.On(() =>
 {
     player.LoadSoundFont(soundFont, false);
@@ -432,146 +350,9 @@ player.ReadyForPlayback.On(() => player.Play());
 player.PositionChanged.On(e => Console.WriteLine($"{e.CurrentTime} / {e.EndTime} ms"));
 ```
 
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-import alphaTab.PlayerMode
-import alphaTab.Settings
-import alphaTab.platform.android.AudioTrackSynthDevice
-import alphaTab.synth.AlphaSynth
-import alphaTab.synth.createWithAudioDevice
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
-
-val midiFile: alphaTab.midi.MidiFile = /* Load score and convert it to midi here */
-val soundFont: alphaTab.core.ecmaScript.Uint8Array = /* Load the SoundFont as Uint8Array here */
-
-val settings = Settings()
-settings.player.playerMode = PlayerMode.EnabledSynthesizer
-val main = Handler(Looper.getMainLooper())
-// context: an Android Context, for example your Activity
-val player = AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
-    AudioTrackSynthDevice(context, sink, sampleRate)
-}
-
-player.ready.on {
-    player.loadSoundFont(soundFont, false)
-    player.loadMidiFile(midiFile)
-}
-player.readyForPlayback.on { player.play() }
-player.positionChanged.on { e -> Log.d("alphaTab", "${e.currentTime} / ${e.endTime} ms") }
-```
-
-</TabItem>
-</Tabs>
-
-The following player has no API object. It loads `Bach_Prelude_BWV999.gp` with `ScoreLoader`, generates its `MidiFile` and plays it through `createWithPlatformOutput` with the SoundFont you picked in the navigation bar. Its export button renders the song to a WAV file, as [Audio export](#audio-export) below describes. The source is under `src/components/StandalonePlayerSample/` of the website.
-
-<StandalonePlayerSample />
-
-Call `destroy()` when you no longer need the player; it stops the worker or threads and closes the audio device.
-
-#### Media without the API object {#media}
-
-The player modes for a backing track and for external media work without an API object as well. `playerMode` decides what the player plays:
-
-- `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song. On the web, `player.output` is an [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput), whose `context` and `destination` allow [effects and own sounds](/docs/features/play-sync/web-audio-and-audioworklet#effects-and-own-sounds).
-- `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` (web only): the player follows the backing track of the score that you pass to `loadBackingTrack`, played by an audio element. `player.output` is an [`IAudioElementBackingTrackSynthOutput`](/docs/reference/types/synth/iaudioelementbackingtracksynthoutput). On .NET, Android and the JVM, the factories throw for these two modes.
-- `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`: the player follows a media of your own. `player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput): assign your [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) to its `handler` and report the media's own time, not scaled by the playback speed, through `updatePosition`, as [Video sync](/docs/features/play-sync/video-sync) shows. JavaScript needs no cast; in TypeScript, cast the output: `player.output as alphaTab.synth.IExternalMediaSynthOutput`. The output stays the same as long as the player lives, so you can set the handler at any time.
-
-The player mode is only the starting point. [`isSynthesizerEnabled`](/docs/reference/types/synth/ialphasynth#issynthesizerenabled) and [`isMediaEnabled`](/docs/reference/types/synth/ialphasynth#ismediaenabled) switch the synthesizer and the media at any time, and [`synthesizerVolume`](/docs/reference/types/synth/ialphasynth#synthesizervolume) and [`mediaVolume`](/docs/reference/types/synth/ialphasynth#mediavolume) set their balance, with the same behaviour as the members of the API object (see [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer)). The kind of media is fixed per player: for another kind, destroy the player and create a new one. The synthesizer of a media player also needs a SoundFont. `loadBackingTrack(score)` passes the backing track and the sync information of the score, and `updateSyncPoints` the sync points of the MIDI generator.
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
-
-```js
-import * as alphaTab from '@coderline/alphatab';
-
-const score = /* Load score here */;
-const soundFont = /* Load the SoundFont as Uint8Array here */;
-const video = document.querySelector('#video');
-
-const settings = new alphaTab.Settings();
-settings.player.playerMode = alphaTab.PlayerMode.EnabledExternalMediaWithSynthesizer;
-
-const midiFile = new alphaTab.midi.MidiFile();
-const generator = new alphaTab.midi.MidiFileGenerator(
-    score, settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile));
-generator.generate();
-
-const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
-player.ready.on(() => {
-    player.loadSoundFont(soundFont, false);
-    player.loadMidiFile(midiFile);
-    player.loadBackingTrack(score);
-    player.updateSyncPoints(generator.syncPoints);
-    player.output.handler = {
-        get backingTrackDuration() { return Number.isFinite(video.duration) ? video.duration * 1000 : 0; },
-        get playbackRate() { return video.playbackRate; },
-        set playbackRate(value) { video.playbackRate = value; },
-        get masterVolume() { return video.volume; },
-        set masterVolume(value) { video.volume = value; },
-        seekTo(time) { video.currentTime = time / 1000; },
-        play() { video.play(); },
-        pause() { video.pause(); }
-    };
-});
-
-const pushPosition = () => player.output.updatePosition(video.currentTime * 1000);
-video.addEventListener('timeupdate', pushPosition);
-video.addEventListener('seeked', pushPosition);
-
-// The synthesizer can be switched off and on at any time
-document.querySelector('#synth').addEventListener('click', () => {
-    player.isSynthesizerEnabled = !player.isSynthesizerEnabled;
-});
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-using AlphaTab;
-using AlphaTab.Midi;
-using AlphaTab.Synth;
-
-var score = /* Load score here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
-var mediaHandler = /* Your IExternalMediaHandler for the media player of your app */;
-
-var settings = new Settings();
-settings.Player.PlayerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
-
-var midiFile = new MidiFile();
-var generator = new MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midiFile));
-generator.Generate();
-
-var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
-var output = (IExternalMediaSynthOutput)player.Output;
-player.Ready.On(() =>
-{
-    player.LoadSoundFont(soundFont, false);
-    player.LoadMidiFile(midiFile);
-    player.LoadBackingTrack(score);
-    player.UpdateSyncPoints(generator.SyncPoints);
-    output.Handler = mediaHandler;
-});
-
-// On every time update of your media, in milliseconds
-output.UpdatePosition(mediaTimeInMilliseconds);
-
-// The synthesizer can be switched off and on at any time
-player.IsSynthesizerEnabled = !player.IsSynthesizerEnabled;
-```
+- The second argument opens the audio device. [Play without a control](/docs/features/play-sync/naudio-net#without-a-control) lists the devices for Windows, Linux and Android and their packages. For other audio libraries, [write your own](/docs/features/play-sync/naudio-net#custom-audio-device).
+- Create the player on the UI thread if you want its events there. In a console app, they arrive on threads of the player. An optional third argument passes the events to a dispatcher of your own.
+- `CreateWithPlatformOutput` also exists on .NET, but its player makes no sound. Use it for exports only.
 
 </TabItem>
 <TabItem value="kt">
@@ -579,243 +360,169 @@ player.IsSynthesizerEnabled = !player.IsSynthesizerEnabled;
 ```kotlin
 import alphaTab.PlayerMode
 import alphaTab.Settings
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
 import alphaTab.midi.AlphaSynthMidiFileHandler
 import alphaTab.midi.MidiFile
 import alphaTab.midi.MidiFileGenerator
 import alphaTab.platform.android.AudioTrackSynthDevice
 import alphaTab.synth.AlphaSynth
-import alphaTab.synth.IExternalMediaSynthOutput
+import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.createWithAudioDevice
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 
-val score: alphaTab.model.Score = /* Load score here */
-val soundFont: alphaTab.core.ecmaScript.Uint8Array = /* Load the SoundFont as Uint8Array here */
-val mediaHandler: alphaTab.synth.IExternalMediaHandler = /* Your handler for the media player of your app */
+fun playSong(context: Context, song: ByteArray, soundFont: ByteArray): IAlphaSynth {
+    val settings = Settings()
+    settings.player.playerMode = PlayerMode.EnabledSynthesizer
 
-val settings = Settings()
-settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer
+    val score = ScoreLoader.loadScoreFromBytes(Uint8Array(song), settings)
+    val midiFile = MidiFile()
+    MidiFileGenerator(score, settings, AlphaSynthMidiFileHandler(midiFile)).generate()
 
-val midiFile = MidiFile()
-val generator = MidiFileGenerator(score, settings, AlphaSynthMidiFileHandler(midiFile))
-generator.generate()
-
-val main = Handler(Looper.getMainLooper())
-val player = AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
-    AudioTrackSynthDevice(context, sink, sampleRate)
+    val main = Handler(Looper.getMainLooper())
+    val player = AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
+        AudioTrackSynthDevice(context, sink, sampleRate)
+    }
+    player.ready.on {
+        player.loadSoundFont(Uint8Array(soundFont), false)
+        player.loadMidiFile(midiFile)
+    }
+    player.readyForPlayback.on { player.play() }
+    player.positionChanged.on { e -> Log.d("alphaTab", "${e.currentTime} / ${e.endTime} ms") }
+    return player
 }
-val output = player.output as IExternalMediaSynthOutput
-player.ready.on {
-    player.loadSoundFont(soundFont, false)
-    player.loadMidiFile(midiFile)
-    player.loadBackingTrack(score)
-    player.updateSyncPoints(generator.syncPoints)
-    output.handler = mediaHandler
-}
-
-// On every time update of your media, in milliseconds
-output.updatePosition(mediaTimeInMilliseconds)
-
-// The synthesizer can be switched off and on at any time
-player.isSynthesizerEnabled = !player.isSynthesizerEnabled
 ```
+
+- The second argument runs the events on the main thread, and the third one opens the audio device.
+- `AudioTrackSynthDevice` is part of the Android library. On the plain JVM, write a device that implements `alphaTab.platform.jvm.ISynthAudioDevice`. [Your own audio device](/docs/features/play-sync/naudio-net#custom-audio-device) explains its duties with a C# example.
 
 </TabItem>
 </Tabs>
 
-[`enumerateOutputDevices`](/docs/reference/types/synth/ialphasynth#enumerateoutputdevices), [`setOutputDevice`](/docs/reference/types/synth/ialphasynth#setoutputdevice) and [`getOutputDevice`](/docs/reference/types/synth/ialphasynth#getoutputdevice) select the device of the synthesizer and, where the media offers device selection, of the media, see [Selecting an output device](/docs/features/play-sync/selecting-an-output-device). [`releaseOneTimeSynthesizer`](/docs/reference/types/synth/ialphasynth#releaseonetimesynthesizer) releases what `playOneTimeMidiFile` keeps between calls.
+The player has the members you know from the API object, such as `playbackSpeed`, `masterVolume`, `metronomeVolume` and `isLooping`. Call `destroy()` when you no longer need it. This closes the audio device.
 
-#### Custom output {#custom-output}
+In the browser, `player.output` gives you the audio graph, so that you can add [effects and own sounds](/docs/features/play-sync/effects-and-own-sounds). Users can choose the speakers with `enumerateOutputDevices` and `setOutputDevice`, see [Selecting an output device](/docs/features/play-sync/selecting-an-output-device).
 
-`new AlphaSynth(output, bufferTimeInMilliseconds)` is the player of alphaTab 1.9. It plays through an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) that you implement: the player opens the output in the constructor and is ready once the output fires `ready`. Whenever the output fires `sampleRequest`, the player renders audio and passes it to the output's `addSamples`; the frames the output reports through `samplesPlayed` move the position. Seeks, stops and pauses call `resetSamples`.
+#### Play single sounds {#single-sounds}
 
-The player synthesizes in the thread in which the output fires `sampleRequest`. On the web that is usually the main thread, where synthesis competes with rendering and user input, and playback stutters when the thread is busy. The class is not thread-safe. Use this constructor when the samples go somewhere alphaTab has no output for; otherwise prefer the [platform player](#platform-player).
+Play a click, a chord or an ear training question without a score on the page: write it as alphaTex, generate its `MidiFile` and pass it to [`playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile). One player is enough for all sounds of a page.
 
-The output below plays nothing. It is enough for the synchronous `exportAudio` of the player (see [Audio export](#audio-export)).
-
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
+```html
+<button id="play-chord">Play chord</button>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const midiFile = /* Load score and convert it to midi here */;
-const soundFont = /* Load the SoundFont as Uint8Array here */;
+const settings = new alphaTab.Settings();
+settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
 
-// An output without audio device, enough for exports
-class NoOpEmitter {
-    on(listener) { return () => {}; }
-    off(listener) {}
-}
-class NoAudioOutput {
-    sampleRate = 44100;
-    ready = new NoOpEmitter();
-    samplesPlayed = new NoOpEmitter();
-    sampleRequest = new NoOpEmitter();
-    open(bufferTimeInMilliseconds) {}
-    play() {}
-    pause() {}
-    destroy() {}
-    activate() {}
-    addSamples(samples) {}
-    resetSamples() {}
-    async enumerateOutputDevices() { return []; }
-    async setOutputDevice(device) {}
-    async getOutputDevice() { return null; }
-}
-
-const synth = new alphaTab.synth.AlphaSynth(new NoAudioOutput(), 500);
-const options = new alphaTab.synth.AudioExportOptions();
-options.sampleRate = 44100;
-options.soundFonts = [soundFont];
-
-const exporter = synth.exportAudio(options, midiFile, [], new Map());
-const chunks = [];
-for (let chunk = exporter.render(500); chunk !== undefined; chunk = exporter.render(500)) {
-    chunks.push(chunk.samples); // interleaved stereo float samples
-}
-synth.destroy();
-```
-
-</TabItem>
-<TabItem value="cs">
-
-```cs
-using AlphaTab.Synth;
-
-var midiFile = /* Load score and convert it to midi here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
-
-// MySynthOutput implements AlphaTab.Synth.ISynthOutput for the sound API of your platform.
-// The audio is rendered in the thread that raises its SampleRequest event.
-var player = new AlphaSynth(new MySynthOutput(), 500);
-player.Ready.On(() =>
-{
-    player.LoadSoundFont(soundFont, false);
-    player.LoadMidiFile(midiFile);
+const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+player.ready.on(async () => {
+  const response = await fetch('/soundfont/default.sf3');
+  player.loadSoundFont(new Uint8Array(await response.arrayBuffer()), false);
 });
-player.ReadyForPlayback.On(() => player.Play());
-```
 
-</TabItem>
-<TabItem value="kt">
-
-```kotlin
-val midiFile: alphaTab.midi.MidiFile = /* Load score and convert it to midi here */
-val soundFont: alphaTab.core.ecmaScript.Uint8Array = /* Load the SoundFont as Uint8Array here */
-
-// MySynthOutput implements alphaTab.synth.ISynthOutput for the sound API of your platform.
-// The audio is rendered in the thread that raises its sampleRequest event.
-val player = alphaTab.synth.AlphaSynth(MySynthOutput(), 500.0)
-player.ready.on {
-    player.loadSoundFont(soundFont, false)
-    player.loadMidiFile(midiFile)
+function playTex(tex) {
+  const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, settings);
+  const midiFile = new alphaTab.midi.MidiFile();
+  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
+  new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
+  player.playOneTimeMidiFile(midiFile);
 }
-player.readyForPlayback.on { player.play() }
+
+document.querySelector('#play-chord').addEventListener('click', () => {
+  playTex('\\instrument acousticguitarsteel . (0.6 2.5 2.4 1.3 0.2 0.1).1');
+});
 ```
 
-</TabItem>
-</Tabs>
+On .NET and Android, create the player with `createWithAudioDevice` as [shown above](#platform-player). The other calls are the same.
 
-#### Audio export {#audio-export}
+If the page has a score with an enabled player, use [`playBeat`](/docs/features/play-sync/playing-a-beat-or-note) or `api.player.playOneTimeMidiFile` instead. To free the memory these sounds need, call [`releaseOneTimeSynthesizer`](/docs/reference/types/synth/ialphasynth#releaseonetimesynthesizer).
 
-A player renders a song to audio samples on its own worker or thread, without interrupting playback. [`createAudioExporter()`](/docs/reference/types/synth/ialphasynth#createaudioexporter) returns an uninitialised [`IAudioExporterWorker`](/docs/reference/types/synth/iaudioexporterworker): pass the export options, the `MidiFile`, the sync points and the transposition pitches to `initialize`, then call `render` until it returns no chunk, and `destroy` the exporter. Without `soundFonts` in the options, the export uses the SoundFonts loaded into the player. The track volumes and transposition pitches of the options are keyed by MIDI channel, not by track. Nothing of the player's playback applies to the export (volumes, mute, solo, speed, position), and a backing track or external media is never part of it.
+#### Play with a recording or a video {#media}
 
-<Tabs
-  defaultValue="js"
-  values={[
-    { label: 'JavaScript', value: 'js', },
-    { label: 'C#', value: 'cs', },
-    { label: 'Kotlin', value: 'kt', }
-  ]
-}>
-<TabItem value="js">
+The player can also follow a recording or a video. `playerMode` decides which one:
+
+| Player mode | The player follows |
+| --- | --- |
+| `EnabledBackingTrack`, `EnabledBackingTrackWithSynthesizer` | the recording in the score. Only in the browser; on other platforms, the call throws an error. |
+| `EnabledExternalMedia`, `EnabledExternalMediaWithSynthesizer` | a video or audio player of your own |
+
+For a video of your own, connect it through `player.output`. Add this to the [JavaScript code above](#platform-player), and set `playerMode` there to `EnabledExternalMediaWithSynthesizer`:
+
+```html
+<video id="video" src="/videos/song.mp4" controls></video>
+```
 
 ```js
-// player: a player of AlphaSynth.createWithPlatformOutput with a loaded SoundFont
-const midiFile = /* Load score and convert it to midi here */;
+const video = document.querySelector('#video');
 
-const options = new alphaTab.synth.AudioExportOptions();
-options.sampleRate = 44100;
+player.ready.on(() => {
+  player.loadBackingTrack(score);
+  player.updateSyncPoints(generator.syncPoints);
+});
 
-const exporter = player.createAudioExporter();
-const chunks = [];
-try {
-    await exporter.initialize(options, midiFile, [], new Map());
-    while (true) {
-        const chunk = await exporter.render(500);
-        if (chunk === undefined) {
-            break;
-        }
-        chunks.push(chunk.samples); // interleaved stereo float samples
-    }
-} finally {
-    exporter.destroy();
-}
+player.output.handler = {
+  get backingTrackDuration() {
+    return Number.isFinite(video.duration) ? video.duration * 1000 : 0;
+  },
+  get playbackRate() { return video.playbackRate; },
+  set playbackRate(value) { video.playbackRate = value; },
+  get masterVolume() { return video.volume; },
+  set masterVolume(value) { video.volume = value; },
+  seekTo(milliseconds) { video.currentTime = milliseconds / 1000; },
+  play() { video.play(); },
+  pause() { video.pause(); },
+};
+
+const updatePosition = () => player.output.updatePosition(video.currentTime * 1000);
+video.addEventListener('timeupdate', updatePosition);
+video.addEventListener('seeked', updatePosition);
 ```
 
-</TabItem>
-<TabItem value="cs">
+- [Video sync](/docs/features/play-sync/video-sync) explains the handler. In TypeScript, C# and Kotlin, cast `player.output` to [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput).
+- For a recording in the score, call `loadBackingTrack` and `updateSyncPoints`, and leave out the handler.
+- With a mode that ends in `WithSynthesizer`, switch the two on and off with `isSynthesizerEnabled` and `isMediaEnabled`, and set their volumes with `synthesizerVolume` and `mediaVolume`. They work as described in [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording).
+- To change from a recording to a video, destroy the player and create a new one.
 
-```cs
-using System.Collections.Generic;
-using AlphaTab.Collections;
-using AlphaTab.Synth;
+#### Send the samples to your own output {#custom-output}
 
-// player: a player of AlphaSynth.CreateWithAudioDevice with a loaded SoundFont
-var midiFile = /* Load score and convert it to midi here */;
+Use `new AlphaSynth(output, bufferTimeInMilliseconds)` when the samples go to a place that alphaTab has no output for. Write a class that implements [`ISynthOutput`](/docs/reference/types/synth/isynthoutput):
 
-var options = new AudioExportOptions();
-options.SampleRate = 44100;
+- Fire `ready` when your output is open. The player calls `open` in its constructor.
+- Fire `sampleRequest` whenever you need audio. The player renders it and passes it to `addSamples`.
+- Fire `samplesPlayed` with the number of samples per channel you have played. This moves the position.
+- Drop the samples you still hold when the player calls `resetSamples`, for example after a seek.
 
-using var exporter = player.CreateAudioExporter();
-await exporter.Initialize(options, midiFile, new List<BackingTrackSyncPoint>(),
-    new ValueTypeMap<double, double>());
-while (await exporter.Render(500) is { } chunk)
-{
-    Write(chunk.Samples); // interleaved stereo float samples
-}
+```js
+// MySynthOutput is your class
+const player = new alphaTab.synth.AlphaSynth(new MySynthOutput(), 500);
+player.ready.on(() => {
+  player.loadSoundFont(soundFont, false);
+  player.loadMidiFile(midiFile);
+});
+player.readyForPlayback.on(() => player.play());
 ```
 
-</TabItem>
-<TabItem value="kt">
+The player renders in the thread that fires `sampleRequest`. On a web page this is usually the main thread, where the sound stutters when the page is busy. Use the [platform player](#platform-player) if you only want to hear the song, and the [audio export](#headless-audio-export) if you only want the samples.
 
-```kotlin
-import alphaTab.collections.DoubleDoubleMap
-import alphaTab.synth.AudioExportOptions
-import kotlinx.coroutines.runBlocking
+## Export audio {#audio-export}
 
-// player: a player of AlphaSynth.createWithAudioDevice with a loaded SoundFont
-val midiFile: alphaTab.midi.MidiFile = /* Load score and convert it to midi here */
+Pick the way that fits your program:
 
-val options = AudioExportOptions()
-options.sampleRate = 44100.0
+- With an `AlphaTabApi`, call [`api.exportAudio`](/docs/features/export/export-audio-to-wav).
+- On a server or in a command-line tool, use [`AlphaSynthAudioExporter`](#headless-audio-export).
+- With a player without the API object, call [`player.createAudioExporter()`](#player-audio-export). It works in the background while the song plays.
 
-runBlocking {
-    val exporter = player.createAudioExporter()
-    try {
-        exporter.initialize(options, midiFile, alphaTab.collections.List(), DoubleDoubleMap())
-        while (true) {
-            val chunk = exporter.render(500.0) ?: break
-            write(chunk.samples) // interleaved stereo float samples
-        }
-    } finally {
-        exporter.destroy()
-    }
-}
-```
+All of them return the song in chunks of interleaved stereo samples, and no chunk at the end. The exported audio comes from the synthesizer: a recording or video is not part of it.
 
-</TabItem>
-</Tabs>
+### On a server {#headless-audio-export}
 
-To render audio without a worker, a thread or an audio device, for example in Node.js or on a server, use [`AlphaSynthAudioExporter`](/docs/reference/types/synth/alphasynthaudioexporter). It synthesizes the requested milliseconds synchronously in the calling thread, and `render` returns no chunk at the end of the song. `exportAudio` of a constructed `AlphaSynth` (see [Custom output](#custom-output)) returns the same exporter, set up with the player's SoundFonts. The following Node.js script writes a Guitar Pro file as WAV file:
+`AlphaSynthAudioExporter` needs no audio device and no worker. This Node.js script writes a Guitar Pro file as a WAV file:
 
 <Tabs
   defaultValue="js"
@@ -829,35 +536,41 @@ To render audio without a worker, a thread or an audio device, for example in No
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
 const settings = new alphaTab.Settings();
 const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(
-    new Uint8Array(fs.readFileSync('song.gp')), settings);
+  new Uint8Array(fs.readFileSync('song.gp')),
+  settings,
+);
 
 const midiFile = new alphaTab.midi.MidiFile();
-new alphaTab.midi.MidiFileGenerator(score, settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile)).generate();
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
+new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
 
 const options = new alphaTab.synth.AudioExportOptions();
 options.sampleRate = 44100;
 const exporter = new alphaTab.synth.AlphaSynthAudioExporter(options);
-exporter.loadSoundFont(new Uint8Array(fs.readFileSync('node_modules/@coderline/alphatab/dist/soundfont/default.sf3')));
+exporter.loadSoundFont(
+  new Uint8Array(fs.readFileSync('node_modules/@coderline/alphatab/dist/soundfont/default.sf3')),
+);
 exporter.loadMidiFile(midiFile);
 
 const chunks = [];
 for (let chunk = exporter.render(500); chunk !== undefined; chunk = exporter.render(500)) {
-    chunks.push(Buffer.from(chunk.samples.buffer, chunk.samples.byteOffset, chunk.samples.byteLength));
+  const { buffer, byteOffset, byteLength } = chunk.samples;
+  chunks.push(Buffer.from(buffer, byteOffset, byteLength));
 }
 
-// WAV header for interleaved stereo IEEE float samples (32 bit)
-const dataSize = chunks.reduce((size, c) => size + c.length, 0);
+// WAV header for stereo samples of 32-bit floats
+const dataSize = chunks.reduce((size, chunk) => size + chunk.length, 0);
 const header = Buffer.alloc(44);
 header.write('RIFF', 0, 'ascii');
 header.writeUInt32LE(36 + dataSize, 4);
 header.write('WAVE', 8, 'ascii');
 header.write('fmt ', 12, 'ascii');
-header.writeUInt32LE(16, 16); // format chunk size
-header.writeUInt16LE(3, 20); // WAVE_FORMAT_IEEE_FLOAT
+header.writeUInt32LE(16, 16); // size of the format chunk
+header.writeUInt16LE(3, 20); // format: IEEE float
 header.writeUInt16LE(2, 22); // channels
 header.writeUInt32LE(options.sampleRate, 24);
 header.writeUInt32LE(options.sampleRate * 2 * 4, 28); // bytes per second
@@ -873,20 +586,29 @@ fs.writeFileSync('song.wav', Buffer.concat([header, ...chunks]));
 <TabItem value="cs">
 
 ```cs
+using System.Collections.Generic;
+using System.IO;
+using AlphaTab;
+using AlphaTab.Core.EcmaScript;
+using AlphaTab.Importer;
+using AlphaTab.Midi;
 using AlphaTab.Synth;
 
-var midiFile = /* Load score and convert it to midi here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
+var settings = new Settings();
+var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes("song.gp"), settings);
+var midiFile = new MidiFile();
+new MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midiFile)).Generate();
 
 var options = new AudioExportOptions();
 options.SampleRate = 44100;
 var exporter = new AlphaSynthAudioExporter(options);
-exporter.LoadSoundFont(soundFont);
+exporter.LoadSoundFont(File.ReadAllBytes("default.sf3"));
 exporter.LoadMidiFile(midiFile);
-exporter.Setup();
+
+var chunks = new List<Float32Array>();
 for (var chunk = exporter.Render(500); chunk != null; chunk = exporter.Render(500))
 {
-    Write(chunk.Samples); // interleaved stereo float samples
+    chunks.Add(chunk.Samples);
 }
 ```
 
@@ -894,51 +616,45 @@ for (var chunk = exporter.Render(500); chunk != null; chunk = exporter.Render(50
 <TabItem value="kt">
 
 ```kotlin
+import alphaTab.Settings
+import alphaTab.core.ecmaScript.Float32Array
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.midi.AlphaSynthMidiFileHandler
+import alphaTab.midi.MidiFile
+import alphaTab.midi.MidiFileGenerator
 import alphaTab.synth.AlphaSynthAudioExporter
 import alphaTab.synth.AudioExportOptions
+import java.io.File
 
-val midiFile: alphaTab.midi.MidiFile = /* Load score and convert it to midi here */
-val soundFont: alphaTab.core.ecmaScript.Uint8Array = /* Load the SoundFont as Uint8Array here */
+fun load(path: String) = Uint8Array(File(path).readBytes())
+
+val settings = Settings()
+val score = ScoreLoader.loadScoreFromBytes(load("song.gp"), settings)
+val midiFile = MidiFile()
+MidiFileGenerator(score, settings, AlphaSynthMidiFileHandler(midiFile)).generate()
 
 val options = AudioExportOptions()
 options.sampleRate = 44100.0
 val exporter = AlphaSynthAudioExporter(options)
-exporter.loadSoundFont(soundFont)
+exporter.loadSoundFont(load("default.sf3"))
 exporter.loadMidiFile(midiFile)
-exporter.setup()
+
+val chunks = mutableListOf<Float32Array>()
 while (true) {
     val chunk = exporter.render(500.0) ?: break
-    write(chunk.samples) // interleaved stereo float samples
+    chunks.add(chunk.samples)
 }
 ```
 
 </TabItem>
 </Tabs>
 
-## Serialize Data Model from/to JSON 
+`render` works in the calling thread. The samples of a long song need a lot of memory, so write them to the file chunk by chunk.
 
-alphaTab can convert the data model (and also the settings object) from and to `Map` objects for further
-serialization via JSON or transmission over wire. The normal data model of alphaTab requires many references to be hooked up 
-and also the right object instances to be created. This graph cannot be simply written to a JSON e.g. via `JSON.stringify` but requires
-the right logic to do so.
+### With a player {#player-audio-export}
 
-:::note
-
-The serialized JSON/Map should not be used for persisting the data model to disk or databases for later loading. 
-The format is not guaranteed to be compatible between different alphaTab versions and might change over time.
-This data structure can be used to transmit the data model between components using the same version of alphaTab like 
-backends+frontends.
-
-:::
-
-This logic can be accessed via the `alphaTab.model.JsonConverter` class. It provides 4 main operations for both `Score` and `Settings` objects: 
-
-1. `*ToJsObject` - Convert a `Score` or `Settings` object into a `Map` structure for further serialization 
-2. `jsObjectTo*` - Convert a `Map` structure back to a `Score` or `Settings` object.
-3. `*ToJson` - Convert a `Score` or `Settings` object into JSON encoded string (web only).
-4. `jsonTo*` - Convert a JSON encoded string back to a `Score` or `Settings` object (web only).
-
-For the conversions back to `Score` objects a `Settings` object can/should be passed on.
+[`createAudioExporter()`](/docs/reference/types/synth/ialphasynth#createaudioexporter) uses the SoundFonts of the player, unless you set `soundFonts` in the options. `player` and `midiFile` are those of [Play a song](#platform-player). Export after the event `readyForPlayback`: without a loaded SoundFont, the exported audio is silent.
 
 <Tabs
   defaultValue="js"
@@ -951,27 +667,93 @@ For the conversions back to `Score` objects a `Settings` object can/should be pa
 <TabItem value="js">
 
 ```js
-const map = alphaTab.model.JsonConverter.scoreToJsObject(api.score);
-const json = alphaTab.model.JsonConverter.scoreToJson(api.score);
-const score = alphaTab.model.JsonConverter.jsObjectToScore(map, api.settings);
-const json = alphaTab.model.JsonConverter.jsonToScore(json, api.settings);
+const options = new alphaTab.synth.AudioExportOptions();
+options.sampleRate = 44100;
+
+const exporter = player.createAudioExporter();
+const chunks = [];
+try {
+  await exporter.initialize(options, midiFile, [], new Map());
+  while (true) {
+    const chunk = await exporter.render(500);
+    if (chunk === undefined) {
+      break;
+    }
+    chunks.push(chunk.samples);
+  }
+} finally {
+  exporter.destroy();
+}
 ```
 
 </TabItem>
 <TabItem value="cs">
 
 ```cs
-var map = AlphaTab.Model.JsonConverter.ScoreToJsObject(api.Score);
-var score = AlphaTab.Model.JsonConverter.JsObjectToScore(map, api.Settings);
+using System.Collections.Generic;
+using AlphaTab.Collections;
+using AlphaTab.Core.EcmaScript;
+using AlphaTab.Synth;
+
+var options = new AudioExportOptions();
+options.SampleRate = 44100;
+
+var chunks = new List<Float32Array>();
+using var exporter = player.CreateAudioExporter();
+await exporter.Initialize(options, midiFile, new List<BackingTrackSyncPoint>(),
+    new ValueTypeMap<double, double>());
+while (await exporter.Render(500) is { } chunk)
+{
+    chunks.Add(chunk.Samples);
+}
 ```
 
 </TabItem>
 <TabItem value="kt">
 
 ```kotlin
-val map = alphaTab.model.JsonConverter.scoreToJsObject(score)
-val score2 = alphaTab.model.JsonConverter.jsObjectToScore(map, settings)
+import alphaTab.collections.DoubleDoubleMap
+import alphaTab.core.ecmaScript.Float32Array
+import alphaTab.synth.AudioExportOptions
+import kotlinx.coroutines.runBlocking
+
+val options = AudioExportOptions()
+options.sampleRate = 44100.0
+
+val chunks = mutableListOf<Float32Array>()
+runBlocking {
+    val exporter = player.createAudioExporter()
+    try {
+        exporter.initialize(options, midiFile, alphaTab.collections.List(), DoubleDoubleMap())
+        while (true) {
+            val chunk = exporter.render(500.0) ?: break
+            chunks.add(chunk.samples)
+        }
+    } finally {
+        exporter.destroy()
+    }
+}
 ```
 
 </TabItem>
 </Tabs>
+
+The volumes, the speed and muted channels of the player do not change the export. Set what you need in the [options](/docs/reference/types/synth/audioexportoptions). Here, the options for single tracks, such as `trackVolume`, use MIDI channels as keys, not track indexes.
+
+## Send a score as JSON {#serialize-data-model-fromto-json}
+
+`JsonConverter` turns a score into JSON and back, for example to send it from your server to your page:
+
+```js
+const json = alphaTab.model.JsonConverter.scoreToJson(score);
+const copy = alphaTab.model.JsonConverter.jsonToScore(json, settings);
+```
+
+On .NET and Kotlin, use `scoreToJsObject` and `jsObjectToScore`, which work with nested maps instead of a string. Both sides need the same alphaTab version, so do not store scores this way. [Score to JSON](/docs/features/export/score-to-json) and [Settings to JSON](/docs/features/export/settings-to-json) show more.
+
+## Where to look next
+
+- [Render scores without a UI](/docs/tutorial/headless/introduction) — a tutorial, from loading a file to SVG, PNG and thumbnails.
+- [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade) — which control fits your app.
+- [Programmatic score construction](/docs/features/extend/programmatic-score-construction) — build the score in code instead of loading a file.
+- [Platforms](/docs/platforms) — what each package contains.

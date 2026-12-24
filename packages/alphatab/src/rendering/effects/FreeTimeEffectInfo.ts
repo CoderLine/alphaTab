@@ -17,14 +17,9 @@ export const freeTimeEffectInfo: EffectInfo = {
     hideOnMultiTrack: false,
     overlayRodPolicy: OverlayRodPolicy.Left,
     sizingMode: EffectBarGlyphSizing.SinglePreBeat,
-    shouldCreateGlyph: (_renderer: BarRendererBase, beat: Beat): boolean => {
-        const masterBar = beat.voice.bar.masterBar;
+    shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat): boolean => {
         const isFirstBeat = beat.voice.bar.staff.index === 0 && beat.voice.index === 0 && beat.index === 0;
-        return (
-            isFirstBeat &&
-            masterBar.isFreeTime &&
-            (masterBar.index === 0 || masterBar.isFreeTime !== masterBar.previousMasterBar!.isFreeTime)
-        );
+        return isFirstBeat && renderer.startsFreeTime;
     },
     createNewGlyph: (renderer: BarRendererBase, _beat: Beat): EffectGlyph => {
         return new TextGlyph(

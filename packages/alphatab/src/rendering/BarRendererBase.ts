@@ -1,5 +1,6 @@
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
@@ -631,6 +632,23 @@ export class BarRendererBase {
 
     public get isLastOfStaff(): boolean {
         return this.index === this.staff!.barRenderers.length - 1;
+    }
+
+    /**
+     * The bar whose time signature, tempo and other settings the reader knows when reaching this bar. The first
+     * rendered bar has none and shows all settings, also when the score has bars before it.
+     */
+    public get previousRenderedMasterBar(): MasterBar | null {
+        const masterBar = this.bar.masterBar;
+        return masterBar.index === this.scoreRenderer.layout!.firstBarIndex ? null : masterBar.previousMasterBar;
+    }
+
+    /**
+     * Whether free time begins on this bar, or is already active on the first rendered bar.
+     */
+    public get startsFreeTime(): boolean {
+        const previous = this.previousRenderedMasterBar;
+        return this.bar.masterBar.isFreeTime && (!previous || !previous.isFreeTime);
     }
 
     public get isLast(): boolean {

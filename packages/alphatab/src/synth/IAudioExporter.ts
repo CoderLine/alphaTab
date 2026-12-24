@@ -65,6 +65,30 @@ export class AudioExportOptions {
     public trackVolume: Map<number, number> = new Map<number, number>();
 
     /**
+     * The MIDI program (0-127) individual tracks play instead of the instruments of the song.
+     * @remarks
+     * The key is the track index. On a percussion track the program selects the drum kit.
+     * No values from the currently active synthesizer are applied.
+     *
+     * The key is the MIDI channel instead of the track index when the options are passed to
+     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * @since 1.10.0
+     */
+    public trackProgram: Map<number, number> = new Map<number, number>();
+
+    /**
+     * The balance (0 = left, 8 = center, 16 = right) individual tracks play with instead of the one of the song.
+     * @remarks
+     * The key is the track index.
+     * No values from the currently active synthesizer are applied.
+     *
+     * The key is the MIDI channel instead of the track index when the options are passed to
+     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * @since 1.10.0
+     */
+    public trackBalance: Map<number, number> = new Map<number, number>();
+
+    /**
      * The additional semitone pitch transpose to apply for individual tracks.
      * @remarks
      * The key is the track index, and the value is the number of semitones to apply.

@@ -1091,7 +1091,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * Starts a new score with the notated mix: no mute, solo or live transposition, and a mix factor of 1 on the
+     * Starts a new score with the notated mix: no program, balance, mute, solo or live transposition, and a mix factor of 1 on the
      * channels of its tracks. Before `scoreLoaded`, so mixer changes made there apply.
      */
     private _resetTrackMix(score: Score): void {
@@ -1709,6 +1709,7 @@ export class AlphaTabApiBase<TSettings> {
      * The metronome volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the volume of the metronome. By default the metronome is disabled but can be enabled by setting the volume different.
+     * The synthesizer plays the metronome: it is not heard while {@link isSynthesizerEnabled} is `false`.
      * @category Properties - Player
      * @defaultValue `0`
      * @since 0.9.4
@@ -1745,6 +1746,8 @@ export class AlphaTabApiBase<TSettings> {
      * The volume of the count-in metronome ticks.
      * @remarks
      * Gets or sets the volume of the metronome during the count-in of the song. By default the count-in is disabled but can be enabled by setting the volume different.
+     * The count-in has the tempo and time signature of the place where the playback starts. There is no count-in while a
+     * backing track or external media drives the time.
      * @category Properties - Player
      * @since 1.1.0
      * @defaultValue `0`
@@ -2167,7 +2170,8 @@ export class AlphaTabApiBase<TSettings> {
      * time; an enabled synthesizer plays the song on its own along the same time axis (the sync points).
      * When set to `true` again, the media is sought to the media time of the current position and
      * started when playing; the position does not jump. Changing it during playback keeps the position and
-     * the play state. Without a media (`EnabledSynthesizer`) it has no effect.
+     * the play state. Without a media (`EnabledSynthesizer`) it has no effect. When {@link isSynthesizerEnabled} is `false`
+     * too, the song plays on without sound.
      *
      * Each change of {@link PlayerSettings.playerMode} sets it to `true`.
      *
@@ -2564,8 +2568,9 @@ export class AlphaTabApiBase<TSettings> {
      * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
      * {@link loadMidiForScore}, and when the player changes. It can be set before a player exists. A new score starts
      * with the factor `1` for its tracks, before {@link scoreLoaded} fires, so a factor set in `scoreLoaded` applies to
-     * it. The same applies to {@link changeTrackSolo}, {@link changeTrackMute} and
-     * {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and live transposition.
+     * it. The same applies to {@link changeTrackProgram}, {@link changeTrackBalance}, {@link changeTrackSolo},
+     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts with its own instruments and
+     * balance and without solo, mute and live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -2597,6 +2602,105 @@ export class AlphaTabApiBase<TSettings> {
         for (const track of tracks) {
             this._player.setChannelVolume(track.playbackInfo.primaryChannel, volume);
             this._player.setChannelVolume(track.playbackInfo.secondaryChannel, volume);
+        }
+    }
+
+    /**
+     * Plays the given tracks with another instrument while the song plays, without changing the song.
+     * @param tracks The tracks for which the instrument should be changed.
+     * @param program The MIDI program (0-127) the tracks play with, on percussion tracks the drum kit, or `null` to play
+     * the instruments of the song again.
+     *
+     * @remarks
+     * The program replaces every instrument and bank the tracks have in the song, from the next note on. Tracks without
+     * percussion play it from bank 0 of the SoundFont. The data model does not change: files exported from the score keep
+     * the instruments of the song, and {@link exportAudio} uses only {@link AudioExportOptions.trackProgram}.
+     * {@link playBeat} and {@link playNote} play with the program.
+     *
+     * With a SoundFont of compressed samples (SF3), notes of a new instrument stay silent until its samples are decoded.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The program stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own instruments.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackProgram([api.score.tracks[0]], 30); // distortion guitar
+     * api.changeTrackProgram([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, 30); // distortion guitar
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 30.0); // distortion guitar
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackProgram(tracks: Track[], program: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelProgram(track.playbackInfo.primaryChannel, program);
+            this._player.setChannelProgram(track.playbackInfo.secondaryChannel, program);
+        }
+    }
+
+    /**
+     * Moves the given tracks to the left or right while the song plays, without changing the song.
+     * @param tracks The tracks for which the balance should be changed.
+     * @param balance The balance the tracks play with: `0` is left, `8` the center, `16` right, like
+     * {@link PlaybackInformation.balance}. `null` plays the balance of the song again.
+     *
+     * @remarks
+     * The balance replaces every balance the tracks have in the song; sounding notes move at once. The data model does
+     * not change: files exported from the score keep the balance of the song, and {@link exportAudio} uses only
+     * {@link AudioExportOptions.trackBalance}. {@link playBeat} and {@link playNote} play with the balance.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The balance stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own balance.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackBalance([api.score.tracks[0]], 0); // left
+     * api.changeTrackBalance([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, 0); // left
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 0.0); // left
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackBalance(tracks: Track[], balance: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelBalance(track.playbackInfo.primaryChannel, balance);
+            this._player.setChannelBalance(track.playbackInfo.secondaryChannel, balance);
         }
     }
 
@@ -2694,6 +2798,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * These pitches are additional to the ones applied to the song via the settings and data model and allows a more live-update via a UI.
+     * Percussion tracks are not transposed.
      * @category Methods - Player
      * @since 1.4.0
      *
@@ -2866,11 +2971,11 @@ export class AlphaTabApiBase<TSettings> {
      * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
      * song while the beat plays.
      *
-     * The beat sounds as in the song: with the master volume, the track volume, the track transposition and the
-     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
-     * replaces a beat that is still sounding. The beat plays in every player mode once a sound font is loaded; in
-     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
-     * warning is logged.
+     * The beat sounds as in the song: with the latest instrument change up to the beat in its staff and voice, the master
+     * volume, the track volume, the track transposition and the playback speed. Track mute and solo, the metronome and
+     * the count-in do not apply. A new `playBeat`/`playNote` replaces a beat that is still sounding. The beat plays in
+     * every player mode once a sound font is loaded; in backing-track and external-media mode load one with
+     * `loadSoundFont`. Without a sound font nothing plays and a warning is logged.
      *
      * alphaTab keeps the resources for these sounds between calls and releases them
      * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
@@ -3472,6 +3577,11 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the played beat changed.
      *
+     * @remarks
+     * It fires together with the update of the cursor: not for bars which are not displayed (see
+     * {@link DisplaySettings.startBar}), and in a hidden browser tab not before the tab is visible again.
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} fire in both cases.
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -3519,6 +3629,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * Unlike the {@link playedBeatChanged} event this event contains the beats of all tracks and voices independent of them being rendered.
+     * It fires together with {@link playedBeatChanged}, so not for bars which are not displayed.
      *
      * @eventProperty
      * @category Events - Player
@@ -5010,6 +5121,12 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the playback state changed.
      *
+     * @remarks
+     * It fires before the call of {@link play}, {@link pause}, {@link playPause} or {@link stop} which changes the state
+     * returns. Calls of these methods inside a handler run after the handler.
+     *
+     * With a count-in it fires twice with `PlayerState.Playing`: when the count-in starts and when the song starts.
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -5072,6 +5189,10 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the current playback position of the song changed.
      *
+     * @remarks
+     * It fires several times per second during playback, and for every seek before the call which seeks returns
+     * ({@link PositionChangedEventArgs.isSeek} is `true` then).
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -5128,6 +5249,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when the synthesizer played certain midi events. This allows reacing on various low level
      * audio playback elements like notes/rests played or metronome ticks.
+     *
+     * It fires in every player mode when the user hears the events, also when only a backing track or external media is
+     * heard. Only the types in {@link midiEventsPlayedFilter} are reported.
      *
      * Refer to the [related guide](https://www.alphatab.net/docs/guides/handling-midi-events) to learn more about this feature.
      *
@@ -5533,6 +5657,22 @@ export class AlphaTabApiBase<TSettings> {
                 const track = this.score.tracks[trackIndex];
                 optionsWithChannels.trackVolume.set(track.playbackInfo.primaryChannel, volume);
                 optionsWithChannels.trackVolume.set(track.playbackInfo.secondaryChannel, volume);
+            }
+        }
+
+        for (const [trackIndex, program] of options.trackProgram) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackProgram.set(track.playbackInfo.primaryChannel, program);
+                optionsWithChannels.trackProgram.set(track.playbackInfo.secondaryChannel, program);
+            }
+        }
+
+        for (const [trackIndex, balance] of options.trackBalance) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackBalance.set(track.playbackInfo.primaryChannel, balance);
+                optionsWithChannels.trackBalance.set(track.playbackInfo.secondaryChannel, balance);
             }
         }
 

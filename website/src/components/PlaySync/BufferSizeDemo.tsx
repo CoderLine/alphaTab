@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlphaTabHost, AlphaTabProvider } from '@coderline/alphatab-react';
+import React, { useEffect, useState } from 'react';
+import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface BufferSizeDemoProps {
   file?: string;
@@ -12,33 +12,29 @@ export interface BufferSizeDemoProps {
   showCode?: boolean;
 }
 
-const OPTIONS = [
-  { value: 100, label: '100 ms (responsive)' },
-  { value: 500, label: '500 ms (balanced)' },
-  { value: 1500, label: '1500 ms (stable)' },
+const OPTIONS: [number, string][] = [
+  [200, '200 ms'],
+  [500, '500 ms'],
+  [1500, '1500 ms'],
 ];
 
-const BufferSizeControls: React.FC<{
-  buffer: number;
-  onChange: (buffer: number) => void;
-}> = ({ buffer, onChange: setBuffer }) => {
+const MuteButton: React.FC = () => {
+  const api = useAlphaTabApi();
+  const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (api) { api.masterVolume = isMuted ? 0 : 1; }
+  }, [api, isMuted]);
+
   return (
-    <div className={styles.extras}>
-      <div className={styles.fieldRow}>
-        {OPTIONS.map((opt) => (
-          <label key={opt.value} className={styles.fieldRow}>
-            <input
-              type="radio"
-              name="buffer-size"
-              value={opt.value}
-              checked={buffer === opt.value}
-              onChange={() => setBuffer(opt.value)}
-            />
-            {opt.label}
-          </label>
-        ))}
-      </div>
-      <span className={styles.badge}>bufferTimeInMilliseconds = {buffer}</span>
+    <div className="demo-controls">
+      <button
+        className="button button--secondary"
+        onClick={() => setIsMuted(!isMuted)}
+        aria-pressed={isMuted}
+      >
+        Mute
+      </button>
     </div>
   );
 };
@@ -51,15 +47,20 @@ export const BufferSizeDemo: React.FC<BufferSizeDemoProps> = ({ file, tex, showC
     settings: { player: { bufferTimeInMilliseconds: buffer } },
   });
   return (
-    <div className={styles.wrapper}>
+    <div>
+      <div className="demo-controls">
+        <DemoChoice label="Buffer" options={OPTIONS} value={buffer} onChange={setBuffer} />
+      </div>
+      {/* The player reads the buffer size when it is created. */}
       <AlphaTabProvider
+        key={buffer}
         file={file}
         tex={tex}
         configureSettings={site.configureSettings}
         settings={site.settings}
       >
         <TransportBar />
-        <BufferSizeControls buffer={buffer} onChange={setBuffer} />
+        <MuteButton />
         <AlphaTabHost />
       </AlphaTabProvider>
     </div>

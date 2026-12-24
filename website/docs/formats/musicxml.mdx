@@ -1,6 +1,6 @@
 ---
 title: MusicXML (.musicxml)
-description: The open file format format for exchanging music notation. 
+description: Which elements of MusicXML files alphaTab reads, shows and plays, and how it builds the rows.
 ---
 
 ## Introduction 
@@ -13,40 +13,56 @@ description: The open file format format for exchanging music notation.
 
 **Compatibility Level:** Mature, good test coverage.
 
-MusicXML is a very complex format allowing the same thing to be specified in multiple different ways. The format itself is very mature and supports a vast amount of 
-notation elements to be described. This also makes it quite complex to handle as applications might have to deal with elements which are not supported by the application itself.
+This page is the detailed list of elements. To load such files in your app, start with [MusicXML](/docs/features/import-load/musicxml).
 
-MusicXML also describes the visual arrangement of the music: page sizes and margins, system and page breaks, measure widths and the positions of individual elements.
-alphaTab has no print-page display, so it does not reproduce pages or element positions.
-From the system breaks, the page and system margins and the measure widths, the importer derives a fixed systems layout with the relative widths of the bars, which the [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows.
-Each value comes from the file, else is derived from the file, else stays the default of the data model; nothing is estimated from the music.
-The page and horizontal layouts arrange the bars automatically.
+MusicXML can describe the same thing in several ways, and it separates what is displayed from what is played. 
+alphaTab reads both, so it can show something that the file only describes for the playback.
+If a file gives two tempos at the same position, `sound` is used and not `metronome`.
 
-Additionally MusicXML differenciates between "displayed" music notation and the "sound" of elements which can be potentially inconsistent.
+alphaTab has no pages and does not place elements at the positions written in the file. From the layout of the file it takes the [rows and the relative width of the bars](#rows).
 
-alphaTab does its best to load any semantic information contained in the files (both in visual and sound related elements). 
-Due to this alphaTab might visually indicate some elements which are not visually described in MusicXML. This can be a benefit in some cases. 
+Is something missing, or does a file look wrong? Start a [discussion](https://github.com/CoderLine/alphaTab/discussions).
 
-Feel free to open any [improvement request discussion](https://github.com/CoderLine/alphaTab/discussions) if you have some needs in changed display.
+## Rows and bar widths {#rows}
 
-The table below describes in a [`<supports />`](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/supports/) style fashion which elements and attributes are supported by alphaTab. 
-Be sure to check the [MusicXML reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/) for details on the features.
+A row, or system, is one line of the score. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows the rows of the file. The Page layout and the horizontal layout arrange the bars on their own and ignore them.
+
+### If the rows look different {#rows-different}
+
+| What you see | Reason | What helps |
+| --- | --- | --- |
+| The rows change with the width of the page | The Page layout is active, which is the default. | Use the [Parchment layout](/docs/features/render/parchment-layout). |
+| Every row has 3 bars | The file has no layout information. | Export it again with the layout, or [set your own rows](/docs/features/render/parchment-layout#own-rows). |
+| Some rows are right, others end at a different bar | The file has only some of the breaks. alphaTab calculates the rows between them. | Export it again with all system breaks. |
+| A row has far too many bars | The file says that it lists all breaks, but some are missing. | Export it again with all system breaks, or set your own rows. |
+| A row in the middle of the song is short | In the file, a new page starts after it. | Nothing to do: a page break starts a new row. |
+
+### How alphaTab finds the rows {#rows-rules}
+
+1. A system break or a page break starts a new row: `<print new-system="yes">` or `<print new-page="yes">`. A break in one part counts for all parts.
+2. If the file lists all its breaks, these are all the rows. A file says so with `<supports element="print" attribute="new-system" type="yes" value="yes"/>`. Files before MusicXML 2.0 with breaks are read the same way.
+3. In other files, alphaTab fills the rows between two breaks with bars until the page is full. For this, the file needs the page width in `defaults` and a `width` for every measure between the two breaks.
+4. Without these widths, alphaTab divides the bars between two breaks into rows of up to 3 bars.
+
+A file without any break is filled by its widths too. If it has no widths, every row has 3 bars, or all bars are in one row if the file says that it lists all breaks. With `type="no"` in the `supports` element, a file says that it has no breaks: alphaTab then ignores the widths and uses rule 4. 
+A repeat sign for two measures is never split into two rows when alphaTab calculates the rows.
+
+### How wide the bars are {#bar-widths}
+
+If all measures of a row have a `width`, the bars get the same proportions as in the file. The space for clef, key and time signature at the start of a measure is not counted. If the last row of the file ends early, it ends early in alphaTab too. In rows with missing widths, all bars are equal.
+
+After loading, the result is in [`score.systemsLayout`](/docs/reference/types/model/score/#systemslayout) and in the `displayScale` of each bar. You can [change both](/docs/features/render/parchment-layout#own-rows).
 
 ## Feature Table
 
 **How to read the table:**
 
-* The feature table tries to describe the support matching [MusicXML 4.0 element eference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/).
-* Every group is typically a MusicXML Element describing what attributes and sub-elements are supported.
-* Elements are listed with their exact names, attributes are prefixed with `@`. 
-* If individual attribute values are not supported they might be listed in a format like `@attribute=value`. But for keeping this docs at a managable scale not all details might be listed.
-* The sub-element support indicates whether generally the tag is considered. What parts are supported, are then listed in the dedicated group of the respective tag.
-* Some common attributes are only listed once instead on each element. Some simple elements are listed as part of their parent element, while other element are listed as own feature section.
-* Some attributes we considered not relevant at all are not even listed (e.g. `@id` of `credit`).
-* In case of doubts: 
-    * Consult the MusicXML documentation to learn where elements are used and relevant. 
-    * Consult the [alphaTab Source Code](https://github.com/CoderLine/alphaTab/blob/develop/src/importer/MusicXmlImporter.ts) to see if we are handling elements and attributes. 
-    * Consult the [notes in the MusicXML Test Suite](https://github.com/CoderLine/alphaTab/blob/develop/test/importer/MusicXmlImporterTestSuite.test.ts) to see if we marked some things as not supported or "known issue".
+* The table follows the [MusicXML 4.0 element reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/). Look there for the meaning of an element.
+* Every group is an element with its attributes and sub-elements. Attributes start with `@`. 
+* A sub-element with own details has its own group. Simple ones are only listed in their parent.
+* If only one value of an attribute is not supported, it is listed as `@attribute=value`. Not every value is listed.
+* Common attributes are listed once at the end. Attributes without a meaning for alphaTab are left out, for example `@id` of `credit`.
+* In case of doubt, look into the [importer](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/src/importer/MusicXmlImporter.ts) or the [notes in the MusicXML test suite](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/test/importer/MusicXmlImporterTestSuite.test.ts).
 
 import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, FeatureStatus } from '@site/src/components/FileFormatFeatureTable'
 
@@ -75,7 +91,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-partwise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "Before MusicXML 2.0 (also without the attribute) the system breaks of the file are complete: the measures between two breaks are one system."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Decides how the system breaks are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
@@ -105,7 +121,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "The page width and page margins (of both or odd pages, else the first ones) of page-layout and the system margins of system-layout give the width available for the systems. Everything else is ignored."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only page width, page margins and system margins are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -132,7 +148,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-timewise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "Before MusicXML 2.0 (also without the attribute) the system breaks of the file are complete: the measures between two breaks are one system."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Decides how the system breaks are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
@@ -162,7 +178,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "The page width and page margins (of both or odd pages, else the first ones) of page-layout and the system margins of system-layout give the width available for the systems. Everything else is ignored."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only page width, page margins and system margins are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -309,7 +325,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="supports" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "element=print attribute=new-system type=yes declares the system breaks as complete: the measures between two breaks are one system, and a file without breaks is one system unless page and measure widths split it. type=no declares that the file writes no system breaks: page and measure widths are not used, and the measures between written breaks are split into systems of defaultSystemsLayout bars. Everything else is ignored."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only for element=print attribute=new-system, see Rows and bar widths"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
@@ -749,11 +765,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative bar scale (displayScale), not as absolute width"]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "Where the file does not declare its system breaks as complete and every measure between two breaks (or of the score) has a width and the page width is known, the measures fill systems in order by their widths (the first part writing a width wins). Within a system whose measures all have a width, the widths without the space before the first note become relative bar widths; the last system keeps its share of the width the other systems take. Otherwise the bars of the system keep the scale 1."]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative width (displayScale)"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Gives the rows and the relative bar widths, see Rows and bar widths. If parts have different widths, the first part counts"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Partial, "1.10.0", "As relative bar scale (\\scale)"]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative width (\\scale)"]} />
 
     </FileFormatFeatureGroup>
 
@@ -789,11 +805,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative bar scale (displayScale), not as absolute width"]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "Where the file does not declare its system breaks as complete and every measure between two breaks (or of the score) has a width and the page width is known, the measures fill systems in order by their widths (the first part writing a width wins). Within a system whose measures all have a width, the widths without the space before the first note become relative bar widths; the last system keeps its share of the width the other systems take. Otherwise the bars of the system keep the scale 1."]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative width (displayScale)"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Gives the rows and the relative bar widths, see Rows and bar widths. If parts have different widths, the first part counts"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Partial, "1.10.0", "As relative bar scale (\\scale)"]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative width (\\scale)"]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="part (timewise)">
@@ -928,7 +944,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="cue" 
                 model={[FeatureStatus.Supported, "1.10.0", "Stored as playback velocity 0 and the beat size"]}
-                reading={[FeatureStatus.Supported, "1.10.0", "Cue notes are imported with all their content and are silent. Without type size they are drawn at cue size."]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Cue notes are small and silent. Files from Songsterr write the tablature as cue notes"]}
                 render={[FeatureStatus.Supported, "1.10.0", "Drawn at cue size unless type size sets full size"]}
                 audio={[FeatureStatus.Supported, "1.10.0", "Not played"]}
                 tex={[FeatureStatus.Supported, "1.10.0", "As playbackVelocity 0 and size cue"]} />
@@ -3639,7 +3655,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="measure-style">
         <FileFormatFeatureRow feature="multiple-rest" 
                         model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "multibar rests are a global setting whether to automatically apply them. The measures covered after the first one add no width when measures are split into systems by their widths."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Used only for the rows of the Parchment layout. Whether alphaTab combines rests is set in the score, see the page Multi-bar rests"]}
                         render={[FeatureStatus.Partial]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
@@ -3684,7 +3700,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="kind" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "", "The text of the file is used if it has one. Else alphaTab writes its own, for example N.C. for none, 5 for power and Ger⁺⁶ for German"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3722,8 +3738,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="system-layout" 
-                        model={[FeatureStatus.Partial, "1.10.0", "The values only serve the systems layout"]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "system-margins give the width available for the system starting at the measure, instead of the ones of defaults. system-distance, top-system-distance and system-dividers are ignored."]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Used only to build the rows"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only system-margins are read, for the width of the row that starts here"]}
                         render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
@@ -4050,7 +4066,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@default-x" 
                         model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.Partial, "1.10.0", "On notes except whole-measure rests, the smallest position of a measure over all parts marks the space of the system header and signature changes inside its width. Elements are not placed at these positions."]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Used only for the relative bar widths. Elements are not placed at these positions"]}
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />

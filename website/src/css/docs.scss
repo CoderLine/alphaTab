@@ -583,3 +583,44 @@ $sidebar-panel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
   overflow: hidden;
   border: 1px solid var(--at-line);
 }
+
+// ─── Docs: images and media ─────────────────────────────────────────
+// Notation and diagrams with dark ink and a transparent background need a light one in dark
+// mode; opaque images cover it. Only images of the text: components style their own.
+[data-theme="dark"] .theme-doc-markdown {
+  > img,
+  :is(p, li, td) > img {
+    background: #fff;
+    border-radius: 8px;
+  }
+}
+
+.theme-doc-markdown {
+  :is(video, iframe) {
+    display: block;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  video {
+    height: auto;
+  }
+
+  iframe[src*="youtube"] {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+// ─── Docs: scores ───────────────────────────────────────────────────
+// On the scroll element of every score with a player: a long score follows the cursor in its own
+// box, so the page and the controls above the score stay where they are.
+.playing-score {
+  max-height: min(30rem, 60vh);
+  overflow: auto;
+}
+
+// A score in horizontal layout is wider than the text.
+.still-score {
+  overflow-x: auto;
+}

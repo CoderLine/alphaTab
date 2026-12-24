@@ -1,6 +1,6 @@
 ---
 title: "Custom SoundFonts"
-description: "Swap in a different SF2 or SF3 SoundFont for different instruments, live demo."
+description: "Play scores with your own SF2 or SF3 SoundFont and fall back to the bundled one, live demo."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 20
@@ -13,62 +13,61 @@ keywords:
 
 import { SoundFontSwitcher, Riffs } from '@site/src/components/PlaySync';
 
-The bundled default SoundFont, `default.sf3`, is the General MIDI set of GeneralUser GS: every General MIDI instrument and the standard drum kit in 4.3 MB. When the score needs a Steinway rather than a GM piano, a metal amp emulation rather than a clean guitar, or a rock drum kit rather than the stock kick and snare, swap in a purpose-built SoundFont, an `.sf2` or `.sf3` file. The synth pipeline stays identical — only the sample bank changes.
+A piano app needs a good piano, a metal site a heavy guitar and a rock drum kit. The bundled SoundFont has every General MIDI instrument in a small file. When you want other sounds, load a SoundFont of your own, an `.sf2` or `.sf3` file.
 
-The score below is the opening bars of Beethoven's *Ode to Joy* voiced as a chord-melody — long, sustained notes give the sample bank room to speak. Toggle the SoundFont to hear the same MIDI events re-rendered through a different bank.
+The song below is written for a 12-string guitar. The bundled SoundFont has none and plays a steel-string guitar instead. Switch to the complete [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) to hear the 12-string guitar, or choose a SoundFont from your computer.
 
 <SoundFontSwitcher
-  tex={Riffs.BLUES_SHUFFLE_A}
+  tex={Riffs.BLUES_SHUFFLE_A.replace('\\track "Guitar"', '\\track "12-string guitar" { instrument 25 bank 8 }')}
   options={[
-    { label: 'GeneralUser GS GM set (bundled default)' },
-    { label: 'GeneralUser GS, complete bank', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
+    { label: 'Bundled default' },
+    { label: 'GeneralUser GS, complete', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
   ]}
+  allowFile={true}
   showCode={false}
 />
 
-The second option loads the complete [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins (about 9 MB as compressed SF3) in place of the bundled file. The bundled file is the General MIDI part of the same bank, so for a General MIDI score both sound alike; the complete bank adds the GS variation instruments and further drum kits, which scores select through bank changes. Load your own SoundFont through the same call to hear a different bank. GeneralUser GS is redistributed here under its author's permissive licence (commercial use and modification allowed).
+## Load your SoundFont
 
-## Two ways to load one
-
-- `api.loadSoundFont(data)` — pass a `Uint8Array` or `ArrayBuffer` of SoundFont bytes and alphaTab wires them into the synth. Works on every runtime.
-- `api.loadSoundFont(url)` — on Web only, pass a URL string and alphaTab downloads the file for you.
-
-Both forms replace whatever is currently loaded — the second parameter, `append`, defaults to `false`. When it fires, `api.soundFontLoaded` signals that the synth is ready. Trigger `api.resetSoundFonts()` to release all presets and free the memory before loading a fresh one.
-
-## Show it in code
+On the web, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to the URL of your file. alphaTab downloads it when the player starts:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/grand-piano.sf3',
   },
 });
 
-api.soundFontLoaded.on(() => {
-  console.log('Ready for playback.');
+api.playerReady.on(() => {
+  console.log('Song and SoundFont are loaded.');
 });
-
-// Swap in a bytes-based SoundFont.
-const bytes = await readScoreFile('/assets/fluidr3-guitars.sf2');
-api.loadSoundFont(bytes);
-
-// Later, drop everything and load a different one.
-api.resetSoundFonts();
-const drums = await readScoreFile('/assets/rock-drums.sf2');
-api.loadSoundFont(drums);
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+To change the SoundFont later, for example from a menu, call [`loadSoundFont`](/docs/reference/api/loadsoundfont). It accepts a URL on the web and the bytes of the file on every platform. The new SoundFont replaces the loaded one. A song that plays pauses.
 
-`readScoreFile()` is a placeholder for the platform-specific step of producing a `Uint8Array` — `fs.promises.readFile` on Node.js, `System.IO.File.ReadAllBytes` on .NET, `ContentResolver.openInputStream` on Android, or `fetch(...).then(r => r.arrayBuffer())` in the browser.
+```js
+api.loadSoundFont('/soundfont/rock-band.sf3');
+```
+
+On .NET and Android, pass the bytes:
+
+```csharp
+api.LoadSoundFont(File.ReadAllBytes("rock-band.sf3"));
+```
+
+```kotlin
+api.loadSoundFont(context.assets.open("rock-band.sf3").readBytes())
+```
+
+The .NET and Android controls load the bundled SoundFont on their own. If your app does not need it, leave it out of the app: [.NET](/docs/getting-started/installation-net#default-soundfont), [Android](/docs/getting-started/installation-kotlin#default-soundfont).
 
 ## Fall back when a SoundFont does not load {#fallback}
 
-`api.soundFontLoadFailed` fires when a download fails, when the data is no SoundFont, and when an SF3 file cannot be decoded. The handler can load another SoundFont. If that one fails too, the event fires again, so count the tries:
+A SoundFont on another server can be offline. Load the bundled one in this case, so that the song still plays with sound:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -82,35 +81,26 @@ const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
 });
 
 let fallbackTried = false;
-api.soundFontLoadFailed.on((error) => {
-  if (fallbackTried) {
-    console.error('Playback stays silent, no SoundFont could be loaded.', error);
-    return;
+api.soundFontLoadFailed.on(() => {
+  if (!fallbackTried) {
+    fallbackTried = true;
+    api.loadSoundFont('/soundfont/default.sf3');
   }
-  fallbackTried = true;
-  api.loadSoundFont('/soundfont/default.sf3');
-});
-
-api.playerReady.on(() => {
-  console.log('Ready for playback.');
 });
 ```
 
-- Register the handler right after creating the API object. It also covers players created later, but a failure that already happened is not reported again.
-- A failed download, such as an HTTP 404, keeps the SoundFonts loaded before. Data that turns out to be no SoundFont, such as an HTML page served with status 200, has already replaced them, unless it was loaded with `append`.
-- The [`error`](/docs/reference/api/error) event fires first, with the same error object. See [Handling load errors](/docs/features/import-load/handling-load-errors).
-- On .NET, `LoadSoundFont` reads a stream before it returns: an error while reading is thrown to your code instead.
+Register the handler right after you create the API object. Try the fallback only once: the event fires again when the fallback fails too.
 
-## Picking a SoundFont
+## Choose a SoundFont
 
-- alphaTab reads SoundFont 2 (`.sf2`) and SoundFont 3 (`.sf3`) files. SF3 files are smaller because their samples are compressed; the first note after loading a song waits until its instruments are decoded. [SF2 or SF3](synthesizer#sf2-or-sf3) compares both with the bundled SoundFont.
-- SoundFonts are a public format — [FluidR3](https://member.keymusician.com/Member/FluidR3_GM/), [Timbres of Heaven](https://midkar.com/soundfonts/), and many commercial packs work as-is.
-- Larger files mean better samples but longer downloads on Web. Trim unused presets with [Polyphone](https://www.polyphone-soundfonts.com/) before shipping.
-- If your score uses only guitars and drums, a 5 MB targeted SoundFont beats a 200 MB general-purpose one on both download time and RAM footprint.
+- Free General MIDI SoundFonts such as [FluidR3](https://member.keymusician.com/Member/FluidR3_GM/) and [Timbres of Heaven](https://midkar.com/soundfonts/) have all instruments. Check the licence before you ship one.
+- Keep the download small. Remove the instruments you do not need with [Polyphone](https://www.polyphone-soundfonts.com/), and use the compressed SF3 format, see [SF2 or SF3](./synthesizer#sf2-or-sf3).
+- If you need only one or two better instruments, keep the bundled SoundFont and [add a small one](./combining-multiple-soundfonts).
 
 ## Where to look next
 
-- [Combining multiple SoundFonts](combining-multiple-soundfonts) — load several SoundFonts side by side.
-- [Synthesizer](synthesizer) — how the synth pipeline uses the loaded file.
-- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.resetSoundFonts`](/docs/reference/api/resetsoundfonts), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded), and [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) in the reference.
-- [`player.soundFont`](/docs/reference/settings/player/soundfont) — the settings-side entry point for a single-file replacement.
+- [Combining multiple SoundFonts](./combining-multiple-soundfonts) — add instruments to the loaded ones.
+- [Per-track mixing](./per-track-mixing) — let users pick another instrument for a track.
+- [Handling load errors](/docs/features/import-load/handling-load-errors) — show a message when a score or a SoundFont does not load.
+- [`api.soundFontLoad`](/docs/reference/api/soundfontload) — show the progress of the download on the web.
+- [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) and [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) in the reference.

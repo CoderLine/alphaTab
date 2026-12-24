@@ -1,12 +1,12 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
-import type { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { MetronomeConfig } from '@coderline/alphasynth/core/metronome/MetronomeConfig';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
-import { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
+import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SyncPointClock } from '@coderline/alphasynth/player/SyncPointClock';
@@ -20,7 +20,7 @@ import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConv
  * 1. `loadSoundBanks(buffers)` — register one or more SF2/SF3 buffers.
  * 2. `loadMidi(...)` — load the tick-based MIDI stream into the sequencer.
  * 3. `applyOptions()` — fold the `AudioExportOptions` into the synth (master
- *    volume, metronome volume, channel volumes + transpositions, playback
+ *    volume, metronome volume, channel volumes, programs and pans, playback
  *    range). Computes the sample boundary once so `render` does not re-check
  *    the range every block.
  * 4. `render(samplesRequested)` — pull the next chunk; returns `null` when
@@ -44,6 +44,7 @@ export class AudioExporterCore {
     private readonly _vorbisDecoder: IOggVorbisDecoder | null;
     private readonly _synth: Synthesizer;
     private readonly _sequencer: MidiSequencer;
+    private readonly _transposition: ChannelTransposition = new ChannelTransposition();
     private readonly _scratch: Float32Array;
 
     /** Final song-sample boundary — end of playback range or end of song. */
@@ -68,6 +69,8 @@ export class AudioExporterCore {
         this._scratch = new Float32Array(AudioExporterCore._blockSize * 2);
         this._synth.portCount = options.portCount > 0 ? options.portCount : 1;
         this._synth.setBankSelectMode(options.bankSelectMode);
+        this._transposition.setSong(options.channelTransposition);
+        this._sequencer.setTransposition(this._transposition);
     }
 
     /**
@@ -82,9 +85,8 @@ export class AudioExporterCore {
     }
 
     /**
-     * Loads MIDI data into the isolated sequencer. Also decodes SF3 presets
-     * referenced by the MIDI if a Vorbis decoder was supplied to the
-     * constructor.
+     * Loads MIDI data into the isolated sequencer. Also decodes the SF3 samples
+     * the MIDI plays if a Vorbis decoder was supplied to the constructor.
      */
     loadMidi(
         events: Array<MidiEvent>,
@@ -105,13 +107,7 @@ export class AudioExporterCore {
         };
 
         if (this._vorbisDecoder !== null) {
-            AudioExporterCore._decodeSf3Presets(
-                this._synth,
-                midiFile,
-                midiFile.portCount,
-                this._options.bankSelectMode,
-                this._vorbisDecoder
-            );
+            this._decodeSf3Samples(events, this._vorbisDecoder);
         }
 
         this._sequencer.load(midiFile, this._options.sampleRate);
@@ -155,9 +151,12 @@ export class AudioExporterCore {
         for (const [ch, vol] of volumes) {
             this._synth.setMixVolume(ch, vol);
         }
-        const transposition = new ChannelTransposition();
-        transposition.setSong(this._options.channelTransposition);
-        this._sequencer.setTransposition(transposition);
+        for (const [ch, program] of this._options.channelProgram) {
+            this._synth.setProgramOverride(ch, program);
+        }
+        for (const [ch, pan] of this._options.channelPan) {
+            this._synth.setPanOverride(ch, pan);
+        }
 
         const converter = this._sequencer.converter;
         let startSample = 0;
@@ -312,100 +311,28 @@ export class AudioExporterCore {
         this._synth.destroy();
     }
 
-    /**
-     * Scans MIDI events for all (bank, program) pairs used across channels and
-     * decodes the corresponding SF3 samples. Also decodes the default preset
-     * for each port's channel 9 (percussion). Lifted from the legacy
-     * `WavExporter._decodeSf3Presets` so the worker and the WAV exporter share
-     * one implementation.
-     */
-    private static _decodeSf3Presets(
-        synth: ISynthesizer,
-        midiFile: MidiFile,
-        portCount: number,
-        bankSelectMode: BankSelectMode,
-        decoder: IOggVorbisDecoder
-    ): void {
-        const channelCount = portCount * 16;
-        const banks = new Int32Array(channelCount);
-        const bankMsb = new Int32Array(channelCount);
-        const bankLsb = new Int32Array(channelCount);
-        const percussion = new Uint8Array(channelCount);
-        const programs = new Int32Array(channelCount);
-        const decoded = new Set<number>();
-
-        for (let port = 0; port < portCount; port++) {
-            const percChannel = port * 16 + 9;
-            if (percChannel < channelCount) {
-                banks[percChannel] = 128;
-                percussion[percChannel] = 1;
-                const key = 128 * 256 + 0;
-                if (!decoded.has(key)) {
-                    decoded.add(key);
-                    const req = new SampleDecodeRequest();
-                    req.midiBank = 128;
-                    req.midiProgram = 0;
-                    synth.decodeSamples(req, decoder);
-                }
-            }
+    /** Decodes the SF3 samples the notes of `events` and the metronome play. */
+    private _decodeSf3Samples(events: Array<MidiEvent>, decoder: IOggVorbisDecoder): void {
+        const requests = DecodeRequestPlanner.fromEvents(
+            events,
+            this._synth.portCount,
+            this._synth.bankSelectMode,
+            this._transposition,
+            this._options.channelProgram
+        );
+        for (const request of requests) {
+            const req = new SampleDecodeRequest();
+            req.midiBank = request.midiBank;
+            req.midiProgram = request.midiProgram;
+            req.keys = request.keys;
+            req.velocities = request.velocities;
+            this._synth.decodeSamples(req, decoder);
         }
-
-        for (const ev of midiFile.events) {
-            if (ev.channel < 0 || ev.channel >= channelCount) {
-                continue;
-            }
-            if (ev.type === 'controlChange' && (ev.cc === 0 || ev.cc === 32)) {
-                if (ev.cc === 0) {
-                    bankMsb[ev.channel] = ev.value;
-                } else {
-                    bankLsb[ev.channel] = ev.value;
-                }
-                if (percussion[ev.channel] === 0) {
-                    banks[ev.channel] = Channel.melodicBank(bankSelectMode, bankMsb[ev.channel], bankLsb[ev.channel]);
-                }
-            } else if (ev.type === 'programChange') {
-                programs[ev.channel] = ev.program;
-                const bank = banks[ev.channel];
-                const key = bank * 256 + ev.program;
-                if (!decoded.has(key)) {
-                    decoded.add(key);
-                    const req = new SampleDecodeRequest();
-                    req.midiBank = bank;
-                    req.midiProgram = ev.program;
-                    synth.decodeSamples(req, decoder);
-                }
-            } else if (ev.type === 'percussionMode' && ev.mode !== 0) {
-                banks[ev.channel] = 128;
-                percussion[ev.channel] = 1;
-                const key = 128 * 256 + programs[ev.channel];
-                if (!decoded.has(key)) {
-                    decoded.add(key);
-                    const req = new SampleDecodeRequest();
-                    req.midiBank = 128;
-                    req.midiProgram = programs[ev.channel];
-                    synth.decodeSamples(req, decoder);
-                }
-            }
-        }
-
-        const channelsWithNotes = new Set<number>();
-        for (const ev of midiFile.events) {
-            if (ev.type === 'noteOn' && ev.velocity > 0) {
-                channelsWithNotes.add(ev.channel);
-            }
-        }
-        for (const ch of channelsWithNotes) {
-            const bank = banks[ch];
-            const prog = programs[ch];
-            const key = bank * 256 + prog;
-            if (!decoded.has(key)) {
-                decoded.add(key);
-                const req = new SampleDecodeRequest();
-                req.midiBank = bank;
-                req.midiProgram = prog;
-                synth.decodeSamples(req, decoder);
-            }
-        }
+        const metronome = new SampleDecodeRequest();
+        metronome.midiBank = 128;
+        metronome.midiProgram = 0;
+        metronome.keys = new Int32Array([MetronomeConfig.DefaultKey]);
+        this._synth.decodeSamples(metronome, decoder);
     }
 
     /**

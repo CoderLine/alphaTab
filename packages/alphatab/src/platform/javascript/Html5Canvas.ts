@@ -20,6 +20,8 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     private _color: Color = new Color(0, 0, 0, 0xff);
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicFont?: Font;
+    private _textAlign: TextAlign = TextAlign.Left;
+    private _textBaseline: TextBaseline = TextBaseline.Top;
     private _lineWidth: number = 0;
     private _settings!: Settings;
     /** The colors resolved since the start of the render; parts loaded later get the same ones. */
@@ -67,7 +69,8 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
         this._canvas.style.width = `${width}px`;
         this._canvas.style.height = `${height}px`;
         this._context = this._canvas.getContext('2d')!;
-        this._context.textBaseline = 'hanging';
+        this.textAlign = TextAlign.Left;
+        this.textBaseline = TextBaseline.Top;
         // kerns like the measuring context of Canvas2dTextMeasurer.createContext
         this._context.fontKerning = 'normal';
         this._context.scale(renderScale * scale, renderScale * scale);
@@ -94,6 +97,9 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     }
 
     private _applyColor(): void {
+        if (!this._context) {
+            return;
+        }
         const css = this._color.css;
         const style = css === null ? this._color.rgba : this._resolveColor(css);
         this._context.strokeStyle = style;
@@ -201,19 +207,14 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     }
 
     public get textAlign(): TextAlign {
-        switch (this._context.textAlign) {
-            case 'left':
-                return TextAlign.Left;
-            case 'center':
-                return TextAlign.Center;
-            case 'right':
-                return TextAlign.Right;
-            default:
-                return TextAlign.Left;
-        }
+        return this._textAlign;
     }
 
     public set textAlign(value: TextAlign) {
+        this._textAlign = value;
+        if (!this._context) {
+            return;
+        }
         switch (value) {
             case TextAlign.Left:
                 this._context.textAlign = 'left';
@@ -228,21 +229,14 @@ export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     }
 
     public get textBaseline(): TextBaseline {
-        switch (this._context.textBaseline) {
-            case 'hanging':
-                return TextBaseline.Top;
-            case 'middle':
-                return TextBaseline.Middle;
-            case 'bottom':
-                return TextBaseline.Bottom;
-            case 'alphabetic':
-                return TextBaseline.Alphabetic;
-            default:
-                return TextBaseline.Top;
-        }
+        return this._textBaseline;
     }
 
     public set textBaseline(value: TextBaseline) {
+        this._textBaseline = value;
+        if (!this._context) {
+            return;
+        }
         switch (value) {
             case TextBaseline.Top:
                 this._context.textBaseline = 'hanging';

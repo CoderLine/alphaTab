@@ -16,7 +16,7 @@ export class DecodeRequestPlanner {
     private static readonly _percussionBank: number = 128;
 
     /**
-     * One request per (bank, program) selected on a channel that plays a note, restricted to the
+     * One request per (bank, program) played on a channel that plays a note, restricted to the
      * (key, velocity) pairs the preset plays: a zone no played note selects is not decoded. Keys are
      * shifted by `transposition` as the sequencer shifts them before the synthesizer selects zones.
      *
@@ -24,12 +24,14 @@ export class DecodeRequestPlanner {
      * @param portCount Number of 16-channel ports the events address.
      * @param bankSelectMode How the synthesizer combines CC0 and CC32 into banks.
      * @param transposition Key shift per channel the events play with, or `null` for none.
+     * @param programOverrides Programs by channel played instead of the bank and program of the events.
      */
     static fromEvents(
         events: Array<MidiEvent>,
         portCount: number,
         bankSelectMode: BankSelectMode,
-        transposition: ChannelTransposition | null
+        transposition: ChannelTransposition | null,
+        programOverrides: Map<number, number>
     ): Array<SerializedDecodeRequest> {
         const channelCount = (portCount < 1 ? 1 : portCount) * 16;
         const bankMsb = new Int32Array(channelCount);
@@ -71,11 +73,14 @@ export class DecodeRequestPlanner {
                 if (key < 0 || key > 127) {
                     continue;
                 }
-                const bank =
-                    percussion[ev.channel] !== 0
-                        ? DecodeRequestPlanner._percussionBank
-                        : Channel.melodicBank(bankSelectMode, bankMsb[ev.channel], bankLsb[ev.channel]);
-                const preset = bank * 256 + programs[ev.channel];
+                const liveProgram = programOverrides.get(ev.channel) ?? -1;
+                let bank = 0;
+                if (percussion[ev.channel] !== 0) {
+                    bank = DecodeRequestPlanner._percussionBank;
+                } else if (liveProgram < 0) {
+                    bank = Channel.melodicBank(bankSelectMode, bankMsb[ev.channel], bankLsb[ev.channel]);
+                }
+                const preset = bank * 256 + (liveProgram >= 0 ? liveProgram : programs[ev.channel]);
                 let notes = presets.get(preset);
                 if (notes === undefined) {
                     notes = new Set<number>();

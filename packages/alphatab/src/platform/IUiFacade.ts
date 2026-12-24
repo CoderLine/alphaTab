@@ -70,7 +70,8 @@ export interface IUiFacade<TSettings> {
 
     /**
      * Calculates the relative offset of a container to the scroll element: the scroll position that shows the start of
-     * the container at the start of the scroll element.
+     * the container at the start of the scroll element. The border of the scroll element is not part of the offset, and
+     * the offset is 0 when both elements are the same.
      * @param scrollElement The parent scroll element to which the relative position is computed.
      * @param container The container element for which the relative position is calculated.
      * @returns

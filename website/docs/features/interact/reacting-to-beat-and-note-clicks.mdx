@@ -31,13 +31,13 @@ Beats always resolve. Notes resolve only when `core.includeNoteBounds` is enable
 - `noteMouseMove` — cursor dragged over a new note after a press. Fires with the `Note`.
 - `noteMouseUp` — mouse released after a note press. Fires with the `Note` or `null`.
 
-The underlying `IMouseEventArgs` reaches your platform bridge on the `on-<event>` DOM event and exposes `preventDefault()`, `isLeftMouseButton`, and relative `getX(container)` / `getY(container)` — call `preventDefault()` if you handle the click yourself and want to suppress the built-in seek and selection behavior.
+On the web, alphaTab also dispatches these events on its element, named `alphaTab.beatMouseDown` and so on. `event.detail` is the beat or note, and `event.originalEvent` the mouse or pointer event with the position and the pressed keys. If you handle the click yourself, [turn the built-in seek and selection off](./enabling-and-disabling-interaction).
 
 ## Taps, swipes and holds
 
-With a finger or pen on the web, a tap fires the down and the up event once the finger lifts. A swipe scrolls the page and fires nothing. Holding and then dragging [selects a range](./range-selection#select-with-a-finger-or-pen) and fires the down, move and up events like a drag with the mouse, unless range selection is off.
+With a finger or pen on the web, a tap fires the down and the up event once the finger lifts. A swipe scrolls the page and fires nothing. Holding and then dragging [selects a range](./range-selection#touch) and fires the down, move and up events like a drag with the mouse, unless range selection is off.
 
-Browsers delay a tap by about a third of a second when a double tap could zoom the page. A viewport of `width=device-width` avoids this in most cases. If taps still feel late, turn the double-tap zoom off for the score:
+Browsers report a tap late when a double tap could zoom the page. A viewport of `width=device-width` avoids this in most cases. If taps still feel late, turn the double-tap zoom off for the score:
 
 ```css
 .at-surface {
@@ -47,22 +47,22 @@ Browsers delay a tap by about a third of a second when a double tap could zoom t
 
 ## Click to seek
 
-Set `tickPosition` to the beat's `absolutePlaybackStart` and playback jumps to that beat. This is the pattern alphaTab uses internally when `player.enableSeekToClick` is on; wire it yourself when the flag is off.
+Set `tickPosition` to the start of the beat and playback jumps to it. alphaTab does this on its own while `player.enableSeekToClick` is on; wire it yourself when the setting is off.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
     enableSeekToClick: false,
   },
 });
 
 api.beatMouseDown.on((beat) => {
-  api.tickPosition = beat.absolutePlaybackStart;
+  api.tickPosition = api.tickCache.getBeatStart(beat);
 });
 ```
 
@@ -70,15 +70,22 @@ api.beatMouseDown.on((beat) => {
 
 Turn on `core.includeNoteBounds` first, then subscribe to `noteMouseDown` — the event stays quiet without it. Use it to audition a single note, pop a fingering hint, or route the note into an editor selection.
 
+```html
+<div id="note-tooltip" hidden></div>
+<div id="alphaTab"></div>
+```
+
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
 const tooltip = document.getElementById('note-tooltip');
 
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp', includeNoteBounds: true },
-  player: { playerMode: alphaTab.PlayerMode.EnabledAutomatic },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
+  },
 });
 
 api.noteMouseDown.on((note) => {
@@ -97,11 +104,9 @@ api.noteMouseUp.on(() => {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target. Every other line runs unchanged on all three runtimes.
-
 ## Where to look next
 
-- [Enabling and disabling interaction](./enabling-and-disabling-interaction) — the two flags that gate the built-in seek and select behavior.
+- [Enabling and disabling interaction](./enabling-and-disabling-interaction) — the settings that turn the built-in seek and selection off.
 - [Beat visibility and note bounds](./beat-visibility-and-note-bounds) — the `includeNoteBounds` opt-in that powers the note events.
 - [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time) — the `tickPosition` and `timePosition` surface behind click-to-seek.
 - [`beatMouseDown`](/docs/reference/api/beatmousedown), [`beatMouseMove`](/docs/reference/api/beatmousemove), [`beatMouseUp`](/docs/reference/api/beatmouseup), [`noteMouseDown`](/docs/reference/api/notemousedown), [`noteMouseMove`](/docs/reference/api/notemousemove), and [`noteMouseUp`](/docs/reference/api/notemouseup) in the API reference.

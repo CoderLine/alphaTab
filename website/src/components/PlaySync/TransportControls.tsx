@@ -32,11 +32,61 @@ export interface TransportControlsProps {
   children?: React.ReactNode;
 }
 
-/**
- * Standalone transport strip — Play/Pause, Stop, time readout, progress bar.
- * Must be rendered inside an `<AlphaTabProvider>`. Exposed so demos that layer
- * their own chrome on top of the transport can compose it as a sibling.
- */
+interface TransportProps {
+  isReady: boolean;
+  isPlaying: boolean;
+  /** Milliseconds; notes in front of the first bar play at negative times. */
+  currentTime: number;
+  endTime: number;
+  onPlayPause: () => void;
+  onStop: () => void;
+}
+
+/** Play/pause, stop, time and progress of any player. */
+export const Transport: React.FC<TransportProps> = ({
+  isReady,
+  isPlaying,
+  currentTime,
+  endTime,
+  onPlayPause,
+  onStop,
+}) => {
+  const progress = endTime > 0 ? (Math.max(0, currentTime) / endTime) * 100 : 0;
+  return (
+    <div className="demo-controls">
+      <div>
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={onPlayPause}
+          disabled={!isReady}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+          title={isPlaying ? 'Pause' : 'Play'}
+        >
+          {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={onStop}
+          disabled={!isReady}
+          aria-label="Stop"
+          title="Stop"
+        >
+          <IconStop aria-hidden="true" />
+        </button>
+      </div>
+      <span className="demo-value">
+        {formatTime(currentTime)} / {formatTime(endTime)}
+      </span>
+      <div className={styles.progressTrack}>
+        <div className={styles.progressFill} style={{ width: `${progress.toFixed(2)}%` }} />
+      </div>
+    </div>
+  );
+};
+
+/** The transport of the surrounding `AlphaTabProvider`, for demos that add their own controls below it. */
 export const TransportBar: React.FC = () => {
   const api = useAlphaTabApi();
   const isReady =
@@ -47,40 +97,16 @@ export const TransportBar: React.FC = () => {
       (e) => e.state === alphaTab.synth.PlayerState.Playing,
     ) ?? false;
   const position = useAlphaTabEventValue('playerPositionChanged', (e) => e);
-  const currentTime = position?.currentTime ?? 0;
-  const safeEnd = position && position.endTime > 0 ? position.endTime : 1;
-  // pre-beat grace notes before the first bar play at negative times
-  const progress = (Math.max(0, currentTime) / safeEnd) * 100;
 
   return (
-    <div className={styles.transport}>
-      <div className={styles.transportButtons}>
-        <button
-          className={styles.iconButton}
-          onClick={() => api?.playPause()}
-          disabled={!isReady}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
-          title={isPlaying ? 'Pause' : 'Play'}
-        >
-          {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-        </button>
-        <button
-          className={styles.iconButton}
-          onClick={() => api?.stop()}
-          disabled={!isReady}
-          aria-label="Stop"
-          title="Stop"
-        >
-          <IconStop aria-hidden="true" />
-        </button>
-      </div>
-      <div className={styles.timeReadout}>
-        {formatTime(currentTime)} / {formatTime(safeEnd)}
-      </div>
-      <div className={styles.progressTrack}>
-        <div className={styles.progressFill} style={{ width: `${progress.toFixed(2)}%` }} />
-      </div>
-    </div>
+    <Transport
+      isReady={isReady}
+      isPlaying={isPlaying}
+      currentTime={position?.currentTime ?? 0}
+      endTime={position?.endTime ?? 0}
+      onPlayPause={() => api?.playPause()}
+      onStop={() => api?.stop()}
+    />
   );
 };
 
@@ -105,7 +131,7 @@ export const TransportControls: React.FC<TransportControlsProps> = ({
   const site = useSiteAlphaTabSettings({ player: true, settings });
 
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

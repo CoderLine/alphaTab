@@ -72,7 +72,7 @@ export class FlagGlyph {
             case Duration.OneHundredTwentyEighth:
                 return MusicFontSymbol.Flag128thDown;
             case Duration.TwoHundredFiftySixth:
-                return MusicFontSymbol.Flag128thDown;
+                return MusicFontSymbol.Flag256thDown;
             default:
                 return MusicFontSymbol.Flag8thDown;
         }

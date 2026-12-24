@@ -587,6 +587,16 @@ export class SynthPlayer {
         this._send({ cmd: 'alphasynth.setVolume', channel, volume });
     }
 
+    /** Plays the channel with `program` instead of the song's bank and program from the next note on; -1 = as in the song. */
+    setProgram(channel: number, program: number): void {
+        this._send({ cmd: 'alphasynth.setProgram', channel, program });
+    }
+
+    /** Pans the channel to `pan` (CC10, 0–127) instead of the song's value; -1 = as in the song. */
+    setPan(channel: number, pan: number): void {
+        this._send({ cmd: 'alphasynth.setPan', channel, pan });
+    }
+
     setMute(channel: number, muted: boolean): void {
         this._send({ cmd: 'alphasynth.setMute', channel, muted });
     }
@@ -687,7 +697,7 @@ export class SynthPlayer {
     }
 
     /**
-     * Clears the per-channel mixer state set through this player — mute,
+     * Clears the per-channel mixer state set through this player — program, pan, mute,
      * solo and both transposition layers — like alphaTab's `resetChannelStates`.
      * Voices, MIDI controllers, the playback state and the position are unchanged.
      */

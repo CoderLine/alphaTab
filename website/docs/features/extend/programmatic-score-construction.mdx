@@ -1,6 +1,6 @@
 ---
 title: "Programmatic score construction"
-description: "Instantiate the alphaTab model classes directly and render a score built entirely in code — no importer, no source file."
+description: "Build a score in code, note by note, and show it without a source file."
 sidebar_custom_props:
   feature_chapter: model
   feature_order: 10
@@ -15,11 +15,11 @@ keywords:
 
 import { ProgrammaticScoreExample } from '@site/src/components/ProgrammaticScoreExample';
 
-Generating a warm-up exercise on the fly, converting a proprietary format into alphaTab's model, or emitting etudes from a music-theory tool — none of these have a source file to import. Instantiate `Score`, `Track`, `Staff`, `Bar`, `Voice`, `Beat`, and `Note`, wire them together, and hand the root `Score` to `api.renderScore()`. No file format, no importer, no round-trip through alphaTex.
+You generate a warm-up exercise, convert your own file format, or create etudes in a music-theory tool: there is no file to import. Instantiate `Score`, `Track`, `Staff`, `Bar`, `Voice`, `Beat`, and `Note`, wire them together, and hand the root `Score` to `api.renderScore()`.
 
 <ProgrammaticScoreExample showCode={false} />
 
-The demo above is built entirely from `new alphaTab.model.Score()` and its children — no file, no alphaTex, no importer. One `Track`, one `Staff`, two `Bar`s, eight beats, then a single `api.renderScore(score)` call. The same construction, line for line, appears in the sample below.
+The demo shows one track with two bars. The code is [below](#show-it-in-code).
 
 ## Model shape
 
@@ -34,7 +34,7 @@ Every score built from scratch follows the same tree:
 - `Beat` — one per rhythmic event. Holds `notes` (or is a rest) and carries `duration` and `dots`.
 - `Note` — one pitched note. Carries `string` + `fret` for tab, or `octave` + `tone` for pitched non-tab staves.
 
-Each level's collection has a corresponding `add*` method (`score.addTrack(track)`, `track.addStaff(staff)`, and so on) that also sets parent references and indices. Use the setters, not the arrays directly.
+Each level's collection has a corresponding `add*` method (`score.addTrack(track)`, `track.addStaff(staff)`, and so on) that also sets parent references and indices. Add items with these methods, not through the arrays.
 
 ## Show it in code
 
@@ -102,7 +102,7 @@ api.renderScore(score);
 
 ## Post-construction finalization
 
-Calling `score.finish(settings)` derives ties, resolves tuplet durations, computes measure end positions, and links repeat groups. Until finish runs, fields like `Note.realValue`, resolved `Beat.duration`, and master-bar tick positions are unset. Run it explicitly before you hand the score to `renderScore()` — the sample above does this via `score.finish(api.settings)`.
+Call `score.finish(api.settings)` before you hand the score to `renderScore()`. It links ties, slurs and neighbouring beats, and calculates tuplets and the position of every bar and beat. Call it again after you add or change notes.
 
 ### Voices and empty bars {#voices-and-empty-bars}
 
@@ -112,7 +112,7 @@ The bars of a staff can have different numbers of voices. No padding with rests 
 - Further voices exist only where you add them. `finish` neither adds nor removes them.
 - To use the third voice of a bar without the second, add a second voice without beats. It only keeps the index.
 
-An editor that writes into an empty bar of a finished score removes the empty beat first. Otherwise the empty beat stays in front of the new beats and takes up a quarter note:
+An editor that writes into an empty bar of a finished score removes the empty beat first. Otherwise the empty beat stays in front of the new beats and takes up a quarter note. Here you replace the array itself:
 
 ```js
 const voice = bar.voices[0];
@@ -124,6 +124,68 @@ score.finish(api.settings);
 ```
 
 For scores serialized to JSON, run `finish` first so the JSON snapshot carries the finalized model.
+
+## Drum tracks *(new in 1.10)* {#drum-tracks}
+
+For a drum editor or a generated groove, load the default drum kit into the track with [`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations). `track.percussionArticulations` then lists all sounds of the kit with their `id` and `name`, for example for the palette of an editor. Each note gets the position of its sound in this list:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const score = new alphaTab.model.Score();
+const masterBar = new alphaTab.model.MasterBar();
+score.addMasterBar(masterBar);
+
+const track = new alphaTab.model.Track();
+track.name = 'Drums';
+track.registerDefaultPercussionArticulations();
+// Channel 9 is the drum channel of the synthesizer.
+track.playbackInfo.primaryChannel = 9;
+track.playbackInfo.secondaryChannel = 9;
+score.addTrack(track);
+
+const staff = new alphaTab.model.Staff();
+staff.isPercussion = true;
+staff.showTablature = false;
+track.addStaff(staff);
+
+const bar = new alphaTab.model.Bar();
+bar.clef = alphaTab.model.Clef.Neutral;
+staff.addBar(bar);
+
+const voice = new alphaTab.model.Voice();
+bar.addVoice(voice);
+
+// Ids of the default kit.
+const kick = 36;
+const snare = 38;
+const hiHat = 42;
+const groove = [
+  [kick, hiHat], [hiHat], [snare, hiHat], [hiHat],
+  [kick, hiHat], [kick, hiHat], [snare, hiHat], [hiHat],
+];
+
+for (const sounds of groove) {
+  const beat = new alphaTab.model.Beat();
+  beat.duration = alphaTab.model.Duration.Eighth;
+  voice.addBeat(beat);
+
+  for (const id of sounds) {
+    const note = new alphaTab.model.Note();
+    note.percussionArticulation = track.percussionArticulations.findIndex((a) => a.id === id);
+    beat.addNote(note);
+  }
+}
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container);
+score.finish(api.settings);
+api.renderScore(score);
+```
+
+- Load the kit before you add notes. In a track without a list, `note.percussionArticulation` is the id of the sound itself. If you load the kit afterwards, these ids become positions, and the notes show and play other drums.
+- To show a [drum tablature](/docs/features/render/drum-tabs#drum-tablature), set `staff.showTablature` to `true` and set `note.string` for every note. `1` is the bottom line, `6` the top line.
+- The [reference](/docs/reference/types/model/note#percussionarticulation) lists the ids of all sounds. To change note heads and positions, see [Change the look of a drum](/docs/features/render/drum-tabs#change-the-look).
 
 ## Where to look next
 

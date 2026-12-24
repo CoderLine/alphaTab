@@ -1,6 +1,6 @@
 ---
 title: Export
-description: Send a loaded score back out — as Guitar Pro or alphaTex, as MIDI, as rendered audio, or as JSON for another part of your app.
+description: Export a score as Guitar Pro file, alphaTex, MIDI, audio, or as JSON for another part of your app.
 keywords:
   - alphaTab
   - export
@@ -13,9 +13,14 @@ keywords:
 import { FeatureChapterGrid } from '@site/src/components/FeatureChapterGrid';
 import chapters from './_chapters';
 
-alphaTab is a two-way street. A score that came in as MusicXML can leave as a `.gp` your users open in Guitar Pro. Edits made in your app can go back to a database as Guitar Pro or alphaTex. The same synth that drives live playback can bake a study track to WAV. Pick the format that fits what you want to hand a user, a DAW, or a server. The score JSON is for copies and for transport within your app, not for storage.
+Your users want to take a song with them: open it in Guitar Pro, continue in a DAW, or practise with an audio file. Or your app stores the scores that users edit. Pick the format that fits:
 
-Every capability below is available on Web, .NET, and Kotlin unless a card names specific platforms. Follow any card into the [reference](/docs/reference/api/) for the exact signature.
+- Guitar Pro or alphaTex to store a score, to edit it elsewhere and to load it again.
+- MIDI for a DAW or another player.
+- WAV to listen without alphaTab.
+- JSON to copy a score or to send it to another part of your app, not to store it.
+
+The features work on Web, .NET and Kotlin unless a card names specific platforms.
 
 {chapters.map((chapter) => (
   <section key={chapter.id}>

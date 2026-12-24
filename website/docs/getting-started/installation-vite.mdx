@@ -132,7 +132,7 @@ export default defineConfig({
 ```
 
 :::warning
-Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, alphaTab renders and synthesizes on the main thread; set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`.
+Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`: alphaTab then renders on the main thread. The setting does not affect the player. The synthesizer always runs in the worker, so without one there is no playback.
 :::
 
 ## Frameworks on Vite {#frameworks}

@@ -120,79 +120,35 @@ const SettingsJsonInner: React.FC = () => {
     }
   }
 
-  const controlRowStyle: React.CSSProperties = {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "1rem",
-    padding: "0.75rem",
-    marginBottom: "0.75rem",
-    border: "1px solid var(--ifm-color-emphasis-300)",
-    borderRadius: "6px",
-    background: "var(--ifm-background-surface-color)",
-  };
-
-  const knobStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.5rem",
-    flex: "1 1 15rem",
-  };
 
   return (
     <>
-      <div style={controlRowStyle}>
-        <div style={knobStyle}>
-          <label htmlFor="settings-json-layout-mode" style={{ fontWeight: 600 }}>
-            Layout mode
-          </label>
-          <select
-            id="settings-json-layout-mode"
-            value={layoutMode}
-            onChange={(e) => setLayoutMode(Number(e.target.value))}
-          >
+      <div className="demo-controls">
+        <label>
+          Layout mode
+          <select value={layoutMode} onChange={(e) => setLayoutMode(Number(e.target.value))}>
             {layoutModeOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}
           </select>
-        </div>
-        <div style={knobStyle}>
-          <label htmlFor="settings-json-scale" style={{ fontWeight: 600 }}>
-            Scale
-          </label>
+        </label>
+        <label>
+          Scale
           <input
-            id="settings-json-scale"
             type="range"
             min={0.5}
             max={2.0}
             step={0.05}
             value={scale}
             onChange={(e) => setScale(Number(e.target.value))}
-            style={{ flex: 1 }}
           />
-          <span
-            style={{
-              minWidth: "3rem",
-              textAlign: "right",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {Math.round(scale * 100)}%
-          </span>
-        </div>
+          <span className="demo-value">{Math.round(scale * 100)}%</span>
+        </label>
       </div>
       <AlphaTabHost />
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: "0.75rem",
-          margin: "0.75rem 0",
-        }}
-      >
+      <div className="demo-controls">
         <button
           className="button button--secondary"
           onClick={copyToClipboard}
@@ -210,33 +166,18 @@ const SettingsJsonInner: React.FC = () => {
           Reset settings from JSON
         </button>
         {copyStatus && (
-          <span
-            style={{
-              fontSize: "0.9em",
-              color: "var(--ifm-color-emphasis-700)",
-            }}
-          >
+          <span>
             {copyStatus}
           </span>
         )}
+        <textarea
+          value={json}
+          onChange={(e) => setJson(e.target.value)}
+          rows={16}
+          spellCheck={false}
+          placeholder="Live settings JSON will appear here."
+        />
       </div>
-      <textarea
-        value={json}
-        onChange={(e) => setJson(e.target.value)}
-        rows={16}
-        spellCheck={false}
-        style={{
-          width: "100%",
-          fontFamily: "var(--ifm-font-family-monospace)",
-          fontSize: "0.85em",
-          padding: "0.5rem",
-          boxSizing: "border-box",
-          border: "1px solid var(--ifm-color-emphasis-300)",
-          borderRadius: "6px",
-          background: "var(--ifm-background-surface-color)",
-        }}
-        placeholder="Live settings JSON will appear here."
-      />
     </>
   );
 };

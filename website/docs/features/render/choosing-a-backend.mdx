@@ -1,73 +1,61 @@
 ---
 title: "Choosing a backend"
-description: "Decision guide comparing SVG / Canvas / Skia."
+description: "Which render engine fits which app: SVG, HTML5 Canvas or Skia."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 50
 keywords:
   - alphaTab
   - backend
-  - decision
+  - render engine
+  - SVG
+  - Canvas
+  - Skia
 ---
 
-import { AlphaTab } from '@site/src/components/AlphaTab';
-import * as Riffs from '@site/src/tex-riffs';
+A render engine draws the score, and alphaTab has several of them. The default fits most apps: SVG in the browser and in Node.js, and Skia on .NET, on the JVM and on Android. Read on if you write image files, or if the default does not do what you need.
 
+## Which engine for which app {#pick}
 
-Three render backends ship with alphaTab, each optimizing for a different constraint. Use this page as a decision guide when you're not sure which engine matches your target platform and output. In most cases the platform default is the right call; the checklists below cover the times when it isn't.
+| You build | Use |
+| --- | --- |
+| a web page or web app | [SVG](./svg-output), the default |
+| a web app with very long scores, where scrolling stays slow with [lazy loading](/docs/features/interact/lazy-loading) | [HTML5 Canvas](./html5-canvas) |
+| a desktop or mobile app with a .NET or Android control | [Skia](./skia-backend), the default |
+| a server or tool that writes PNG images | [Skia](./skia-backend) on .NET, on the JVM and [in Node.js](/docs/tutorial/headless/render-png?platform=js) |
+| a server or tool that writes SVG files or HTML pages | [SVG](./svg-output) with the [`ScoreRenderer`](/docs/guides/lowlevel-apis#rendering-files-via-scorerenderer), also [in Node.js](./nodejs-headless-rendering) |
 
-<AlphaTab tex={true} settings={{ core: { engine: 'svg' } }}>{Riffs.DYNAMICS_MELODY}</AlphaTab>
+## Compare the engines {#compare}
 
-## Pick by runtime first
+| | SVG | HTML5 Canvas | Skia |
+| --- | --- | --- | --- |
+| Runs | in the browser; without a browser through `ScoreRenderer` | in the browser | on .NET, the JVM and Android, and in Node.js |
+| Draws | vector graphics, sharp at every zoom level | images | images |
+| Follows a [theme switch](./score-wide-palette#css-colors) of the page | on its own | after `api.render()` | after you set new colors |
+| Highlights the played notes and [styles beats with CSS](/docs/features/interact/styling-single-beats) | yes | no | no |
+| Clicks on beats and notes, cursors, selection | yes | yes | yes, in the controls |
 
-- **Web** — SVG (default) or HTML5 Canvas. Skia is not available in the browser.
-- **.NET** — Skia (default). SVG works too if you need scalable text output.
-- **Kotlin** — Skia (default) on the JVM and on Android. SVG works too.
-- **Node.js** — SVG for text output; Skia (via [alphaSkia](https://github.com/CoderLine/alphaSkia)) for PNG.
+## Set the engine
 
-Leaving `core.engine` at `'default'` picks the right backend for the runtime you are on.
-
-## Then pick by workload
-
-**Reach for [SVG](svg-output) when:**
-
-- You need scalable output for zoom or print.
-- You want the rendered elements in the DOM for CSS styling, hit-testing, or accessibility.
-- You are on Web and the score has a normal number of bars.
-- You are on the server and want a text artifact you can post-process or embed in an HTML page.
-
-**Reach for [HTML5 Canvas](html5-canvas) when:**
-
-- You are on Web and the score is long or dense enough that thousands of SVG nodes slow down scrolling.
-- You do not need per-glyph DOM access — alphaTab's bounds lookup still supports mouse and touch on canvas.
-- You want HighDPI-aware raster output without leaving the browser.
-
-**Reach for [Skia](skia-backend) when:**
-
-- You are on .NET or Kotlin and want the platform default — consistent output across Windows, macOS, Linux, and Android.
-- You need PNG or raster export from a headless environment (Node.js, the JVM, CI, server pipelines).
-- You register custom `.ttf` / `.otf` fonts and want them applied via [`registerAlphaSkiaCustomFont`](/docs/features/render/custom-fonts-on-skia).
-
-## Show it in code
+Leave [`core.engine`](/docs/reference/settings/core/engine) out to use the default. To change it, name the engine when you create the API object:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: {
     file: '/scores/song.gp',
-    engine: 'default',
+    engine: 'html5',
   },
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. `engine: 'default'` picks SVG on Web and Skia on .NET / Android. Replace with `'svg'`, `'html5'`, or `'skia'` when you want to override.
+The values are `'svg'`, `'html5'` and `'skia'`. On .NET for Windows there is also `'gdi'`, and on Android `'android'`, which draw with the graphics functions of the system instead of Skia.
 
 ## Where to look next
 
-- [SVG rendering](svg-output) — the vector default.
-- [HTML5 Canvas](html5-canvas) — Web-only raster.
-- [Skia rendering (.NET / Kotlin)](skia-backend) — native raster off the Web.
-- [Node.js headless rendering](nodejs-headless-rendering) — server-side image pipelines.
-- [`core.engine`](/docs/reference/settings/core/engine) in the settings reference.
+- [SVG rendering](./svg-output) — the default on the web.
+- [HTML5 Canvas](./html5-canvas) — images in the browser.
+- [Skia rendering (.NET / Kotlin)](./skia-backend) — the default outside the browser.
+- [Node.js headless rendering](./nodejs-headless-rendering) — SVG and PNG on a server.
+- [Platforms and packages](/docs/platforms) — which package contains which engine.

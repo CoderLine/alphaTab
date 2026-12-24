@@ -18,11 +18,11 @@ keywords:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-The .NET controls for Avalonia, MAUI, WPF and WinForms share one model: a control displays an engine, the engine loads, renders and plays the score, and its state is observable for data binding. This page describes that model; the tabs show the code of each framework where it differs.
+Use this page when you have placed an alphaTab control in your .NET app and want to choose the score, change settings and connect your own buttons and labels. The controls for Avalonia, MAUI, WPF and WinForms work the same way. Where the code differs, pick your framework in the tabs.
 
 ## Controls and engines {#setup}
 
-The control is the view: it draws the score, the cursors and the selection, scrolls and handles input. The engine (`Api`) is everything else: the loaded score, the layout, the player, the settings and the events. An engine outlives its controls, so a view model can keep it while the views come and go.
+The control is the view: it shows the score, the cursors and the selection. The engine (`Api`) is everything else: the loaded score, the player, the settings and the events. A view model can keep the engine while the views come and go.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">
@@ -85,14 +85,10 @@ Console apps, servers and tests have no control. They use the classes the engine
 
 ## Engine ownership
 
-A control either creates its own engine or displays one the app gives it:
+- For a page that only shows and plays a score, let the control create the engine. It also destroys it, for example when the window closes. The [control pages](#where-next) say when this happens in each framework.
+- If a view model controls the playback, or the score must survive navigation, create the engine yourself and set or bind it to `Api`. Create it on the UI thread, and call `Destroy()` when you no longer need it. The control never destroys it.
 
-- **Owned engine.** Without an engine set or bound to `Api`, the control creates one when it is first shown and destroys it at the end of its life: when its window closes (WPF, Avalonia, MAUI), when MAUI disconnects the handler of the view, or when the WinForms control is disposed. `Api` returns it once it exists; the [control guides](#where-next) list the details per framework.
-- **Injected engine.** The app creates the engine, for example in a view model, and sets or binds it to `Api`. The control attaches to it and never destroys it; the app calls `Destroy()` when it no longer needs it.
-
-In both cases, removing a control from the visual tree only detaches it from the engine. Playback continues, and a control shown again displays the score without loading it again. When a second control attaches the same engine, it takes the display over, and the first one goes blank.
-
-Create injected engines on the UI thread: they post their results and events to the dispatcher of the thread that created them.
+When you remove a control from the window, playback continues, and the control shows the score again when it comes back. Show an engine in one control at a time: a second control with the same engine takes the display over, and the first one goes blank.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">
@@ -160,7 +156,7 @@ public sealed class SongViewModel : IDisposable
 <alphaTab:AlphaTab Api="{Binding Engine}" />
 ```
 
-`CreateApi` throws on a thread that is not a UI (STA) thread. `GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
+`GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
@@ -189,35 +185,35 @@ public sealed class SongPresenter : IDisposable
 var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine };
 ```
 
-`CreateApi` throws on a thread that is not a UI (STA) thread. `GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
+`GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 </Tabs>
 
-`ControlDefaults.CreateSettings()` returns the settings the controls create their own engines with: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click or tap, and playback range selection by dragging, which a click resets. An engine created with other settings uses them as given.
+`ControlDefaults.CreateSettings()` returns the settings that the controls use for their own engines: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click or tap, and range selection by dragging. In `new Settings()`, the player is off.
 
 ## Source and tracks
 
-`Source` sets the score the control displays, `TrackSelection` the tracks it renders. A control applies them like this:
+`Source` sets the score the control displays, `TrackSelection` the tracks it renders:
 
-- a new source loads it; setting an equal source again does nothing while the score it loaded is displayed;
-- after the app displayed another score through the engine, setting the source again loads it again;
-- a change of `TrackSelection` alone renders the displayed score again with the new tracks, also a score the app loaded through the engine;
-- `null` keeps the displayed score, so code can load scores through the engine as well;
-- while a source loads, the selection current when the load completes is rendered;
-- both are applied at the end of the UI turn: setting `Source` and `TrackSelection` one after another, in any order, loads or renders once.
+- A new source loads its score. An equal source does nothing while its score is displayed.
+- A new `TrackSelection` renders the displayed score with the new tracks, also a score you loaded through the engine.
+- `null` as source keeps the displayed score. Use it when you load scores through the engine.
+- You can set both one after another, in any order. The score loads and renders once.
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.Url(uri)` | A file behind a `System.Uri`, read and parsed on the thread pool. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
+| `AlphaTabSource.Url(uri)` | A file behind a `System.Uri`. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
 | `AlphaTabSource.Url(url)` | The same for a URI given as a string. |
-| `AlphaTabSource.Asset(path)` | A file shipped with the app, read and parsed on the thread pool. |
-| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, a `byte[]` (converted implicitly) or `Uint8Array`, parsed on the UI thread. Equal when the bytes are equal. |
-| `AlphaTabSource.Open(open)` | The content of the stream `open` returns, for example an embedded resource. `open` is a `Func<Stream>` or a `Func<CancellationToken, Task<Stream>>`; it runs and the stream is read on the thread pool, and the stream is disposed afterwards. A newer load cancels the token. Equal when the delegate is the same instance. |
-| `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
-| `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the UI thread. |
+| `AlphaTabSource.Asset(path)` | A file shipped with the app. |
+| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, as `byte[]` or `Uint8Array`. Large files block the UI for a moment; prefer one of the other sources for them. |
+| `AlphaTabSource.Open(open)` | The stream that `open` returns, for example an embedded resource. `open` is a `Func<Stream>` or a `Func<CancellationToken, Task<Stream>>` and runs on a background thread. alphaTab disposes the stream. Two of these sources are equal only with the same delegate instance. |
+| `AlphaTabSource.Score(score)` | A `Score` you loaded or built yourself. |
+| `AlphaTabSource.Tex(tex)` | alphaTex. |
 
-`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Tracks(tracks)` select the tracks; indexes outside the score are ignored. `Tracks` takes tracks of `Score.Tracks`, for example the selection of a list, and selects their indexes. Selections are compared by value. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`. Errors of loading go to the `Error` event of the engine and to `State.Error`; they are not thrown.
+`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Tracks(tracks)` select the tracks; indexes outside the score are ignored. `Tracks` takes tracks of `Score.Tracks`, for example the selection of a list. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`.
+
+If a source does not load, the `Error` event of the engine fires and `State.Error` is set. Nothing is thrown.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">
@@ -242,11 +238,11 @@ Assets are files relative to the directory of the app. URIs: `file:`, `http(s):`
 </TabItem>
 </Tabs>
 
-The WPF and WinForms controls also keep their `Tracks` property: setting it renders the given tracks of their score, and after every render it holds the rendered tracks. In WPF, `Tracks` bindings are one-way by default.
+The WPF and WinForms controls also have a `Tracks` property. It holds the rendered tracks after every render, and setting it renders the given tracks of their score. Whichever you set last, `Tracks` or `Source` and `TrackSelection`, decides what the control shows.
 
 ## Settings
 
-The [`Settings`](/docs/reference/settings) class configures layout, display, notation and player. Change the settings of an engine with `ApplySettings`: it runs the change on the settings of the engine, applies them and renders the loaded score again, once.
+The [`Settings`](/docs/reference/settings) class configures layout, display, notation and player. Change them with `ApplySettings`. It applies the changes and renders the score once.
 
 ```csharp
 using AlphaTab;
@@ -258,9 +254,7 @@ api.ApplySettings(s =>
 });
 ```
 
-The parameterless `api.UpdateSettings()` only applies values already changed on `api.Settings` and does not render; call `api.Render()` after it to see the change.
-
-The settings an engine starts with come from `ControlDefaults.CreateSettings()` or the settings passed to the engine. A control that creates its own engine uses its `Settings` property; assigning a new `Settings` object later applies it and renders again.
+To start with other settings, change the defaults before the engine exists. Pass them to the engine you create, or set them as `Settings` of the control:
 
 ```csharp
 using AlphaTab;
@@ -270,7 +264,9 @@ settings.Display.LayoutMode = LayoutMode.Horizontal;
 settings.Player.ScrollMode = ScrollMode.Continuous;
 ```
 
-The controls draw images of the Skia engine, the default; the WPF and WinForms controls also draw the images of the GDI+ engine (`"gdi"`). No control draws the SVG engine (`"svg"`): with it, the first render reports one error through the `Error` event and `State.Error`, and the control shows nothing. Later layouts, resizes and scores report no further error; changing `Settings.Core.Engine` to another engine reports again if that engine cannot be drawn either. The [Settings reference](/docs/reference/settings) documents every option.
+In a MAUI app, write `AlphaTab.ScrollMode` in full, because MAUI has a type of the same name.
+
+The controls draw images; the SVG engine does not work in them. Keep Skia, the default. The WPF and WinForms controls also support GDI+ (`"gdi"`). The [Settings reference](/docs/reference/settings) documents every option.
 
 ## State and commands
 
@@ -281,10 +277,10 @@ The controls draw images of the Skia engine, the default; the WPF and WinForms c
 | `Score` | The loaded score, `null` before the first load. |
 | `PlayerState` | Playing or paused. |
 | `IsReadyForPlayback` | The SoundFont and the song are loaded, so `Play()` of the engine starts playback. |
-| `Tracks` | The rendered tracks, empty before the first render. It changes when a render of other tracks starts, not on a resize. |
-| `IsRendering` | `true` from the start of a render until all its parts are drawn. |
-| `Position` | The latest playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …), never `null`: the start before the first song, and the start of a song with its end time once it is loaded. It changes many times per second while playing. |
-| `PlaybackRange` | The range of the song the player is limited to, `null` for the whole song. |
+| `Tracks` | The rendered tracks, empty before the first render. |
+| `IsRendering` | `true` while the score is rendered. |
+| `Position` | The playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …), never `null`. It changes many times per second while playing. |
+| `PlaybackRange` | The selected range, `null` for the whole song. |
 | `Error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
 | `Changed` | Raised with an `AlphaTabStateProperty` after one of the values above changed. |
 | `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | `Play()`, `Pause()`, `PlayPause()` and `Stop()` of the engine as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
@@ -312,19 +308,19 @@ The engine and the view both expose the state, `Engine.State` and `AlphaTabView.
 </TabItem>
 <TabItem value="wpf" label="WPF">
 
-`Engine.GetState()` returns the state of an engine from `CreateApi`, which a view model exposes for its views (see [Engine ownership](#engine-ownership)):
+`Engine.GetState()` returns the state of an engine from `CreateApi`, which a view model offers to its views:
 
 ```xml
 <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
 <TextBlock Text="{Binding State.Score.Title}" />
 ```
 
-The control also exposes the state of the displayed engine as the read-only dependency property `State`, the same object, `null` while it displays no engine.
+Without a view model, bind to the `State` property of the control. It is `null` until the control has an engine.
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
 
-The control exposes the state of the displayed engine as `State`, `null` in the designer; for an engine from `CreateApi`, `Engine.GetState()` returns the same object. Buttons take its commands, other controls bind to its properties:
+The control has the state as `State`; for an engine from `CreateApi`, call `Engine.GetState()`. Buttons take its commands, other controls bind to its properties:
 
 ```csharp
 playPause.Command = score.State.PlayPauseCommand;
@@ -336,7 +332,7 @@ status.DataBindings.Add(nameof(Label.Text), score.State, nameof(AlphaTabState.Pl
 
 ## Events
 
-The engine raises alphaTab's events, the same as on the web and on Android, through its own event type rather than C# events. `.On(handler)` subscribes and returns an action that unsubscribes. The engines of the controls raise their events on the UI thread.
+The engine has the same events as alphaTab on the web and on Android. They are not C# events: `.On(handler)` subscribes and returns an action that unsubscribes. The controls raise them on the UI thread.
 
 ```csharp
 using AlphaTab;
@@ -355,7 +351,7 @@ The [API reference](/docs/reference/api) lists every event.
 
 ## API
 
-The engine is the full alphaTab API, the counterpart of `AlphaTabApi` on the web: loading, rendering, playback, playback range, looping, speed, mixer, output devices and more.
+The engine is the full alphaTab API: loading, rendering, playback, playback range, looping, speed, mixer, output devices and more.
 
 ```csharp
 api.Tex("\\title \"Hello alphaTab\" . 3.3*4");
@@ -364,9 +360,11 @@ api.IsLooping = true;
 api.PlayPause();
 ```
 
+`LoadSoundFont` takes the bytes of a SoundFont or a stream. If it cannot read the stream, it throws the error to your code.
+
 The [API reference](/docs/reference/api) documents every member. To see how the controls are built on the engine, browse the [C# sources on GitHub](https://github.com/CoderLine/alphaTab/tree/develop/packages/csharp/src).
 
-## Where next {#where-next}
+## Where to look next {#where-next}
 
-- [Avalonia control](/docs/features/extend/avalonia-control), [.NET MAUI control](/docs/features/extend/maui-control) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls): lifetime, audio, scrolling and colors per framework.
+- [Avalonia control](/docs/features/extend/avalonia-control), [.NET MAUI control](/docs/features/extend/maui-control) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls): a complete example, lifetime, audio, clicks and colors for each framework.
 - [Installation (.NET)](installation-net): the packages and what each one supports.

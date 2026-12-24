@@ -1,6 +1,6 @@
 ---
 title: "Drum and percussion notation"
-description: "Percussion staff with 1/2/3 lines, drum piece heads, and drum tablature."
+description: "Show drum and percussion parts as standard notation or drum tablature, and change note heads, positions and staff lines."
 sidebar_custom_props:
   feature_chapter: notation-types
   feature_order: 50
@@ -13,7 +13,7 @@ keywords:
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import { AlphaTexSample } from '@site/src/components/AlphaTexSample';
 
-Percussion staves use fixed noteheads per piece — an *x* for cymbals, a filled oval for drums, a diamond for the ride bell — arranged on a staff whose line count matches the ensemble size. Use a one-line staff for hand-percussion parts (shaker, tambourine, cowbell) and the traditional five-line staff for a full drum kit. Add a [drum tablature](#drum-tablature) below the staff for drummers who read Guitar Pro-style tabs.
+Show a drum part the way drummers read it: every drum has its own note head and its own place on the staff. Drum tracks in files and in alphaTex look like this without any settings. Change the note heads, the positions and the staff lines if your readers are used to something else.
 
 <AlphaTab
   file="/files/features/Drums.gp5"
@@ -21,26 +21,18 @@ Percussion staves use fixed noteheads per piece — an *x* for cymbals, a filled
   settings={{ display: { barCount: 8 } }}
 />
 
-## Choosing the line count
+alphaTab shows cymbals and hi-hats with an *x*, drums with a normal note head and the bell of the ride with a diamond. The kick stands low on the staff, the cymbals stand high.
 
-`Staff.standardNotationLineCount` controls how many lines the staff draws for a percussion instrument. It replaces the western five-line default with a count that suits the kit:
+## Change the look of a drum {#change-the-look}
 
-- **1 line** — hand-percussion parts (shaker, tambourine, cowbell) that only need a single pitch axis.
-- **2 lines** — split-part notation for a small kit, typically kick on the lower line and snare on the upper.
-- **3 lines** — a compact drumkit staff with kick, snare, and cymbals on their own lines.
-- **5 lines** — the traditional drumkit staff, the default when a Guitar Pro file already targets it.
+Each track has a list of its drum sounds, [`Track.percussionArticulations`](/docs/reference/types/model/track#percussionarticulations). Change an entry of the list, and all notes of the track with this sound change:
 
-The line count is a per-`Staff` value so a single score can carry a five-line drumkit next to a one-line shaker part without a global setting getting in the way.
+- `noteHeadDefault`, `noteHeadHalf` and `noteHeadWhole`: the note heads for quarter and shorter notes, half notes and whole notes, from [`MusicFontSymbol`](/docs/reference/types/model/musicfontsymbol).
+- `staffLine`: the position on the staff. `0` is the top line, `1` the space below it, `2` the next line. Negative numbers are above the staff.
+- `techniqueSymbol` and `techniqueSymbolPlacement`: an additional sign at the note head, and where it stands.
+- `outputMidiNumber`: the General MIDI drum key that is played.
 
-## Articulations decide the notehead
-
-The `Track.percussionArticulations` list tells alphaTab which notehead, staff position, and MIDI value each drum piece maps to. Guitar Pro files ship a full set; alphaTex users register the standard General MIDI kit with `\articulation defaults` and then reference pieces by name (`KickHit`, `SnareHit`, `HiHatOpen`, `RideBell`, …). Custom articulations extend the list with your own piece definitions.
-
-## Names of the drum sounds *(new in 1.10)* {#articulation-names}
-
-Every articulation carries the display name of its sound in `InstrumentArticulation.name`, like `Snare (side stick)` or `Hi-Hat (open)`. Guitar Pro files store a name for each articulation, and alphaTab keeps it on import and writes it back in the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7). MusicXML files give the name of the unpitched instrument, `<instrument-name>`. Several articulations can share a name, like the two kick drums of the default kit; alphaTex identifiers such as `KickHit` stay the names you write in alphaTex.
-
-Tracks hold their own copies of the articulations they use in `Track.percussionArticulations`: changing one there affects only that track. A drum note references its articulation by `Note.percussionArticulation`, a position in the articulations of its track or, beyond them, the id of an articulation of the default Guitar Pro drum kit. `Note.getPercussionArticulation()` resolves both:
+This example moves the kick to the lowest space of the five-line staff and shows the crash cymbal with a plain *x*:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -52,42 +44,42 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 api.scoreLoaded.on((score) => {
   for (const track of score.tracks) {
-    for (const beat of track.staves[0].bars[0].voices[0].beats) {
-      for (const note of beat.notes) {
-        if (note.isPercussion) {
-          console.log(track.name, note.getPercussionArticulation()?.name);
-        }
+    for (const sound of track.percussionArticulations) {
+      if (sound.name === 'Kick (hit)') {
+        sound.staffLine = 7;
+      } else if (sound.name === 'Crash high (hit)') {
+        sound.noteHeadDefault = alphaTab.model.MusicFontSymbol.NoteheadXBlack;
       }
     }
   }
 });
 ```
 
-## Build drum notes in code *(new in 1.10)* {#build-drum-notes}
+`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
 
-For a score built in code, load the default drum kit into the track with [`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations). `track.percussionArticulations` then lists all sounds of the kit with their `id`, `name`, `staffLine` and `outputMidiNumber`, for example for the palette of an editor. A note takes the position of its sound in this list:
+In Guitar Pro 3–5 and TablEdit files, drum sounds outside the default kit stand on the middle line and have no name. Find them by their `outputMidiNumber` and give them a position. To color single notes, see [Per-element colors](./per-element-colors).
+
+## Staff lines for hand percussion {#staff-lines}
+
+Use the five-line staff for a drum kit, and one to three lines for a shaker, a cowbell or a pair of bongos. [`Staff.standardNotationLineCount`](/docs/reference/types/model/staff#standardnotationlinecount) sets the number of lines for each staff. Guitar Pro 6 to 8 and MusicXML files bring their own number. In alphaTex, write `\staff { score 1 }`.
+
+The number of lines does not move the notes. When you change it, put the sounds on the lines as well. For a shaker on one line:
 
 ```js
-const track = new alphaTab.model.Track();
-track.ensureStaveCount(1);
-track.staves[0].isPercussion = true;
-track.registerDefaultPercussionArticulations();
-
-const kit = track.percussionArticulations;
-const note = new alphaTab.model.Note();
-note.percussionArticulation = kit.findIndex(a => a.id === 42); // closed hi-hat
+api.scoreLoaded.on((score) => {
+  const track = score.tracks[0];
+  track.staves[0].standardNotationLineCount = 1;
+  for (const sound of track.percussionArticulations) {
+    sound.staffLine = 0;
+  }
+});
 ```
 
-Load the kit right after you create the track, before you add notes. [`Note.percussionArticulation`](/docs/reference/types/model/note#percussionarticulation) has two meanings:
-
-- In a track with articulations, it is the position in `track.percussionArticulations`.
-- In a track without articulations, and for numbers beyond the end of the list, it is the id of a sound in the default kit: 36 for a kick drum, 38 for the snare, 42 for the closed hi-hat. The [reference](/docs/reference/types/model/note#percussionarticulation) lists all ids.
-
-So you can also leave the list empty and set the ids. But when you load the kit afterwards, the ids become positions and the notes show other drums; alphaTab does not convert them. Display, playback and all exports support both ways.
+[Percussion multi-line staves](./coverage-special-tracks#percussion) shows staves with one, two and three lines.
 
 ## Drum tablature *(new in 1.9)* {#drum-tablature}
 
-A percussion staff can also render as a drum tablature, the way Guitar Pro and TuxGuitar show it. Each drum piece sits on one of six lines, and the number on the line is the articulation number of the piece: 35 for the kick, 38 for the snare, 42 for the closed hi-hat.
+Add a drum tablature for readers who know it from Guitar Pro or TuxGuitar. It has six lines, and each number is the id of a drum sound: 35 for the kick, 38 for the snare, 42 for the closed hi-hat.
 
 <AlphaTexSample player={true}>{`
 \\track "Drums" { instrument percussion }
@@ -97,11 +89,14 @@ A percussion staff can also render as a drum tablature, the way Guitar Pro and T
 :8 (KickHit@5 HiHatClosed@1) HiHatClosed@1 (SnareHit@3 HiHatClosed@1) HiHatClosed@1 (KickHit@5 HiHatClosed@1) (KickHit@5 HiHatClosed@1) (SnareHit@3 HiHatClosed@1) HiHatClosed@1
 `}</AlphaTexSample>
 
-- Turn it on with [`Staff.showTablature`](/docs/reference/types/model/staff/#showtablature), in alphaTex with `\staff { score tabs }` or `\staff { tabs }`. alphaTex and Guitar Pro 3–5 files show only standard notation for percussion unless you ask for the tablature.
-- In alphaTex, write the line after the articulation name with `@`: `SnareHit@3` places the snare on line 3, counted from the top. A note without `@` takes the first free line from the top within its beat.
-- Guitar Pro 7 and 8 files keep the line of every drum note on import, and the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7) writes it back. Guitar Pro 3–5 files carry no line assignment for drum notes; in a drum tablature those notes stack up from the bottom line.
+- For a loaded file, set [`Staff.showTablature`](/docs/reference/types/model/staff#showtablature) to `true` in `scoreLoaded`. In alphaTex, write `\staff { score tabs }`, or `\staff { tabs }` for the tablature alone.
+- In alphaTex, `@` sets the line, counted from the top: `SnareHit@3` places the snare on line 3. A note without `@` takes the first free line from the top.
+- Guitar Pro 7 and 8 files contain the line of every drum note, and the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7) keeps it. In Guitar Pro 3–5 files the same drum can stand on different lines.
+- Drum notes without a line, for example from MusicXML files, are missing in the tablature. Set [`Note.string`](/docs/reference/types/model/note#string) to give each drum its line; there, `1` is the bottom line and `6` the top line.
 
-## Show it in code
+## Names of the drum sounds *(new in 1.10)* {#articulation-names}
+
+Build a legend, or show the name of the drum the user clicks: [`Note.getPercussionArticulation()`](/docs/reference/types/model/note#getpercussionarticulation) gives the sound of a drum note, and its [`name`](/docs/reference/types/model/instrumentarticulation#name) is a text like `Snare (side stick)` or `Hi-Hat (open)`. This example collects the names of all sounds a track uses:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -112,24 +107,36 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 
 api.scoreLoaded.on((score) => {
-  for (const track of score.tracks) {
+  for (const track of score.tracks.filter((t) => t.isPercussion)) {
+    const names = new Set();
     for (const staff of track.staves) {
-      if (staff.isPercussion) {
-        staff.standardNotationLineCount = 3;
-        staff.showTablature = true;
+      for (const bar of staff.bars) {
+        for (const voice of bar.voices) {
+          for (const beat of voice.beats) {
+            for (const note of beat.notes) {
+              names.add(note.getPercussionArticulation()?.name);
+            }
+          }
+        }
       }
     }
+    console.log(track.name, [...names].filter(Boolean));
   }
-  api.render();
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+The names come from the Guitar Pro or MusicXML file, or from the default drum kit. Two sounds can have the same name, like the two kick drums of the default kit.
+
+## Write drums in alphaTex {#alphatex}
+
+`\articulation defaults` lets you write the sounds of the default kit by name, such as `KickHit`, `SnareHit`, `HiHatOpen` or `RideBell`, as in the drum tablature above. For shorter names of your own, use the id of the sound: after `\articulation Boom 36`, the note `Boom` is a kick drum. See [`\articulation`](/docs/alphatex/staff-metadata#articulation) for all sounds.
+
+## Build drum notes in code {#build-drum-notes}
+
+For a drum editor or a generated groove, add the default drum kit to a track and create the notes from it, see [Drum tracks in code](/docs/features/extend/programmatic-score-construction#drum-tracks).
 
 ## Where to look next
 
-- [Special tracks](/docs/features/render/coverage-special-tracks) — drums, percussion, piano, and unusual tunings gathered on one page.
-- [`Staff.standardNotationLineCount`](/docs/reference/types/model/staff) and [`Staff.isPercussion`](/docs/reference/types/model/staff) in the model reference.
-- [`InstrumentArticulation`](/docs/reference/types/model/instrumentarticulation) and [`Note.getPercussionArticulation`](/docs/reference/types/model/note#getpercussionarticulation) in the model reference.
-- [`\articulation`](/docs/alphatex/staff-metadata#articulation) — registering percussion pieces in alphaTex.
-- [Guitar tablature](./guitar-tablature) — the tab staff and its rhythm options.
+- [Special tracks](./coverage-special-tracks) — percussion, piano and unusual tunings on one page.
+- [`InstrumentArticulation`](/docs/reference/types/model/instrumentarticulation) — all members of a drum sound.
+- [Guitar tablature](./guitar-tablature) — the tablature of string instruments and its rhythm options.

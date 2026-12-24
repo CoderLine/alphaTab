@@ -7,7 +7,7 @@
 
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font } from '@coderline/alphatab/model/Font';
-import { TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
 import { Settings } from '@coderline/alphatab/Settings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -181,5 +181,46 @@ describe('Html5CanvasTests', () => {
         expect(page.contexts[page.contexts.length - 1].fillStyle).toBe('#123456');
         expect(probes).toBe(1);
         expect(page.probes).toBe(0);
+    });
+
+    // glyphs prepare the canvas for measuring before the first part is painted
+    it('text-placement-and-color-without-a-canvas', () => {
+        const page = stubPage(() => '#123456');
+        const canvas = createCanvas();
+        page.contexts.length = 0;
+
+        expect(canvas.textAlign).toBe(TextAlign.Left);
+        expect(canvas.textBaseline).toBe(TextBaseline.Top);
+
+        canvas.textAlign = TextAlign.Center;
+        canvas.textBaseline = TextBaseline.Alphabetic;
+        canvas.color = Color.fromJson('var(--ink)')!;
+
+        expect(canvas.textAlign).toBe(TextAlign.Center);
+        expect(canvas.textBaseline).toBe(TextBaseline.Alphabetic);
+        expect(page.contexts.length).toBe(0);
+        expect(page.probes).toBe(0);
+
+        canvas.beginRender(100, 100);
+        expect(page.contexts[0].fillStyle).toBe('#123456');
+        expect(page.contexts[0].strokeStyle).toBe('#123456');
+    });
+
+    it('new-canvas-starts-with-the-default-text-placement', () => {
+        const page = stubPage(fill => fill);
+        const canvas = createCanvas();
+        page.contexts.length = 0;
+        for (let i = 0; i < 2; i++) {
+            canvas.beginRender(100, 100);
+            expect(canvas.textAlign).toBe(TextAlign.Left);
+            expect(canvas.textBaseline).toBe(TextBaseline.Top);
+            expect(page.contexts[i].textAlign).toBe('left');
+            expect(page.contexts[i].textBaseline).toBe('hanging');
+            canvas.textAlign = TextAlign.Right;
+            canvas.textBaseline = TextBaseline.Middle;
+            expect(page.contexts[i].textAlign).toBe('right');
+            expect(page.contexts[i].textBaseline).toBe('middle');
+            canvas.endRender();
+        }
     });
 });

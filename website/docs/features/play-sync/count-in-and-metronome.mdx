@@ -1,6 +1,6 @@
 ---
 title: "Count-in and metronome"
-description: "One bar of clicks before playback, metronome during playback."
+description: "Play a bar of clicks before the song and a metronome during the song."
 sidebar_custom_props:
   feature_chapter: feel
   feature_order: 10
@@ -15,50 +15,56 @@ keywords:
 import { CountInMetronomeDemo } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Ship the click a bandmate would give you. Before the song starts, the count-in taps out one bar so the reader locks into the tempo; during playback, the metronome keeps clicking on every beat. Both are staples of any practice tool worth shipping.
+A student needs the tempo before the first note, and a click that keeps them in time. The count-in plays one bar of clicks before the song starts. The metronome clicks on every beat while the song plays.
 
 <CountInMetronomeDemo
   tex={Riffs.STEADY_PULSE}
   showCode={false}
 />
 
-Hit play with the count-in enabled and the state readout flips to `Count-in bar` for one bar before advancing to `Playing`. The `Restart from top` button stops and re-plays without waiting for the song to end, so the lead-in fires again.
+## The two volumes
 
-## The two toggles
+Both clicks are off by default. Turn them on with a volume above `0`:
 
-alphaTab treats both clicks as monitoring channels rather than settings — flip them on by raising their volume above zero.
+- **`api.metronomeVolume`** — the clicks during the song. `1` is full volume, values between `0.3` and `0.8` fit most songs.
+- **`api.countInVolume`** — the bar of clicks before the song. It has the time signature and the tempo of the place where playback starts.
 
-- `api.metronomeVolume` — the click that runs during playback. `0` mutes it (the default). `1` matches the master output; typical values sit between `0.3` and `0.8`.
-- `api.countInVolume` — the one-bar lead-in before the transport actually starts. Also defaults to `0`. When non-zero, alphaTab plays one bar of clicks in the time signature and tempo of the play position before playback begins, then hands off to the score.
+You can change both at any time, for example from a checkbox or a slider.
 
-Both are floats in the `[0, 1]` range and can change at runtime. Wire them to a practice-mode toggle, a beginner switch, or a slider in your UI.
+With a recording, the metronome needs the synthesizer and there is no count-in, see [Synthesizer with a recording](./synthesizer-with-a-recording#count-in-metronome-loops).
 
-The count-in also runs while the player plays silently because the SoundFont has not arrived yet; a SoundFont loaded during it joins when the count-in ends. While a backing track or video drives the time, playback starts at once and `countInVolume` has no effect. Whenever the synthesizer drives the time, the count-in plays: in `EnabledSynthesizer`, and in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` while no media is present or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) is `false`. The metronome plays whenever the synthesizer is on ([`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)), also together with the media; in `EnabledBackingTrack` and `EnabledExternalMedia` the synthesizer is off and no clicks play.
+## Show it in code
 
 ```js
-// Backing-track player: count in with the synthesizer, without the recording.
-api.isSynthesizerEnabled = true;
-api.isMediaEnabled = false;
-api.countInVolume = 1;
-api.play();
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.metronomeVolume = 0.5;
+api.countInVolume = 0.7;
+
+document.querySelector('#play').addEventListener('click', () => api.playPause());
 ```
 
 ## Detecting the count-in
 
-While the count-in is playing, the position stays at the tick playback starts from: `playerPositionChanged` reports no song positions and the cursor waits. `playerStateChanged` fires with `state = Playing` when the count-in starts and once more when it ends and the song begins. A UI can show a "Count-in" badge during that window:
+The cursor waits while the count-in plays. To show a "Count-in" badge, use [`playerStateChanged`](/docs/reference/api/playerstatechanged): it fires with `Playing` when the count-in starts, and a second time when the song starts.
 
 ```js
 let countingIn = false;
 api.playerStateChanged.on((args) => {
   const playing = args.state === alphaTab.synth.PlayerState.Playing;
-  // Synthesizer mode: the first Playing of a play starts the count-in, the second one ends it.
+  // The first Playing starts the count-in, the second one ends it.
   countingIn = playing && !countingIn && api.countInVolume > 0;
   document.body.classList.toggle('is-count-in', countingIn);
 });
 ```
-
-The clicks of the count-in arrive through `midiEventsPlayed` like the metronome clicks (see [below](#reacting-to-each-click)).
 
 ## Pick-up bars *(new in 1.9)* {#pick-up-bars}
 
@@ -87,37 +93,13 @@ The pick-up holds the last three eighths of a 2/4 bar: C sits on the off-beat of
 - Beaming and triplet feel: groups follow the same beat grid. C keeps its own flag, D and E are beamed together as beat 2. [Triplet feel](triplet-feel-swing) pairs the eighths on that grid too.
 - Count-in: counts one full bar and continues until the beat playback starts on. Here you hear 1, 2, 1, C enters on the off-beat that follows, and D falls on beat 2. The same applies when you start playback in the middle of a bar.
 
-## Show it in code
-
-```js
-import * as alphaTab from '@coderline/alphatab';
-
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-  player: {
-    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
-  },
-});
-
-// Enable the metronome at half volume during playback.
-api.metronomeVolume = 0.5;
-
-// Give the reader a one-bar count-in before the track starts.
-api.countInVolume = 0.7;
-
-api.playPause();
-```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
-
 ## Reacting to each click
 
-Every metronome tick fires through `midiEventsPlayed` as an `AlphaTabMetronomeEvent`. Subscribe if you want a visual flash, a haptic pulse on mobile, or a beat counter overlay. See [The MIDI event stream](midi-event-stream) for the subscription pattern.
+Flash a light, vibrate the phone or count the beats: every click of the metronome and the count-in arrives as an `AlphaTabMetronomeEvent` in `midiEventsPlayed`. See [The MIDI event stream](./midi-event-stream).
 
 ## Where to look next
 
-- [Master and monitoring volumes](master-and-monitoring-volumes) — the mixer view of the same two volumes plus `masterVolume`.
-- [The MIDI event stream](midi-event-stream) — subscribe to `AlphaTabMetronomeEvent` for per-click hooks.
+- [Master and monitoring volumes](master-and-monitoring-volumes) — all volumes of the player.
+- [The MIDI event stream](midi-event-stream) — run code on every click.
 - [`api.metronomeVolume`](/docs/reference/api/metronomevolume) and [`api.countInVolume`](/docs/reference/api/countinvolume) in the reference.
-- [`AlphaTabMetronomeEvent`](/docs/reference/types/midi/alphatabmetronomeevent) — the per-click event shape emitted through `midiEventsPlayed`.
+- [`AlphaTabMetronomeEvent`](/docs/reference/types/midi/alphatabmetronomeevent) in the reference.

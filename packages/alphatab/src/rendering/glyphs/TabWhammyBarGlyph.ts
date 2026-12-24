@@ -88,6 +88,7 @@ export class TabWhammyBarGlyph extends EffectGlyph {
             return beat.whammyBarPoints!;
         }
         const renderingPoints: BendPoint[] = [];
+        const endValue = beat.whammyBarPoints![beat.whammyBarPoints!.length - 1].value;
         // Guitar Pro Rendering Note:
         // Last point of bend is always at end of the beat even
         // though it might not be 100% correct from timing perspective.
@@ -97,14 +98,12 @@ export class TabWhammyBarGlyph extends EffectGlyph {
             case WhammyType.PrediveDive:
             case WhammyType.Predive:
                 renderingPoints.push(new BendPoint(0, beat.whammyBarPoints![0].value));
-                renderingPoints.push(new BendPoint(BendPoint.MaxPosition, beat.whammyBarPoints![1].value));
+                renderingPoints.push(new BendPoint(BendPoint.MaxPosition, endValue));
                 break;
             case WhammyType.Dip:
                 renderingPoints.push(new BendPoint(0, beat.whammyBarPoints![0].value));
                 renderingPoints.push(new BendPoint((BendPoint.MaxPosition / 2) | 0, beat.whammyBarPoints![1].value));
-                renderingPoints.push(
-                    new BendPoint(BendPoint.MaxPosition, beat.whammyBarPoints![beat.whammyBarPoints!.length - 1].value)
-                );
+                renderingPoints.push(new BendPoint(BendPoint.MaxPosition, endValue));
                 break;
         }
         return renderingPoints;

@@ -8,7 +8,7 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { type Automation, AutomationType } from '@coderline/alphatab/model/Automation';
-import { type Bar, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
+import { type Bar, BarLineStyle, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
 import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
@@ -1911,7 +1911,13 @@ export class GpifWriter {
 
         masterBarNode.addElement('Bars').innerText = bars.join(' ');
 
-        if (masterBar.isDoubleBar) {
+        // Guitar Pro has double bars only for all tracks together
+        const isDoubleBar =
+            masterBar.isDoubleBar ||
+            masterBar.score.tracks.every(t =>
+                t.staves.every(s => s.bars[masterBar.index].barLineRight === BarLineStyle.LightLight)
+            );
+        if (isDoubleBar) {
             masterBarNode.addElement('DoubleBar');
         }
         if (masterBar.isSectionStart) {

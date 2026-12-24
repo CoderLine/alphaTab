@@ -15,26 +15,29 @@ keywords:
   - MVVM
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-`AlphaTab.Windows` contains two controls for Windows desktop apps: `AlphaTab.Wpf.AlphaTab` for WPF and `AlphaTab.WinForms.AlphaTabControl` for Windows Forms. Both display an engine that a view model or presenter can own. The engine is the same one the web, Android and the other .NET controls use: every score format, every setting and every event is available through `Api`.
+You have a WPF or Windows Forms app and want to show and play scores in it. The package `AlphaTab.Windows` brings a control for each: `AlphaTab.Wpf.AlphaTab` and `AlphaTab.WinForms.AlphaTabControl`. A control shows the score, the cursors and the selection. Everything else is on its engine, the `Api` property: loading, playback, settings and events.
 
 <AlphaTab tex={true}>{Riffs.GREENSLEEVES}</AlphaTab>
 
-Rendered here on the Web backend. On Windows, both controls show the same output through Skia.
+This demo runs in the browser. On Windows, both controls draw the same score.
 
 ## Install
-
-The package targets `net8.0-windows` and works in apps on .NET 8 and later. It brings the native Skia library for Windows and NAudio 2.4 for DirectSound playback.
 
 ```bash
 dotnet add package AlphaTab.Windows
 ```
 
-## WPF
+The package works in apps on .NET 8 and later.
 
-### Show a score
+## Show a score
+
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="wpf" label="WPF">
 
 ```xml
 <Window x:Class="ScoreViewer.MainWindow"
@@ -53,13 +56,57 @@ dotnet add package AlphaTab.Windows
 </Window>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing while the score it loaded is displayed (after the app displayed another score through the engine, it loads again), a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score. The control applies both at the end of the UI turn, so setting them one after another, in any order, loads or renders once. In XAML, `Source` is a URI: `pack:`, `file:` or `http(s):`, or a path relative to the app, which names an application resource (`Resource` item) or else a file in the directory of the app. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+A relative path in `Source` names a resource of the application (`Resource` item) or a file in the directory of the app.
 
-The `Tracks` property stays available: setting it renders the given tracks of their score through the same path as `Source` and `TrackSelection`, as an `AlphaTabSource.Score(score)` with `TrackSelection.Tracks(tracks)`, so whichever of them is set last decides what the control shows. After every render the control writes the rendered tracks back. Its bindings are one-way by default, so a binding to a read-only view-model property keeps working.
+</TabItem>
+<TabItem value="winforms" label="WinForms">
 
-### In a view model
+```csharp
+using AlphaTab;
+using AlphaTab.WinForms;
 
-Keep the engine in the view model when the score must survive navigation, or when the view model drives playback. `CreateApi` creates an engine for the control; call it on the UI thread. `GetState()` returns the `AlphaTabState` of the engine, the same object as the `State` of every control that displays it, so the view binds the commands through the view model:
+namespace ScoreViewer;
+
+public sealed class MainForm : Form
+{
+    public MainForm()
+    {
+        Text = "Score Viewer";
+        Width = 1000;
+        Height = 700;
+
+        var score = new AlphaTabControl
+        {
+            Dock = DockStyle.Fill,
+            Source = AlphaTabSource.Asset("song.gp"),
+            TrackSelection = TrackSelection.All
+        };
+        var playPause = new Button
+        {
+            Dock = DockStyle.Top,
+            Text = "Play / Pause",
+            Command = score.State.PlayPauseCommand
+        };
+
+        Controls.Add(score);
+        Controls.Add(playPause);
+    }
+}
+```
+
+`AlphaTabSource.Asset` names a file in the directory of the app.
+
+</TabItem>
+</Tabs>
+
+Set `Source` again to show another score, and `TrackSelection` to show other tracks. Without `TrackSelection`, the first track is shown. A source can also be a web address, bytes, a stream, a `Score` or alphaTex: [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists all of them.
+
+## In a view model
+
+Keep the engine in the view model or presenter when it controls the playback, or when the score must survive navigation. Create it with `CreateApi` on the UI thread, and destroy it when the view model ends. `GetState()` returns the state with the commands for your buttons.
+
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="wpf" label="WPF">
 
 ```csharp
 using AlphaTab;
@@ -107,52 +154,8 @@ public sealed class SongViewModel : IDisposable
 
 The alias `WpfAlphaTab` avoids the clash between the class `AlphaTab.Wpf.AlphaTab` and the namespace `AlphaTab`.
 
-### Control template
-
-The default template is a `ScrollViewer` named `PART_ScrollViewer` around a grid with two parts: a `Canvas` named `PART_CursorLayer` for the selection and the cursors, below an `AlphaTabSurface` named `PART_Surface` for the notation. A custom template must contain the scroll viewer and the surface; the cursor layer is optional. Templates written for earlier versions with a `ScrollViewer` named `PART_ScrollView` keep working. A template without the scroll viewer or the surface shows nothing and writes a trace warning.
-
-## WinForms
-
-### Show a score
-
-```csharp
-using AlphaTab;
-using AlphaTab.WinForms;
-
-namespace ScoreViewer;
-
-public sealed class MainForm : Form
-{
-    public MainForm()
-    {
-        Text = "Score Viewer";
-        Width = 1000;
-        Height = 700;
-
-        var score = new AlphaTabControl
-        {
-            Dock = DockStyle.Fill,
-            Source = AlphaTabSource.Asset("song.gp"),
-            TrackSelection = TrackSelection.All
-        };
-        var playPause = new Button
-        {
-            Dock = DockStyle.Top,
-            Text = "Play / Pause",
-            Command = score.State.PlayPauseCommand
-        };
-
-        Controls.Add(score);
-        Controls.Add(playPause);
-    }
-}
-```
-
-`AlphaTabSource.Asset` names a file relative to the directory of the app; `AlphaTabSource.Url` takes `file:` and `http(s):` URIs and paths relative to the directory of the app. `Source`, `TrackSelection`, `Tracks` and `State` can be used before the control has a window handle: the control creates its engine on their first use.
-
-### With a presenter and data binding
-
-`SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` let WinForms `Binding` follow the properties of the control, in both directions. `CreateApi` creates an engine for the control; call it on the UI thread. `GetState()` gives the presenter the state of the engine with its commands:
+</TabItem>
+<TabItem value="winforms" label="WinForms">
 
 ```csharp
 using System.ComponentModel;
@@ -237,59 +240,89 @@ public sealed class SongForm : Form
 }
 ```
 
-In the Windows Forms designer, the control paints a placeholder and creates no engine; `State` is `null` there. The designer serializes `NotationBackColor` and the cursor colors when they differ from their defaults, but not `Settings`, `Source`, `TrackSelection`, `Tracks` or `Api`.
+`Source`, `TrackSelection`, `Tracks` and `Api` of the control work with WinForms data binding in both directions.
+
+</TabItem>
+</Tabs>
 
 ## Settings
 
-A control without an engine creates one with its `Settings` property. Each control has its own default object from `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging, which a click resets. Change settings later with `ApplySettings`, which applies them and renders once:
+The controls start with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `ApplySettings` on the engine. It applies the changes and renders the score once:
 
 ```csharp
-score.Api.ApplySettings(s =>
+using AlphaTab;
+
+api.ApplySettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;
 });
 ```
 
-Assigning a new object to `Settings` applies it and renders again. Changing single properties of `Settings` and then calling `Api.UpdateSettings()` and `Api.Render()` still works. `CreateApi(settings)` uses the settings it gets as they are.
+`api` is the engine of your view model, or the `Api` of the control. In WPF, the control has its own engine from its `Loaded` event on.
 
-The controls draw the images of the Skia engine (the default) and of the GDI+ engine (`"gdi"`). Like every alphaTab control, they cannot draw the SVG engine (`"svg"`): with it, the first render reports one error through the `Error` event and `State.Error`, and the control shows nothing. Later layouts, resizes and scores report no further error; changing `Settings.Core.Engine` to another engine reports again if that engine cannot be drawn either.
+The controls draw images; the SVG engine does not work in them. Use Skia, the default, or GDI+ (`"gdi"`).
 
 ## Playback and state
 
-`State` is an `AlphaTabState` for the displayed engine, `null` while there is none (WPF) and in the designer (WinForms). It has `Score`, `Tracks`, `IsRendering`, `PlayerState`, `IsReadyForPlayback`, `Position`, `PlaybackRange` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. WPF exposes it as a read-only dependency property; in WinForms, buttons take its commands through `Button.Command`. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+`State` tells your UI what the player does: `Score`, `PlayerState`, `IsReadyForPlayback`, `Position`, `Error` and more, all with `PropertyChanged` for data binding. `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand` enable and disable your buttons on their own. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
 
-The player starts with the default SoundFont `default.sf3`, which the package `AlphaTab.SoundFont` embeds into your app; load another one with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts). To leave the default out, see [Default SoundFont](/docs/getting-started/installation-net#default-soundfont).
+For everything beyond that, use the engine: `PlaybackSpeed`, `IsLooping`, `PlaybackRange`, `ChangeTrackMute` and every other member of the [API](/docs/reference/api).
 
 ## Lifetime {#lifetime}
 
-An engine set or bound to `Api` (created with `CreateApi`) is displayed as it is, and the control never destroys it; the app calls `Destroy()`. Setting an engine of another kind throws an `ArgumentException`. Without one, the control creates its own:
+An engine you set as `Api` is yours: the control shows it and never destroys it. Call `Destroy()` when you no longer need it. Without one, the control creates and destroys its own:
 
-- **WPF.** The control creates its engine when its template is first applied, so `Api` is available from the `Loaded` event on. It is destroyed when the window of the control closes, when the `HwndSource` hosting the control outside a window is disposed (for example in an `ElementHost`), or when the dispatcher shuts down. `Unloaded` only detaches the control: playback continues, and a control loaded again shows the score without loading it again. A new template only re-attaches.
-- **WinForms.** The control creates its engine on the first use of `Api`, `State`, `Source`, `TrackSelection` or `Tracks`, or when the window handle is created. `Dispose` destroys it. Forms shown with `ShowDialog` are not disposed when they close, so dispose them, for example with `using var form = new SongForm();`. Destroying the window handle only detaches the control.
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="wpf" label="WPF">
 
-When a second control attaches the same engine, it takes the display over, and the first one goes blank. No engine is created in the designer.
+The control creates the engine when it is first shown and destroys it when its window closes. Outside a WPF window, for example in an `ElementHost`, the engine ends with the host. When you remove the control from the window, playback continues, and the control shows the score again when it comes back.
+
+</TabItem>
+<TabItem value="winforms" label="WinForms">
+
+The control creates the engine on the first use of `Api`, `State` or `Source`, or when it is first shown, and destroys it in `Dispose`. Windows Forms does not dispose a form shown with `ShowDialog`: dispose it yourself, for example with `using var form = new SongForm();`.
+
+</TabItem>
+</Tabs>
+
+Show an engine in one control at a time. A second control with the same engine takes the display over, and the first one goes blank.
+
+In the designer, the controls create no engine, and `State` is `null`.
 
 ## Audio
 
-The synthesizer runs on a thread of its own and plays through DirectSound with NAudio. [`Api.EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the DirectSound devices and [`Api.SetOutputDevice`](/docs/reference/api/setoutputdevice) moves playback to one of them, see [NAudio (.NET)](/docs/features/play-sync/naudio-net). On a machine without an audio output, the player runs silently in real time.
+The controls play through DirectSound with the [default SoundFont](/docs/getting-started/installation-net#default-soundfont). To play with another one, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts); to let users pick the output device, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#output-device).
 
-In [`PlayerMode.EnabledBackingTrack`](/docs/features/play-sync/backing-track-audio), Media Foundation decodes the backing track: MP3, AAC, WAV, WMA, FLAC and the other formats Windows has codecs for, and Ogg Vorbis. A file that cannot be decoded reports an error through the `Error` event.
+[Backing tracks](/docs/features/play-sync/backing-track-audio) can be MP3, AAC, WAV, WMA, FLAC, Ogg Vorbis and any other format Windows has a codec for. A file that cannot be decoded raises the `Error` event.
 
-## Scrolling, input and colors
+## Scrolling, clicks and colors
 
-The score scrolls horizontally and vertically. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
+The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. After a click into it, the arrow keys, Page Up, Page Down, Home and End scroll it too. A click seeks to the beat, and a drag selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction).
 
-A click seeks to the clicked beat and a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The engine events [`beatMouseDown`](/docs/reference/api/beatmousedown) and [`noteMouseDown`](/docs/reference/api/notemousedown) report the clicked beat and note; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds). Windows sends touches as mouse input, so [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) has no effect.
+To react to a click yourself, subscribe to the events of the engine:
 
-The cursors and the selection are drawn below the notation, semi-transparent in both controls:
+```csharp
+api.BeatMouseDown.On(beat => api.PlayBeat(beat));
+```
 
-- **WPF:** `BarCursorFill`, `BeatCursorFill` and `SelectionFill` (brushes), `Background` and `Padding`. The control takes the keyboard focus on a click, and screen readers see it as a document named after the title and artist of the score.
-- **WinForms:** `BarCursorFillColor`, `BeatCursorFillColor` and `SelectionFillColor`, `NotationBackColor` for the area of the notation and `BackColor` around it. The control stays a `Panel`, so `BorderStyle` is available.
+`NoteMouseDown` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
+
+The cursors and the selection lie below the notation. Set their colors on the control:
+
+| | WPF | WinForms |
+|---|---|---|
+| Bar cursor | `BarCursorFill` | `BarCursorFillColor` |
+| Beat cursor | `BeatCursorFill` | `BeatCursorFillColor` |
+| Selection | `SelectionFill` | `SelectionFillColor` |
+| Background of the score | `Background` | `NotationBackColor` |
+| Background around the score | The element around the control | `BackColor` |
+
+Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources). Screen readers announce the WPF control with the title and artist of the score.
 
 ### Display scaling {#display-scaling}
 
-Both controls render at the scaling of their monitor and render again when it changes. Windows reports the scaling of each monitor only to apps that declare per-monitor awareness:
+Both controls are sharp at any display scaling and render again when they move to a monitor with a different one. For this, your app must declare per-monitor awareness:
 
 - **WPF:** add an application manifest (`app.manifest`, referenced by `<ApplicationManifest>` in the project) with
 
@@ -303,12 +336,13 @@ Both controls render at the scaling of their monitor and render again when it ch
 
 - **WinForms:** set `<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>` in the project file.
 
-alphaTab keeps one display scale per process: two windows on monitors with different scaling at the same time share the scale of the last one that changed.
+### Control template (WPF) {#control-template}
 
-## Where next
+A template of your own must contain a `ScrollViewer` named `PART_ScrollViewer`, and in it an `AlphaTabSurface` named `PART_Surface` for the notation. Add a `Canvas` named `PART_CursorLayer` below the surface to show the cursors and the selection.
+
+## Where to look next
 
 - [WPF](/docs/getting-started/installation-net-wpf) and [WinForms](/docs/getting-started/installation-net-winforms): the first app, step by step.
-- [Configuration (.NET)](/docs/getting-started/configuration-net): engines, sources, settings, state and events, shared by every .NET control.
-- [Avalonia control](/docs/features/extend/avalonia-control): the cross-platform desktop control.
+- [Configuration (.NET)](/docs/getting-started/configuration-net): sources, settings, state and events of every .NET control.
 - [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia): register fonts for titles, lyrics and fingerings.
 - [alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet): WPF and WinForms sample projects.

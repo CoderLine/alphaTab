@@ -1,6 +1,6 @@
 ---
 title: "A custom scroll handler"
-description: "Assign an IScrollHandler to api.customScrollHandler to control scroll behavior with your own logic."
+description: "Scroll in your own way while the song plays, for example keep the played bar in the center."
 sidebar_custom_props:
   feature_chapter: scroll
   feature_order: 30
@@ -15,52 +15,54 @@ keywords:
 import { ScrollModeSwitch } from '@site/src/components/ScrollModeSwitch';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Keeping the active bar centered inside a container whose height changes with the viewport — a lesson player embedded in a resizable pane, a modal that stretches to fit its content — cannot be expressed as a fixed `scrollOffsetY`. Assign an `IScrollHandler` to `api.customScrollHandler` and drive the scroll yourself using the container geometry at scroll time. Pick "Center bar" in the mode pills below to switch from the built-in strategies to a handler that keeps the current bar vertically centered in the scroll container.
+A lesson player in a resizable panel should keep the played bar in the center. The [scroll modes](./auto-scroll-modes) and a fixed [offset](./scroll-target-and-offsets) cannot do this, because the center moves with the height of the panel. Assign your own `IScrollHandler` to [`api.customScrollHandler`](/docs/reference/api/customscrollhandler) instead. Pick "Center bar" below and press play.
 
 <ScrollModeSwitch customHandler="center-bar" showCode={false} tex={Riffs.BACH_PRELUDE_C_LONG} />
 
-## When to reach for it
+## When to use it
 
-- The active bar should sit at a container-relative position — vertical center, one-third from the top, snapped to a grid — that the fixed `scrollOffsetY` cannot express because it depends on the container height at render time.
-- The scroll target is not a DOM element — a virtualized list, a canvas overlay, an external component.
-- The layout scrolls in a way alphaTab does not model — paged pagination, snap points, an animation library.
+- The played bar belongs at a place that depends on the size of the page: the center, or a third from the top.
+- The page turns like a book, or snaps to fixed positions.
+- Something else than an HTML element scrolls, such as a virtualized list, or an animation library does it.
 
-`IScrollHandler` has two methods. `forceScrollTo(beatBounds)` is invoked when alphaTab needs an instant scroll (`scrollToBeat()`, `scrollToCursor()`, pausing). `onBeatCursorUpdating(...)` fires each time the beat cursor advances during playback, also after a seek or a re-layout while the song plays, and passes the current bar bounds and the cursor's raw motion parameters. Both receive `beatBounds.barBounds.masterBarBounds.realBounds` — the pixel rectangle of the bar in the render target — which is enough to compute any container-relative target.
+If only the scrolling element or the distance to its edge is wrong, change the [scroll target and offsets](./scroll-target-and-offsets).
 
-Setting `customScrollHandler` replaces alphaTab's default handler for the running session. Set it back to `undefined` to restore the built-in behavior.
+## The two methods {#methods}
+
+- `onBeatCursorUpdating(startBeat, …)` is called with every beat while the song plays. Scroll smoothly here.
+- `forceScrollTo(beatBounds)` is called for [`scrollToBeat()`](./scroll-to-a-bar), [`scrollToCursor()`](./auto-scroll-modes#back-to-playhead) and when the playback pauses. Show the place at once here.
+
+Both get the position of the beat. `beatBounds.barBounds.masterBarBounds.realBounds` is the rectangle of its bar, relative to the score.
 
 ## Show it in code
 
-The example below centers the active bar vertically inside a bounded scroll container — the same logic the live demo uses.
+```html
+<div id="scroller" style="height: 400px; overflow: auto">
+  <div id="alphaTab"></div>
+</div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
 const scroller = document.getElementById('scroller');
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
     scrollElement: scroller,
   },
 });
 
-const centerBar = (beatBounds, behavior) => {
+function centerBar(beatBounds, behavior) {
   const bar = beatBounds.barBounds.masterBarBounds.realBounds;
-  const height = scroller.clientHeight;
-  const maxScroll = Math.max(0, scroller.scrollHeight - height);
-  const target = Math.min(
-    maxScroll,
-    Math.max(0, bar.y - (height - bar.h) / 2),
-  );
-  scroller.scrollTo({ top: target, behavior });
-};
+  scroller.scrollTo({ top: bar.y - (scroller.clientHeight - bar.h) / 2, behavior });
+}
 
 api.customScrollHandler = {
-  forceScrollTo(currentBeatBounds) {
-    centerBar(currentBeatBounds, 'instant');
+  forceScrollTo(beatBounds) {
+    centerBar(beatBounds, 'instant');
   },
   onBeatCursorUpdating(startBeat) {
     centerBar(startBeat, 'smooth');
@@ -69,12 +71,49 @@ api.customScrollHandler = {
 };
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target.
+Set `api.customScrollHandler` to `undefined` to return to the scroll mode of the settings.
 
-On .NET and Android the handler scrolls the control through the scroll members of [`api.uiFacade`](/docs/reference/api/uifacade): `getScrollContainer()` returns the scroll container, whose `scrollTop` and `scrollLeft` are the scroll offsets of the control, and `scrollToY(container, offset, speed)` and `scrollToX(container, offset, speed)` scroll it. They are how a custom scroll handler scrolls in alphaTab 1.x; alphaTab 2.0 replaces them.
+If a title or a toolbar scrolls together with the score, add its height to the position. `api.uiFacade.getOffset(api.uiFacade.getScrollContainer(), api.container).y` returns it.
+
+## Scroll the .NET and Android controls {#controls}
+
+The controls have no HTML element. Scroll them through [`api.uiFacade`](/docs/reference/api/uifacade), which works on every platform:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+function scrollToBar(beatBounds, duration) {
+  const bar = beatBounds.barBounds.masterBarBounds.realBounds;
+  api.uiFacade.scrollToY(api.uiFacade.getScrollContainer(), bar.y - 100, duration);
+}
+
+api.customScrollHandler = {
+  forceScrollTo(beatBounds) {
+    scrollToBar(beatBounds, 0);
+  },
+  onBeatCursorUpdating(startBeat) {
+    scrollToBar(startBeat, 300);
+  },
+  [Symbol.dispose]() {},
+};
+```
+
+- `scrollToY(container, offset, duration)` and `scrollToX(container, offset, duration)` scroll to a position in the given number of milliseconds.
+- `getScrollContainer()` returns the scrolling element. Its `scrollTop` and `scrollLeft` are the current position.
+- `stopScrolling(container)` stops a scroll that is under way.
+
+In C#, the names start with a capital letter: `api.UiFacade.ScrollToY(...)`.
 
 ## Where to look next
 
-- [Auto-scroll modes](./auto-scroll-modes) and [Scroll target and offsets](./scroll-target-and-offsets) — the built-in strategies you are replacing.
-- [`customScrollHandler`](/docs/reference/api/customscrollhandler) and the [`IScrollHandler`](/docs/reference/types/iscrollhandler) interface reference.
+- [Auto-scroll modes](./auto-scroll-modes) — the built-in ways to scroll.
+- [Bounds lookup](./bounds-lookup) — what the positions of bars and beats contain.
+- [`IScrollHandler`](/docs/reference/types/iscrollhandler) in the types reference.

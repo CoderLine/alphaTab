@@ -1,46 +1,100 @@
 ---
 title: "Synthesizer"
-description: "alphaSynth, the built-in SoundFont 2 and SoundFont 3 synthesizer that turns scores into audio on the web, .NET and Android."
+description: "Play any score with the built-in synthesizer: choose the player mode, the SoundFont and the instrument of each track."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 10
 keywords:
   - alphaTab
   - alphaSynth
+  - synthesizer
   - SoundFont
   - SF2
   - SF3
+  - instrument
   - General MIDI
-  - GS
-  - synth
   - MIDI
 ---
 
 import { TransportControls } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
-Every note you hear from alphaTab is synthesized on the fly. alphaTab converts the score into MIDI and plays it with alphaSynth, its built-in synthesizer, from the samples of a SoundFont 2 (`.sf2`) or SoundFont 3 (`.sf3`) file. alphaSynth is written for alphaTab, follows the SoundFont 2.04 specification and the General MIDI and GS standards, and runs the same code on the web, on .NET and on Android. It is part of alphaTab's core; there is no separate package to install.
+Your users want to hear a score, and there is no recording of it. alphaTab's built-in synthesizer, alphaSynth, plays every score you can load. Because it plays the notes themselves, users can mute a track, hear it with another instrument or transpose it. It works on the web, on .NET and on Android.
 
 <TransportControls
   tex={Riffs.PACHELBEL_CANON}
   showCode={false}
 />
 
-## The pipeline {#pipeline}
+## Show it in code {#code}
 
-1. **Score to MIDI.** alphaTab generates the MIDI of the loaded score: one channel per track, with program and bank changes, volume, pan, expression, pitch bends and the metronome.
-2. **MIDI to audio.** alphaSynth looks up the program and note in the loaded SoundFonts, plays the matching samples and shapes them with the envelopes, LFOs, low-pass filter and modulators of the SoundFont, followed by reverb, chorus and delay. It runs in a Web Worker in the browser and on a thread of its own on .NET and Android, so a busy UI thread does not interrupt the audio.
-3. **Audio to the device.** The synthesizer renders a little ahead of the playback position (see [Audio buffer size](audio-buffer-size)) and hands the audio to the platform's output: an AudioWorklet in the browser ([Web Audio and AudioWorklet](web-audio-and-audioworklet)), DirectSound, WASAPI or ALSA through NAudio in the .NET controls and, with the WASAPI and ALSA devices of the core package, in .NET apps without a control ([NAudio (.NET)](naudio-net)), `AudioTrack` on Android and in the MAUI control on Android ([AudioTrack (Android)](audiotrack-android)).
+Set the player mode, and on the web also the URL of a *SoundFont*: the file with the sounds of the instruments. The alphaTab package contains one, and the [Vite](/docs/getting-started/installation-vite) and [webpack](/docs/getting-started/installation-webpack) plugins copy it to `/soundfont/default.sf3`.
 
-The playback position, the cursor and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) follow the audio that has actually been played. [`play()`](/docs/reference/api/play) works before the SoundFont has arrived: until it is loaded, the player moves silently, and the sound joins at the current position once it is loaded.
+```html
+<button id="play" disabled>Play</button>
+<div id="alphaTab"></div>
+```
 
-The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top of the song, plays together with a [backing track](backing-track-audio#with-the-synthesizer) or a [video](video-sync#with-the-synthesizer) in the player modes with the synthesizer, and renders [audio exports](/docs/features/export/export-audio-to-wav).
+```js
+import * as alphaTab from '@coderline/alphatab';
 
-## Instruments and instrument changes {#instrument-changes}
+const playButton = document.getElementById('play');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
 
-A track starts with the instrument of its playback information: the MIDI program [`track.playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) and the bank [`track.playbackInfo.bank`](/docs/reference/types/model/playbackinformation#bank). On a percussion track the program selects the drum kit. Instrument and bank changes later in the song are automations on beats ([`AutomationType.Instrument`](/docs/reference/types/model/automationtype) and `AutomationType.Bank`). A change on any staff or voice applies to the whole track.
+api.playerReady.on(() => {
+  playButton.disabled = false;
+});
+playButton.addEventListener('click', () => api.playPause());
+```
 
-To play a track with another instrument, set its program in [`scoreLoaded`](/docs/reference/api/scoreloaded), before alphaTab generates the MIDI. To change it later, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) after the change.
+The .NET and Android controls bring this SoundFont and load it on their own. There you only set the player mode.
+
+## Synthesizer or recording {#player-mode}
+
+The [player mode](/docs/reference/types/playermode) decides what your users hear:
+
+| Your users hear | Player mode |
+| --- | --- |
+| the notes of the score | `EnabledSynthesizer` |
+| the recording in the file, or the synthesizer if there is none | `EnabledAutomatic` |
+| the recording in the file | `EnabledBackingTrack`, see [Backing track audio](./backing-track-audio) |
+| your own audio or video | `EnabledExternalMedia`, see [Video sync](./video-sync) |
+| a recording together with single tracks or a metronome | see [Synthesizer with a recording](./synthesizer-with-a-recording) |
+
+## Pick a SoundFont {#soundfonts}
+
+Start with the bundled `default.sf3`. It has all General MIDI instruments and a standard drum kit.
+
+- For a better piano, a different guitar or another drum kit, load [a SoundFont of your own](./custom-soundfonts).
+- To add single instruments to the bundled ones, [combine several SoundFonts](./combining-multiple-soundfonts).
+
+### SF2 or SF3 {#sf2-or-sf3}
+
+alphaTab reads SoundFont 2 files (`.sf2`) and SoundFont 3 files (`.sf3`). An SF3 file holds the same instruments with compressed samples. Use SF3 when users download the SoundFont. Use SF2 when the file is already on the device and the first note must sound without delay.
+
+| | SF3 | SF2 |
+| --- | --- | --- |
+| Download | small | several times larger |
+| First playback of a song | starts after a short wait | starts at once |
+| Memory | the file and the instruments the song uses | the whole file |
+
+The compression can change the sound slightly. If you convert a SoundFont, compare both files by ear.
+
+:::tip
+Does your page load `sonivox.sf2` or `sonivox.sf3`? They are deprecated. Change the URL to `default.sf3` in the same folder.
+:::
+
+## Change the instrument of a track {#instrument-changes}
+
+If your users try out other sounds, use [`changeTrackProgram`](./per-track-mixing#instrument-and-balance). It takes effect while the song plays and leaves the score as it is.
+
+If the new instrument belongs to the song, for example in an editor, change it in the score. `program` is the number of a General MIDI instrument from `0` to `127`:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -58,132 +112,21 @@ api.scoreLoaded.on((score) => {
 });
 ```
 
-Playback applies a change when it passes it, as Guitar Pro does. Repeats and jumps follow from that:
+When you change a score that is already on screen, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) afterwards. On a drum track, `program` selects the drum kit.
 
-- A repeat or a da capo back to the first bar plays the starting instrument of the track again.
-- A repeat or a dal segno back to a later bar keeps the instrument that was playing before the jump, also when an earlier change is in effect at that bar in the notation.
+This sets the instrument the track starts with. A song can also change it later: such a change is an [automation](/docs/reference/types/model/automationtype) of the type `Instrument` on a beat.
 
-## SoundFonts {#soundfonts}
+## Set the volume and add effects {#sound}
 
-- **SoundFont 2** files are read as specified, including the 24-bit samples of SoundFont 2.04 files, stereo samples, loops, exclusive classes (such as an open hi-hat that a closed one cuts off) and the preset and instrument zones with their generators and modulators.
-- **SoundFont 3** files store their samples compressed as Ogg Vorbis. alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
-- Several SoundFonts can be loaded at once; for a preset that more than one of them contains, the SoundFont loaded last wins. See [Combining multiple SoundFonts](combining-multiple-soundfonts).
-- When the loaded SoundFonts lack the requested bank, the synthesizer falls back to the same program in bank 0, then to program 0. Percussion tracks play bank 128, the drum kits of the SoundFont.
-
-alphaTab ships a General MIDI SoundFont that covers all GM instruments and the drums: `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins as a compressed SF3 file of 4.3 MB. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains it in `dist/soundfont/`, next to its licence `default-LICENSE.txt`. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls get `default.sf3` from the packages `AlphaTab.SoundFont` and `alphaTab-soundfont` and load it on their own; apps that play with a SoundFont of their own leave these packages out ([.NET](/docs/getting-started/installation-net#default-soundfont), [Android](/docs/getting-started/installation-kotlin#default-soundfont)). For other guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
-
-The npm package of alphaTab 1.x also contains `sonivox.sf2` and `sonivox.sf3`, the default SoundFonts up to 1.9. They are deprecated: loading one of them by URL logs a warning, and alphaTab 2.0 removes them. Replace `sonivox.sf2` or `sonivox.sf3` in the URL with `default.sf3`.
-
-### SF2 or SF3 {#sf2-or-sf3}
-
-Both formats hold the same instruments; SF3 stores the samples compressed. The bundled SoundFont shows the difference against the same instruments as SF2 with the original samples:
-
-| | SF2 | `default.sf3` |
-|---|---|---|
-| File size | 29,703,310 bytes | 4,305,944 bytes (−85 %) |
-| Compressed with gzip (level 9) | 27,107,668 bytes | 3,756,257 bytes |
-| Loading | The samples are used as they are. | The samples of the instruments the song uses are decoded in the background, in small steps. |
-| First note after `play()` | At once | After the instruments of the song are decoded |
-| Memory while playing | The whole file | The compressed file plus the decoded samples of the instruments in use |
-
-- The wait applies once per song: `play()` right after loading waits until the instruments of the song are decoded, and later plays start at once. In Node.js on a desktop, decoding the instruments of a 9-track Guitar Pro file took about 185 ms and produced 7.4 MB of samples, a larger multi-track file 225 ms and 10.3 MB.
-- SF3 compresses the samples lossily with Ogg Vorbis, so an SF3 file can sound slightly different from the SF2 file it was made from. Compare both before you switch a SoundFont of your own.
-
-SF3 suits apps that ship or download the SoundFont, SF2 apps that need the first note without delay.
-
-## Sound {#sound}
-
-- **Modulators.** The ten default modulators of the SoundFont specification and the modulators of the SoundFont itself apply, so velocity, volume, expression, pan, the modulation wheel and the pitch wheel shape the sound as the SoundFont author intended.
-- **Envelopes and LFOs.** Volume and modulation envelopes (delay, attack, hold, decay, sustain, release) are computed for every sample; the vibrato and modulation LFOs drive pitch, filter and volume.
-- **Filter.** A resonant low-pass filter per voice, with the cutoff and resonance of the SoundFont.
-- **Effects.** Reverb (GS type Hall 2), chorus (GS type Chorus 1) and a stereo delay. Every channel starts with the GS default reverb send, so songs do not sound dry; chorus and delay are heard when the SoundFont or the MIDI sends to them.
-- **Level.** A single voice at full velocity, volume and expression plays its sample at the level the SoundFont stores it. The synthesizer mixes all voices and the effects 12 dB below that. This is the reference level the default [`masterVolume`](/docs/reference/api/mastervolume) of `1` (100 %) plays at: a typical song with several tracks plays at about −23 LUFS, a normal listening level, and songs with many tracks stay within full scale. The balance between the tracks is the one of the SoundFont and the MIDI.
-- **Voices.** Up to 512 voices sound at the same time. When more are needed, the synthesizer reuses released and quiet voices first. A released note ends once it has faded by 71 dB.
-
-## MIDI, General MIDI and GS {#midi}
-
-alphaTab's own MIDI uses notes, program and bank changes (14-bit banks), volume, pan, expression and pitch bends with the pitch-bend range. A [`MidiFile`](/docs/reference/types/midi/midifile) that you build yourself and play with [`api.player`](/docs/reference/api/player) can use all controllers alphaSynth understands:
-
-- the modulation wheel and portamento (CC 1, 5, 65 and 84);
-- the sustain, sostenuto and soft pedals (CC 64, 66 and 67);
-- the sound controllers CC 71 to 78 (resonance, release, attack, brightness, decay, vibrato rate, depth and delay);
-- the reverb, chorus and delay sends (CC 91, 93 and 94);
-- the registered parameters pitch-bend range, fine tuning and coarse tuning, with data entry, increment and decrement;
-- as non-registered parameters, the GS drum parameters (pitch, level, pan, reverb and chorus send per drum note) and the AWE32 filter cutoff and resonance;
-- All Sound Off, Reset All Controllers and All Notes Off.
-
-Polyphonic aftertouch, channel pressure, mono mode (CC 126 and 127) and Yamaha XG have no effect. The engine also handles the GM and GS system exclusive messages (GM and GS reset, master volume, master tuning and key shift, drum channel assignment, reverb and chorus type), but alphaTab does not pass system exclusive events to the synthesizer, so they have no effect in alphaTab's player.
-
-## Show it in code {#code}
-
-In the browser, point the player at a SoundFont and listen for it to arrive:
-
-```js
-import * as alphaTab from '@coderline/alphatab';
-
-const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
-  core: { file: '/scores/song.gp' },
-  player: {
-    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
-    // The Vite and webpack plugins copy the bundled SoundFont into the build output.
-    soundFont: '/soundfont/default.sf3',
-  },
-});
-
-api.soundFontLoaded.on(() => {
-  console.log('SoundFont loaded, playback is audible.');
-});
-```
-
-On .NET and Android, the controls load the embedded SoundFont when the player is ready. To use another one, pass its bytes to `loadSoundFont`:
-
-```csharp
-api.SoundFontLoaded.On(() => Console.WriteLine("SoundFont loaded"));
-api.LoadSoundFont(File.ReadAllBytes("guitars.sf2"), false);
-```
-
-```kotlin
-api.soundFontLoaded.on { Log.i("alphaTab", "SoundFont loaded") }
-api.loadSoundFont(context.assets.open("guitars.sf2").readBytes(), false)
-```
-
-## Synthesizer and media switches {#switches}
-
-Two switches on the API decide what plays (since 1.10.0): [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), whether the synthesizer plays the song, and [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled), whether the backing track or external media plays and drives the time; the second one matters only for a player with a media. The [player modes](/docs/reference/types/playermode) are presets of the two switches, and each change of the player mode sets them:
-
-| Player mode | `isSynthesizerEnabled` | `isMediaEnabled` |
-| --- | --- | --- |
-| `EnabledSynthesizer` | `true` | no media |
-| `EnabledBackingTrack`, `EnabledExternalMedia` | `false` | `true` |
-| `EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer` | `true` | `true` |
-
-`EnabledAutomatic` resolves to `EnabledBackingTrack` when the score has a backing track audio file and to `EnabledSynthesizer` otherwise. A switch set before the player exists keeps its value when the player is created. Switching during playback keeps the position and the play state.
-
-The time follows the media while it is present and enabled; otherwise it follows the audio the synthesizer has played, when the synthesizer is on and has a SoundFont; otherwise playback moves on the platform clock, silently. [`api.synthesizerVolume`](/docs/reference/api/synthesizervolume) sets the volume of everything the synthesizer plays, see [Master and monitoring volumes](master-and-monitoring-volumes).
-
-```js
-// Silence the synthesizer while playing; the position stays where it is.
-api.isSynthesizerEnabled = false;
-```
-
-```csharp
-api.IsSynthesizerEnabled = false;
-```
-
-```kotlin
-api.isSynthesizerEnabled = false
-```
-
-## Up to version 1.9 {#history}
-
-Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont). A huge thanks to Bernhard Schelling and the TinySoundFont contributors, whose work made the first synthesizer possible. The [1.10 release notes](/docs/releases/release1_10#player) describe the new engine and what to check when upgrading.
+- [`masterVolume`](./master-and-monitoring-volumes) makes the whole song louder or quieter.
+- [Per-track mixing](./per-track-mixing) sets the volume and the balance of each track.
+- Songs play with a light reverb. For an equalizer, a limiter or your own sounds on the web, see [Effects and own sounds](./effects-and-own-sounds).
 
 ## Where to look next
 
-- [Custom SoundFonts](custom-soundfonts) — load your own instrument sounds.
-- [Combining multiple SoundFonts](combining-multiple-soundfonts) — layer several SoundFonts into one synthesizer.
-- [Audio buffer size](audio-buffer-size) — latency against stability.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet), [NAudio (.NET)](naudio-net), [AudioTrack (Android)](audiotrack-android) — the audio outputs per platform.
-- [Export audio to WAV](/docs/features/export/export-audio-to-wav) — render the song offline with the same engine.
-- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) and [`player.soundFont`](/docs/reference/settings/player/soundfont).
-- [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) and [`PlayerMode`](/docs/reference/types/playermode).
+- [Play, pause, stop](./play-pause-stop) — build the transport controls.
+- [Playing a beat or a note](./playing-a-beat-or-note) — let users hear a single chord.
+- [Audio buffer size](./audio-buffer-size) — help devices on which the sound stutters.
+- [Export audio to WAV](/docs/features/export/export-audio-to-wav) — save the song as an audio file.
+- [Playing MIDI files](/docs/guides/lowlevel-apis#playing-files) — play a MIDI file you build yourself. It can use the [General MIDI and GS controllers](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphasynth/docs/GM-GS-FEATURE-MATRIX.md) of alphaSynth, but no system exclusive messages.
+- [`player.playerMode`](/docs/reference/settings/player/playermode), [`player.soundFont`](/docs/reference/settings/player/soundfont) and [`playbackInfo`](/docs/reference/types/model/playbackinformation) in the reference.

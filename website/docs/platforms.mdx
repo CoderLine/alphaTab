@@ -14,53 +14,60 @@ keywords:
   - Android
 ---
 
-alphaTab ships for three ecosystems from one TypeScript source. This page lists every package, what it contains, and which package to install for your runtime.
+alphaTab runs in browsers and Node.js, on .NET, and on the JVM and Android. Find your app in the first table, then follow the link to install the package.
+
+## Pick your package
+
+| Your app | Package | Start with |
+|---|---|---|
+| A website or web app | `@coderline/alphatab` | [Installation (Web)](/docs/getting-started/installation-web) |
+| Node.js, without a browser | `@coderline/alphatab` | [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) |
+| A desktop app for Windows, Linux and macOS in .NET | `AlphaTab.Avalonia` | [Avalonia](/docs/getting-started/installation-net-avalonia) |
+| A WPF or Windows Forms app | `AlphaTab.Windows` | [WPF](/docs/getting-started/installation-net-wpf), [WinForms](/docs/getting-started/installation-net-winforms) |
+| A .NET MAUI app for Android | `AlphaTab.Maui` | [.NET MAUI](/docs/getting-started/installation-net-maui) |
+| A .NET console tool or server | `AlphaTab` | [Installation (.NET)](/docs/getting-started/installation-net) |
+| An Android app with Jetpack Compose | `net.alphatab:alphaTab-compose` | [Installation (Kotlin)](/docs/getting-started/installation-kotlin) |
+| An Android app with Views | `net.alphatab:alphaTab` | [Installation (Kotlin)](/docs/getting-started/installation-kotlin) |
+| A command-line tool, server or desktop app on the JVM | `net.alphatab:alphaTab-core` | [Installation (Kotlin)](/docs/getting-started/installation-kotlin) |
 
 ## At a glance
 
 | Package | Runs on | UI control | Render engines | Audio output |
 |---|---|---|---|---|
 | [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) | Evergreen browsers, Node.js | `AlphaTabApi` on any DOM element | SVG, HTML5 Canvas; alphaSkia in Node.js | Web Audio (browser) |
-| [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) | .NET Standard 2.0, .NET 8, .NET 10 | — | Skia, GDI+ (Windows), SVG | WASAPI (Windows), ALSA (Linux) through NAudio 3 on .NET 10, with the NAudio package added by the app |
-| [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | .NET 10 on Windows, Linux, macOS | Avalonia `AlphaTabView` | Skia | WASAPI (Windows), ALSA (Linux) through NAudio 3 |
+| [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) | .NET Standard 2.0, .NET 8, .NET 10 | — | Skia, GDI+ (Windows), SVG | WASAPI (Windows), ALSA (Linux). Only on .NET 10, with an [additional package](#net) |
+| [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | .NET 10 on Windows, Linux, macOS | Avalonia `AlphaTabView` | Skia | WASAPI (Windows), ALSA (Linux) |
 | [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | .NET 11 on Android 8.0+ (API 26) | .NET MAUI `AlphaTabView` | Skia | Android `AudioTrack` |
-| [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | .NET 8 on Windows | WPF and WinForms controls | Skia, GDI+ | DirectSound through NAudio 2 |
+| [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | .NET 8 on Windows | WPF and WinForms controls | Skia, GDI+ | DirectSound |
 | [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) | JVM 17+ | — | Skia, SVG | — |
-| [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | Android 8.0+ (API 26) | `AlphaTabView` | Skia, Android Canvas, SVG | Android `AudioTrack` |
-| [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) | Android 8.0+ (API 26) | `AlphaTab` composable | Skia, Android Canvas, SVG | Android `AudioTrack` |
+| [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | Android 8.0+ (API 26) | `AlphaTabView` | Skia, Android Canvas | Android `AudioTrack` |
+| [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) | Android 8.0+ (API 26) | `AlphaTab` composable | Skia, Android Canvas | Android `AudioTrack` |
 
-Packages without a UI control are used through the [low-level APIs](/docs/guides/lowlevel-apis): load files, render to images or SVG, generate MIDI, synthesize and export audio. Packages without an audio output still run the synthesizer: export the audio as samples, play it through an audio device of your own with [`AlphaSynth.createWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player), or push the samples into an [`ISynthOutput`](/docs/guides/lowlevel-apis#custom-output) for the sound API of your platform.
+The controls for .NET and Android draw images, so the SVG engine works only without a control.
 
-## Web
+Use packages without a UI control through the [low-level APIs](/docs/guides/lowlevel-apis): load files, render to images or SVG, generate MIDI and export audio. Without an audio output, you can still [play through an audio device of your own](/docs/guides/lowlevel-apis#platform-player).
 
-- [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) contains everything for the browser and for Node.js, with no runtime dependencies.
-- [`@coderline/alphatab-webpack`](/docs/getting-started/installation-webpack) and [`@coderline/alphatab-vite`](/docs/getting-started/installation-vite) are build plugins that wire up alphaTab's workers, worklets, font and SoundFont in your bundler.
+## Additional packages
+
+### Web
+
+- [`@coderline/alphatab-webpack`](/docs/getting-started/installation-webpack) and [`@coderline/alphatab-vite`](/docs/getting-started/installation-vite) are build plugins that set up alphaTab's workers, worklets, font and SoundFont in your bundler.
 - [`@coderline/alphatab-monaco`](https://www.npmjs.com/package/@coderline/alphatab-monaco) and [`@coderline/alphatab-language-server`](https://www.npmjs.com/package/@coderline/alphatab-language-server) add alphaTex editing support.
-- [`@coderline/alphaskia`](https://www.npmjs.com/package/@coderline/alphaskia) plus `@coderline/alphaskia-windows`, `-linux` or `-macos` enable PNG rendering in Node.js; see [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering).
+- [`@coderline/alphaskia`](https://www.npmjs.com/package/@coderline/alphaskia) plus `@coderline/alphaskia-windows`, `-linux` or `-macos` render PNG images in Node.js.
 
-Start with [Installation (Web)](/docs/getting-started/installation-web).
+### .NET
 
-## .NET
+- [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) holds the default SoundFont. The UI packages bring it along; an app that plays with a SoundFont of its own can [leave it out](/docs/getting-started/installation-net#default-soundfont).
+- `AlphaSkia.Native.Windows`, `AlphaSkia.Native.Linux`, `AlphaSkia.Native.MacOs` and `AlphaSkia.Native.Android` hold the native Skia library of each operating system. The UI packages bring the ones they need; a console app adds the one of its operating system.
+- `NAudio.Wasapi` or `NAudio.Alsa` is needed for [playback without a control](/docs/features/play-sync/naudio-net#without-a-control).
 
-- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0, .NET 8.0 and .NET 10.0 for console tools, servers and headless rendering. Apps on .NET 8 and 9 get the .NET 8.0 build, apps on .NET 10 and later the .NET 10.0 build. The .NET 10.0 build contains the WASAPI and ALSA devices of the player; they play through NAudio 3, which apps without a UI package add themselves, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control).
-- [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) targets .NET 10.0 and adds the Avalonia control for Windows, Linux and macOS, with WASAPI and ALSA playback through NAudio 3. macOS has no built-in audio device.
-- [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) targets .NET 11.0 on Android and adds the .NET MAUI control, with `AudioTrack` playback. The Windows head of MAUI is not supported; Windows apps use `AlphaTab.Windows` or `AlphaTab.Avalonia`.
-- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 on Windows and adds the WPF and WinForms controls and DirectSound playback through NAudio.
-- [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) holds the default SoundFont `default.sf3` and embeds it into the app. The UI packages depend on it; apps that play with a SoundFont of their own leave it out, see [Default SoundFont](/docs/getting-started/installation-net#default-soundfont).
-- `AlphaSkia.Native.Windows`, `AlphaSkia.Native.Linux`, `AlphaSkia.Native.MacOs` and `AlphaSkia.Native.Android` provide the native Skia library per operating system. The UI packages bring the ones they need; console apps add the one of their operating system.
+### Kotlin
 
-The UI packages depend on `AlphaTab` and `AlphaTab.SoundFont` in the same version. Their controls draw images, so they render through Skia (WPF and WinForms also through GDI+), not SVG.
+- [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the default SoundFont. The Android packages bring it along; an app that plays with a SoundFont of its own can [leave it out](/docs/getting-started/installation-kotlin#default-soundfont).
+- `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` and `alphaSkia-macos` hold the native Skia library for the JVM. The Android packages bring theirs along.
 
-Start with [Installation (.NET)](/docs/getting-started/installation-net).
+## Limits
 
-## Kotlin
-
-- [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer, on servers, in command-line tools and in desktop applications. It is the platform-independent part of alphaTab for Kotlin and Java code.
-- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library. It adds the `AlphaTabView`, the Android canvas and audio output, bundles the Bravura font, and depends on `alphaTab-core` in exactly the same version and on `alphaTab-soundfont`.
-- [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the default SoundFont `default.sf3` as an asset of the app. Apps that play with a SoundFont of their own exclude it, see [Default SoundFont](/docs/getting-started/installation-kotlin#default-soundfont).
-- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control, `rememberAlphaTabState` and the `AlphaTab` composable. It depends on `net.alphatab:alphaTab` in exactly the same version and on the Compose foundation and UI libraries.
-- `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` and `alphaSkia-macos` provide the native Skia library on the JVM. The Android library brings `alphaSkia-android`.
-
-There is no UI control for desktop JVM toolkits such as Swing or JavaFX, and none is planned.
-
-Start with [Installation (Kotlin)](/docs/getting-started/installation-kotlin).
+- The Avalonia control has no audio output on macOS. You can [connect one of your own](/docs/features/play-sync/naudio-net#macos).
+- The MAUI control runs only on Android. For Windows, use `AlphaTab.Windows` or `AlphaTab.Avalonia`.
+- There is no UI control for desktop toolkits on the JVM, such as Swing or JavaFX.

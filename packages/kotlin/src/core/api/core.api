@@ -3,7 +3,9 @@ public class alphaTab/AlphaTabApiBase {
 	public fun <init> (LalphaTab/platform/IUiFacade;Ljava/lang/Object;)V
 	public final fun applyPlaybackRangeFromHighlight ()V
 	public final fun applySettings (Lkotlin/jvm/functions/Function1;)V
+	public final fun changeTrackBalance (LalphaTab/collections/List;Ljava/lang/Double;)V
 	public final fun changeTrackMute (LalphaTab/collections/List;Z)V
+	public final fun changeTrackProgram (LalphaTab/collections/List;Ljava/lang/Double;)V
 	public final fun changeTrackSolo (LalphaTab/collections/List;Z)V
 	public final fun changeTrackTranspositionPitch (LalphaTab/collections/List;D)V
 	public final fun changeTrackVolume (LalphaTab/collections/List;D)V
@@ -7358,7 +7360,9 @@ public final class alphaTab/synth/AlphaSynth : alphaTab/synth/IAlphaSynth {
 	public fun releaseOneTimeSynthesizer ()V
 	public fun resetChannelStates ()V
 	public fun resetSoundFonts ()V
+	public fun setChannelBalance (DLjava/lang/Double;)V
 	public fun setChannelMute (DZ)V
+	public fun setChannelProgram (DLjava/lang/Double;)V
 	public fun setChannelSolo (DZ)V
 	public fun setChannelTranspositionPitch (DD)V
 	public fun setChannelVolume (DD)V
@@ -7435,6 +7439,8 @@ public final class alphaTab/synth/AudioExportOptions {
 	public final fun getPlaybackRange ()LalphaTab/synth/PlaybackRange;
 	public final fun getSampleRate ()D
 	public final fun getSoundFonts ()LalphaTab/collections/List;
+	public final fun getTrackBalance ()LalphaTab/collections/DoubleDoubleMap;
+	public final fun getTrackProgram ()LalphaTab/collections/DoubleDoubleMap;
 	public final fun getTrackTranspositionPitches ()LalphaTab/collections/DoubleDoubleMap;
 	public final fun getTrackVolume ()LalphaTab/collections/DoubleDoubleMap;
 	public final fun getUseSyncPoints ()Z
@@ -7443,6 +7449,8 @@ public final class alphaTab/synth/AudioExportOptions {
 	public final fun setPlaybackRange (LalphaTab/synth/PlaybackRange;)V
 	public final fun setSampleRate (D)V
 	public final fun setSoundFonts (LalphaTab/collections/List;)V
+	public final fun setTrackBalance (LalphaTab/collections/DoubleDoubleMap;)V
+	public final fun setTrackProgram (LalphaTab/collections/DoubleDoubleMap;)V
 	public final fun setTrackTranspositionPitches (LalphaTab/collections/DoubleDoubleMap;)V
 	public final fun setTrackVolume (LalphaTab/collections/DoubleDoubleMap;)V
 	public final fun setUseSyncPoints (Z)V
@@ -7514,7 +7522,9 @@ public abstract interface class alphaTab/synth/IAlphaSynth {
 	public abstract fun releaseOneTimeSynthesizer ()V
 	public abstract fun resetChannelStates ()V
 	public abstract fun resetSoundFonts ()V
+	public abstract fun setChannelBalance (DLjava/lang/Double;)V
 	public abstract fun setChannelMute (DZ)V
+	public abstract fun setChannelProgram (DLjava/lang/Double;)V
 	public abstract fun setChannelSolo (DZ)V
 	public abstract fun setChannelTranspositionPitch (DD)V
 	public abstract fun setChannelVolume (DD)V

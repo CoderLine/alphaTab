@@ -93,6 +93,30 @@ const api = new alphaTab.AlphaTabApi(element, { tex: true });
 
 If you are not yet using JavaScript modules, alphaTab also ships a UMD build that exposes a global `alphaTab` variable — reference `dist/alphaTab.min.js` from a classic `<script>` tag and initialize the API the same way.
 
+## Content Security Policy {#csp}
+
+If your server sends a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP), it must allow the Web Workers, the Audio Worklet, the font and the inline styles of alphaTab.
+
+If all files of alphaTab come from your own server, this policy is enough. It fits the ES module, the UMD script and Vite builds:
+
+```text
+Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'
+```
+
+`'unsafe-inline'` in `style-src` is needed because alphaTab places the score with inline styles and adds the music font in a `<style>` element.
+
+If alphaTab comes from a CDN, allow the CDN too. Browsers start no worker from another origin, so alphaTab starts a small worker from a `blob:` URL, which loads the script from the CDN:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net
+```
+
+`connect-src` covers the SoundFont and the score files. If you write your own scripts inline into the page, `script-src` has to allow them as well.
+
+With webpack, the Audio Worklet needs one more entry, see [Installation (webpack)](installation-webpack#csp).
+
+If the policy blocks a worker, alphaTab raises the [`error`](/docs/reference/api/error) event, see [Handling load errors](/docs/features/import-load/handling-load-errors#worker-errors). If it blocks only the Audio Worklet, the audio plays through a ScriptProcessor on the main thread, and alphaTab logs a warning.
+
 ## Bundlers and frameworks {#bundlers}
 
 alphaTab starts Web Workers and an Audio Worklet from its own files, which a bundler has to bundle with it. alphaTab ships plugins for webpack, Rspack, Rsbuild and Vite, and documents a recipe for the other bundlers. alphaTab has no wrappers for React, Vue, Angular, Svelte or Solid; a component creates the `AlphaTabApi` on an element when it mounts and destroys it when it unmounts.

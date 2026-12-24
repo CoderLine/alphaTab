@@ -81,6 +81,22 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         return output;
     }
 
+    it('volume-above-the-limit-of-the-element-plays-at-full-volume', () => {
+        const output = createOutput(() => Promise.resolve());
+        let volume = 0.5;
+        Object.defineProperty(output.audioElement, 'volume', {
+            get: () => volume,
+            set: (value: number) => {
+                if (value < 0 || value > 1) {
+                    throw new DOMException('The volume provided is outside the range [0, 1].', 'IndexSizeError');
+                }
+                volume = value;
+            }
+        });
+        output.masterVolume = 1.5;
+        expect(output.masterVolume).toBe(1);
+    });
+
     it('interrupted-play-is-silent', async () => {
         const requests = new RejectedPlayRequests(
             new DOMException('The play() request was interrupted by a call to pause().', 'AbortError')

@@ -3,8 +3,15 @@ import * as alphaTab from "@coderline/alphatab";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from "@coderline/alphatab-react";
 import CodeBlock from "@theme/CodeBlock";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoChoice } from "@site/src/components/DemoChoice";
 
 type ModeName = "NoBrackets" | "GroupStaves" | "GroupSimilarInstruments";
+
+const MODES: [ModeName, string][] = [
+  ["NoBrackets", "NoBrackets"],
+  ["GroupStaves", "GroupStaves"],
+  ["GroupSimilarInstruments", "GroupSimilarInstruments"],
+];
 
 export interface BracketModeSwitchProps {
   showCode?: boolean;
@@ -45,27 +52,11 @@ export const BracketModeSwitch: React.FC<BracketModeSwitchProps> = ({
   api.render();
 });`;
 
-  const modes: { key: ModeName; label: string }[] = [
-    { key: "NoBrackets", label: "NoBrackets" },
-    { key: "GroupStaves", label: "GroupStaves" },
-    { key: "GroupSimilarInstruments", label: "GroupSimilarInstruments" },
-  ];
-
   return (
     <div>
-      <ul className="pills" style={{ marginBottom: "0.75rem" }}>
-        {modes.map((m) => (
-          <li
-            key={m.key}
-            className={`pills__item${
-              mode === m.key ? " pills__item--active" : ""
-            }`}
-            onClick={() => setMode(m.key)}
-          >
-            {m.label}
-          </li>
-        ))}
-      </ul>
+      <div className="demo-controls">
+        <DemoChoice label="Brackets" options={MODES} value={mode} onChange={setMode} />
+      </div>
       <AlphaTabProvider
         tex={DEMO_TEX}
         tracks="all"

@@ -83,15 +83,7 @@ const ScoreJsonControls: React.FC = () => {
 
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: "0.75rem",
-          margin: "0.75rem 0",
-        }}
-      >
+      <div className="demo-controls">
         <button
           className="button button--primary"
           onClick={serialize}
@@ -116,45 +108,19 @@ const ScoreJsonControls: React.FC = () => {
           Copy to clipboard
         </button>
         {copyStatus && (
-          <span
-            style={{
-              fontSize: "0.9em",
-              color: "var(--ifm-color-emphasis-700)",
-            }}
-          >
+          <span>
             {copyStatus}
           </span>
         )}
+        {caption && <span>{caption}</span>}
+        <textarea
+          value={json}
+          onChange={(e) => setJson(e.target.value)}
+          rows={16}
+          spellCheck={false}
+          placeholder='Press "Serialize" to fill this with the score JSON.'
+        />
       </div>
-      <textarea
-        value={json}
-        onChange={(e) => setJson(e.target.value)}
-        rows={16}
-        spellCheck={false}
-        style={{
-          width: "100%",
-          fontFamily: "var(--ifm-font-family-monospace)",
-          fontSize: "0.85em",
-          padding: "0.5rem",
-          boxSizing: "border-box",
-          border: "1px solid var(--ifm-color-emphasis-300)",
-          borderRadius: "6px",
-          background: "var(--ifm-background-surface-color)",
-        }}
-        placeholder='Press "Serialize" to fill this with the score JSON.'
-      />
-      {caption && (
-        <div
-          style={{
-            marginTop: "0.25rem",
-            fontSize: "0.9em",
-            color: "var(--ifm-color-emphasis-700)",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {caption}
-        </div>
-      )}
     </>
   );
 };

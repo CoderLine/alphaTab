@@ -3,10 +3,10 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
-import { formatTime, IconPause, IconPlay, IconStop, useUiEnvironment } from '@coderline/alphatab-ui';
+import { useUiEnvironment } from '@coderline/alphatab-ui';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { createWavSampleUrl } from '@site/src/components/AudioExportSample/wav';
-import styles from './styles.module.scss';
+import { Transport } from '@site/src/components/PlaySync/TransportControls';
 
 const SCORE_URL = '/files/Bach_Prelude_BWV999.gp';
 
@@ -164,48 +164,25 @@ export const StandalonePlayerSample: React.FC = () => {
     }
 
     const player = playerRef.current;
-    const progress = endTime > 0 ? (currentTime / endTime) * 100 : 0;
 
     return (
-        <div className={styles.wrapper}>
-            <div className={styles.header}>
+        <div>
+            <p>
                 {loadState === 'loading' && 'Loading the score and the SoundFont…'}
                 {loadState === 'error' && 'The player could not be started, check the browser logs for details.'}
                 {loadState === 'ready' && (title || 'Untitled')}
-            </div>
-            <div className={styles.transport}>
-                <button
-                    type="button"
-                    className={styles.iconButton}
-                    onClick={() => player?.playPause()}
-                    disabled={!isReady}
-                    aria-label={isPlaying ? 'Pause' : 'Play'}
-                    title={isPlaying ? 'Pause' : 'Play'}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
-                <button
-                    type="button"
-                    className={styles.iconButton}
-                    onClick={() => player?.stop()}
-                    disabled={!isReady}
-                    aria-label="Stop"
-                    title="Stop"
-                >
-                    <IconStop aria-hidden="true" />
-                </button>
-                <div className={styles.timeReadout}>
-                    {formatTime(currentTime)} / {formatTime(endTime)}
-                </div>
-                <div className={styles.progressTrack}>
-                    <div className={styles.progressFill} style={{ width: `${progress.toFixed(2)}%` }} />
-                </div>
-            </div>
-            <div className={styles.controls}>
-                <label className={styles.field}>
-                    <span>
-                        Speed: <span className={styles.value}>{speed.toFixed(2)}×</span>
-                    </span>
+            </p>
+            <Transport
+                isReady={isReady}
+                isPlaying={isPlaying}
+                currentTime={currentTime}
+                endTime={endTime}
+                onPlayPause={() => player?.playPause()}
+                onStop={() => player?.stop()}
+            />
+            <div className="demo-controls">
+                <label>
+                    Speed
                     <input
                         type="range"
                         min={0.25}
@@ -214,11 +191,10 @@ export const StandalonePlayerSample: React.FC = () => {
                         value={speed}
                         onChange={e => setSpeed(Number.parseFloat(e.target.value))}
                     />
+                    <span className="demo-value">{speed.toFixed(2)}×</span>
                 </label>
-                <label className={styles.field}>
-                    <span>
-                        Metronome: <span className={styles.value}>{metronomeVolume.toFixed(2)}</span>
-                    </span>
+                <label>
+                    Metronome
                     <input
                         type="range"
                         min={0}
@@ -227,11 +203,10 @@ export const StandalonePlayerSample: React.FC = () => {
                         value={metronomeVolume}
                         onChange={e => setMetronomeVolume(Number.parseFloat(e.target.value))}
                     />
+                    <span className="demo-value">{metronomeVolume.toFixed(2)}</span>
                 </label>
-                <label className={styles.field}>
-                    <span>
-                        Master volume: <span className={styles.value}>{masterVolume.toFixed(2)}</span>
-                    </span>
+                <label>
+                    Master volume
                     <input
                         type="range"
                         min={0}
@@ -240,17 +215,18 @@ export const StandalonePlayerSample: React.FC = () => {
                         value={masterVolume}
                         onChange={e => setMasterVolume(Number.parseFloat(e.target.value))}
                     />
+                    <span className="demo-value">{masterVolume.toFixed(2)}</span>
                 </label>
                 <button
                     type="button"
-                    className="button button--primary button--sm"
+                    className="button button--primary"
                     onClick={() => exportWav()}
                     disabled={!isReady || exporting}
                 >
                     {exporting ? 'Exporting…' : 'Export WAV'}
                 </button>
+                {wavUrl && <audio src={wavUrl} controls={true} autoPlay={false} />}
             </div>
-            {wavUrl && <audio className={styles.audio} src={wavUrl} controls={true} autoPlay={false} />}
         </div>
     );
 };

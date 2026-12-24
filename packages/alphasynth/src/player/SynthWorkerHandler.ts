@@ -155,11 +155,15 @@ export interface SynthWorkerOutput {
  * @internal
  */
 export class SynthWorkerHandler {
-    private static readonly _renderBlock: number = 128;
+    /**
+     * Frames per block, matching `Synthesizer`'s internal ControlBlockSize. Events take effect at the
+     * start of their block, so a note starts less than one block early.
+     */
+    private static readonly _renderBlock: number = 64;
     /** Default for {@link decodePacketsPerSlice}. */
     static readonly DefaultDecodePacketsPerSlice: number = 48;
     /** Bounds one render burst (≈ 3-14 ms CPU) so control messages are not held back. */
-    private static readonly _maxBlocksPerTick: number = 16;
+    private static readonly _maxBlocksPerTick: number = 32;
     /** Consumer-side fade for seek / stop / load flushes (3 ms). */
     private static readonly _flushFadeSeconds: number = 0.003;
     /** Minimum output time between two periodic `played` reports. */
@@ -171,6 +175,8 @@ export class SynthWorkerHandler {
     private _sequencer!: MidiSequencer;
     /** Song and live key shift applied by the sequencer to every note (main song and count-in). */
     private readonly _transposition: ChannelTransposition = new ChannelTransposition();
+    /** Live programs by channel, for planning the decode requests; the synthesizer plays them. */
+    private readonly _programOverrides: Map<number, number> = new Map<number, number>();
     private readonly _vorbisDecoder: IOggVorbisDecoder | null;
     /** Decode requests not yet fully decoded, oldest first; the head is worked on. */
     private readonly _decodeQueue: Array<SampleDecodeRequest> = [];
@@ -249,7 +255,7 @@ export class SynthWorkerHandler {
     private _reportedPart: PlayedPart = PlayedPart.Song;
     /** Whether a report went out since the last command. */
     private _reportedSinceCommand: boolean = false;
-    private static readonly _maxSelectedFrames: number = 256;
+    private static readonly _maxSelectedFrames: number = 512;
     /**
      * End frames of the rendered blocks that dispatched an event the filter selects and that
      * the output has not played yet, oldest first, as a ring; a report goes out when the output
@@ -355,9 +361,8 @@ export class SynthWorkerHandler {
      */
     private readonly _exporters: Map<number, AudioExporterCore> = new Map<number, AudioExporterCore>();
     /**
-     * Inherit-path bank-byte cache. Populated in `_handleLoadBank` via a
-     * `.slice(0)` clone so the live synth can consume its copy while this
-     * array retains ownership; pruned in `_handleRemoveBank`. Parallel to
+     * The bytes of the loaded banks for exporters inheriting them. The banks of the song and of
+     * every exporter are read-only views on the same bytes, so nothing is copied. Parallel to
      * {@link _loadedBankIds} so individual banks can be dropped by id.
      */
     private readonly _loadedBankBuffers: Array<ArrayBuffer> = [];
@@ -427,8 +432,8 @@ export class SynthWorkerHandler {
     }
 
     /**
-     * The bytes of the loaded sound banks, in load order (the inherit-path cache of the
-     * exporters). Owned by the handler; callers copy them before transferring.
+     * The bytes of the loaded sound banks, in load order. The synthesizer and the exporters read
+     * them; callers must not change them and copy them before transferring.
      * @internal
      */
     get loadedBankBuffers(): Array<ArrayBuffer> {
@@ -494,11 +499,6 @@ export class SynthWorkerHandler {
                 break;
 
             case 'alphasynth.loadBank': {
-                // Clone once so the exporter bank-cache retains a full-ownership
-                // copy of the buffer bytes. The live synth consumes the original
-                // transferred buffer; the clone is what future inherit-path
-                // exporters receive.
-                const clone = msg.buffer.slice(0);
                 this._cancelOneShot();
                 try {
                     const info = this._synth.loadSoundBank(msg.buffer);
@@ -506,19 +506,12 @@ export class SynthWorkerHandler {
                         this._synth.removeSoundBank(info.bankId);
                         throw new Error('SF3 sound fonts need an OGG/Vorbis decoder; this worker has none');
                     }
-                    this._loadedBankBuffers.push(clone);
+                    this._loadedBankBuffers.push(msg.buffer);
                     this._loadedBankIds.push(info.bankId);
                     this._output.sendToMain({ cmd: 'alphasynth.bankInfo', bankId: info.bankId, name: info.name });
                     this._output.sendToMain({ cmd: 'alphasynth.bankLoaded' });
                     if (this._midiLoaded) {
-                        this._enqueueDecode(
-                            DecodeRequestPlanner.fromEvents(
-                                this._savedEvents,
-                                this._synth.portCount,
-                                this._synth.bankSelectMode,
-                                this._transposition
-                            )
-                        );
+                        this._enqueueSongDecode();
                     }
                 } catch (err) {
                     const message = err instanceof Error ? err.message : String(err);
@@ -552,6 +545,22 @@ export class SynthWorkerHandler {
 
             case 'alphasynth.setVolume':
                 this._synth.setMixVolume(msg.channel, msg.volume);
+                break;
+
+            case 'alphasynth.setProgram':
+                this._synth.setProgramOverride(msg.channel, msg.program);
+                if (msg.program < 0) {
+                    this._programOverrides.delete(msg.channel);
+                } else {
+                    this._programOverrides.set(msg.channel, msg.program);
+                }
+                if (this._midiLoaded && this._hasSf3Bank()) {
+                    this._enqueueSongDecode();
+                }
+                break;
+
+            case 'alphasynth.setPan':
+                this._synth.setPanOverride(msg.channel, msg.pan);
                 break;
 
             case 'alphasynth.setMute':
@@ -600,14 +609,7 @@ export class SynthWorkerHandler {
                     this._synth.setBankSelectMode(msg.mode);
                     // The SF3 presets planned at MIDI load were resolved with the previous mode.
                     if (this._midiLoaded) {
-                        this._enqueueDecode(
-                            DecodeRequestPlanner.fromEvents(
-                                this._savedEvents,
-                                this._synth.portCount,
-                                msg.mode,
-                                this._transposition
-                            )
-                        );
+                        this._enqueueSongDecode();
                     }
                 }
                 break;
@@ -659,9 +661,12 @@ export class SynthWorkerHandler {
                 // voices, controllers and the playback position stay.
                 const channels = this._synth.portCount * SynthConstants.MidiChannelsPerPort;
                 for (let ch = 0; ch < channels; ch++) {
+                    this._synth.setProgramOverride(ch, -1);
+                    this._synth.setPanOverride(ch, -1);
                     this._synth.setMute(ch, false);
                     this._synth.setSolo(ch, false);
                 }
+                this._programOverrides.clear();
                 this._changeTransposition(null, -1, 0, true);
                 break;
             }
@@ -837,9 +842,7 @@ export class SynthWorkerHandler {
             }
         }
         if (shifted && this._midiLoaded && this._hasSf3Bank()) {
-            this._enqueueDecode(
-                DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount, this._synth.bankSelectMode, t)
-            );
+            this._enqueueSongDecode();
         }
     }
 
@@ -1245,14 +1248,7 @@ export class SynthWorkerHandler {
         this._countInDraining = false;
         this._midiLoaded = true;
         this._updateEndSamples();
-        this._enqueueDecode(
-            DecodeRequestPlanner.fromEvents(
-                events,
-                this._synth.portCount,
-                this._synth.bankSelectMode,
-                this._transposition
-            )
-        );
+        this._enqueueSongDecode();
 
         Logger.info('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
     }
@@ -1622,7 +1618,13 @@ export class SynthWorkerHandler {
             const transposition = new ChannelTransposition();
             transposition.setSong(options.channelTranspositions);
             this._enqueueDecode(
-                DecodeRequestPlanner.fromEvents(events, portCount, this._synth.bankSelectMode, transposition)
+                DecodeRequestPlanner.fromEvents(
+                    events,
+                    portCount,
+                    this._synth.bankSelectMode,
+                    transposition,
+                    options.channelPrograms
+                )
             );
         }
         this._scheduleOneShot();
@@ -1718,6 +1720,19 @@ export class SynthWorkerHandler {
     }
 
     // ─── Incremental SF3 decode ──────────────────────────────────────
+
+    /** Queues the presets and zones the loaded song plays with the current mixer state. */
+    private _enqueueSongDecode(): void {
+        this._enqueueDecode(
+            DecodeRequestPlanner.fromEvents(
+                this._savedEvents,
+                this._synth.portCount,
+                this._synth.bankSelectMode,
+                this._transposition,
+                this._programOverrides
+            )
+        );
+    }
 
     private _enqueueDecode(requests: SerializedDecodeRequest[]): void {
         if (this._vorbisDecoder === null) {
@@ -2001,12 +2016,10 @@ export class SynthWorkerHandler {
                     buffers.push(options.soundFontBuffers[i]);
                 }
             } else if (inheritBanks) {
-                // Inherit path: clone each cached bank so the exporter owns a
-                // detached copy (the cache keeps its live reference for future
-                // exporters). An empty cache (external-clock playback loads no
-                // banks) renders silence of the song's length.
+                // Without loaded banks (external-clock playback loads none) the export
+                // renders silence of the song's length.
                 for (let i = 0; i < this._loadedBankBuffers.length; i++) {
-                    buffers.push(this._loadedBankBuffers[i].slice(0));
+                    buffers.push(this._loadedBankBuffers[i]);
                 }
             } else {
                 this._output.sendToMain({

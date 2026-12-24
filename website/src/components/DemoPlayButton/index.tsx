@@ -1,8 +1,8 @@
 import React from "react";
+import clsx from "clsx";
 import * as alphaTab from "@coderline/alphatab";
 import { useAlphaTabApi, useAlphaTabEventValue } from "@coderline/alphatab-react";
 import { IconPause, IconPlay } from "@coderline/alphatab-ui";
-import styles from "./styles.module.scss";
 
 const isPlayingState = (state: alphaTab.synth.PlayerState) => state === alphaTab.synth.PlayerState.Playing;
 
@@ -17,7 +17,7 @@ export const DemoPlayButton: React.FC<{ className?: string }> = ({ className }) 
   return (
     <button
       type="button"
-      className={`button button--primary button--sm ${styles.play} ${className ?? ""}`}
+      className={clsx("button button--primary", className)}
       onClick={() => api?.playPause()}
       disabled={!ready}
       aria-busy={!ready}

@@ -53,7 +53,9 @@ export class WebAudioHelper {
     public static async checkSinkIdSupport() {
         // https://caniuse.com/mdn-api_audiocontext_sinkid
         const context = WebAudioHelper.createAudioContext();
-        if (!('setSinkId' in context)) {
+        const isSupported = 'setSinkId' in context;
+        await context.close();
+        if (!isSupported) {
             Logger.warning('WebAudio', 'Browser does not support changing the output device');
             return false;
         }
@@ -68,7 +70,10 @@ export class WebAudioHelper {
 
             // Request permissions
             try {
-                await navigator.mediaDevices.getUserMedia({ audio: true });
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                for (const track of stream.getTracks()) {
+                    track.stop();
+                }
             } catch (e) {
                 // sometimes we get an error but can still enumerate, e.g. if microphone access is denied,
                 // we can still load the output devices in some cases.

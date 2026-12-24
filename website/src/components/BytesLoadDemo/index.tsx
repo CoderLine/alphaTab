@@ -7,7 +7,6 @@ import {
   useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
-import styles from "./styles.module.scss";
 
 export interface BytesLoadDemoProps {
   showCode?: boolean;
@@ -80,7 +79,7 @@ const Inner: React.FC<InnerProps> = ({
 
   return (
     <>
-      <div className={styles.status}>
+      <div className="demo-controls">
         {byteCount === null ? (
           <span>Fetching bytes…</span>
         ) : (
@@ -88,17 +87,14 @@ const Inner: React.FC<InnerProps> = ({
             <span>
               Fetched <strong>{byteCount.toLocaleString()}</strong> bytes
             </span>
-            <span className={styles.divider}>·</span>
             <span>
               Format probed: <strong>{format}</strong>
             </span>
             {scoreInfo && (
               <>
-                <span className={styles.divider}>·</span>
                 <span>
                   Title: <strong>{scoreInfo.title}</strong>
                 </span>
-                <span className={styles.divider}>·</span>
                 <span>
                   Tempo: <strong>{scoreInfo.tempo}</strong> BPM
                 </span>
@@ -108,7 +104,7 @@ const Inner: React.FC<InnerProps> = ({
         )}
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={() => void runFetchAndLoad()}
           disabled={!api}
         >
@@ -138,7 +134,7 @@ api.scoreLoaded.on((score) => {
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         configureSettings={site.configureSettings}
         settings={site.settings}

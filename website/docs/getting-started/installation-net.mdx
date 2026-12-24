@@ -92,7 +92,7 @@ GeneralUser GS by S. Christian Collins is free for any use, including commercial
 
 ## Render from a console app {#render-from-a-console-app}
 
-Console applications use the `AlphaTab` package without a control: `ScoreLoader` reads the file, `ScoreRenderer` lays it out and renders it through alphaSkia. alphaSkia needs the native library of the operating system the app runs on. Add one of these packages, in the version `AlphaTab` depends on (`{{alphaSkiaVersion}}`):
+Console applications use the `AlphaTab` package without a control: `ScoreLoader` reads the file, `ScoreRenderer` lays it out and renders it through alphaSkia. alphaSkia needs the native library of the operating system the app runs on. Add one of these packages, in the version `AlphaTab` depends on (`{{alphaSkiaVersion}}`). The minimum version is 4.1.157; older versions draw flat and sharp signs as boxes.
 
 - `AlphaSkia.Native.Windows`
 - `AlphaSkia.Native.Linux`

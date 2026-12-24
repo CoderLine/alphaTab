@@ -560,10 +560,9 @@ export class Environment {
 
             { effect: createGolpeEffectInfo(GolpeType.Thumb), mode: EffectBandMode.OwnedBottom },
             { effect: crescendoEffectInfo, mode: EffectBandMode.SharedBottom },
-            // NOTE: all octave signs are currently shown above, but 8vb could be shown as 8va below the staff
-            // { effect: new OttaviaEffectInfo(false), mode: EffectBandMode.SharedBottom },
             { effect: dynamicsEffectInfo, mode: EffectBandMode.SharedBottom },
-            { effect: sustainPedalEffectInfo, mode: EffectBandMode.SharedBottom }
+            { effect: sustainPedalEffectInfo, mode: EffectBandMode.SharedBottom },
+            { effect: createOttaviaEffectInfo(false), mode: EffectBandMode.OwnedBottom }
         ]),
 
         //
@@ -690,8 +689,10 @@ export class Environment {
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 
-        WebWorkerFactories.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
-        WebWorkerFactories.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
+        const createWatched = (name: string) => (settings: Settings, onStartFailed: (error: Error) => void) =>
+            WebWorkerFactories.watchStart(createWebWorker(settings, name), name, onStartFailed);
+        WebWorkerFactories.createAlphaTabWebWorker = createWatched('alphaTab Renderer');
+        WebWorkerFactories.createAlphaSynthWebWorker = createWatched('alphaSynth Worker');
         WebWorkerFactories.createAlphaSynthAudioWorklet = createAudioWorklet;
     }
 

@@ -49,13 +49,13 @@ Dead notes are the percussive muted attacks common on funk-guitar rhythm chops �
 
 ## Tied notes across bars {#tied-notes}
 
-Tied notes carry a single pitch across two written durations, most often across a barline where the composer needs the note to sustain through the downbeat. alphaTab renders each tie as a curved slur joining two noteheads, and when a tie crosses into a bar with a different key signature, it draws the correct accidental on the tied note so the pitch stays unambiguous. [Ties and slurs](./ties-and-slurs) describes how alphaTab shapes and places them.
+A tied note continues the note before it, for example over a barline. alphaTab connects the two noteheads with a curve. [Ties and slurs](./ties-and-slurs) shows more examples and how to write them.
 
 <AlphaTab file="/files/features/TiedNotes.gp5" />
 
 ## Cue notes {#cue-notes}
 
-Cue notes show music the player does not play, such as the part of another instrument before an entry. alphaTab draws a beat at cue size when [`Beat.size`](/docs/reference/types/model/beat#size) is [`BeatSize.Cue`](/docs/reference/types/model/beatsize): the noteheads, stems, flags, beams, accidentals, rests, dots, tab numbers and numbered digits shrink. The spacing still follows the rhythm, so a cue-sized beat takes the same space as a full-size beat of the same duration. `BeatSize.Full` draws a grace beat at full size. In alphaTex, the beat property `size` sets it.
+Cue notes are small notes that show what somebody else plays, such as the last bar of the singer before the guitar comes in. In alphaTex, write the beat property `size cue`; in code, set [`beat.size`](/docs/reference/types/model/beat#size) to [`BeatSize.Cue`](/docs/reference/types/model/beatsize). `BeatSize.Full` does the opposite and draws a grace note as large as a normal one.
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
@@ -63,7 +63,31 @@ Cue notes show music the player does not play, such as the part of another instr
 :8 0.3 2.3 4.3 5.3 0.2{size cue} 1.2{size cue} 3.2{size cue} 5.2{size cue} | :4 3.3 r{size cue} 5.2{gr size full} :2 7.2
 `}</AlphaTab>
 
-The size does not change playback. A note with a [`playbackVelocity`](/docs/reference/types/model/note#playbackvelocity) of 0 is shown but not played, and the notes of a staff whose [`Staff.role`](/docs/reference/types/model/staff#role) is not [`StaffRole.Regular`](/docs/reference/types/model/staffrole) are not played. The MusicXML importer makes `<cue/>` notes silent and reads the role from `<staff-type>`. Songsterr exports write the TAB staff that repeats the notation staff as cue notes, so every note sounds once.
+Cue notes sound like all other notes. To show notes without playing them, set [`playbackVelocity`](/docs/reference/types/model/note#playbackvelocity) to `0`:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.scoreLoaded.on((score) => {
+  // the first bar is a cue: small and silent
+  for (const beat of score.tracks[0].staves[0].bars[0].voices[0].beats) {
+    beat.size = alphaTab.model.BeatSize.Cue;
+    for (const note of beat.notes) {
+      note.playbackVelocity = 0;
+    }
+  }
+});
+```
+
+Cue notes from MusicXML files are small and silent already.
 
 ## Show it in code
 
@@ -72,8 +96,7 @@ The note types above are always drawn — they belong to the note itself. To str
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   notation: {
     elements: new Map([
@@ -83,12 +106,10 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific render target.
-
 ## Where to look next
 
 - [Effects and articulations](./coverage-effects-articulations) — bends, vibrato, palm mute, and other articulation labels.
 - [Toggling notation elements off](./coverage-toggle-elements) — hide any category globally.
-- [Grace notes, tuplets, and ornaments](./coverage-grace-tuplets-ornaments) — the sibling coverage page for the small notes that decorate a melody.
+- [Grace notes, tuplets, and ornaments](./coverage-grace-tuplets-ornaments) — the small notes that decorate a melody.
 - [`notation.elements`](/docs/reference/settings/notation/elements) — the settings entry point for the element map.
 - [`NotationElement`](/docs/reference/types/notationelement) — every togglable element key.

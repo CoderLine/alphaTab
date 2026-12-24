@@ -144,7 +144,7 @@ namespace AlphaTab.AlphaSynth.Platform
 
         /// <summary>
         /// Creates a ring holding <paramref name="bufferTimeMilliseconds"/> of audio at
-        /// <paramref name="sampleRate"/>, rounded up to whole 128-frame render blocks.
+        /// <paramref name="sampleRate"/>, rounded up to a multiple of 128 frames.
         /// </summary>
         internal SpscAudioSink(double sampleRate, double bufferTimeMilliseconds)
         {

@@ -527,20 +527,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
     protected override createLinePreBeatGlyphs(): void {
         // No header KS glyph: the "1=X" key designation is rendered as an
         // above-staff label by {@link NumberedBarKeySignatureEffectInfo}.
-        const timeSignatureDisplay = this.resolveTimeSignatureDisplay();
-        if (
-            StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignatureDisplay) &&
-            (!this.bar.previousBar ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureNumerator !==
-                        this.bar.previousBar.masterBar.timeSignatureNumerator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureDenominator !==
-                        this.bar.previousBar.masterBar.timeSignatureDenominator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.isFreeTime &&
-                    this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime))
-        ) {
+        if (this.hasTimeSignature) {
             this._createTimeSignatureGlyphs();
         }
     }
@@ -553,9 +540,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
             masterBar.timeSignatureNumerator,
             masterBar.timeSignatureDenominator,
             masterBar.timeSignatureCommon,
-            masterBar.isFreeTime &&
-                (masterBar.previousMasterBar == null ||
-                    masterBar.isFreeTime !== masterBar.previousMasterBar!.isFreeTime)
+            this.startsFreeTime
         );
         g.barSubElement = BarSubElement.NumberedTimeSignature;
         g.trailingSpacing = this.smuflMetrics.oneStaffSpace;

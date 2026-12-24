@@ -13,11 +13,19 @@ keywords:
 [TablEdit](https://tabledit.com/) is a tablature and notation editor for fretted and other instruments, developed by Matthieu Leschemelle.
 alphaTab reads `.tef` files saved by TablEdit 3. Files of TablEdit 1 and 2 are not supported: open them in TablEdit 3 and save them again.
 
-**Compatibility Level:** New, tested against the MIDI and MusicXML exports of TablEdit itself.
+**Compatibility Level:** New.
 
-TablEdit stores the notes on a fine time grid instead of in beats. alphaTab rebuilds beats and voices from that grid: notes of different length that sound together are placed in additional voices.
-The playback order of a TablEdit file comes from its reading list. alphaTab expresses it through repeats, alternate endings and jump directions, and writes out the passages these cannot express.
-The line breaks and measures per line of the file become line breaks of the [Parchment layout](/docs/features/render/parchment-layout#tabledit). The Page layout arranges the bars automatically.
+This page is the detailed list of features. To load such files in your app, start with [TablEdit](/docs/features/import-load/tabledit).
+
+## Voices, reading list and lyrics {#differences}
+
+Three things can look different from TablEdit:
+
+- Voices: a TablEdit file has no separate voices for notes of different length. alphaTab puts notes that sound together but have different lengths into additional voices. The automatic voice of TablEdit comes first, notes set to the upper or lower voice follow with their stems up or down.
+- Reading list: alphaTab turns it into repeats, alternate endings and jumps. Some orders cannot be written this way, for example a list that skips bars, starts after the first bar, or repeats a section again after a D.C. or D.S. alphaTab then writes the passages out: the bars appear in the order they are played, and bars that are never played are left out. The playback follows the reading list in both cases.
+- Lyrics: a verse number such as `1.` takes the first note of its verse, as in TablEdit. If a verse has more syllables than notes, the rest goes to an extra line below all verses.
+
+The line breaks and the measures per line of the file are used in the [Parchment layout](/docs/features/render/parchment-layout#tabledit).
 
 ## Feature Table
 
@@ -138,11 +146,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTab has no setting to hide the time signature of a single bar"]} />
         <FileFormatFeatureRow feature="Ad lib bar, dotted and half bar lines"
-                              model={[FeatureStatus.Partial, "", "Which measure flag stands for which of these is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "Which measure flag stands for which of these is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "Which measure flag stands for which of these is not known"]}
+                              model={[FeatureStatus.Partial]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
                               audio={[FeatureStatus.Ignored]}
-                              tex={[FeatureStatus.Partial, "", "Which measure flag stands for which of these is not known"]} />
+                              tex={[FeatureStatus.Partial]} />
         <FileFormatFeatureRow feature="Line break"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -243,11 +251,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Partial, "", "Baritone F, mezzo-soprano and soprano C clefs are shown as the nearest clef alphaTab has. The automatic clef follows the tuning"]} />
         <FileFormatFeatureRow feature="Grand staff, tablature and notation bracket"
-                              model={[FeatureStatus.NotSupported, "", "Which of the two the clef flag stands for is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "Which of the two the clef flag stands for is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "Which of the two the clef flag stands for is not known"]}
+                              model={[FeatureStatus.NotSupported]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
                               audio={[FeatureStatus.Ignored]}
-                              tex={[FeatureStatus.NotSupported, "", "Which of the two the clef flag stands for is not known"]} />
+                              tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="Tablature / notation display"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -273,11 +281,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.NotSupported, "", "alphaTab has no doubled courses, pedal steel copedents or these tablature styles"]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTab has no doubled courses, pedal steel copedents or these tablature styles"]} />
         <FileFormatFeatureRow feature="Rhythm track option"
-                              model={[FeatureStatus.NotSupported, "", "What the option changes in the file's content is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "What the option changes in the file's content is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "What the option changes in the file's content is not known"]}
-                              audio={[FeatureStatus.NotSupported, "", "What the option changes in the file's content is not known"]}
-                              tex={[FeatureStatus.NotSupported, "", "What the option changes in the file's content is not known"]} />
+                              model={[FeatureStatus.NotSupported]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
+                              audio={[FeatureStatus.NotSupported]}
+                              tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="Special instruments by name (dulcimer, fiddle, lute, accordion, harmonica, flutes)"
                               model={[FeatureStatus.Partial, "", "Pitches play correctly, the tablature shows chromatic fret numbers: alphaTab has no diatonic or lettered tablature"]}
                               reading={[FeatureStatus.Partial, "", "Pitches play correctly, the tablature shows chromatic fret numbers: alphaTab has no diatonic or lettered tablature"]}
@@ -370,15 +378,15 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Slide"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported, "", "As in TablEdit playback, a slide leads into the next note on its string only if that note starts where the slide ends, else it slides out downwards (TablEdit still draws the line to the next note). A thumb or finger stroke on that note strikes it again"]}
+                              reading={[FeatureStatus.Supported, "", "A slide leads into the next note on its string only if that note starts where the slide ends. Else it slides out downwards. If the next note has a thumb or finger stroke, it is struck again"]}
                               render={[FeatureStatus.Supported]}
-                              audio={[FeatureStatus.Partial, "", "alphaTab glides continuously, TablEdit steps through the frets. A slide at the end of the bar before alternate endings leads only into the next bar of the score, so alphaTab strikes the first note of the other endings, where TablEdit slides into it"]}
+                              audio={[FeatureStatus.Partial, "", "alphaTab glides, TablEdit steps through the frets. A slide before alternate endings leads only into the first ending, the other endings start with a struck note"]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Slide from or to nowhere"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.NotSupported, "", "Which stored value stands for which slide is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "Which stored value stands for which slide is not known"]}
-                              audio={[FeatureStatus.NotSupported, "", "Which stored value stands for which slide is not known"]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
+                              audio={[FeatureStatus.NotSupported]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Choke"
                               model={[FeatureStatus.Partial, "", "Read as a bend by the stored amount, alphaTab has no choke"]}
@@ -447,11 +455,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Supported]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Vibrato and tremolo rate and amplitude"
-                              model={[FeatureStatus.Partial, "", "How the stored values translate to note values and pitch widths is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "How the stored values translate to note values and pitch widths is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "How the stored values translate to note values and pitch widths is not known"]}
-                              audio={[FeatureStatus.NotSupported, "", "How the stored values translate to note values and pitch widths is not known"]}
-                              tex={[FeatureStatus.Partial, "", "How the stored values translate to note values and pitch widths is not known"]} />
+                              model={[FeatureStatus.Partial]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
+                              audio={[FeatureStatus.NotSupported]}
+                              tex={[FeatureStatus.Partial]} />
         <FileFormatFeatureRow feature="Bend and bend + release"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -478,9 +486,9 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Rasgueado"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Partial, "", "The strum pattern of the combination is not used, how it maps to alphaTab's patterns is not known"]}
-                              render={[FeatureStatus.Partial, "", "The strum pattern of the combination is not used, how it maps to alphaTab's patterns is not known"]}
-                              audio={[FeatureStatus.Partial, "", "The strum pattern of the combination is not used, how it maps to alphaTab's patterns is not known"]}
+                              reading={[FeatureStatus.Partial, "", "All combinations are read as the same strum pattern"]}
+                              render={[FeatureStatus.Partial, "", "All combinations are read as the same strum pattern"]}
+                              audio={[FeatureStatus.Partial, "", "All combinations are read as the same strum pattern"]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Ghost notes"
                               model={[FeatureStatus.Supported]}
@@ -549,7 +557,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported, "", "Sets the note value; without one the grace note is an eighth, as in TablEdit"]}
                               render={[FeatureStatus.Supported]}
-                              audio={[FeatureStatus.Ignored, "", "Grace notes play for the time of a 32nd note"]}
+                              audio={[FeatureStatus.Ignored, "", "alphaTab derives the playback length from the number of grace notes"]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Grace note bend and release"
                               model={[FeatureStatus.Partial, "", "Read as a bend of the main note; the release is not read, alphaTab has no bend from a grace note"]}
@@ -581,12 +589,6 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Supported]}
                               tex={[FeatureStatus.Supported]} />
-        <FileFormatFeatureRow feature="Grace note duration"
-                              model={[FeatureStatus.NotSupported, "", "alphaTab derives the length of grace notes from their number"]}
-                              reading={[FeatureStatus.NotSupported, "", "alphaTab derives the length of grace notes from their number"]}
-                              render={[FeatureStatus.NotSupported, "", "alphaTab derives the length of grace notes from their number"]}
-                              audio={[FeatureStatus.NotSupported, "", "alphaTab derives the length of grace notes from their number"]}
-                              tex={[FeatureStatus.NotSupported, "", "alphaTab derives the length of grace notes from their number"]} />
         <FileFormatFeatureRow feature="Mordent"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -777,11 +779,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.NotSupported, "", "alphaTab does not hold notes under a fermata longer"]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTab does not hold notes under a fermata longer"]} />
         <FileFormatFeatureRow feature="Other musical symbols"
-                              model={[FeatureStatus.Partial, "", "Which glyph each symbol number stands for is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "Which glyph each symbol number stands for is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "Which glyph each symbol number stands for is not known"]}
+                              model={[FeatureStatus.Partial]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
                               audio={[FeatureStatus.Ignored]}
-                              tex={[FeatureStatus.Partial, "", "Which glyph each symbol number stands for is not known"]} />
+                              tex={[FeatureStatus.Partial]} />
         <FileFormatFeatureRow feature="Tempo change"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -814,16 +816,16 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.NotSupported, "", "The event has no duration and sounds independent of the instrument; alphaTab plays percussion only as notes of a percussion staff"]} />
         <FileFormatFeatureRow feature="Beam break"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.NotSupported, "", "What the variants of the marker mean is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "What the variants of the marker mean is not known"]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Special character"
-                              model={[FeatureStatus.Partial, "", "The content of the marker is not known"]}
-                              reading={[FeatureStatus.NotSupported, "", "The content of the marker is not known"]}
-                              render={[FeatureStatus.NotSupported, "", "The content of the marker is not known"]}
+                              model={[FeatureStatus.Partial]}
+                              reading={[FeatureStatus.NotSupported, "", "Not read"]}
+                              render={[FeatureStatus.NotSupported]}
                               audio={[FeatureStatus.Ignored]}
-                              tex={[FeatureStatus.Partial, "", "The content of the marker is not known"]} />
+                              tex={[FeatureStatus.Partial]} />
         <FileFormatFeatureRow feature="Scale diagram"
                               model={[FeatureStatus.NotSupported, "", "alphaTab has no scale diagrams"]}
                               reading={[FeatureStatus.NotSupported, "", "alphaTab has no scale diagrams"]}
@@ -866,7 +868,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
         <FileFormatFeatureRow feature="Syllables beyond the last note (continued from the first note on an extra line)"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
-                              render={[FeatureStatus.Partial, "", "alphaTab puts these lines after all verses so that the verse lines stay aligned, TablEdit shows each directly below its verse"]}
+                              render={[FeatureStatus.Partial, "", "These lines are below all verses. TablEdit shows each one directly below its verse"]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Space, hyphen and extender characters"
@@ -915,11 +917,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Supported]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Orders that repeat signs cannot express"
-                              model={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]}
+                              model={[FeatureStatus.Partial, "", "Written out as bars in the order they are played. Bar numbers count the written bars. Texts, tempo changes and chords are shown on every copy of their measure"]}
                               reading={[FeatureStatus.Supported]}
-                              render={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]}
+                              render={[FeatureStatus.Partial, "", "Written out as bars in the order they are played. Bar numbers count the written bars. Texts, tempo changes and chords are shown on every copy of their measure"]}
                               audio={[FeatureStatus.Supported]}
-                              tex={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]} />
+                              tex={[FeatureStatus.Partial, "", "Written out as bars in the order they are played. Bar numbers count the written bars. Texts, tempo changes and chords are shown on every copy of their measure"]} />
         <FileFormatFeatureRow feature="Labels of written-out passages (on the bar where the entry is played)"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -927,11 +929,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Lyrics of written-out passages (the same syllables on every copy of a measure)"
-                              model={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
-                              reading={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
-                              render={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
+                              model={[FeatureStatus.Partial, "", "If the reading list leaves out a measure before the lyrics, the syllables fall on earlier notes than in TablEdit"]}
+                              reading={[FeatureStatus.Partial, "", "If the reading list leaves out a measure before the lyrics, the syllables fall on earlier notes than in TablEdit"]}
+                              render={[FeatureStatus.Partial, "", "If the reading list leaves out a measure before the lyrics, the syllables fall on earlier notes than in TablEdit"]}
                               audio={[FeatureStatus.Ignored]}
-                              tex={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]} />
+                              tex={[FeatureStatus.Partial, "", "If the reading list leaves out a measure before the lyrics, the syllables fall on earlier notes than in TablEdit"]} />
         <FileFormatFeatureRow feature="Labels"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
@@ -946,9 +948,9 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Endings and repeats symbols"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Partial, "", "Used when the file has no reading list. alphaTab then also plays them, while TablEdit plays such files linearly"]}
+                              reading={[FeatureStatus.Partial, "", "Used and played if the file has no reading list. TablEdit plays such files without repeats"]}
                               render={[FeatureStatus.Supported]}
-                              audio={[FeatureStatus.Partial, "", "Used when the file has no reading list. alphaTab then also plays them, while TablEdit plays such files linearly"]}
+                              audio={[FeatureStatus.Partial, "", "Used and played if the file has no reading list. TablEdit plays such files without repeats"]}
                               tex={[FeatureStatus.Supported]} />
     </FileFormatFeatureGroup>
 
@@ -961,16 +963,16 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="Protected TablEdit 3 files"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.NotSupported, "", "Protected files are rejected: their notes are encrypted. Like TablEdit, alphaTab ignores the protection code of files saved before TablEdit 3.04"]}
-                              render={[FeatureStatus.NotSupported, "", "Protected files are rejected: their notes are encrypted. Like TablEdit, alphaTab ignores the protection code of files saved before TablEdit 3.04"]}
-                              audio={[FeatureStatus.NotSupported, "", "Protected files are rejected: their notes are encrypted. Like TablEdit, alphaTab ignores the protection code of files saved before TablEdit 3.04"]}
-                              tex={[FeatureStatus.NotSupported, "", "Protected files are rejected: their notes are encrypted. Like TablEdit, alphaTab ignores the protection code of files saved before TablEdit 3.04"]} />
+                              reading={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Files saved before TablEdit 3.04 open even with a protection code"]}
+                              render={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Files saved before TablEdit 3.04 open even with a protection code"]}
+                              audio={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Files saved before TablEdit 3.04 open even with a protection code"]}
+                              tex={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Files saved before TablEdit 3.04 open even with a protection code"]} />
         <FileFormatFeatureRow feature="Files of TablEdit 1 and 2 (formats 1 to 9)"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.NotSupported, "", "The older file layout is not read. Open the file in TablEdit 3 and save it again"]}
-                              render={[FeatureStatus.NotSupported, "", "The older file layout is not read. Open the file in TablEdit 3 and save it again"]}
-                              audio={[FeatureStatus.NotSupported, "", "The older file layout is not read. Open the file in TablEdit 3 and save it again"]}
-                              tex={[FeatureStatus.NotSupported, "", "The older file layout is not read. Open the file in TablEdit 3 and save it again"]} />
+                              reading={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Open the file in TablEdit 3 and save it again"]}
+                              render={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Open the file in TablEdit 3 and save it again"]}
+                              audio={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Open the file in TablEdit 3 and save it again"]}
+                              tex={[FeatureStatus.NotSupported, "", "Loading fails with a FormatError. Open the file in TablEdit 3 and save it again"]} />
     </FileFormatFeatureGroup>
 
 </FileFormatFeatureTable>

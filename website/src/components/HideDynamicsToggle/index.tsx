@@ -40,13 +40,12 @@ export const HideDynamicsToggle: React.FC<HideDynamicsToggleProps> = ({
 
   return (
     <div>
-      <div style={{ marginBottom: "0.75rem" }}>
-        <label style={{ cursor: "pointer", userSelect: "none" }}>
+      <div className="demo-controls">
+        <label>
           <input
             type="checkbox"
             checked={hidden}
             onChange={(e) => setHidden(e.target.checked)}
-            style={{ marginRight: "0.5rem" }}
           />
           Hide dynamics
         </label>

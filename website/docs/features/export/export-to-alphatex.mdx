@@ -1,6 +1,6 @@
 ---
 title: "Export to alphaTex"
-description: "Serialize a loaded score to alphaTex text via `AlphaTexExporter`, with byte-buffer or plain-string output."
+description: "Turn a loaded score into alphaTex text to show, edit, store or download."
 sidebar_custom_props:
   since: "1.7"
   feature_chapter: score-formats
@@ -17,55 +17,54 @@ import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import { AlphaTexExporterSample } from '@site/src/components/AlphaTexExporterSample';
 
-Turn a binary Guitar Pro file into a diff-friendly text blob you can commit to git. Embed a full piece inside a static HTML page without an extra HTTP request. Round-trip a score through a text editor for hand tweaks. `AlphaTexExporter` writes a loaded `Score` back to [alphaTex](/docs/alphatex/introduction) source, and every construct the alphaTex importer understands survives the trip.
+Your users write songs in a text editor and want to start from an existing Guitar Pro file. Or you want to store scores as text, so that two versions can be compared. `AlphaTexExporter` writes a loaded score as [alphaTex](/docs/alphatex/introduction), whatever format it came from. alphaTab can load the text again.
 
 <AlphaTexExporterSample />
 
-The demo loads a `.gp` file and shows the alphaTex string the exporter produces. Drop another score onto it or double-click to swap the source file.
+Drop your own file onto the demo, or double-click it to choose one.
 
-## Two output shapes
+## Offer the text or a download {#download}
 
-`AlphaTexExporter` exposes both a byte-buffer and a string API:
+`exportToString()` returns the text, for a text editor or a database. `export()` returns the same text as UTF-8 bytes, for a file or an upload.
 
-- `export(score, settings)` — returns a `Uint8Array` (UTF-8 bytes). Use this when you want to persist to disk, upload to a server, or hand the buffer to a download link.
-- `exportToString(score, settings)` — returns the alphaTex code as a plain string. Use this when you want to render the text in a `<pre>` block, feed it into `api.tex(...)`, or diff it against another string.
+```html
+<button id="download" disabled>Download alphaTex</button>
+<div id="alphaTab"></div>
+<pre id="source"></pre>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
+const exporter = new alphaTab.exporter.AlphaTexExporter();
 
-api.scoreLoaded.on(() => {
-  const exporter = new alphaTab.exporter.AlphaTexExporter({ indent: 2, comments: true });
+const button = document.getElementById('download');
+api.scoreLoaded.on((score) => {
+  document.getElementById('source').textContent = exporter.exportToString(score, api.settings);
+  button.disabled = false;
+});
 
-  const tex = exporter.exportToString(api.score, api.settings);
-  console.log(tex);
+button.addEventListener('click', () => {
+  const data = exporter.export(api.score, api.settings);
 
-  const bytes = exporter.export(api.score, api.settings);
-  const fileName = (api.score.title || 'Untitled') + '.alphatex';
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'text/plain' }));
-
-  const a = document.createElement('a');
-  a.download = fileName;
-  a.href = url;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  const url = URL.createObjectURL(new Blob([data], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${api.score.title || 'Untitled'}.alphatex`;
+  link.click();
   URL.revokeObjectURL(url);
 });
 ```
 
-`getAlphaTabContainer()` is the platform-specific render target. The exporter runs on every runtime; only the download step is browser-specific.
+## Format the text {#formatting-knobs}
 
-## Formatting knobs
+Pass [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) to the constructor:
 
-The [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) you pass to the `AlphaTexExporter` constructor control how the output looks:
-
-- `indent` — spaces of indentation per level. Set to `0` to emit a compact single-line stream. Defaults to `2`.
-- `comments` — when `true`, the exporter annotates the output with bar and voice markers. Helpful when a reader is learning the syntax; turn it off for machine-readable exports. Defaults to `false`.
+- **`indent`** — the number of spaces per level, `2` by default. `0` writes everything on one line.
+- **`comments`** — adds comments that mark the bars, voices and metadata, off by default. They help readers who learn the syntax.
 
 <Tabs groupId="platform">
 <TabItem value="js" label="JavaScript">
@@ -78,8 +77,6 @@ const score = alphaTab.importer.ScoreLoader.loadAlphaTex('\\title "Test" . C4.4 
 const exporter = new alphaTab.exporter.AlphaTexExporter({ indent: 4, comments: true });
 console.log(exporter.exportToString(score));
 ```
-
-The constructor takes a plain object with the settings to change, or an `AlphaTexExporterSettings` instance. The exporter keeps them in `exporter.exporterSettings`.
 
 </TabItem>
 <TabItem value="net" label=".NET">
@@ -112,11 +109,14 @@ println(exporter.exportToString(score))
 </TabItem>
 </Tabs>
 
-Before 1.10.0 these settings were [`settings.exporter`](/docs/reference/settings#exporter) on the settings passed to the export. That path is deprecated and still works until alphaTab 2.0: a value you set in the exporter's own settings wins, and a `settings.exporter` value applies where the exporter's own value is still at its default. Setting an own value explicitly to its default therefore does not override a `settings.exporter` value.
+## What the text does not contain {#limits}
+
+- The audio of a [backing track](/docs/features/play-sync/backing-track-audio). The sync points are written, so keep the audio file and add it again after loading.
+- [Colors of single elements](/docs/features/render/per-element-colors) that you set in code.
 
 ## Where to look next
 
-- [alphaTex introduction](/docs/alphatex/introduction) — the syntax the exporter emits.
-- [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline) — feed the exported string straight back into a fresh API instance.
-- [Export to Guitar Pro 7](export-to-guitar-pro-7) — the binary counterpart when your users need `.gp`.
-- [`AlphaTexExporter`](/docs/reference/types/exporter/alphatexexporter) in the API reference, and the [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) that shape the output.
+- [alphaTex introduction](/docs/alphatex/introduction) — the syntax of the text.
+- [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline) — show the exported text as a score again.
+- [Export to Guitar Pro 7](export-to-guitar-pro-7) — a file your users can open in Guitar Pro.
+- [`AlphaTexExporter`](/docs/reference/types/exporter/alphatexexporter) in the API reference.

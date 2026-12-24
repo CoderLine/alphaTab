@@ -1,14 +1,8 @@
 import React, { useEffect } from 'react';
 import * as alphaTab from '@coderline/alphatab';
-import {
-    AlphaTabHost,
-    AlphaTabProvider,
-    useAlphaTabApi,
-    useAlphaTabEventValue
-} from '@coderline/alphatab-react';
-import { IconPause, IconPlay } from '@coderline/alphatab-ui';
+import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
-import styles from './styles.module.scss';
+import { DemoPlayButton } from '@site/src/components/DemoPlayButton';
 import CodeBlock from '@theme/CodeBlock';
 import * as Riffs from '@site/src/tex-riffs';
 
@@ -16,8 +10,6 @@ const tex = Riffs.BACH_PRELUDE_BWV999_SYNCED;
 
 const SyncPointInner: React.FC = () => {
     const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue('playerStateChanged', e => e.state === alphaTab.synth.PlayerState.Playing) ?? false;
 
     useEffect(() => {
         if (!api) { return; }
@@ -38,10 +30,10 @@ const SyncPointInner: React.FC = () => {
     }, [api]);
 
     return (
-        <div className={styles.wrapper}>
-            <button type="button" className="button button--primary" onClick={() => api?.playPause()}>
-                {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-            </button>
+        <div>
+            <div className="demo-controls">
+                <DemoPlayButton />
+            </div>
             <AlphaTabHost />
         </div>
     );

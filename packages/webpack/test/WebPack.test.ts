@@ -197,6 +197,34 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         }
     });
 
+    it.each([
+        ['web', 'bundle.js'],
+        ['node', 'server.js']
+    ])('fixed-filename-%s', { timeout: 60000 }, async (target, filename) => {
+        const { errors, stats } = await bundle(bundler, {
+            context: path.resolve('./test-data/project'),
+            target,
+            entry: './src/app.mjs',
+            output: {
+                filename,
+                path: path.resolve(`./test-data/project/out/fixed-${target}-${bundler}`)
+            },
+            plugins: [new AlphaTabWebPackPlugin({ assetOutputDir: false })],
+            optimization: { minimize: false },
+            performance: { hints: false }
+        });
+        expect(errors).toEqual([]);
+
+        // the entry is complete on its own, the worker and the worklet share a second core
+        const app = stats!.chunks.find(c => c.files.includes(filename))!;
+        expect(readChunk(stats!, app)).toContain('class AlphaTabApiBase');
+        const core = chunksWithModule(stats!, /[\\/]alphaTab\.core\.mjs$/).filter(c => c !== app);
+        const workers = chunksWithModule(stats!, /[\\/]alphaTab\.work(er|let)\.mjs$/);
+        expect(workers.length).toBe(2);
+        expect(core.length).toBe(1);
+        expect(runtimes(core[0]).sort()).toEqual(workers.flatMap(runtimes).sort());
+    });
+
     it('reports-missing-alphatab', { timeout: 10000 }, async () => {
         const { errors } = await bundleMisconfigured(bundler, {
             alphaTabSourceDir: path.resolve('./test-data/misconfigured/does-not-exist')

@@ -566,6 +566,8 @@ describe('PlaybackTimelineTests', () => {
                 masterVolume: 16383,
                 metronomeVolume: 0,
                 channelVolume: new Map<number, number>(),
+                channelProgram: new Map<number, number>(),
+                channelPan: new Map<number, number>(),
                 channelTransposition: new Map<number, number>(),
                 playbackRange: null,
                 portCount: 1,

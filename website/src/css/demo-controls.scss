@@ -1,0 +1,347 @@
+// The controls of the docs demos in the look of the alphaTab UI (packages/ui).
+//
+// `.button` is themed in the whole text of a docs page. All other controls are native elements and
+// need a `.demo-controls` around them: the player inside a page and Docusaurus have controls of
+// their own there. `:where()` keeps the layout rules weaker than the CSS modules of the demos.
+
+@mixin focus-ring {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 2px;
+}
+
+// Visible as a control on every surface, unlike the hairlines of `--at-line`.
+:where(.theme-doc-markdown) {
+  --demo-line: color-mix(in srgb, var(--at-muted) 85%, var(--at-surface));
+}
+
+// ─── Buttons ────────────────────────────────────────────────────────
+.theme-doc-markdown .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--demo-line);
+  border-radius: 7px;
+  background: var(--at-surface);
+  color: var(--at-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+
+  &:hover {
+    border-color: var(--at-accent);
+    background: var(--at-surface-alt);
+    color: var(--at-ink);
+  }
+
+  &:active,
+  &[aria-pressed='true'],
+  &[aria-current='true'] {
+    border-color: var(--at-accent);
+    background: var(--at-accent-soft-strong);
+    color: var(--at-ink);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.theme-doc-markdown .button--primary {
+  &,
+  &:hover,
+  &:active {
+    border-color: var(--at-accent);
+    background: var(--at-accent);
+    color: var(--at-accent-ink);
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--at-accent) 88%, var(--at-ink));
+  }
+
+  &:active {
+    background: color-mix(in srgb, var(--at-accent) 76%, var(--at-ink));
+  }
+}
+
+// ─── Rows of controls ───────────────────────────────────────────────
+:where(.demo-controls) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--at-line);
+  border-radius: var(--at-radius);
+  background: var(--at-surface);
+  color: var(--at-ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    cursor: pointer;
+  }
+
+  audio {
+    width: 100%;
+  }
+}
+
+// Controls that stay together.
+:where(.demo-controls > div) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// A control below its label. All controls get the same height, so labels and controls of a row align.
+.demo-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 13px;
+
+  > input[type='range'] {
+    height: 32px;
+  }
+}
+
+// A value that changes while the reader watches it.
+:where(.demo-value) {
+  min-width: 4ch;
+  color: var(--at-ink);
+  font-family: var(--at-font-mono);
+  font-size: 12.5px;
+}
+
+:where(.demo-controls) {
+  :is(input, select, textarea) {
+    margin: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  :is(select, textarea, input:is([type='text'], [type='number'])) {
+    max-width: 100%;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--demo-line);
+    border-radius: 6px;
+    background: var(--at-surface);
+    color: var(--at-ink);
+    font: 13px/1.4 var(--ifm-font-family-base);
+
+    &:hover:enabled {
+      border-color: var(--at-accent);
+    }
+
+    &:is(textarea) {
+      width: 100%;
+      padding: 8px 10px;
+      font-family: var(--at-font-mono);
+      cursor: text;
+      resize: vertical;
+    }
+
+    &::placeholder {
+      color: var(--at-muted);
+      opacity: 1;
+    }
+  }
+
+  input[type='file'] {
+    max-width: 100%;
+    color: var(--at-ink-soft);
+    font-size: 13px;
+
+    &::file-selector-button {
+      min-height: 32px;
+      margin-right: 8px;
+      padding: 4px 12px;
+      border: 1px solid var(--demo-line);
+      border-radius: 7px;
+      background: var(--at-surface);
+      color: var(--at-ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: inherit;
+    }
+
+    &:hover:enabled::file-selector-button {
+      border-color: var(--at-accent);
+      background: var(--at-surface-alt);
+    }
+  }
+
+  input[type='color'] {
+    flex: none;
+    width: 32px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--demo-line);
+    border-radius: 5px;
+    background: none;
+    overflow: hidden;
+
+    &::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    &::-webkit-color-swatch,
+    &::-moz-color-swatch {
+      border: 0;
+      border-radius: 0;
+    }
+  }
+}
+
+// Drawn by the page, so a forced color scheme gets the controls of the browser instead.
+@media (forced-colors: none) {
+  :where(.demo-controls) input[type='checkbox'] {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 18px;
+    border: 1px solid var(--demo-line);
+    border-radius: 999px;
+    background: var(--at-surface-alt);
+    transition: background-color 120ms ease, border-color 120ms ease;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 2px auto auto 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--demo-line);
+      transition: translate 120ms ease;
+    }
+
+    &:hover:enabled {
+      border-color: var(--at-accent);
+    }
+
+    &:checked {
+      border-color: var(--at-accent);
+      background: var(--at-accent);
+
+      &::before {
+        translate: 12px;
+        background: var(--at-accent-ink);
+      }
+    }
+  }
+
+  // The border image of the thumb paints the track, filled up to the value.
+  @mixin slider-thumb {
+    appearance: none;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--at-surface);
+    box-shadow: inset 0 0 0 2px var(--at-accent);
+    border-image: linear-gradient(90deg, var(--at-accent) 50%, var(--demo-line) 0) 0 1 / calc(50% - 2px) 100vw / 0 100vw;
+  }
+
+  :where(.demo-controls) input[type='range'] {
+    appearance: none;
+    width: 10rem;
+    min-width: 5rem;
+    max-width: 100%;
+    height: 20px;
+    border-radius: 4px;
+    background: none;
+    overflow: hidden;
+
+    &::-webkit-slider-thumb {
+      @include slider-thumb;
+    }
+
+    &::-moz-range-thumb {
+      @include slider-thumb;
+    }
+
+    &:hover:enabled::-webkit-slider-thumb {
+      background: var(--at-accent);
+    }
+
+    &:hover:enabled::-moz-range-thumb {
+      background: var(--at-accent);
+    }
+  }
+}
+
+// ─── Choices ────────────────────────────────────────────────────────
+.demo-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+
+  > div {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--demo-line);
+    border-radius: 7px;
+    background: var(--at-surface-alt);
+  }
+
+  label {
+    position: relative;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: var(--at-ink-soft);
+    font-size: 13px;
+    font-weight: 500;
+
+    &:hover {
+      color: var(--at-ink);
+      background: var(--at-accent-soft);
+    }
+
+    &:has(:checked) {
+      border-color: var(--at-accent);
+      background: var(--at-surface);
+      color: var(--at-ink);
+    }
+
+    &:has(:focus-visible) {
+      @include focus-ring;
+    }
+  }
+
+  // Covers its label: the radio buttons of the browser bring the arrow keys and the semantics.
+  input[type='radio'] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+}

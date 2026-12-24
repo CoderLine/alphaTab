@@ -76,7 +76,7 @@ See [How alphaTab loads its code](installation-web-projects#bundle-structure) fo
 Sharing the core needs two optimization settings, which the plugin configures:
 
 - `optimization.usedExports` is set to `'global'` in production builds unless you set it. With `true`, used exports are optimized per runtime and the core is bundled once for the page and once more for the workers; the plugin warns in that case.
-- The `splitChunks` cache group `alphaTabCore` moves the core into its own chunk. Your other cache groups and the `splitChunks` defaults stay as configured.
+- The `splitChunks` cache group `alphaTabCore` moves the core into its own chunk. Your other cache groups and the `splitChunks` defaults stay as configured. With a fixed `output.filename` such as `bundle.js`, the page's script keeps its own copy of the core and the workers and worklet share another, because a second file cannot have the same name.
 
 Because the core is a chunk of the entrypoint, the HTML must load every file of the entrypoint. `HtmlWebpackPlugin`, `HtmlRspackPlugin`, Rsbuild and Next.js do. If you write the `<script>` tags yourself, include every file webpack lists for the entrypoint in its stats or manifest.
 
@@ -205,8 +205,18 @@ new AlphaTabWebPackPlugin({
 ```
 
 :::warning
-Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, alphaTab renders and synthesizes on the main thread; set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`.
+Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`: alphaTab then renders on the main thread. The setting does not affect the player. The synthesizer always runs in the worker, so without one there is no playback.
 :::
+
+## Content Security Policy {#csp}
+
+With a policy that allows only your own origin, webpack builds render and play, but the audio plays through a ScriptProcessor on the main thread instead of the Audio Worklet, and alphaTab logs a warning. The Audio Worklet needs a small script which alphaTab creates at runtime. Add `blob:` to `script-src` to allow it:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'
+```
+
+[Installation (Web)](installation-web#csp) explains the other parts of the policy.
 
 ## Known limitations {#limitations}
 

@@ -6,40 +6,41 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 
 ## Introduction
 
-- [Introduction](https://alphatab.net/docs/introduction): overview of alphaTab, its four internal modules, and the three supported platforms.
+- [Introduction](https://alphatab.net/docs/introduction): alphaTab is an SDK for JavaScript, .NET, and Kotlin that renders and plays interactive music notation inside your own applications.
 - [How alphaTab works](https://alphatab.net/docs/how-alphatab-works): The mental model behind alphaTab — the API object, settings, the render and player pipeline with its events, the data model, playback, ticks and threads.
 - [Glossary](https://alphatab.net/docs/glossary): Music notation, playback and alphaTab terms explained for developers, with the alphaTab type or property behind each term.
-- [Platforms and packages](https://alphatab.net/docs/platforms): the alphaTab packages for Web, .NET and Kotlin, what each one contains, and where it runs.
-- [Documentation style guide](https://alphatab.net/docs/style-guide): voice, structure, and code-sample rules every doc page follows.
-- [Contributing](https://alphatab.net/docs/contributing): how to contribute code, docs, and bug reports.
+- [Platforms and packages](https://alphatab.net/docs/platforms): The alphaTab packages for Web, .NET and Kotlin, what each one contains, and where it runs.
+- [Attribution](https://alphatab.net/docs/attribution): What the alphaTab logo in rendered scores (the attribution) is, where it appears, how to position it and add a label, why alphaTab asks for it, and how to agree on an alternative credit.
+- [Documentation style guide](https://alphatab.net/docs/style-guide): The voice, structure, and code-sample rules every alphaTab doc page follows.
+- [Contributing](https://alphatab.net/docs/contributing): How to report bugs, request features, and contribute code or documentation to alphaTab.
 
 ## Getting Started (Web)
 
-- [Installation (Web)](https://alphatab.net/docs/getting-started/installation-web): install via npm, a CDN, or a local copy, then render your first score in the browser.
-- [Installing in web projects](https://alphatab.net/docs/getting-started/installation-web-projects): choose the setup for your bundler or framework, compare how often each setup loads alphaTab's core, and learn what every setup needs.
-- [Installation (webpack, Rspack, Rsbuild)](https://alphatab.net/docs/getting-started/installation-webpack): bundle alphaTab with webpack 5, Rspack or Rsbuild using @coderline/alphatab-webpack, so the page, the Web Workers and the Audio Worklet share one alphaTab core.
-- [Installation (Vite)](https://alphatab.net/docs/getting-started/installation-vite): bundle alphaTab with Vite 6, 7 or 8 using @coderline/alphatab-vite, so the page, the Web Workers and the Audio Worklet share one alphaTab core.
-- [Installation (other bundlers)](https://alphatab.net/docs/getting-started/installation-other-bundlers): bundle alphaTab with esbuild, Rollup, Parcel or any bundler without an alphaTab plugin through the core, worker and worklet exports.
-- [React and Next.js](https://alphatab.net/docs/getting-started/installation-react): use alphaTab in React with Vite and in Next.js with webpack or Turbopack.
-- [Vue and Nuxt](https://alphatab.net/docs/getting-started/installation-vue): use alphaTab in Vue 3 with Vite and in Nuxt 3 and 4 with server-side rendering.
-- [Angular](https://alphatab.net/docs/getting-started/installation-angular): use alphaTab in Angular 20 to 22 with the application builder through an import map, or with the webpack builder and @coderline/alphatab-webpack.
-- [Svelte and SvelteKit](https://alphatab.net/docs/getting-started/installation-svelte): use alphaTab in Svelte 5 with Vite and in SvelteKit with server-side rendering.
-- [Solid](https://alphatab.net/docs/getting-started/installation-solid): use alphaTab in Solid with Vite.
-- [Configuration (Web)](https://alphatab.net/docs/getting-started/configuration-web): mount the API, pass settings, subscribe to events, and drive playback from JavaScript.
+- [Installation (Web)](https://alphatab.net/docs/getting-started/installation-web): Install alphaTab in a web project via npm, a CDN, or a local copy, then render your first score in the browser.
+- [Installing in web projects](https://alphatab.net/docs/getting-started/installation-web-projects): Choose the alphaTab setup for your bundler or framework, compare how often each setup loads alphaTab's core, and learn what every setup needs.
+- [Installation (webpack, Rspack, Rsbuild)](https://alphatab.net/docs/getting-started/installation-webpack): Bundle alphaTab with webpack 5, Rspack or Rsbuild using @coderline/alphatab-webpack, so the page, the Web Workers and the Audio Worklet share one alphaTab core.
+- [Installation (Vite)](https://alphatab.net/docs/getting-started/installation-vite): Bundle alphaTab with Vite 6, 7 or 8 using @coderline/alphatab-vite, so the page, the Web Workers and the Audio Worklet share one alphaTab core.
+- [Installation (other bundlers)](https://alphatab.net/docs/getting-started/installation-other-bundlers): Bundle alphaTab with esbuild, Rollup, Parcel or any bundler without an alphaTab plugin by owning the worker and worklet entries through the core, worker and worklet exports.
+- [React and Next.js](https://alphatab.net/docs/getting-started/installation-react): Use alphaTab in React with Vite and in Next.js with webpack or Turbopack, create the API in an effect, and serve the font and SoundFont.
+- [Vue and Nuxt](https://alphatab.net/docs/getting-started/installation-vue): Use alphaTab in Vue 3 with Vite and in Nuxt 3 and 4 with server-side rendering, keep the API out of Vue's reactivity, and serve the font and SoundFont.
+- [Angular](https://alphatab.net/docs/getting-started/installation-angular): Use alphaTab in Angular 20 to 22 with the application builder by loading it unbundled through an import map, or with the webpack builder and @coderline/alphatab-webpack.
+- [Svelte and SvelteKit](https://alphatab.net/docs/getting-started/installation-svelte): Use alphaTab in Svelte 5 with Vite and in SvelteKit with server-side rendering, create the API in onMount, and serve the font and SoundFont.
+- [Solid](https://alphatab.net/docs/getting-started/installation-solid): Use alphaTab in Solid with Vite, create the API in onMount, destroy it in onCleanup, and serve the font and SoundFont.
+- [Configuration (Web)](https://alphatab.net/docs/getting-started/configuration-web): Configure alphaTab in a web project — mount the API, pass settings, subscribe to events, and drive playback.
 
 ## Getting Started (.NET)
 
-- [Installation (.NET)](https://alphatab.net/docs/getting-started/installation-net): install alphaTab from NuGet, pick the package for your UI framework, and render a score to PNG files from a console app.
-- [Avalonia](https://alphatab.net/docs/getting-started/installation-net-avalonia): install AlphaTab.Avalonia, include its theme and show a playable score with AlphaTabView in an Avalonia desktop app.
-- [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui): install AlphaTab.Maui, register it with UseAlphaTab and show a playable score with AlphaTabView on Android.
-- [WPF](https://alphatab.net/docs/getting-started/installation-net-wpf): install AlphaTab.Windows and show a playable score with the WPF AlphaTab control.
-- [WinForms](https://alphatab.net/docs/getting-started/installation-net-winforms): install AlphaTab.Windows and show a playable score with the WinForms AlphaTabControl.
-- [Configuration (.NET)](https://alphatab.net/docs/getting-started/configuration-net): configure alphaTab on .NET — controls and engines, engine ownership in view models, sources and tracks, settings, observable state, events and the API.
+- [Installation (.NET)](https://alphatab.net/docs/getting-started/installation-net): Install alphaTab from NuGet, pick the package for your UI framework, and render a score to PNG files from a console app.
+- [Avalonia](https://alphatab.net/docs/getting-started/installation-net-avalonia): Install AlphaTab.Avalonia, include its theme and show a playable score with AlphaTabView in an Avalonia desktop app.
+- [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui): Install AlphaTab.Maui, register it with UseAlphaTab and show a playable score with AlphaTabView on Android.
+- [WPF](https://alphatab.net/docs/getting-started/installation-net-wpf): Install AlphaTab.Windows and show a playable score with the WPF AlphaTab control.
+- [WinForms](https://alphatab.net/docs/getting-started/installation-net-winforms): Install AlphaTab.Windows and show a playable score with the WinForms AlphaTabControl.
+- [Configuration (.NET)](https://alphatab.net/docs/getting-started/configuration-net): Configure alphaTab on .NET — controls and engines, engine ownership in view models, sources and tracks, settings, observable state, events and the API.
 
 ## Getting Started (Kotlin)
 
-- [Installation (Kotlin)](https://alphatab.net/docs/getting-started/installation-kotlin): install alphaTab from Maven Central, then render music notation on any JVM or in an Android app.
-- [Configuration (Android)](https://alphatab.net/docs/getting-started/configuration-android): access the API, pass settings, subscribe to events, drive playback from Kotlin.
+- [Installation (Kotlin)](https://alphatab.net/docs/getting-started/installation-kotlin): Install alphaTab from Maven Central, then render music notation on any JVM or in an Android app.
+- [Configuration (Android)](https://alphatab.net/docs/getting-started/configuration-android): Configure alphaTab in a Kotlin Android project — access the API, pass settings, subscribe to events, and drive playback.
 
 ## Features
 
@@ -50,39 +51,39 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Load alphaTex inline](https://alphatab.net/docs/features/import-load/load-alphatex-inline): Writing score content in the DOM or through `api.tex()`; demo with a short tex snippet.
 - [Direct importer use](https://alphatab.net/docs/features/import-load/direct-importer-use): `alphaTab.importer.*` classes (`ScoreLoader`, `Gp7To8Importer`, `MusicXmlImporter`, etc.) for advanced pipelines that bypass `AlphaTabApi`.
 - [Guitar Pro (3 through 8)](https://alphatab.net/docs/features/import-load/guitar-pro): One page covering every GP version, what each ships, and how alphaTab picks the right importer. Cross-links to per-version compatibility under `/docs/formats/`.
-- [MusicXML](https://alphatab.net/docs/features/import-load/musicxml): MusicXML support: part-group merging, chord diagrams, ties, track volume, tempo, lyrics, systems layout.
+- [MusicXML](https://alphatab.net/docs/features/import-load/musicxml): Show and play scores from MuseScore, Finale, Dorico, Sibelius and other notation programs.
 - [Capella (CapXML)](https://alphatab.net/docs/features/import-load/capella): `.capx` support and its scope.
-- [TablEdit](https://alphatab.net/docs/features/import-load/tabledit): `.tef` support and its scope.
-- [Tuning importer behavior](https://alphatab.net/docs/features/import-load/tuning-importer-behavior): Encoding hint, MusicXML part-group merging, beat-text-as-lyrics for GP3-5, decoding buffer size. One page with a sample showing the four knobs in context.
+- [TablEdit](https://alphatab.net/docs/features/import-load/tabledit): Show and play .tef files, and what is different from TablEdit.
+- [Tuning importer behavior](https://alphatab.net/docs/features/import-load/tuning-importer-behavior): Fix garbled titles, turn beat texts of old Guitar Pro files into lyrics, and limit the memory for uploaded files.
 - [Selecting and switching tracks](https://alphatab.net/docs/features/import-load/selecting-and-switching-tracks): `core.tracks` for the initial render; `api.renderTracks()` for switching which tracks are visible at runtime (change instrument, focus on solo, etc.).
 - [Reacting to a loaded score](https://alphatab.net/docs/features/import-load/reacting-to-loaded-score): `scoreLoaded` event, post-load setup patterns (apply styles, register handlers, adjust playback).
-- [Handling load errors](https://alphatab.net/docs/features/import-load/handling-load-errors): `error` event, `FormatError`, `FileLoadError`, and what to render when a load fails.
+- [Handling load errors](https://alphatab.net/docs/features/import-load/handling-load-errors): Show the user a helpful message when a score, a SoundFont or a worker does not load.
 
 - [Render](https://alphatab.net/docs/features/render/): How alphaTab lays out and draws music notation — layouts, backends, notation types, engraving details, and styling.
 - [Page layout](https://alphatab.net/docs/features/render/page-layout): The default LayoutMode.Page; bars flowing into rows by the available width, independent of the layout stored in the file.
 - [Horizontal layout](https://alphatab.net/docs/features/render/horizontal-layout): LayoutMode.Horizontal; single-line scrolling view for timeline UIs.
-- [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout): LayoutMode.Parchment; fixed systems from the systems layout and line breaks of the score (Guitar Pro, MusicXML, TablEdit), with per-bar displayScale for relative sizing.
-- [Density and spacing](https://alphatab.net/docs/features/render/density-and-spacing): One page for spacing controls. In 1.9 the classical Gourlay stretchForce was replaced by a power-law model, new stretching / spacing options exist, and fillLastSystem now takes a fill-factor.
+- [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout): Keep the same bars in every row, as the author of the score arranged them, with LayoutMode.Parchment.
+- [Density and spacing](https://alphatab.net/docs/features/render/density-and-spacing): Control horizontal note spacing with spacingRatio and stretchForce, and decide with lastSystemFillThreshold when the last system of a page is justified.
 - [Effect placement](https://alphatab.net/docs/features/render/effect-placement): How alphaTab places annotations such as texts, chord names, dynamics, palm mute and let ring against the outline of the notation, and which settings control their clearances.
-- [Ties and slurs](https://alphatab.net/docs/features/render/ties-and-slurs): How alphaTab shapes, directs and places ties and slurs on every notation type, keeps slurs clear of the notation they span, and how to set the direction of a curve explicitly.
-- [Zoom and scale](https://alphatab.net/docs/features/render/zoom-and-scale): display.scale, live slider demo.
-- [Responsive resize](https://alphatab.net/docs/features/render/responsive-resize): ResizeObserver, triggerResize(), resize event.
-- [Rendering a slice](https://alphatab.net/docs/features/render/bar-range): startBar / barCount to render partial scores.
+- [Ties and slurs](https://alphatab.net/docs/features/render/ties-and-slurs): Examples of the ties and slurs alphaTab draws in piano, vocal and guitar music, how to write them in alphaTex, and how to set the direction of a curve.
+- [Zoom and scale](https://alphatab.net/docs/features/render/zoom-and-scale): Display.scale, live slider demo.
+- [Responsive resize](https://alphatab.net/docs/features/render/responsive-resize): The score follows the width of its container; what the container needs, and how to change the scale by width.
+- [Rendering a range of bars](https://alphatab.net/docs/features/render/bar-range): Show a long song page by page or a short excerpt of it with display.startBar and display.barCount.
 - [Standard notation](https://alphatab.net/docs/features/render/standard-notation): The traditional five-line staff, showStandardNotation.
 - [Guitar tablature](https://alphatab.net/docs/features/render/guitar-tablature): String-and-fret rendering, rhythm modes, small grace tabs, transposed tabs.
 - [Slash notation](https://alphatab.net/docs/features/render/slash-notation): Chord rhythm slashes, showSlash.
-- [Numbered notation (jiǎnpǔ)](https://alphatab.net/docs/features/render/numbered-notation): Cipher notation, showNumbered.
-- [Drum and percussion notation](https://alphatab.net/docs/features/render/drum-tabs): Percussion staff with 1/2/3 lines, drum piece heads.
+- [Numbered notation (jiǎnpǔ)](https://alphatab.net/docs/features/render/numbered-notation): Show scores in numbered notation (jiǎnpǔ), alone or together with the five-line staff.
+- [Drum and percussion notation](https://alphatab.net/docs/features/render/drum-tabs): Show drum and percussion parts as standard notation or drum tablature, and change note heads, positions and staff lines.
 - [Multi-track and grand staff](https://alphatab.net/docs/features/render/multi-track-rendering): Piano grand staff, multi-track rendering, multiple tunings displayed.
-- [SVG rendering](https://alphatab.net/docs/features/render/svg-output): Vector output, scaling, print, when to reach for it.
+- [SVG rendering](https://alphatab.net/docs/features/render/svg-output): The default render engine on the web: sharp at every size and in print, styled with CSS, and available as text without a browser.
 - [HTML5 Canvas](https://alphatab.net/docs/features/render/html5-canvas): Raster output, HighDPI awareness, when it's the right choice.
 - [Skia rendering (.NET / Kotlin)](https://alphatab.net/docs/features/render/skia-backend): Native rendering via alphaSkia.
-- [Node.js headless rendering](https://alphatab.net/docs/features/render/nodejs-headless-rendering): Server-side image rendering.
-- [Choosing a backend](https://alphatab.net/docs/features/render/choosing-a-backend): Decision guide comparing SVG / Canvas / Skia.
+- [Node.js headless rendering](https://alphatab.net/docs/features/render/nodejs-headless-rendering): Render scores to SVG or PNG files in Node.js, without a browser.
+- [Choosing a backend](https://alphatab.net/docs/features/render/choosing-a-backend): Which render engine fits which app: SVG, HTML5 Canvas or Skia.
 - [Bravura and SMuFL](https://alphatab.net/docs/features/render/bravura-default): The default music font, why SMuFL matters.
 - [Using a custom music font](https://alphatab.net/docs/features/render/custom-smufl-fonts): Swap Bravura for Petaluma or Leland, live demo.
 - [Custom fonts on Skia](https://alphatab.net/docs/features/render/custom-fonts-on-skia): Register any font with the Skia rendering backend used on .NET and Kotlin via Environment.registerAlphaSkiaCustomFont.
-- [Custom text fonts](https://alphatab.net/docs/features/render/custom-text-fonts): Configure title / subtitle / lyrics / chord / effect / marker fonts.
+- [Custom text fonts](https://alphatab.net/docs/features/render/custom-text-fonts): Load a font, use it for the title, lyrics, chord names and other texts of the score, and check that the texts fit.
 - [Font family fallbacks](https://alphatab.net/docs/features/render/font-family-fallbacks): Multiple families with graceful fallback.
 - [Hiding dynamics](https://alphatab.net/docs/features/render/hide-dynamics): Score-wide dynamics visibility, live toggle.
 - [Track name policies](https://alphatab.net/docs/features/render/track-name-policies): Where names appear (first-system vs every-system), format, orientation; one page for all four track-name fields.
@@ -90,149 +91,158 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Bracket extend mode](https://alphatab.net/docs/features/render/bracket-extend-mode): How instrument brackets span multiple staves.
 - [Chord diagrams on top](https://alphatab.net/docs/features/render/chord-diagrams-on-top): Position chord diagrams above the first system.
 - [System sign separator](https://alphatab.net/docs/features/render/system-sign-separator): Diagonal separator glyph between systems.
-- [Tuning display](https://alphatab.net/docs/features/render/tuning-display): Show or hide guitar tuning at the start.
+- [Tuning display](https://alphatab.net/docs/features/render/tuning-display): Show the tuning above the score or on the lines of the tablature, or hide it.
 - [Staff element display](https://alphatab.net/docs/features/render/staff-element-display): Show, hide or restrict clefs, key signatures, time signatures, bar numbers and tab rests per staff type, on the score, staff or bar level.
 - [Bar numbers](https://alphatab.net/docs/features/render/bar-numbers): Bar numbering with pick-up bars, custom numbers and texts, and display on every bar, the first bar of each system, or nowhere.
 - [Per-element colors](https://alphatab.net/docs/features/render/per-element-colors): Color any note head, stem, beam, or effect via the `style.colors` map on the corresponding model class.
-- [Score-wide palette](https://alphatab.net/docs/features/render/score-wide-palette): display.resources default colors for staff lines, glyphs, and text.
+- [Colors and dark mode](https://alphatab.net/docs/features/render/score-wide-palette): Set the colors of the whole score with display.resources, and let it follow the light or dark theme of the page.
 - [Styling the playback cursor](https://alphatab.net/docs/features/render/player-cursor-styling): CSS classes on Web for cursor / beat highlight / selection.
 - [Effects and articulations](https://alphatab.net/docs/features/render/coverage-effects-articulations): Bends, whammy, vibrato, palm mute, let ring, taps, slaps, pops, tremolo picking, slides, hammer-ons, pull-offs. Section per effect, mini-demo per section.
 - [Chord diagrams and chord names](https://alphatab.net/docs/features/render/coverage-chord-diagrams): Chord diagrams above bars and inline chord symbols.
-- [Dynamics, hairpins, and accents](https://alphatab.net/docs/features/render/coverage-dynamics): ppp-fff, crescendo / decrescendo, accents, staccato and staccatissimo.
+- [Dynamics, hairpins, and accents](https://alphatab.net/docs/features/render/coverage-dynamics): Ppp-fff, crescendo / decrescendo, accents, staccato and staccatissimo.
 - [Grace notes, tuplets, and ornaments](https://alphatab.net/docs/features/render/coverage-grace-tuplets-ornaments): Grace positioning, tuplet brackets, trills, mordents, turns.
-- [Repeats and structural elements](https://alphatab.net/docs/features/render/coverage-repeats): Repeats, alternate endings, D.C./D.S., segno, coda, markers.
-- [Lyrics](https://alphatab.net/docs/features/render/coverage-lyrics): Multi-verse lyrics aligned to beats with hyphens, melisma lines and elisions, the lyric syntax and the verse editing API.
+- [Repeats and structural elements](https://alphatab.net/docs/features/render/coverage-repeats): Repeats, alternate endings, D.C./D.S., segno, coda, markers, and the order in which the player follows them.
+- [Lyrics](https://alphatab.net/docs/features/render/coverage-lyrics): Show song texts under the notes, write them in the lyric syntax, place and style them, and edit verses and syllables in code.
 - [Special notes](https://alphatab.net/docs/features/render/coverage-special-notes): Harmonics, ghost notes, dead notes, tied notes, cue notes.
-- [Rests and full-bar notes](https://alphatab.net/docs/features/render/coverage-rests): Centered full-bar notes and rests, explicit rest positions per beat, and rest placement with several voices.
+- [Rests and full-bar notes](https://alphatab.net/docs/features/render/coverage-rests): Center rests and notes that fill a bar, and move single rests up or down on the staff.
 - [Special tracks](https://alphatab.net/docs/features/render/coverage-special-tracks): Drums, percussion, piano grand staff, string instruments with unusual tunings.
 - [Toggling notation elements off](https://alphatab.net/docs/features/render/coverage-toggle-elements): Hide any notation category — bends, dynamics, markers, lyrics, tuning — through the `notation.elements` map.
 
 - [Play & sync](https://alphatab.net/docs/features/play-sync/): Drive playback with alphaTab's synth, shape the feel with mixer and metronome controls, and sync to external audio, video, or MIDI streams.
-- [Play, pause, stop](https://alphatab.net/docs/features/play-sync/play-pause-stop): The basic transport, `playPause` toggle, live demo.
+- [Play, pause, stop](https://alphatab.net/docs/features/play-sync/play-pause-stop): Connect play, pause and stop buttons to the player.
 - [Playback speed](https://alphatab.net/docs/features/play-sync/playback-speed): Slower-for-practice, live slider demo.
-- [Looping a section](https://alphatab.net/docs/features/play-sync/looping-a-section): `playbackRange`, `isLooping`, live loop demo.
-- [Seeking by tick and time](https://alphatab.net/docs/features/play-sync/seeking-by-tick-and-time): `tickPosition` vs `timePosition`, `endTick` / `endTime`.
-- [Playing a beat or a note](https://alphatab.net/docs/features/play-sync/playing-a-beat-or-note): `playBeat`, `playNote`; auditioning individual items in editor UIs.
-- [Master and monitoring volumes](https://alphatab.net/docs/features/play-sync/master-and-monitoring-volumes): `masterVolume`, `metronomeVolume`, `countInVolume` on one page.
-- [Per-track mixing](https://alphatab.net/docs/features/play-sync/per-track-mixing): Volume, solo, mute, transposition per track; live mixer demo.
-- [Count-in and metronome](https://alphatab.net/docs/features/play-sync/count-in-and-metronome): One bar of clicks before playback, metronome during playback.
+- [Looping a section](https://alphatab.net/docs/features/play-sync/looping-a-section): Repeat some bars or the whole song.
+- [Seeking by tick and time](https://alphatab.net/docs/features/play-sync/seeking-by-tick-and-time): Move the playback position from a progress bar, a time display or a list of bars.
+- [Playing a beat or a note](https://alphatab.net/docs/features/play-sync/playing-a-beat-or-note): Play a single beat or note of the score, for example when the user clicks it.
+- [Master and monitoring volumes](https://alphatab.net/docs/features/play-sync/master-and-monitoring-volumes): Set the volume of the whole song, the metronome and the count-in, live demo.
+- [Per-track mixing](https://alphatab.net/docs/features/play-sync/per-track-mixing): Build a practice mixer: volume, mute, solo, balance, instrument and transposition per track, live demo.
+- [Count-in and metronome](https://alphatab.net/docs/features/play-sync/count-in-and-metronome): Play a bar of clicks before the song and a metronome during the song.
 - [Triplet feel (swing)](https://alphatab.net/docs/features/play-sync/triplet-feel-swing): Enable swing on straight-eighth scores, live demo.
 - [Vibrato and slide fine-tuning](https://alphatab.net/docs/features/play-sync/vibrato-and-slide-fine-tuning): Timing parameters for how the synth interprets vibrato and slide effects.
 - [SongBook mode](https://alphatab.net/docs/features/play-sync/songbook-mode): Songbook-specific bend and dip durations.
-- [Synthesizer](https://alphatab.net/docs/features/play-sync/synthesizer): How alphaTab makes sound with alphaSynth: SoundFont 2 and 3, GM/GS behaviour, effects, the bundled SoundFont, the synth pipeline.
-- [Custom SoundFonts](https://alphatab.net/docs/features/play-sync/custom-soundfonts): Swap in a different SF2 or SF3 SoundFont for different instruments, live demo.
-- [Combining multiple SoundFonts](https://alphatab.net/docs/features/play-sync/combining-multiple-soundfonts): Layered SoundFonts via `append`.
-- [Audio buffer size](https://alphatab.net/docs/features/play-sync/audio-buffer-size): Latency vs stability trade-off.
-- [Selecting an output device (Web)](https://alphatab.net/docs/features/play-sync/selecting-an-output-device): `enumerateOutputDevices` and `setOutputDevice` on the web platform.
-- [Web Audio and AudioWorklet](https://alphatab.net/docs/features/play-sync/web-audio-and-audioworklet): How alphaTab drives Web Audio in the browser, with AudioWorklet as the primary output and ScriptProcessor as the fallback.
-- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, with device selection and a hook for custom audio devices.
-- [AudioTrack (Android)](https://alphatab.net/docs/features/play-sync/audiotrack-android): On Android, alphaTab feeds synthesized samples into an AudioTrack via a background worker, with device selection through AudioManager.
-- [Backing-track audio](https://alphatab.net/docs/features/play-sync/backing-track-audio): Drive the alphaTab playback cursor from an embedded or external audio track instead of the synth.
-- [Video sync](https://alphatab.net/docs/features/play-sync/video-sync): Drive the alphaTab cursor from a YouTube iframe or an HTML5 video element via IExternalMediaHandler.
-- [Sync points at runtime](https://alphatab.net/docs/features/play-sync/sync-points-at-runtime): Attach or refresh backing-track sync points from code with FlatSyncPoint entries and api.updateSyncPoints().
+- [Synthesizer](https://alphatab.net/docs/features/play-sync/synthesizer): Play any score with the built-in synthesizer: choose the player mode, the SoundFont and the instrument of each track.
+- [Custom SoundFonts](https://alphatab.net/docs/features/play-sync/custom-soundfonts): Play scores with your own SF2 or SF3 SoundFont and fall back to the bundled one, live demo.
+- [Combining multiple SoundFonts](https://alphatab.net/docs/features/play-sync/combining-multiple-soundfonts): Add instruments to the loaded SoundFont and load them only for the songs that need them, live demo.
+- [Multiple scores on one page](https://alphatab.net/docs/features/play-sync/multiple-scores-on-one-page): Show a list of playable scores on one page and let the user play one at a time.
+- [Audio buffer size](https://alphatab.net/docs/features/play-sync/audio-buffer-size): Stop stuttering sound on slow devices, or make the mixer react faster.
+- [Selecting an output device (Web)](https://alphatab.net/docs/features/play-sync/selecting-an-output-device): Let users pick the headphones, speakers or audio interface the song plays on.
+- [Web Audio and AudioWorklet](https://alphatab.net/docs/features/play-sync/web-audio-and-audioworklet): What a web page has to do so that users hear the song: start from a click, serve over HTTPS, handle iPhones.
+- [Effects and own sounds](https://alphatab.net/docs/features/play-sync/effects-and-own-sounds): Send the sound of the synthesizer through a filter, a reverb or a level meter, and play your own sounds in time with the song.
+- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): Play the song on .NET: pick an output device, write your own audio device, or play without a control.
+- [AudioTrack (Android)](https://alphatab.net/docs/features/play-sync/audiotrack-android): Let users pick the output device on Android, and play a song without an AlphaTabView.
+- [Backing-track audio](https://alphatab.net/docs/features/play-sync/backing-track-audio): Play a score with a recording of the song instead of the synthesizer.
+- [Synthesizer with a recording](https://alphatab.net/docs/features/play-sync/synthesizer-with-a-recording): Let the synthesizer play the parts that a recording or video does not have, and let the user switch between the two.
+- [Video sync](https://alphatab.net/docs/features/play-sync/video-sync): Connect a video or audio player of your page with alphaTab, so that the cursor follows it.
+- [Sync points at runtime](https://alphatab.net/docs/features/play-sync/sync-points-at-runtime): Set, change and shift the sync points between a score and its recording from code.
 - [The MIDI event stream](https://alphatab.net/docs/features/play-sync/midi-event-stream): Subscribe to midiEventsPlayed to react to note-on, note-off, metronome, and tempo events at playback time.
 
 - [Interact](https://alphatab.net/docs/features/interact/): Wire the score into your UI — playback cursors, scroll behavior, mouse and touch events, bounds lookups, and range selection.
 - [Cursor and element highlighting](https://alphatab.net/docs/features/interact/cursor-and-element-highlighting): The bar cursor, beat cursor, and beat highlight follow the music together — toggled by two flags and two events.
-- [Customizing cursor colors and animation](https://alphatab.net/docs/features/interact/customizing-cursor-colors-and-animation): Restyle the bar cursor, beat cursor, beat highlight, and selection via CSS classes, and toggle the beat-cursor animation.
+- [Customizing cursor colors and animation](https://alphatab.net/docs/features/interact/customizing-cursor-colors-and-animation): Set the colors of the bar cursor, the beat cursor, the played notes and the selection, and turn the cursor animation off.
+- [Styling single beats](https://alphatab.net/docs/features/interact/styling-single-beats): Mark beats of the displayed score with CSS, for example wrong notes in a practice app.
 - [A custom cursor handler](https://alphatab.net/docs/features/interact/custom-cursor-handler): Swap in your own ICursorHandler to place and animate the bar and beat cursors with custom logic.
-- [Auto-scroll modes](https://alphatab.net/docs/features/interact/auto-scroll-modes): Pick how alphaTab keeps the played bar on screen — Continuous, OffScreen, Smooth, or Off — and force a scroll on demand.
+- [Auto-scroll modes](https://alphatab.net/docs/features/interact/auto-scroll-modes): Pick how the score scrolls while the song plays, and add a button that goes back to the played bar.
+- [Scroll to a bar or section](https://alphatab.net/docs/features/interact/scroll-to-a-bar): Jump to a section, a bar number or a linked bar of the score with api.scrollToBeat.
 - [Scroll target and offsets](https://alphatab.net/docs/features/interact/scroll-target-and-offsets): Pick which element scrolls, add X/Y padding, and choose between native smooth scroll and alphaTab's timed animation.
-- [A custom scroll handler](https://alphatab.net/docs/features/interact/custom-scroll-handler): Assign an IScrollHandler to api.customScrollHandler to control scroll behavior with your own logic.
-- [Lazy loading with IntersectionObserver](https://alphatab.net/docs/features/interact/lazy-loading): Defer DOM insertion of off-screen rendered chunks so large scores load faster and use less memory.
+- [A custom scroll handler](https://alphatab.net/docs/features/interact/custom-scroll-handler): Scroll in your own way while the song plays, for example keep the played bar in the center.
+- [Lazy loading](https://alphatab.net/docs/features/interact/lazy-loading): alphaTab draws only the visible part of a long score. Turn this off to print the page, take screenshots or work with the SVG elements.
 - [Reacting to beat and note clicks](https://alphatab.net/docs/features/interact/reacting-to-beat-and-note-clicks): The six sibling events (`beatMouseDown` / `Move` / `Up`, `noteMouseDown` / `Move` / `Up`) with a click-to-seek demo and a per-note click hook demo.
-- [Enabling and disabling interaction](https://alphatab.net/docs/features/interact/enabling-and-disabling-interaction): The `player.enableUserInteraction` master toggle for the built-in seek and range-select behavior, and when to turn it off.
-- [Bounds lookup](https://alphatab.net/docs/features/interact/bounds-lookup): `api.boundsLookup` maps every rendered beat and note to a screen rectangle so you can hit-test and paint overlays on top of the score.
+- [Enabling and disabling interaction](https://alphatab.net/docs/features/interact/enabling-and-disabling-interaction): Choose what a click and a drag on the score do: seek, select a range, clear the range, or nothing.
+- [Bounds lookup](https://alphatab.net/docs/features/interact/bounds-lookup): Find the position and size of every bar, beat and note on the screen, to place your own elements on the score or to find the beat under the pointer.
 - [Beat visibility and note bounds](https://alphatab.net/docs/features/interact/beat-visibility-and-note-bounds): Use `api.isVisible(beat)` for camera-visible checks and `core.includeNoteBounds` to opt into per-note geometry for precise hit-testing.
-- [Range selection](https://alphatab.net/docs/features/interact/range-selection): Drive the playback-range highlight programmatically with `highlightPlaybackRange`, commit it to a loop with `applyPlaybackRangeFromHighlight`, and reset with `clearPlaybackRangeHighlight`.
+- [Range selection](https://alphatab.net/docs/features/interact/range-selection): Let the user drag over the score to select and loop a passage, and build your own controls that select.
 - [Selection change events](https://alphatab.net/docs/features/interact/selection-change-events): Subscribe to `playbackRangeHighlightChanged` to stream selection updates — start beat, end beat, and per-line highlight rectangles — into your own UI.
 
-- [Export](https://alphatab.net/docs/features/export/): Send a loaded score back out — as Guitar Pro or alphaTex, as MIDI, as rendered audio, or as JSON for storage and diffing.
-- [Export to Guitar Pro 7](https://alphatab.net/docs/features/export/export-to-guitar-pro-7): Write `.gp` files with `Gp7Exporter`, wire the resulting bytes into a browser download.
-- [Export to alphaTex](https://alphatab.net/docs/features/export/export-to-alphatex): Serialize a loaded score to alphaTex text via `AlphaTexExporter`, with byte-buffer or plain-string output.
-- [Export MIDI](https://alphatab.net/docs/features/export/export-midi): Write a Standard MIDI File from the loaded score — the browser one-liner and the cross-platform pipeline in one page.
-- [Export audio to WAV](https://alphatab.net/docs/features/export/export-audio-to-wav): Render PCM samples from the score with `exportAudio`, encode the chunks to WAV, download or persist the result.
-- [Score to JSON and back](https://alphatab.net/docs/features/export/score-to-json): Copy a `Score` or send it to a worker or another part of your app as JSON with `JsonConverter`, and load it back.
-- [Settings to JSON](https://alphatab.net/docs/features/export/settings-to-json): Serialize a `Settings` instance to JSON with `JsonConverter` for user preferences, defaults, and worker transport.
+- [Export](https://alphatab.net/docs/features/export/): Export a score as Guitar Pro file, alphaTex, MIDI, audio, or as JSON for another part of your app.
+- [Export to Guitar Pro 7](https://alphatab.net/docs/features/export/export-to-guitar-pro-7): Let your users download the score as a `.gp` file and open it in Guitar Pro 7 or 8.
+- [Export to alphaTex](https://alphatab.net/docs/features/export/export-to-alphatex): Turn a loaded score into alphaTex text to show, edit, store or download.
+- [Export MIDI](https://alphatab.net/docs/features/export/export-midi): Let users download a song as a MIDI file for a DAW or another player, or create the file in your own code.
+- [Export audio to WAV](https://alphatab.net/docs/features/export/export-audio-to-wav): Let users download a song as an audio file, for the whole song or a part, with the tracks and instruments you choose.
+- [Score to JSON and back](https://alphatab.net/docs/features/export/score-to-json): Copy a `Score`, or send it to a Web Worker or another part of your app with `JsonConverter`.
+- [Settings to JSON](https://alphatab.net/docs/features/export/settings-to-json): Store the settings of a user, send them from a server, or pass them to a Web Worker with `JsonConverter`.
 
-- [Extend](https://alphatab.net/docs/features/extend/): Push alphaTab beyond its defaults — swap fonts, build scores in code, wire custom bundlers and workers, and embed the engine in your own host.
-- [Programmatic score construction](https://alphatab.net/docs/features/extend/programmatic-score-construction): Instantiate the alphaTab model classes directly and render a score built entirely in code — no importer, no source file.
-- [Traversing and mutating the model](https://alphatab.net/docs/features/extend/traversing-and-mutating-the-model): Walk the loaded score tree — tracks, staves, bars, voices, beats, notes — and apply changes before or after render.
+- [Extend](https://alphatab.net/docs/features/extend/): Push alphaTab beyond its defaults — build scores in code, mutate the loaded model, wire your own bundler and workers, and embed the engine in a native UI framework.
+- [Programmatic score construction](https://alphatab.net/docs/features/extend/programmatic-score-construction): Build a score in code, note by note, and show it without a source file.
+- [Traversing and mutating the model](https://alphatab.net/docs/features/extend/traversing-and-mutating-the-model): Look things up in a loaded score and change it: transpose a note, remove an effect, insert a beat.
 - [Worker and worklet initialization](https://alphatab.net/docs/features/extend/worker-and-worklet-initialization): `initializeMain`, `initializeWorker`, `initializeAudioWorklet` and the core, worker and worklet exports for custom setups.
 - [Jetpack Compose on Android](https://alphatab.net/docs/features/extend/compose-android): Embed in Compose UIs with rememberAlphaTabState and AlphaTab.
 - [AlphaTabView on Android](https://alphatab.net/docs/features/extend/alphatabview-android): Embed in Android layouts (Views).
 - [Avalonia control](https://alphatab.net/docs/features/extend/avalonia-control): Embed in Avalonia apps on Windows, Linux and macOS with AlphaTabView.
 - [.NET MAUI control](https://alphatab.net/docs/features/extend/maui-control): Embed in .NET MAUI apps on Android with AlphaTabView.
 - [WPF and WinForms controls](https://alphatab.net/docs/features/extend/wpf-and-winforms-controls): Embed in WPF and Windows Forms apps with the controls of AlphaTab.Windows.
-- [Custom UI facade](https://alphatab.net/docs/features/extend/custom-ui-facade): Custom UI facades and hosts are not supported in alphaTab 1.10; what still works of `IUiFacade` and what to use instead.
+- [alphaTab in another UI framework](https://alphatab.net/docs/features/extend/custom-ui-facade): Pick the control for your framework, or draw and play the score yourself where alphaTab has no control.
 
 
 ## alphaTex
 
-- [Introduction to alphaTex](https://alphatab.net/docs/alphatex/introduction): alphaTab's plain-text music notation format — write scores as source, load them through the `tex` option or the `tex()` API.
-- [Syntax](https://alphatab.net/docs/alphatex/syntax): how to write alphaTex — comments, strings, numbers, argument lists, properties, metadata tags, scopes, signatures, case rules, and fret-note notation. Anchors every other page cross-links into.
-- [Document structure](https://alphatab.net/docs/alphatex/document-structure): how an alphaTex file is organised — bars, beats, notes, tracks, staves, and voices, and where score-level metadata belongs.
-- [Structural metadata](https://alphatab.net/docs/alphatex/structural-metadata): reference for `\track`, `\staff`, and `\voice` — the metadata tags that open new tracks, staves, and voices.
-- [Score metadata](https://alphatab.net/docs/alphatex/score-metadata): reference for the song-wide metadata tags such as title, artist, tempo defaults, and other piece-level settings.
-- [Staff metadata](https://alphatab.net/docs/alphatex/staff-metadata): reference for the per-staff metadata tags — instrument, tuning, articulation tables, and other staff-level settings.
-- [Bar metadata](https://alphatab.net/docs/alphatex/bar-metadata): reference for the per-bar metadata tags — clefs, key signatures, time signatures, repeats, and other bar-level settings.
-- [Beat properties](https://alphatab.net/docs/alphatex/beat-properties): reference for the properties applied to a whole beat — effects and annotations that affect every note in the beat.
-- [Note properties](https://alphatab.net/docs/alphatex/note-properties): reference for the properties applied to a single note — bends, slides, ties, harmonics, and other per-note effects.
-- [Importer and parser](https://alphatab.net/docs/alphatex/importer): using the alphaTex importer and parser directly, including access to the syntax tree and diagnostics.
-- [Language server](https://alphatab.net/docs/alphatex/lsp): the `@coderline/alphatab-language-server` package for editor integrations.
-- [Monaco editor integration](https://alphatab.net/docs/alphatex/monaco): alphaTex editing with syntax highlighting and language-server features in Monaco.
-- [Troubleshooting](https://alphatab.net/docs/alphatex/troubleshooting): every alphaTex diagnostic alphaTab can raise, grouped by category, with a start-here guide for the failures musicians hit most often.
+- [Introduction to alphaTex](https://alphatab.net/docs/alphatex/introduction): alphaTex is alphaTab's plain-text music notation format — write scores as source, load them through the tex option or the tex() API.
+- [Language Syntax](https://alphatab.net/docs/alphatex/syntax): How to write alphaTex — comments, strings, numbers, argument lists, properties, metadata tags, scopes, signatures, case rules, and fret-note notation.
+- [Document Structure](https://alphatab.net/docs/alphatex/document-structure): How an alphaTex file is organised — bars, beats, notes, tracks, staves, and voices, and where score-level metadata belongs.
+- [Structural Metadata](https://alphatab.net/docs/alphatex/structural-metadata): Reference for the alphaTex structural metadata tags — \track, \staff, and \voice — that open new tracks, staves, and voices.
+- [Score Metadata](https://alphatab.net/docs/alphatex/score-metadata): Reference for the alphaTex score metadata tags — song-wide values such as title, artist, tempo defaults, and other piece-level settings.
+- [Staff Metadata](https://alphatab.net/docs/alphatex/staff-metadata): Reference for the alphaTex staff metadata tags — instrument, tuning, articulation tables, and other staff-level settings.
+- [Bar Metadata](https://alphatab.net/docs/alphatex/bar-metadata): Reference for the alphaTex bar metadata tags — clefs, key signatures, time signatures, repeats, and other per-bar settings.
+- [Beat Properties](https://alphatab.net/docs/alphatex/beat-properties): Reference for the alphaTex beat properties — effects and annotations that apply to every note in a beat.
+- [Note Properties](https://alphatab.net/docs/alphatex/note-properties): Reference for the alphaTex note properties — effects and annotations that apply to a single note.
+- [Importer and Parser](https://alphatab.net/docs/alphatex/importer): Use the alphaTex importer and parser directly to access diagnostics and the abstract syntax tree behind the loaded score.
+- [Language Server](https://alphatab.net/docs/alphatex/lsp): alphaTab ships an LSP-compliant alphaTex language server with diagnostics, completions, hovers, and signature help for editors that speak the protocol.
+- [Monaco Editor Integration](https://alphatab.net/docs/alphatex/monaco): Wire the alphaTab language server into the Monaco editor with the @coderline/alphatab-monaco package for syntax highlighting and LSP features.
+- [Troubleshooting](https://alphatab.net/docs/alphatex/troubleshooting): Every alphaTex diagnostic alphaTab can raise, grouped by category, with a quick "start here" guide for the failures musicians hit most often.
 
 ## API reference
 
-- [API](https://alphatab.net/docs/reference/api): the AlphaTabApi surface — every method, event, and property.
-- [Settings](https://alphatab.net/docs/reference/settings): every configurable setting alphaTab exposes, grouped by category.
-- [Data Model](https://alphatab.net/docs/reference/score): the Score, Track, Beat, and Note model classes.
-- [All Types](https://alphatab.net/docs/reference/types): index of every public type in the SDK.
-- [File formats](https://alphatab.net/docs/category/formats): per-format compatibility tables for every supported input format.
+- [API](https://alphatab.net/docs/reference/api): The AlphaTabApi surface — every method, event, and property.
+- [Settings](https://alphatab.net/docs/reference/settings): Every configurable setting alphaTab exposes, grouped by category.
+- [Data Model](https://alphatab.net/docs/reference/score): The structure of a score in alphaTab: tracks, staves, bars, voices, beats and notes.
+- [All Types](https://alphatab.net/docs/reference/types): Index of every public type in the SDK.
+- [File formats](https://alphatab.net/docs/category/formats): Per-format compatibility tables for every supported input format.
 
 ## Tutorials
 
 - [Start here](https://alphatab.net/docs/tutorials): Learning paths through alphaTab by goal — a music sheet player, rendering without a UI, writing alphaTex and building scores in code — with what to know first and how long each takes.
-- [Build a music sheet player](https://alphatab.net/docs/tutorial/player/what-you-build): the music sheet player app this tutorial builds on the web, in .NET with Avalonia and on Android with Jetpack Compose, what each step teaches and what you need before you start.
-- [Player tutorial: Set up the project](https://alphatab.net/docs/tutorial/player/setup): create the project of the player tutorial on the web, in .NET with Avalonia or on Android with Jetpack Compose, and install the alphaTab packages it needs.
-- [Player tutorial: Display a music sheet](https://alphatab.net/docs/tutorial/player/display-a-music-sheet): create the alphaTab engine, load a music file the user opens, show a loading indicator while alphaTab renders and report files that cannot be loaded.
-- [Player tutorial: Choose tracks](https://alphatab.net/docs/tutorial/player/choose-tracks): react to a loaded song with scoreLoaded, show its title and artist, list its tracks from the data model and switch the track alphaTab renders.
-- [Player tutorial: Change the display](https://alphatab.net/docs/tutorial/player/change-the-display): change the zoom level and the layout of the music sheet at runtime with updateSettings, and learn which events fire when alphaTab renders again.
-- [Player tutorial: Play the song](https://alphatab.net/docs/tutorial/player/play-the-song): enable the alphaTab player, load the SoundFont, wait until the player is ready and add play, pause and stop buttons with a cursor that follows the music.
-- [Player tutorial: Practice options](https://alphatab.net/docs/tutorial/player/practice-options): show the playback time and add the practice features of alphaTab, count-in, metronome, looping of a selected range and playback speed, through the runtime properties of the engine.
-- [Player tutorial: Where to go next](https://alphatab.net/docs/tutorial/player/next-steps): find the feature page for what your app needs next, read the alphaTab reference, subscribe to any event on your platform and get the finished tutorial app.
-- [Write music in alphaTex](https://alphatab.net/docs/tutorial/alphatex/introduction): what alphaTex is, when to write music as text instead of loading a file, and the short song you write in this tutorial.
-- [alphaTex: Write your first notes](https://alphatab.net/docs/tutorial/alphatex/first-notes): write a bar of notes in alphaTex, either as pitches such as C4 for any instrument or as fret.string for guitar tablature.
-- [alphaTex: Add rhythm](https://alphatab.net/docs/tutorial/alphatex/rhythm): give alphaTex notes their length with durations, dots, rests and ties, and use the current duration that carries over from note to note.
-- [alphaTex: Bars, time signature and tempo](https://alphatab.net/docs/tutorial/alphatex/bars-and-time-signatures): split alphaTex music into bars with the pipe, set the time signature and the tempo, and find mistakes with the diagnostics alphaTab reports.
-- [alphaTex: Chords and voices](https://alphatab.net/docs/tutorial/alphatex/chords-and-voices): play several notes at once with chords in parentheses, and write two independent rhythms on one staff with voices.
-- [alphaTex: Song information and tracks](https://alphatab.net/docs/tutorial/alphatex/song-information-and-tracks): give an alphaTex song a title and artist, and add a second track with its own instrument and a tablature staff.
-- [alphaTex: Effects and dynamics](https://alphatab.net/docs/tutorial/alphatex/effects-and-dynamics): add dynamics, staccato and accents, and hammer-ons, slides, bends and vibrato to guitar notes, with properties in curly braces.
-- [alphaTex: Use alphaTex in your app](https://alphatab.net/docs/tutorial/alphatex/use-it-in-your-app): load alphaTex into alphaTab on the web, in .NET and on Android, render every track, and find the reference and editor tooling.
-- [Render scores without a UI](https://alphatab.net/docs/tutorial/headless/introduction): what you build in the headless tutorial, a command-line program that reads music files and renders them as SVG and PNG images in Node.js, .NET or on the JVM, and what each step teaches.
-- [Headless tutorial: Set up the project](https://alphatab.net/docs/tutorial/headless/set-up-the-project): create a console project in Node.js, .NET or on the JVM, add the alphaTab package and the native alphaSkia library, download a song and run a first program that lists the formats alphaTab reads.
-- [Headless tutorial: Load a file and read the score](https://alphatab.net/docs/tutorial/headless/load-a-score): load a music file with ScoreLoader into a Score and print its title, artist, tempo, bars and tracks with their instruments and staves, to learn the alphaTab data model.
-- [Headless tutorial: Render an SVG image](https://alphatab.net/docs/tutorial/headless/render-svg): render the first track of a score with ScoreRenderer and the SVG engine, collect the chunks of partialRenderFinished, and join them in renderFinished into one SVG file with the music font.
-- [Headless tutorial: Render a PNG image](https://alphatab.net/docs/tutorial/headless/render-png): render the first track as PNG with the skia engine of alphaTab, initialize alphaSkia with the music font, register text fonts, and stitch the image chunks into one PNG file.
-- [Headless tutorial: Write a thumbnail per track](https://alphatab.net/docs/tutorial/headless/write-thumbnails): turn score-tool into a command-line tool that takes a music file, an output folder and a width, and writes one PNG thumbnail of the first bars of every track with one ScoreRenderer.
-- [Headless tutorial: Where to go next](https://alphatab.net/docs/tutorial/headless/next-steps): pages for what a headless alphaTab program needs after the tutorial, such as MIDI and audio export, other file formats, other layouts, changing the score in code and serving images from a web server.
+- [Build a music sheet player](https://alphatab.net/docs/tutorial/player/what-you-build): The music sheet player app this tutorial builds on the web, in .NET with Avalonia and on Android with Jetpack Compose, what each step teaches and what you need before you start.
+- [Player tutorial: Set up the project](https://alphatab.net/docs/tutorial/player/setup): Create the project of the player tutorial on the web, in .NET with Avalonia or on Android with Jetpack Compose, and install the alphaTab packages it needs.
+- [Player tutorial: Display a music sheet](https://alphatab.net/docs/tutorial/player/display-a-music-sheet): Create the alphaTab engine, load a music file the user opens, show a loading indicator while alphaTab renders and report files that cannot be loaded.
+- [Player tutorial: Choose tracks](https://alphatab.net/docs/tutorial/player/choose-tracks): React to a loaded song with scoreLoaded, show its title and artist, list its tracks from the data model and switch the track alphaTab renders.
+- [Player tutorial: Change the display](https://alphatab.net/docs/tutorial/player/change-the-display): Change the zoom level and the layout of the music sheet at runtime with updateSettings, and learn which events fire when alphaTab renders again.
+- [Player tutorial: Play the song](https://alphatab.net/docs/tutorial/player/play-the-song): Enable the alphaTab player, load the SoundFont, wait until the player is ready and add play, pause and stop buttons with a cursor that follows the music.
+- [Player tutorial: Practice options](https://alphatab.net/docs/tutorial/player/practice-options): Show the playback time and add the practice features of alphaTab, count-in, metronome, looping of a selected range and playback speed, through the runtime properties of the engine.
+- [Player tutorial: Where to go next](https://alphatab.net/docs/tutorial/player/next-steps): Find the feature page for what your app needs next, read the alphaTab reference, subscribe to any event on your platform and get the finished tutorial app.
+- [Write music in alphaTex](https://alphatab.net/docs/tutorial/alphatex/introduction): What alphaTex is, when to write music as text instead of loading a file, and the short song you write in this tutorial.
+- [alphaTex: Write your first notes](https://alphatab.net/docs/tutorial/alphatex/first-notes): Write a bar of notes in alphaTex, either as pitches such as C4 for any instrument or as fret.string for guitar tablature.
+- [alphaTex: Add rhythm](https://alphatab.net/docs/tutorial/alphatex/rhythm): Give alphaTex notes their length with durations, dots, rests and ties, and use the current duration that carries over from note to note.
+- [alphaTex: Bars, time signature and tempo](https://alphatab.net/docs/tutorial/alphatex/bars-and-time-signatures): Split alphaTex music into bars with the pipe, set the time signature and the tempo, and find mistakes with the diagnostics alphaTab reports.
+- [alphaTex: Chords and voices](https://alphatab.net/docs/tutorial/alphatex/chords-and-voices): Play several notes at once in alphaTex with chords in parentheses, and write two independent rhythms on one staff with voices.
+- [alphaTex: Song information and tracks](https://alphatab.net/docs/tutorial/alphatex/song-information-and-tracks): Give an alphaTex song a title and artist, and add a second track with its own instrument and a tablature staff.
+- [alphaTex: Effects and dynamics](https://alphatab.net/docs/tutorial/alphatex/effects-and-dynamics): Add dynamics, staccato and accents to alphaTex notes, and hammer-ons, slides, bends and vibrato to guitar notes, with properties in curly braces.
+- [alphaTex: Use alphaTex in your app](https://alphatab.net/docs/tutorial/alphatex/use-it-in-your-app): Load the alphaTex you wrote into alphaTab on the web, in .NET and on Android, render every track, and find the reference and editor tooling for alphaTex.
+- [Render scores without a UI](https://alphatab.net/docs/tutorial/headless/introduction): What you build in the headless tutorial, a command-line program that reads music files and renders them as SVG and PNG images in Node.js, .NET or on the JVM, and what each step teaches.
+- [Headless tutorial: Set up the project](https://alphatab.net/docs/tutorial/headless/set-up-the-project): Create a console project in Node.js, .NET or on the JVM, add the alphaTab package and the native alphaSkia library, download a song and run a first program that lists the formats alphaTab reads.
+- [Headless tutorial: Load a file and read the score](https://alphatab.net/docs/tutorial/headless/load-a-score): Load a music file with ScoreLoader into a Score and print its title, artist, tempo, bars and tracks with their instruments and staves, to learn the alphaTab data model.
+- [Headless tutorial: Render an SVG image](https://alphatab.net/docs/tutorial/headless/render-svg): Render the first track of a score with ScoreRenderer and the SVG engine, collect the chunks of partialRenderFinished, and join them in renderFinished into one SVG file with the music font.
+- [Headless tutorial: Render a PNG image](https://alphatab.net/docs/tutorial/headless/render-png): Render the first track as PNG with the skia engine of alphaTab, initialize alphaSkia with the music font, register text fonts, and stitch the image chunks into one PNG file.
+- [Headless tutorial: Write a thumbnail per track](https://alphatab.net/docs/tutorial/headless/write-thumbnails): Turn score-tool into a command-line tool that takes a music file, an output folder and a width, and writes one PNG thumbnail of the first bars of every track with one ScoreRenderer.
+- [Headless tutorial: Where to go next](https://alphatab.net/docs/tutorial/headless/next-steps): Pages for what a headless alphaTab program needs after the tutorial, such as MIDI and audio export, other file formats, other layouts, changing the score in code and serving images from a web server.
 
 ## Formats
 
-- [Guitar Pro 8](https://alphatab.net/docs/formats/guitar-pro-8): supported features and compatibility notes for the `.gp` format.
-- [Guitar Pro 7](https://alphatab.net/docs/formats/guitar-pro-7): supported features and compatibility notes for the Guitar Pro 7 `.gp` format.
-- [Guitar Pro 6](https://alphatab.net/docs/formats/guitar-pro-6): supported features and compatibility notes for the `.gpx` format.
-- [Guitar Pro 3-5](https://alphatab.net/docs/formats/guitar-pro-3-5): supported features and compatibility notes for the binary `.gp3`, `.gp4`, and `.gp5` formats.
-- [MusicXML](https://alphatab.net/docs/formats/musicxml): supported features and compatibility notes for the MusicXML standard.
-- [Capella / CapXML](https://alphatab.net/docs/formats/capella): supported features and compatibility notes for the `.capx` format.
-- [TablEdit](https://alphatab.net/docs/formats/tabledit): supported features and compatibility notes for the `.tef` format.
+- [Guitar Pro 8 (.gp)](https://alphatab.net/docs/formats/guitar-pro-8): What alphaTab reads, shows and plays from Guitar Pro 8 files (.gp).
+- [Guitar Pro 7 (.gp)](https://alphatab.net/docs/formats/guitar-pro-7): What alphaTab reads, shows and plays from Guitar Pro 7 files (.gp).
+- [Guitar Pro 6 (.gpx)](https://alphatab.net/docs/formats/guitar-pro-6): The proprietary file format of the older Arobas Guitar Pro version 6.
+- [Guitar Pro 3-5 (.gp3, .gp4, .gp5)](https://alphatab.net/docs/formats/guitar-pro-3-5): The proprietary file format of the older Arobas Guitar Pro versions 3 to 5.
+- [MusicXML (.musicxml)](https://alphatab.net/docs/formats/musicxml): Which elements of MusicXML files alphaTab reads, shows and plays, and how it builds the rows.
+- [Capella/CapXML (.capx)](https://alphatab.net/docs/formats/capella): The open file format of Capella.
+- [TablEdit (.tef)](https://alphatab.net/docs/formats/tabledit): The file format of TablEdit, the tablature editor by Matthieu Leschemelle.
 
 ## Optional
 
-- [Playground](https://alphatab.net/playground): interactive alphaTex editor with live rendering, playback, and the Media Sync Editor.
-- [Media Sync Editor](https://alphatab.net/docs/guides/media-sync-editor): synchronizing a score with an external audio or video backing track in the Playground.
-- [Audio & video sync](https://alphatab.net/docs/guides/audio-video-sync): syncing alphaTab with Guitar Pro 8 audio tracks or external media.
-- [Low level APIs](https://alphatab.net/docs/guides/lowlevel-apis): `ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`, and `AlphaSynth` without the UI-bound API object.
-- [Handling MIDI events](https://alphatab.net/docs/guides/handling-midi-events): reacting to MIDI messages generated during playback.
-- [Release notes (v1.9)](https://alphatab.net/docs/releases/release1_9): changes and additions of the latest release; older versions are listed alongside it.
+- [Playground](https://alphatab.net/playground): Interactive alphaTex editor with live rendering, playback, and the Media Sync Editor.
+- [Media Sync Editor](https://alphatab.net/docs/guides/media-sync-editor): Synchronizing a score with an external audio or video backing track in the Playground.
+- [Audio & Video Sync](https://alphatab.net/docs/guides/audio-video-sync): Connect a video element, a YouTube video or any other media player with alphaTab.
+- [Low-level APIs](https://alphatab.net/docs/guides/lowlevel-apis): Load, render, play and export scores without the API object, for example on a server or in an app without a score on screen.
+- [Times of Bars and Beats](https://alphatab.net/docs/guides/times-of-bars-and-beats): Find out at which second a bar or beat is played, and which one is played at a given second.
+- [Song Details](https://alphatab.net/docs/guides/song-details): Read the title, artist and other details of the song and show them in your own page.
+- [Song Details Formatting](https://alphatab.net/docs/guides/formatting-templates): Change the text, alignment, colors and fonts of the song details above the score.
+- [Coloring Music Sheet](https://alphatab.net/docs/guides/coloring): Color single notes, beats, bars and other elements of the score with the `style` of the data model.
+- [Handling Midi Events](https://alphatab.net/docs/guides/handling-midi-events): Reacting to MIDI messages generated during playback.
+- [Release notes (v1.10)](https://alphatab.net/docs/releases/release1_10): Changes and additions of the latest release; older versions are listed alongside it.

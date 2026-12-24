@@ -37,7 +37,8 @@ export class OneShotRenderer {
     /** Consecutive silent tail frames that end the one-shot. */
     static readonly SilenceFrames: number = 2048;
     private static readonly _cutFadeSeconds: number = 0.02;
-    private static readonly _block: number = 128;
+    /** Frames per block, matching `Synthesizer`'s internal ControlBlockSize; a note starts less than one block early. */
+    private static readonly _block: number = 64;
 
     private readonly _source: Synthesizer;
     private readonly _synth: Synthesizer;
@@ -107,6 +108,8 @@ export class OneShotRenderer {
         const channels = ports * SynthConstants.MidiChannelsPerPort;
         for (let ch = 0; ch < channels; ch++) {
             synth.setMixVolume(ch, options.channelVolumes.get(ch) ?? 1);
+            synth.setProgramOverride(ch, options.channelPrograms.get(ch) ?? -1);
+            synth.setPanOverride(ch, options.channelPans.get(ch) ?? -1);
         }
         this._transposition.setSong(options.channelTranspositions);
 

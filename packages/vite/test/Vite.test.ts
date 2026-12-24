@@ -87,8 +87,9 @@ async function runBundleSmokeTest(vite: ViteLike) {
     expect(indexCode).toMatch(new RegExp(`new Worker\\(new URL\\([^)]*${escapeRegExp(workerName)}`));
     expect(indexCode).toMatch(new RegExp(`addModule\\(new URL\\([^)]*${escapeRegExp(workletName)}`));
 
-    // the alphaTabUrl fallback markers are not bundler syntax and stay as written
-    expect(indexCode).toMatch(/\.alphaTabUrl\(\s*["'`]\.\/alphaTab\.worker\.mjs["'`]/);
+    // a page of another origin imports the emitted worker chunk in a blob worker
+    expect(indexCode).toMatch(new RegExp(`\\.alphaTabUrl\\([^)]*${escapeRegExp(workerName)}`));
+    expect(indexCode).not.toContain('alphaTab.worker.mjs');
 
     for (const [name, code] of jsFiles) {
         expect(code, `${name} contains the detection marker`).not.toContain('__ALPHATAB_VITE__');

@@ -1,6 +1,6 @@
 ---
 title: "Range selection"
-description: "Drive the playback-range highlight programmatically with `highlightPlaybackRange`, commit it to a loop with `applyPlaybackRangeFromHighlight`, and cancel it with `clearPlaybackRangeHighlight`."
+description: "Let the user drag over the score to select and loop a passage, and build your own controls that select."
 sidebar_custom_props:
   feature_chapter: selection
   feature_order: 10
@@ -8,15 +8,16 @@ keywords:
   - alphaTab
   - selection
   - range
-  - highlightPlaybackRange
   - loop
+  - touch
+  - highlightPlaybackRange
 ---
 
 import { SelectionHandleDemo } from '@site/src/components/SelectionHandleDemo';
 
-Drag-select a phrase to loop it. Extend the range with keyboard arrows. Wire a "loop this section" button in a lesson toolbar. Three methods drive the highlight overlay — the translucent bar you see behind the selected range — from your own gesture code: one selects, one turns the selection into the playback range, one cancels it. Grab the handles in the demo below to reshape the range; release, and playback loops the newly selected span.
+To practise a hard passage, the user drags over it and plays it in a loop. This works with the mouse, a finger or a pen, and it is on as soon as the player is enabled. Drag over the notes below and press play. The demo also adds handles to change the selection, [built with your own controls](#own-controls).
 
-<SelectionHandleDemo>{`
+<SelectionHandleDemo showEndLoop>{`
 \\title "Canon"
 \\tempo 90
 .
@@ -26,108 +27,123 @@ Drag-select a phrase to loop it. Extend the range with keyboard arrows. Wire a "
 15.2 17.2 15.2 17.2 |
 `}</SelectionHandleDemo>
 
-## The highlight and the playback range
+## Loop the selection
 
-The highlight shows the playback range. A selection is a temporary change on top of it: it starts with `highlightPlaybackRange` or with a drag of the user, and ends when it is applied, cancelled or replaced by setting `playbackRange`.
+A drag sets [`api.playbackRange`](/docs/reference/api/playbackrange) to the selected beats and moves the playback position to the first one. Turn on [`api.isLooping`](/docs/reference/api/islooping) while there is a range, so that the passage repeats:
 
-| Call | Playback range | Highlight |
-| --- | --- | --- |
-| `api.playbackRange = range` | the range | the beats of the range |
-| `api.playbackRange = null` | none | none |
-| `api.highlightPlaybackRange(startBeat, endBeat)` | unchanged | the selection |
-| `api.applyPlaybackRangeFromHighlight()` | the selection | the selection |
-| `api.clearPlaybackRangeHighlight()` | unchanged | the playback range again, or none without a range |
-
-- [`highlightPlaybackRange`](/docs/reference/api/highlightplaybackrange) highlights the beats from `startBeat` to `endBeat`. Call it on every move of a drag. With the same beat twice, nothing is highlighted.
-- [`applyPlaybackRangeFromHighlight`](/docs/reference/api/applyplaybackrangefromhighlight) sets the playback range to the selection and moves the playback position to its start. Call it when the drag ends. Without a selection it does nothing.
-- [`clearPlaybackRangeHighlight`](/docs/reference/api/clearplaybackrangehighlight) cancels the selection. Without a selection it does nothing.
-
-The highlight stays when the score is rendered again, for example after a resize, and moves to the new positions of the beats. While other tracks are shown, a selection whose beats are not visible gives way to the playback range. Another score starts without a range and without a selection.
-
-## End the loop, cancel the selection, hide the highlight
-
-These are three different things, each with its own call:
-
-- To end the loop, set `api.playbackRange = null`. This removes the highlight too.
-- To cancel a selection the user has not finished, for example on the Escape key, call `api.clearPlaybackRangeHighlight()`. The loop that was active before stays. Cancelling a built-in drag also ends that drag: moving on or releasing the pointer changes nothing.
-- To hide the highlight and draw your own, style it. The playback range and the [`playbackRangeHighlightChanged`](./selection-change-events) event with all positions keep working:
-
-```css
-.at-selection {
-  display: none;
-}
+```html
+<button id="end-loop" hidden>End loop</button>
+<div id="alphaTab"></div>
 ```
 
-On the other platforms, set the selection color of the control to a transparent one: `SelectionBrush` (Avalonia), `SelectionColor` (MAUI), `SelectionFill` (WPF), `SelectionFillColor` (WinForms), `selectionFillColor` (`AlphaTabView`) or `AlphaTabColors.selection` (Compose).
-
-## The built-in drag-select
-
-With `player.enablePlaybackRangeSelection` on, alphaTab drives the same overlay from drags with the mouse, a finger or a pen. A drag becomes a range once it reaches a second beat; a press and release on one beat stays a click. By default that click clears the range. Set `player.resetPlaybackRangeOnClick` to `false` to keep the range and seek inside it instead. The two-beat threshold and `resetPlaybackRangeOnClick` are available since 1.9.0. [Enabling and disabling interaction](./enabling-and-disabling-interaction#keep-the-range-on-click) covers the details.
-
-## Select with a finger or pen *(new in 1.10)* {#select-with-a-finger-or-pen}
-
-A swipe scrolls the page, so a selection by touch starts with a hold: rest a finger or pen on a beat for half a second, then drag. Near an edge of the viewport the score scrolls along. A second finger before the drag starts cancels the hold.
-
-[`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) sets how long the finger must rest. The default, `null`, uses the time of the platform. alphaTab reads the setting at every touch, so a change through `updateSettings()` applies at once.
-
-| Platform | Hold time with `null` | Finger lifted after the hold, without a drag |
-| --- | --- | --- |
-| Web | 500 ms | nothing happens, so a long-press menu of your app keeps working |
-| Android (`AlphaTabView`, Compose, MAUI) | the touch-and-hold time in the accessibility settings of the system | seeks like a tap |
-| Avalonia | 500 ms | seeks like a tap |
-| WPF, WinForms | the setting has no effect: Windows sends touches as mouse input, so a drag selects at once | |
-
-On the web, the gesture needs an enabled player with a cursor. While range selection is on, the text of the music sheet cannot be selected.
-
-If your app has a touch selection of its own, turn one of the two off. [Opt out of the touch selection](./enabling-and-disabling-interaction#opt-out-of-the-touch-selection) shows how.
-
-## The editor pattern
-
-Wire your drag gesture to the three methods, with the built-in drag-select turned off. The selection starts when the drag reaches a second beat, so a press alone does not hide the highlight of an active loop. On release, commit it to a playback loop. A release on the first beat or outside the beats cancels it, and the loop from before is highlighted again.
+```css
+/* the color of the selection */
+.at-selection div {
+  background: rgba(64, 64, 255, 0.1);
+}
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const endLoop = document.getElementById('end-loop');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-    enableSeekToClick: false,
-    enablePlaybackRangeSelection: false,
+    soundFont: '/soundfont/default.sf3',
   },
 });
 
-let dragStart = null;
-
-api.beatMouseDown.on((beat) => {
-  dragStart = beat;
+api.playbackRangeChanged.on((e) => {
+  const hasRange = e.playbackRange !== null;
+  api.isLooping = hasRange;
+  endLoop.hidden = !hasRange;
 });
 
-api.beatMouseMove.on((beat) => {
-  if (!dragStart || beat === dragStart) {
-    return;
-  }
-  api.highlightPlaybackRange(dragStart, beat);
-});
-
-api.beatMouseUp.on((beat) => {
-  if (!dragStart || !beat || beat === dragStart) {
-    api.clearPlaybackRangeHighlight();
-    dragStart = null;
-    return;
-  }
-  api.applyPlaybackRangeFromHighlight();
-  api.isLooping = true;
-  dragStart = null;
+endLoop.addEventListener('click', () => {
+  api.playbackRange = null;
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target. Every other line runs unchanged on all three runtimes.
+On the web, the selection is invisible until you give it a color with CSS. The .NET and Android controls come with one. [Customizing cursor colors](./customizing-cursor-colors-and-animation#selection) shows how to change or hide it on every platform.
+
+## End the loop {#end-the-loop}
+
+A click on the score ends the loop and moves the playback position to the clicked beat. From your own code, set `api.playbackRange` to `null`, like the button above. Both remove the highlight.
+
+If the user should click around inside the loop without losing it, [keep the range on click](./enabling-and-disabling-interaction#keep-the-range-on-click).
+
+## Select with a finger or pen *(new in 1.10)* {#touch}
+
+A swipe scrolls the page, so a selection by touch starts with a hold: rest the finger on a beat for half a second, then drag. Near the edge of the visible area the score scrolls along.
+
+Set [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) to change the time. A shorter time suits an app where selecting is the main task, a longer one an app where users select by accident. Without a value, Android uses the touch-and-hold time from the accessibility settings of the user. In the WPF and WinForms controls, dragging a finger selects at once.
+
+If your app has a hold gesture of its own, [turn one of the two off](./enabling-and-disabling-interaction#opt-out-of-the-touch-selection).
+
+## Build your own selection controls {#own-controls}
+
+Drag handles, two fields for the first and last bar, or a keyboard shortcut that extends the selection: all of them use the same three methods.
+
+- [`highlightPlaybackRange(startBeat, endBeat)`](/docs/reference/api/highlightplaybackrange) shows the selection while the user still chooses. An active loop keeps playing.
+- [`applyPlaybackRangeFromHighlight()`](/docs/reference/api/applyplaybackrangefromhighlight) confirms the selection. It becomes the playback range.
+- [`clearPlaybackRangeHighlight()`](/docs/reference/api/clearplaybackrangehighlight) cancels the selection, for example on the Escape key. An active loop stays and is highlighted again.
+
+This form previews the bars while the user types, and loops them on submit:
+
+```html
+<form id="loop-form">
+  <label>From bar <input name="from" type="number" min="1" value="1" /></label>
+  <label>to bar <input name="to" type="number" min="1" value="4" /></label>
+  <button type="submit">Loop</button>
+  <button type="reset">Cancel</button>
+</form>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const form = document.getElementById('loop-form');
+const { from, to } = form.elements;
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+function highlightBars() {
+  const bars = api.tracks[0].staves[0].bars;
+  const first = bars[from.valueAsNumber - 1];
+  const last = bars[to.valueAsNumber - 1];
+  if (first && last && first.index <= last.index) {
+    const lastBeats = last.voices[0].beats;
+    api.highlightPlaybackRange(first.voices[0].beats[0], lastBeats[lastBeats.length - 1]);
+  }
+}
+
+form.addEventListener('input', highlightBars);
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  highlightBars();
+  api.applyPlaybackRangeFromHighlight();
+  api.isLooping = true;
+});
+
+form.addEventListener('reset', () => {
+  api.clearPlaybackRangeHighlight();
+});
+```
+
+For drag handles, the [`playbackRangeHighlightChanged`](./selection-change-events) event tells you where the selection starts and ends on the screen. To replace the built-in drag with a gesture of your own, turn off [`enablePlaybackRangeSelection`](./enabling-and-disabling-interaction) and call the three methods from the [beat events](./reacting-to-beat-and-note-clicks).
 
 ## Where to look next
 
-- [Selection change events](./selection-change-events) — the `playbackRangeHighlightChanged` event that streams selection updates while the user drags.
-- [Enabling and disabling interaction](./enabling-and-disabling-interaction) — turn the built-in drag-select off when your own gesture code owns the range.
-- [Looping a section](/docs/features/play-sync/looping-a-section) — the underlying `playbackRange` and `isLooping` transport `applyPlaybackRangeFromHighlight` writes into.
-- [`highlightPlaybackRange`](/docs/reference/api/highlightplaybackrange), [`applyPlaybackRangeFromHighlight`](/docs/reference/api/applyplaybackrangefromhighlight), and [`clearPlaybackRangeHighlight`](/docs/reference/api/clearplaybackrangehighlight) in the API reference.
+- [Selection change events](./selection-change-events) — follow the selection while the user drags.
+- [Enabling and disabling interaction](./enabling-and-disabling-interaction) — turn the built-in selection off or keep the range on a click.
+- [Looping a section](/docs/features/play-sync/looping-a-section) — set the loop from bar numbers or ticks.
+- [Scroll to a bar](./scroll-to-a-bar) — bring the selected bars into view.

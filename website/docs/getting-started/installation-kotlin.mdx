@@ -113,7 +113,7 @@ dependencies {
 
 ## Render on the JVM {#render-on-the-jvm}
 
-On a JVM, alphaTab renders through alphaSkia, which needs a native library per operating system: `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` or `alphaSkia-macos`, with the entry points `AlphaSkiaWindows`, `AlphaSkiaLinux` and `AlphaSkiaMacOs`. Use alphaSkia `{{alphaSkiaVersion}}`, the version `alphaTab-core` depends on.
+On a JVM, alphaTab renders through alphaSkia, which needs a native library per operating system: `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` or `alphaSkia-macos`, with the entry points `AlphaSkiaWindows`, `AlphaSkiaLinux` and `AlphaSkiaMacOs`. Use alphaSkia `{{alphaSkiaVersion}}`, the version `alphaTab-core` depends on. The minimum version is 4.1.157; older versions draw flat and sharp signs as boxes.
 
 alphaSkia also needs the Bravura music font. It ships as `dist/font/Bravura.otf` in the [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) npm package.
 

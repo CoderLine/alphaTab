@@ -307,6 +307,56 @@ describe('AlphaSynthCompatTests', () => {
         expect(samples / 2).toBeGreaterThan((endTime * 44100) / 1000);
     });
 
+    it('notes-start-within-64-samples', async () => {
+        const synthOutput = new TestOutput();
+        const synth = new AlphaSynth(synthOutput, 500);
+        synth.loadSoundFont(await TestPlatform.loadFile('test-data/audio/bank-select.sf2'), false);
+        synth.loadMidiFile(
+            generate(
+                ScoreLoader.loadAlphaTex(`
+                    \\tempo 125
+                    .
+                    \\track "T1" { instrument 0 }
+                        \\staff { score }
+                        \\ts 4 4
+                        :16 A4 r A4 r A4 r A4 r A4 r A4 r A4 r A4 r |
+                        A4 r A4 r A4 r A4 r A4 r A4 r A4 r A4 r
+                `)
+            )
+        );
+        synth.play();
+        // 16 notes, one every 240 ms
+        const noteFrames = 10584;
+        while (synthOutput.sampleCount < noteFrames * 16 * 2) {
+            synthOutput.next();
+        }
+        synth.destroy();
+        const samples = new Float32Array(synthOutput.sampleCount);
+        let offset = 0;
+        for (const chunk of synthOutput.samples) {
+            samples.set(chunk, offset);
+            offset += chunk.length;
+        }
+        let peak = 0;
+        for (let i = 0; i < noteFrames * 2; i++) {
+            peak = Math.max(peak, Math.abs(samples[i]));
+        }
+
+        // the first note starts exactly at frame 0, the others are measured against it
+        let firstOnset = 0;
+        for (let note = 0; note < 16; note++) {
+            let frame = Math.max(0, note * noteFrames - 500);
+            while (Math.abs(samples[frame * 2]) < peak * 0.2) {
+                frame++;
+            }
+            const onset = frame - note * noteFrames;
+            if (note === 0) {
+                firstOnset = onset;
+            }
+            expect(Math.abs(onset - firstOnset), `note ${note}`).toBeLessThan(64);
+        }
+    });
+
     async function expectReadyRightAfterLoading(soundFont: string) {
         const data = await TestPlatform.loadFile(soundFont);
         const tex: string = `
@@ -768,6 +818,20 @@ describe('AlphaSynthCompatTests', () => {
         const midi = generate(ScoreLoader.loadAlphaTex(eighthsTex));
         const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
 
+        options.trackBalance.set(0, 0);
+        const left = new AlphaSynthAudioExporter(options);
+        left.loadMidiFile(midi);
+        left.loadSoundFont(soundFont);
+        const leftSamples = left.render(500)!.samples;
+        let leftPeak = 0;
+        let rightPeak = 0;
+        for (let i = 0; i < leftSamples.length; i += 2) {
+            leftPeak = Math.max(leftPeak, Math.abs(leftSamples[i]));
+            rightPeak = Math.max(rightPeak, Math.abs(leftSamples[i + 1]));
+        }
+        expect(rightPeak).toBeLessThan(leftPeak * 0.3);
+        options.trackBalance.clear();
+
         const full = new AlphaSynthAudioExporter(options);
         full.loadMidiFile(midi);
         full.loadSoundFont(soundFont);
@@ -794,6 +858,21 @@ describe('AlphaSynthCompatTests', () => {
         expect(limitedAudio.frames).toBeLessThan(44100 + 64);
         const fullSecondHalf = CompatExportedAudio.peakOf(fullAudio.samples, 1000, 1050);
         expect(limitedAudio.peak(0, 50) / fullSecondHalf).toBeCloseTo(0.5, 1);
+
+        // the options passed to the constructor give the same audio
+        const limitedOptions = new AudioExportOptions();
+        limitedOptions.sampleRate = 44100;
+        limitedOptions.masterVolume = 1;
+        limitedOptions.soundFonts = [soundFont];
+        limitedOptions.trackVolume.set(0, 0.5);
+        limitedOptions.trackVolume.set(1, 0.5);
+        limitedOptions.trackTranspositionPitches.set(0, 0);
+        limitedOptions.playbackRange = range;
+        const fromOptions = new AlphaSynthAudioExporter(limitedOptions);
+        fromOptions.loadMidiFile(midi);
+        const optionsAudio = CompatExportedAudio.renderAll(fromOptions, 500);
+        expect(optionsAudio.frames).toBe(limitedAudio.frames);
+        expect(optionsAudio.peak(0, 50)).toBe(limitedAudio.peak(0, 50));
 
         // transposed by an octave: the chunk differs from the untransposed one
         const transposed = new AlphaSynthAudioExporter(options);

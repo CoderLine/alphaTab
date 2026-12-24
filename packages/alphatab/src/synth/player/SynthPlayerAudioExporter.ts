@@ -81,6 +81,8 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
         copy.metronomeVolume = options.metronomeVolume;
         copy.playbackRange = options.playbackRange;
         copy.trackVolume = options.trackVolume;
+        copy.trackProgram = options.trackProgram;
+        copy.trackBalance = options.trackBalance;
         copy.trackTranspositionPitches = options.trackTranspositionPitches;
         return copy;
     }
@@ -145,6 +147,14 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
         for (const [channel, volume] of options.trackVolume) {
             channelVolume.set(channel, Math.max(volume, SynthConstants.MinVolume));
         }
+        const channelProgram = new Map<number, number>();
+        for (const [channel, program] of options.trackProgram) {
+            channelProgram.set(channel, SynthPlayerAdapter.toProgram(program));
+        }
+        const channelPan = new Map<number, number>();
+        for (const [channel, balance] of options.trackBalance) {
+            channelPan.set(channel, SynthPlayerAdapter.toPan(balance));
+        }
         const soundFontBuffers: ArrayBuffer[] = [];
         if (options.soundFonts) {
             for (const f of options.soundFonts) {
@@ -159,6 +169,8 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
                 Math.max(options.masterVolume, SynthConstants.MinVolume) * SynthPlayerAdapter.MasterVolumeUnity,
             metronomeVolume: Math.max(options.metronomeVolume, SynthConstants.MinVolume),
             channelVolume,
+            channelProgram,
+            channelPan,
             channelTransposition: transposition,
             playbackRange: range ? { startTick: range.startTick, endTick: range.endTick } : null,
             portCount: midi.portCount,

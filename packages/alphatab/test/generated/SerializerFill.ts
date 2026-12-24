@@ -661,6 +661,7 @@ export class SerializerFill {
         ['CoreSettings', ['tracks']],
         ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']],
         ['ExporterSettings', ['indent', 'comments']],
+        ['ImporterSettings', ['mergepartgroupsinmusicxml']],
         ['NotationSettings', ['slurheight']],
         ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']],
         ['Settings', ['exporter']],
@@ -887,7 +888,6 @@ export class SerializerFill {
         }
         obj.encoding = 'x ä€𝄞';
         obj.gp3To5encoding = 'x ä€𝄞';
-        obj.mergePartGroupsInMusicXml = !obj.mergePartGroupsInMusicXml;
         obj.beatTextAsLyrics = !obj.beatTextAsLyrics;
         obj.maxDecodingBufferSize = 7.25;
     }

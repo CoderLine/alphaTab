@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 import styles from './styles.module.scss';
 
 /**
@@ -16,6 +17,11 @@ import styles from './styles.module.scss';
  *   advances relative to the constant-tempo audio.
  */
 type Shape = 'linear' | 'backloaded';
+
+const SHAPES: [Shape, string][] = [
+    ['linear', 'Linear map'],
+    ['backloaded', 'Back-loaded (70/30)']
+];
 
 const SCORE_URL = '/files/Bach_Prelude_BWV999.gp';
 const AUDIO_URL = '/files/Bach_Prelude_BWV999_original.ogg';
@@ -149,28 +155,9 @@ export const SyncPointsRuntimeDemo: React.FC = () => {
     return (
         <div className={styles.wrapper}>
             <audio ref={audioRef} src={AUDIO_URL} controls />
-            <div className={styles.controls}>
-                <label>
-                    <input
-                        type="radio"
-                        name="shape"
-                        checked={shape === 'linear'}
-                        onChange={() => setShape('linear')}
-                    />
-                    <span>Linear map</span>
-                </label>
-                <label>
-                    <input
-                        type="radio"
-                        name="shape"
-                        checked={shape === 'backloaded'}
-                        onChange={() => setShape('backloaded')}
-                    />
-                    <span>Back-loaded (70/30)</span>
-                </label>
-                <span className={styles.badge}>
-                    Playing: <code>{shape}</code> — flip while paused or during playback; the cursor re-aligns immediately.
-                </span>
+            <div className="demo-controls">
+                <DemoChoice label="Sync points" options={SHAPES} value={shape} onChange={setShape} />
+                <span>Switch while paused or during playback, the cursor aligns at once.</span>
             </div>
             <AlphaTabProvider
                 file={SCORE_URL}

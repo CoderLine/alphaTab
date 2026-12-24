@@ -574,6 +574,12 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.setVolume':
                 this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
                 break;
+            case 'alphasynth.setProgram':
+                this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
+                break;
+            case 'alphasynth.setPan':
+                this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
+                break;
             case 'alphasynth.setMute':
                 this._keepMixer(`${msg.cmd}:${msg.channel}`, msg);
                 break;
@@ -699,11 +705,13 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         this._renderer?.sendMessage(msg, []);
     }
 
-    /** Sends the kept volume, mute and solo of all channels: a renderer ignores those of channels it does not have. */
+    /** Sends the kept volume, program, pan, mute and solo of all channels: a renderer ignores those of channels it does not have. */
     private _resendChannelMixer(): void {
         for (const msg of this._mixer.values()) {
             if (
                 msg.cmd === 'alphasynth.setVolume' ||
+                msg.cmd === 'alphasynth.setProgram' ||
+                msg.cmd === 'alphasynth.setPan' ||
                 msg.cmd === 'alphasynth.setMute' ||
                 msg.cmd === 'alphasynth.setSolo'
             ) {
@@ -712,11 +720,13 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         }
     }
 
-    /** Forgets the kept mute, solo and transposition state, as `resetChannelStates` resets it. */
+    /** Forgets the kept program, pan, mute, solo and transposition state, as `resetChannelStates` resets it. */
     private _dropChannelStates(): void {
         const dropped: string[] = [];
         for (const [key, msg] of this._mixer) {
             if (
+                msg.cmd === 'alphasynth.setProgram' ||
+                msg.cmd === 'alphasynth.setPan' ||
                 msg.cmd === 'alphasynth.setMute' ||
                 msg.cmd === 'alphasynth.setSolo' ||
                 msg.cmd === 'alphasynth.setChannelTranspositionPitch' ||

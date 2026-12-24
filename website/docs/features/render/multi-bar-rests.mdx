@@ -52,8 +52,6 @@ api.scoreLoaded.on((score) => {
   score.stylesheet.perTrackMultiBarRest = new Set(
     score.tracks.filter((t) => t.name.includes('Bass')).map((t) => t.index)
   );
-
-  api.render();
 });
 ```
 
@@ -65,4 +63,4 @@ api.scoreLoaded.on((score) => {
 - [Track name policies](/docs/features/render/track-name-policies) — labeling behavior around hidden staves.
 - [Repeats and structural elements](/docs/features/render/coverage-repeats) — the counted glyph pairs with repeat structures on ensemble parts.
 - [`multiTrackMultiBarRest`](/docs/reference/types/model/renderstylesheet/#multitrackmultibarrest) and [`perTrackMultiBarRest`](/docs/reference/types/model/renderstylesheet/#pertrackmultibarrest) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

@@ -819,26 +819,32 @@ export abstract class LineBarRenderer extends BarRendererBase {
         // to be implemented in subclasses
     }
 
+    /**
+     * Adds the inputs of the time signature glyphs to the header key.
+     */
     protected buildTimeSignatureHeaderKey(key: HeaderKey): void {
         const masterBar = this.bar.masterBar;
-        const previousBar = this.bar.previousBar;
-        const previousMasterBar = masterBar.previousMasterBar;
-        key.addLowFlag(StaffDisplayResolver.isPrimaryForElement(this.staff!, this.resolveTimeSignatureDisplay()));
+        key.addLowFlag(this.hasTimeSignature);
         key.addLow(masterBar.timeSignatureNumerator, 8);
         key.addLow(masterBar.timeSignatureDenominator, 8);
         key.addLowFlag(masterBar.timeSignatureCommon);
         key.addLowFlag(masterBar.isFreeTime);
-        key.addLowFlag(previousBar !== null);
-        if (previousBar) {
-            const previous = previousBar.masterBar;
-            key.addLow(previous.timeSignatureNumerator, 8);
-            key.addLow(previous.timeSignatureDenominator, 8);
-            key.addLowFlag(previous.isFreeTime);
-        }
-        key.addLowFlag(previousMasterBar !== null);
-        if (previousMasterBar) {
-            key.addLowFlag(previousMasterBar.isFreeTime);
-        }
+        key.addLowFlag(this.startsFreeTime);
+    }
+
+    /**
+     * Whether the bar shows its time signature: on the first rendered bar and wherever it changes.
+     */
+    protected get hasTimeSignature(): boolean {
+        const masterBar = this.bar.masterBar;
+        const previous = this.previousRenderedMasterBar;
+        return (
+            StaffDisplayResolver.isPrimaryForElement(this.staff!, this.resolveTimeSignatureDisplay()) &&
+            (!previous ||
+                masterBar.timeSignatureNumerator !== previous.timeSignatureNumerator ||
+                masterBar.timeSignatureDenominator !== previous.timeSignatureDenominator ||
+                this.startsFreeTime)
+        );
     }
 
     public resolveClefDisplay(): ElementDisplay {

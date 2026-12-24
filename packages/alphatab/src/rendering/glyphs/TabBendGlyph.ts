@@ -382,6 +382,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
 
     private _createRenderingPoints(note: Note): TabBendRenderPoint[] {
         const renderingPoints: TabBendRenderPoint[] = [];
+        const endValue = note.bendPoints![note.bendPoints!.length - 1].value;
         // Guitar Pro Rendering Note:
         // Last point of bend is always at end of the note even
         // though it might not be 100% correct from timing perspective.
@@ -396,7 +397,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
                 renderingPoints.push(
                     new TabBendRenderPoint((BendPoint.MaxPosition / 2) | 0, note.bendPoints![1].value)
                 );
-                renderingPoints.push(new TabBendRenderPoint(BendPoint.MaxPosition, note.bendPoints![3].value));
+                renderingPoints.push(new TabBendRenderPoint(BendPoint.MaxPosition, endValue));
                 break;
             case BendType.Bend:
             case BendType.Hold:
@@ -405,7 +406,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             case BendType.PrebendRelease:
             case BendType.Release:
                 renderingPoints.push(new TabBendRenderPoint(0, note.bendPoints![0].value));
-                renderingPoints.push(new TabBendRenderPoint(BendPoint.MaxPosition, note.bendPoints![1].value));
+                renderingPoints.push(new TabBendRenderPoint(BendPoint.MaxPosition, endValue));
                 break;
         }
         return renderingPoints;

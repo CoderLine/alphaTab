@@ -69,35 +69,28 @@ Slides move the fretting finger to a new position while the note rings; hammer-o
 
 ### Which notes connect {#slide-targets}
 
-A hammer-on, pull-off, legato slide or shift slide connects to the note its file pairs it with: Guitar Pro takes the note on the same string on the next beat, MusicXML pairs the start and the stop of the effect, and TablEdit takes the next note on the same string. Where the data names no target, for example in alphaTex without a quoted [link ID](/docs/alphatex/note-properties#h) such as `{h "a"}` or in a score built in code, alphaTab takes the note on the same string on the next beat of the voice. A hammer-on or pull-off can also connect to a left-hand tapped note on another string of that beat.
+A hammer-on, pull-off or slide connects to the note on the same string on the next beat. If it leads to a later note, name both notes with a [link ID](/docs/alphatex/note-properties#h), as in the second bar. Files that store the target, such as MusicXML and TablEdit files, bring it along.
 
-A mark without such a note stays in the score and is drawn as in Guitar Pro: a hammer-on or pull-off as a short arc after the note without `H` or `P`, a shift slide as a short falling line, a legato slide as a falling line with a short arc. Playback plays the hammer-on as a plain note and the slide as a slide out downwards.
+Without a note to connect to, alphaTab draws a short arc or a short falling line, as Guitar Pro does. The third bar shows both.
 
-In the SongBook [notation mode](/docs/reference/settings/notation/notationmode), a hammer-on or pull-off without a target in the data connects to the next note on the same string, also over beats without a note on that string, up to three bars ahead. A hammer-on or pull-off without such a note keeps its mark in the score but is drawn without arc. Slides connect on the next beat in both modes.
+In the [SongBook mode](/docs/features/play-sync/songbook-mode), a hammer-on or pull-off also finds a later note on its string, up to three bars ahead.
 
 <AlphaTexSample>{`
 \\staff {score tabs}
-:4 5.3{h} r 7.3{h} 5.2 | 5.3{sl} r 7.3{ss} 5.2
+:4 5.3{h} 7.3 5.3{sl} 7.3 | 5.3{h "a"} r 7.3{h "a"} r | 5.3{h} r 7.3{ss} r
 `}</AlphaTexSample>
 
 ### Labels and slurs on chords *(new in 1.9)* {#slide-labels}
 
-alphaTab labels hammer-ons and pull-offs with `H` and `P` and legato slides with `sl.` (available since 1.8.3). A chain such as `5.3{h} 7.3{h} 5.3` gets an `H` on the way up and a `P` on the way down. Since 1.9.0 the labels are drawn above the staff as their own annotation row on standard notation, tablature and numbered notation:
+Hammer-ons are labelled `H`, pull-offs `P` and legato slides `sl.` above each staff. A chord gets one label for all its notes. If its notes use different techniques, the labels stand above each other, as at the end of the second bar:
 
-- One label per beat for all notes of a chord, centered on the slur segment.
-- Different labels on one beat stack, like `sl.` above `H` on the last beat of the second bar below.
-- A segment that crosses a bar line gets its label centered across the bar line. A segment that crosses a system break is labeled on the first system only.
-- Regular slurs carry no labels.
-
-Slurs between chords follow Behind Bars and Guitar Pro. On standard notation all notes on one stem take a single slur outside the chord that joins the outer noteheads; in bars with several voices the slur goes to the stem end of its voice. On tablature each beat gets at most one arc above the upper strings and one below the lower strings.
-
-<AlphaTexSample player={true} settings={{display:{layoutMode:"Parchment"}}}>{`
+<AlphaTexSample player={false} settings={{display:{layoutMode:"Parchment"}}}>{`
 \\track { defaultSystemsLayout 2 }
 \\staff {score tabs}
 :4 r r 5.3{h} 7.3{h} | 5.3 r r (5.1{h} 5.2{sl}) | (7.1 9.2) r (5.1{h} 3.5{h}) (7.1 5.5) | r.1
 `}</AlphaTexSample>
 
-The labels belong to the notation elements [`EffectHammerOnPullOffText`](/docs/reference/types/notationelement#effecthammeronpullofftext) and [`EffectSlideText`](/docs/reference/types/notationelement#effectslidetext). Both are visible by default; turn them off through `notation.elements` as shown in [Show it in code](#show-it-in-code). Their font comes from `display.resources.elementFonts` for the same keys. The labels take part in the [effect placement](./effect-placement) and keep their whole slur segment clear of noteheads and fret numbers.
+To print a score without the labels, turn off the notation elements [`EffectHammerOnPullOffText`](/docs/reference/types/notationelement#effecthammeronpullofftext) and [`EffectSlideText`](/docs/reference/types/notationelement#effectslidetext), as in [Show it in code](#show-it-in-code). Their font is the entry with the same key in `display.resources.elementFonts`.
 
 ## Trills {#trills}
 
@@ -124,8 +117,7 @@ Every articulation above is on by default. To hide one category — for example,
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   notation: {
     elements: new Map([
@@ -138,14 +130,15 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific render target. See the [`NotationElement`](/docs/reference/types/notationelement) enumeration for every togglable category.
+See the [`NotationElement`](/docs/reference/types/notationelement) enumeration for every togglable category.
 
 ## Where to look next
 
 - [Toggling notation elements off](./coverage-toggle-elements) — hide any effect category globally.
 - [Effect placement](./effect-placement) — how these annotations are placed against the notation and which settings control their spacing.
-- [Special notes](./coverage-special-notes) — the sibling coverage page for harmonics, ghost notes, and tied notes.
+- [Special notes](./coverage-special-notes) — harmonics, ghost notes, dead notes and cue notes.
 - [Accents and staccato](./coverage-dynamics#accents) — staccato, staccatissimo, tenuto and accent marks, also on staves without standard notation.
+- [Ties and slurs](./ties-and-slurs) — more examples of the curves in piano, vocal and guitar music.
 - [Grace notes, tuplets, and ornaments](./coverage-grace-tuplets-ornaments) — trills, mordents, and turns share the ornament territory with articulations here.
 - [`notation.elements`](/docs/reference/settings/notation/elements) — the full element map.
 - [`notation.notationMode`](/docs/reference/settings/notation/notationmode) — switch between Guitar Pro and SongBook conventions for how these effects are drawn.

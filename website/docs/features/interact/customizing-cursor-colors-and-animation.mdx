@@ -1,6 +1,6 @@
 ---
 title: "Customizing cursor colors and animation"
-description: "Restyle the bar cursor, beat cursor, beat highlight, and selection via CSS classes, and toggle the beat-cursor animation."
+description: "Set the colors of the bar cursor, the beat cursor, the played notes and the selection, and turn the cursor animation off."
 sidebar_custom_props:
   feature_chapter: cursor
   feature_order: 20
@@ -12,28 +12,50 @@ keywords:
   - at-cursor-bar
   - at-cursor-beat
   - at-highlight
+  - at-selection
 ---
 
 import { CursorToggleDemo } from '@site/src/components/CursorToggleDemo';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Matching the cursor to a brand color, softening the animation for readers with `prefers-reduced-motion`, tuning the highlight to sit well against a dark theme — all of it happens in your own CSS. On the Web platform the cursor and highlight overlays are regular DOM elements tagged with stable class names. Pick a theme in the demo below to see the classes swap under three different stylesheets, and toggle the beat-cursor animation to compare a smooth slide against a hard per-beat tick.
+Give the cursor the color of your brand, tune the highlight for a dark theme, or stop the cursor animation for readers who prefer less motion. On the web, you do most of it in your own CSS. Pick a theme below, press play, and toggle the animation of the beat cursor.
 
 <CursorToggleDemo showThemeToggle showAnimationToggle showCode={false} tex={Riffs.AMAZING_GRACE} />
 
-## The four classes
+## Set the colors with CSS
 
-alphaTab tags four overlay elements with stable classes. Target them from your stylesheet:
+alphaTab gives the cursors no color on the web. Add these rules to your stylesheet and change the values:
 
-- `.at-cursor-bar` — the rectangle behind the currently played bar.
-- `.at-cursor-beat` — the vertical line at the currently played beat. Give it an explicit `width` — without one it collapses to zero.
-- `.at-highlight` — applied to the SVG groups of the currently played beat when the render engine is SVG. Style both `fill` and `stroke` to catch every shape.
-- `.at-selection` — wrapper the range-selection overlay uses; a child `div` per bar area sits inside.
+```css
+/* the played bar */
+.at-cursor-bar {
+  background: rgba(255, 242, 0, 0.25);
+}
 
-## Hiding the range selection highlight
+/* the line at the played beat */
+.at-cursor-beat {
+  background: rgba(64, 64, 255, 0.75);
+}
 
-To hide the built-in highlight of the playback range, for example because you draw your own, style the wrapper:
+/* the notes of the played beat */
+.at-highlight * {
+  fill: #0078ff;
+  stroke: #0078ff;
+}
+
+/* the selected range */
+.at-selection div {
+  background: rgba(64, 64, 255, 0.1);
+}
+```
+
+`.at-highlight` needs the SVG engine, which is the default. Set both `fill` and `stroke`, because a beat consists of filled shapes and lines.
+
+CSS changes the color of the beat cursor, not its width. For a wider cursor, use a [custom cursor handler](./custom-cursor-handler).
+
+## Change or hide the selection {#selection}
+
+`.at-selection` contains one `div` for each part of the selected range. To draw a selection of your own, hide it and use the positions of the [`playbackRangeHighlightChanged`](./selection-change-events) event:
 
 ```css
 .at-selection {
@@ -41,54 +63,39 @@ To hide the built-in highlight of the playback range, for example because you dr
 }
 ```
 
-Put the rule below a class of your own to hide the highlight only in some views. [`playbackRangeHighlightChanged`](./selection-change-events) still reports the positions. `api.clearPlaybackRangeHighlight()` does not hide the highlight, it cancels a selection. See [Range selection](./range-selection#end-the-loop-cancel-the-selection-hide-the-highlight).
+## Turn the animation off
 
-## Animating or ticking the beat cursor
-
-The beat cursor either slides across the beat's width or ticks from beat to beat. `player.enableAnimatedBeatCursor` picks between the two, and defaults to `true`. Turn it off for editor UIs where a hard step reads more clearly, or for accessibility surfaces that honor reduced-motion preferences. The difference shows up during playback — press play in the demo above and toggle the checkbox to watch the beat cursor switch between a smooth slide and a hard step per beat.
-
-## Show it in code
-
-```css
-/* Highlight overlays */
-.at-cursor-bar {
-  background: rgba(255, 242, 0, 0.25);
-}
-
-.at-cursor-beat {
-  background: rgba(64, 64, 255, 0.75);
-  width: 3px;
-}
-
-.at-highlight * {
-  fill: #0078ff;
-  stroke: #0078ff;
-}
-
-.at-selection div {
-  background: rgba(64, 64, 255, 0.1);
-}
-```
+The beat cursor slides from beat to beat. Set [`player.enableAnimatedBeatCursor`](/docs/reference/settings/player/enableanimatedbeatcursor) to `false` to let it jump instead. This suits an editor, and readers who asked their system for reduced motion:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-    enableAnimatedBeatCursor: true,
+    soundFont: '/soundfont/default.sf3',
+    enableAnimatedBeatCursor: !reducedMotion,
   },
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target. Every other line runs unchanged on all three
-runtimes.
+## Set the colors on .NET and Android {#controls}
+
+The controls have default colors and a property for each cursor. A transparent color hides it.
+
+| Control | Played bar | Played beat | Selection |
+| --- | --- | --- | --- |
+| [WPF](/docs/features/extend/wpf-and-winforms-controls) | `BarCursorFill` | `BeatCursorFill` | `SelectionFill` |
+| [WinForms](/docs/features/extend/wpf-and-winforms-controls) | `BarCursorFillColor` | `BeatCursorFillColor` | `SelectionFillColor` |
+| [Avalonia](/docs/features/extend/avalonia-control) | `BarCursorBrush` | `BeatCursorBrush` | `SelectionBrush` |
+| [.NET MAUI](/docs/features/extend/maui-control) | `BarCursorColor` | `BeatCursorColor` | `SelectionColor` |
+| [`AlphaTabView`](/docs/features/extend/alphatabview-android) | `barCursorFillColor` | `beatCursorFillColor` | `selectionFillColor` |
+| [Jetpack Compose](/docs/features/extend/compose-android), `AlphaTabColors` | `barCursor` | `beatCursor` | `selection` |
 
 ## Where to look next
 
-- [Cursor and element highlighting](./cursor-and-element-highlighting) — the two flags and the two events driving the overlays.
-- [A custom cursor handler](./custom-cursor-handler) — replace placement and animation entirely.
-- [`enableAnimatedBeatCursor`](/docs/reference/settings/player/enableanimatedbeatcursor) in the settings reference.
+- [Cursor and element highlighting](./cursor-and-element-highlighting) — turn the cursors and the highlighting on and off.
+- [A custom cursor handler](./custom-cursor-handler) — place and animate the cursors yourself.
+- [Styling single beats](./styling-single-beats) — color beats independent of the playback.
