@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import type * as alphaTab from "@coderline/alphatab";
 import {
     AlphaTabHost,
@@ -17,6 +18,7 @@ import styles from "./styles.module.scss";
 export interface SelectionHandleDemoProps {
     children: string | React.ReactElement;
     showEventLog?: boolean;
+    showEndLoop?: boolean;
 }
 
 interface HighlightPayload {
@@ -55,6 +57,34 @@ function HighlightPayloadTap({
     return null;
 }
 
+/** Loops the playback range while there is one, with an optional button that ends the loop. */
+function RangeLoop({ showEndLoop }: { showEndLoop: boolean }) {
+    const api = useAlphaTabApi();
+    const [hasRange, setHasRange] = useState(false);
+    useAlphaTabEvent("playbackRangeChanged", (e) => {
+        const isLooping = e.playbackRange !== null;
+        setHasRange(isLooping);
+        if (api) {
+            api.isLooping = isLooping;
+        }
+    });
+    if (!showEndLoop) { return null; }
+    return (
+        <button
+            type="button"
+            className={`button button--secondary button--sm ${styles.endLoop}`}
+            disabled={!hasRange}
+            onClick={() => {
+                if (api) {
+                    api.playbackRange = null;
+                }
+            }}
+        >
+            End loop
+        </button>
+    );
+}
+
 function SelectionHandlesOverlay() {
     const api = useAlphaTabApi();
     const { mountElement } = useAlphaTabElements();
@@ -64,6 +94,7 @@ function SelectionHandlesOverlay() {
 export const SelectionHandleDemo: React.FC<SelectionHandleDemoProps> = ({
     children,
     showEventLog = false,
+    showEndLoop = false,
 }) => {
     const [payload, setPayload] = useState<HighlightPayload | null>(null);
     const site = useSiteAlphaTabSettings({
@@ -90,6 +121,7 @@ export const SelectionHandleDemo: React.FC<SelectionHandleDemoProps> = ({
             >
                 {showEventLog && <HighlightPayloadTap onPayload={setPayload} />}
                 <DemoPlayButton className={styles.play} />
+                <RangeLoop showEndLoop={showEndLoop} />
                 <AlphaTabHost overlay={<SelectionHandlesOverlay />} />
             </AlphaTabProvider>
             {showEventLog && (

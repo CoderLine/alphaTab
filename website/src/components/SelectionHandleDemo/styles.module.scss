@@ -60,6 +60,11 @@
   white-space: pre;
   font-variant-numeric: tabular-nums;
 }
-.play {
+.play,
+.endLoop {
   margin-bottom: 0.5rem;
+}
+
+.endLoop {
+  margin-left: 0.5rem;
 }
