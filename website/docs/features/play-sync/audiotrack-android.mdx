@@ -1,6 +1,6 @@
 ---
 title: "AudioTrack (Android)"
-description: "On Android, alphaTab plays synthesized samples through a streaming AudioTrack fed by an audio thread, with device selection through AudioManager."
+description: "Let users pick the output device on Android, and play a song without an AlphaTabView."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 30
@@ -9,89 +9,91 @@ keywords:
   - alphaTab
   - AudioTrack
   - Android
+  - output device
+  - headphones
   - audio backend
 ---
 
-import { TransportControls } from '@site/src/components/PlaySync';
-import * as Riffs from '@site/src/tex-riffs';
+On Android, the song plays through an [`AudioTrack`](https://developer.android.com/reference/android/media/AudioTrack). The `AlphaTabView` and the Compose control create it, you do not have to set anything up. This page is for you if your users pick the output device, or if you play songs without a control.
 
+## Let users pick the output device {#output-device}
 
-:::note Runtime scope
-The in-browser demo below uses Web Audio because these docs live in a browser. The code snippet on this page applies on the Android runtime.
-:::
+- [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the speakers and headphones. The list is empty until a player exists, so call it after a song is loaded.
+- [`setOutputDevice`](/docs/reference/api/setoutputdevice) moves the song to one of them while it plays. Pass `null` for the default device of the system.
+- [`getOutputDevice`](/docs/reference/api/getoutputdevice) returns the chosen device, or `null` for the default device.
 
-Understanding which backend runs where matters when you cross-compile a shared alphaTab integration to another runtime. On Android, the synthesizer renders 44.1 kHz stereo float samples on a thread of its own, and an audio thread writes them to a streaming `android.media.AudioTrack`.
-
-<TransportControls
-  tex={Riffs.PACHELBEL_CANON}
-  showCode={false}
-/>
-
-## What runs on the audio thread
-
-Playback uses two threads besides the UI thread:
-
-- **The synthesis thread** ("alphaSynth worker") runs the sequencer and the synthesizer and writes the rendered audio into a lock-free ring buffer. The size of the ring comes from [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds), read when the player is created.
-- **The audio thread** ("alphaSynth AudioTrack output", audio priority) takes 512 frames at a time from the ring and writes them to the `AudioTrack` in float format. The blocking write paces the thread at the rate of the device. If the ring runs empty, it writes silence.
-
-alphaTab counts only the samples handed to the `AudioTrack` and holds the position back by the latency the track reports. The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) therefore follow the audio you hear.
-
-Nothing about the backend needs configuration inside your app code. The `AlphaTabView` widget wires it up automatically when the player is enabled. The `AudioTrack` output is part of the Android library `net.alphatab:alphaTab`. The JVM library `net.alphatab:alphaTab-core` it builds on contains the synthesizer and the [audio rendering](/docs/guides/lowlevel-apis#playing-files), but no audio device (see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm)).
-
-## Selecting an output device
-
-`AlphaTabApi.enumerateOutputDevices` queries `AudioManager.GET_DEVICES_OUTPUTS` and returns every sink device. Each device exposes the Android `id` as `deviceId` and `productName` as `label`; none is flagged as the default. `setOutputDevice` sets the preferred device of the running `AudioTrack`, so switching output happens without tearing playback down.
-
-## Show it in code
+This activity shows a dialog with the devices:
 
 ```kotlin
-import alphaTab.AlphaTabApi
-import alphaTab.synth.ISynthOutputDevice
+import alphaTab.AlphaTabView
+import android.app.AlertDialog
+import android.os.Bundle
+import android.widget.Button
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
-val api: AlphaTabApi = getAlphaTabApi() // your AlphaTabView-hosted instance
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-api.playerReady.on {
-    lifecycleScope.launch {
-        val devices = api.enumerateOutputDevices()
-        devices.forEach { device ->
-            Log.d("alphaTab", "${device.label} (id=${device.deviceId})")
+        val api = findViewById<AlphaTabView>(R.id.alphatab_view).api
+        if (savedInstanceState == null) {
+            api.load("file:///android_asset/scores/song.gp")
         }
+        findViewById<Button>(R.id.output_device).setOnClickListener { pickOutputDevice() }
+    }
 
-        // Route to a specific device; pass null to fall back to the system default.
-        val preferred = devices.firstOrNull { it.label.contains("Bluetooth") }
-        api.setOutputDevice(preferred)
+    private fun pickOutputDevice() {
+        val api = findViewById<AlphaTabView>(R.id.alphatab_view).api
+        lifecycleScope.launch {
+            val devices = api.enumerateOutputDevices().toList()
+            val labels = devices.map { it.label }.toTypedArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Play on")
+                .setItems(labels) { _, index ->
+                    lifecycleScope.launch { api.setOutputDevice(devices[index]) }
+                }
+                .show()
+        }
     }
 }
 ```
 
-`getAlphaTabApi()` is a placeholder for the platform-specific step of obtaining the API instance — on Android you get one from the `AlphaTabView` you embedded in your layout.
+`isDefault` is `false` for all devices on Android. To find out what kind of device it is, for example Bluetooth headphones, compare `deviceId` with the `id` of the [`AudioDeviceInfo`](https://developer.android.com/reference/android/media/AudioDeviceInfo) objects of Android.
 
-## Without an AlphaTabView {#without-a-view}
+## Play without a control {#without-a-view}
 
-A player without an `AlphaTabView` plays through the same device: pass `alphaTab.platform.android.AudioTrackSynthDevice` to `AlphaSynth.createWithAudioDevice`, together with a function that runs the player's events on the main thread. `AlphaSynth.createWithPlatformOutput` comes from `alphaTab-core`, which has no audio device, so its player renders without being heard. The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows the whole player.
+An app that plays songs without showing them creates the player with `AlphaSynth.createWithAudioDevice`. Pass it a function that runs the events on the main thread, and one that creates the `AudioTrackSynthDevice`:
 
 ```kotlin
 import alphaTab.PlayerMode
 import alphaTab.Settings
 import alphaTab.platform.android.AudioTrackSynthDevice
 import alphaTab.synth.AlphaSynth
+import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.createWithAudioDevice
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 
-val settings = Settings()
-settings.player.playerMode = PlayerMode.EnabledSynthesizer
-val main = Handler(Looper.getMainLooper())
-// context: an Android Context, for example your Activity
-val player = AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
-    AudioTrackSynthDevice(context, sink, sampleRate)
+fun createPlayer(context: Context): IAlphaSynth {
+    val settings = Settings()
+    settings.player.playerMode = PlayerMode.EnabledSynthesizer
+
+    val main = Handler(Looper.getMainLooper())
+    return AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
+        AudioTrackSynthDevice(context, sink, sampleRate)
+    }
 }
 ```
 
+The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows how to load a SoundFont and a song into this player.
+
+The device is part of the Android library `net.alphatab:alphaTab`. The library for the plain JVM, `net.alphatab:alphaTab-core`, has no audio device: there, write one that implements `alphaTab.platform.jvm.ISynthAudioDevice`. [Your own audio device](./naudio-net#custom-audio-device) explains its duties with a C# example.
+
 ## Where to look next
 
-- [Audio buffer size](audio-buffer-size) — how much audio the synthesizer renders ahead.
-- [Selecting an output device (Web)](selecting-an-output-device) — the same shape of API on the browser side.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet) and [NAudio (.NET)](naudio-net) — the sibling backends on the other runtimes.
-- [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) and [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) — the routing API in the reference.
-- [`AlphaTabView` on Android](/docs/features/extend/alphatabview-android) — how the backend gets instantiated.
+- [Audio buffer size](./audio-buffer-size) — help devices on which the sound stutters.
+- [`AlphaTabView`](/docs/features/extend/alphatabview-android) and [Compose on Android](/docs/features/extend/compose-android) — the controls that show and play a score.
