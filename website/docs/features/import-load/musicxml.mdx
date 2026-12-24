@@ -1,61 +1,101 @@
 ---
 title: "MusicXML"
-description: "MusicXML support: part-group merging, chord diagrams, ties, track volume, tempo, lyrics, systems layout."
+description: "Show and play scores from MuseScore, Finale, Dorico, Sibelius and other notation programs."
 sidebar_custom_props:
   feature_chapter: formats
   feature_order: 20
 keywords:
   - alphaTab
   - MusicXML
+  - MuseScore
+  - mxl
   - format
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 
-Interop with Sibelius, Finale, Dorico, MuseScore, and every other notation editor is what MusicXML exists for. alphaTab imports it with mature coverage of notation and playback, and with the systems layout of the file — so a `.musicxml` file from any of those tools opens in the same viewer as your Guitar Pro sources.
+Your users write their scores in MuseScore, Finale, Dorico or Sibelius and want to show them on your page. These programs export MusicXML, and alphaTab opens such a file like a Guitar Pro file. This demo shows a theme by Mozart from a MusicXML file with two parts, one for each hand:
 
-Point `core.file` at a `.musicxml` file and it just loads — same one-line setup as a Guitar Pro source. The preview below reads Mozart's Twinkle theme (K.265, PD) as a piano grand staff.
-
-<AlphaTab tex={false} file="/files/features/twinkle-mozart.musicxml" />
-
-## What alphaTab reads from a MusicXML file
-
-MusicXML lets any tool encode the same music in multiple ways, so the importer is intentionally permissive. It walks both the visual and the sound branches of the file and populates the alphaTab model from whichever the file supplies.
-
-- **Notes, rests, ties, and voices** — full support, including tied-note chains across bars and multi-voice parts. Tie handling was expanded in the 1.3 series.
-- **Chord diagrams** — the fretboard grids under chord symbols, read from `harmony` and `frame` elements. Coverage arrived in 1.3.
-- **Track volume, pan, and program** — per-instrument mixer settings from the `score-instrument` and `midi-instrument` blocks feed straight into the alphaTab mixer.
-- **Tempo and tempo changes** — read from `sound` and `metronome` markers so the score plays back at the intended feel. Since 1.10 this includes a `sound` directly in a measure, as Finale writes it. If both give a tempo for the same position, the `sound` is used.
-- **Grace notes** — before or on the beat. Since 1.10 grace notes at the end of a measure play before the bar line and take their time from the note before them. They are drawn with the note values and beams of the file. Grace notes without beams are joined, unless earlier grace notes of the staff have beams.
-- **Texts and chord names** — since 1.10 several texts before a note are joined, texts and chords stay on their staff and in their part, and chords name their bass note, like `C/G`.
-- **Rest positions** — since 1.10 rests are drawn at the position written in the file.
-- **Guitar techniques** — string and fret from `technical`, string numbers on standard notation staves, dead notes, harmonics, fingering, and let ring or palm mute lines. Coverage extended in 1.9.
-- **Jumps and measure numbers** — D.C., D.S., coda, segno, and fine from `sound` elements play back. Since 1.9 this includes a `sound` inside a `direction`, as MuseScore writes it, and the measure numbers from the file are shown as bar numbers.
-- **Lyrics** — one verse per lyric number, staff and voice, read from the `lyric` elements of the notes, with hyphens (`syllabic`), held syllables (`extend`) and elisions. Since 1.10 lyrics on rests are dropped, as verses are sung on notes only.
-- **Systems layout** — since 1.10 the importer derives a fixed systems layout from the system and page breaks, measure widths, and page and system margins of the file. Nothing is estimated from the music: what the file does not say keeps the default of the data model. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows these systems with their relative bar widths, at any container width. The Page layout arranges the bars automatically and ignores the breaks of the file.
-- **Part groups** — braces and brackets grouping multiple parts. By default each part becomes a track. Set `importer.mergePartGroupsInMusicXml` to `true` to merge grouped parts into a single track with multiple staves (piano-style grand staff, for example).
-
-For the exhaustive element table, see the [MusicXML compatibility page](/docs/formats/musicxml).
+<AlphaTab tex={false} tracks="all" file="/files/features/twinkle-mozart.musicxml" />
 
 ## Show it in code
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.musicxml' },
-  importer: {
-    mergePartGroupsInMusicXml: true,
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: {
+    file: '/scores/song.musicxml',
+    tracks: 'all',
   },
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+alphaTab detects the format from the content. Uncompressed files (`.musicxml`, `.xml`) and compressed files (`.mxl`) both work.
+
+## Adjust what is shown and played {#adjust}
+
+| You want to | Do this |
+| --- | --- |
+| show all instruments | Set [`core.tracks`](/docs/reference/settings/core/tracks) to `'all'`. Each part of the file becomes a track, and alphaTab shows only the first track by default. |
+| let the user pick an instrument | [Switch the tracks](./selecting-and-switching-tracks) at runtime. |
+| keep the rows of the printed score | Use the [Parchment layout](/docs/features/render/parchment-layout#musicxml). The default Page layout fills the rows on its own. |
+| fix garbled titles or lyrics | Set [`importer.encoding`](/docs/reference/settings/importer/encoding) to the encoding of the file. The default is `utf-8`. |
+| hear the cue notes | Change the notes after loading, as shown [below](#cue-notes). |
+
+A piano part with two staves becomes one track with a grand staff. If a program writes the hands as two parts, they become two tracks, and alphaTab does not merge them. Show both tracks together, as in the demo.
+
+## What alphaTab reads
+
+- **Notes** — notes, rests, ties, slurs, tuplets, grace notes, dynamics, articulations and ornaments, in several voices and staves.
+- **Guitar and bass** — strings, frets, tuning, bends, slides, harmonics, dead notes, fingering, palm mute and let ring.
+- **Texts and chords** — chord names with their bass note, like `C/G`, chord diagrams, and [lyrics](/docs/features/render/coverage-lyrics) with several verses.
+- **Playback** — instruments, volume and balance of the parts, tempo changes, repeats and jumps such as D.C. and D.S.
+- **Layout** — the rows, the relative width of the bars, and the bar numbers.
+
+The [MusicXML format page](/docs/formats/musicxml) lists every element.
+
+## Play the cue notes {#cue-notes}
+
+Cue notes show what another instrument plays, so alphaTab draws them small and does not play them. Staves for alternate, cue, ossia and editorial notation are silent too. To hear them, change the score in [`scoreLoaded`](/docs/reference/api/scoreloaded):
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.musicxml' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.scoreLoaded.on((score) => {
+  for (const track of score.tracks) {
+    for (const staff of track.staves) {
+      staff.role = alphaTab.model.StaffRole.Regular;
+      for (const bar of staff.bars) {
+        for (const voice of bar.voices) {
+          for (const beat of voice.beats) {
+            for (const note of beat.notes) {
+              if (note.playbackVelocity === 0) {
+                note.playbackVelocity = null;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
+```
+
+Do not do this for every file. Files from Songsterr contain each part twice, as standard notation and as tablature. The tablature consists of cue notes, so that the part sounds only once.
 
 ## Where to look next
 
-- [MusicXML compatibility](/docs/formats/musicxml) — the full element-by-element support matrix.
-- [Tuning importer behavior](./tuning-importer-behavior) — the encoding hint, part-group merge flag, and other importer knobs in one place.
-- [Load from bytes](./load-from-bytes) — pass MusicXML content that already sits in memory rather than fetching a URL.
-- [`importer.mergePartGroupsInMusicXml`](/docs/reference/settings/importer/mergepartgroupsinmusicxml) and [`importer.encoding`](/docs/reference/settings/importer/encoding) in the reference.
+- [MusicXML format page](/docs/formats/musicxml) — all elements, and [how the rows are built](/docs/formats/musicxml#rows).
+- [Parchment layout](/docs/features/render/parchment-layout) — show the rows of the file, or set your own.
+- [Selecting and switching tracks](./selecting-and-switching-tracks) — show one instrument or several.
+- [Load from bytes](./load-from-bytes) — open a file that the user picks.
+- [Handling load errors](./handling-load-errors) — tell the user when a file cannot be read.

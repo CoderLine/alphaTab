@@ -1,6 +1,6 @@
 ---
 title: "Handling load errors"
-description: "`error` event, `FormatError`, `FileLoadError`, and what to render when a load fails."
+description: "Show the user a helpful message when a score, a SoundFont or a worker does not load."
 sidebar_custom_props:
   feature_chapter: lifecycle
   feature_order: 30
@@ -12,70 +12,84 @@ keywords:
 
 import { LoadErrorDemo } from '@site/src/components/LoadErrorDemo';
 
-A user pastes a link that 404s, uploads a `.zip` instead of a `.gp`, or types alphaTex with a stray backslash — you want to surface a user-friendly error banner rather than let the render silently fail. The `error` event is alphaTab's single funnel for every failure: bad URLs, unreadable file formats, malformed content, rendering exceptions. Subscribe once, branch on the error type, and show the reader something useful.
+A user uploads a photo instead of a score, a link is outdated, or the connection drops. Without a message, the user sees only an empty page. alphaTab reports every failure through one event, [`error`](/docs/reference/api/error). Handle it once and tell the user what to do next.
 
 <LoadErrorDemo showCode={false} />
 
-## The error types
+## Show a helpful message
 
-alphaTab surfaces these error classes, all extending the base `AlphaTabError`:
-
-- `FileLoadError` — the download of a score or a SoundFont failed. The message names the URL and the HTTP status, and `error.xhr` carries the `XMLHttpRequest`. Wrong URL, offline, CORS denied — all land here. Web-only.
-- `UnsupportedFormatError` — no importer could read the data. Wrong file type, a damaged header, malformed XML in a MusicXML file, a truncated Guitar Pro 6 file, or alphaTex with errors.
-- `EndOfReaderError` — the data ended too early: a truncated Guitar Pro 3–5, 7 or 8 file, or an empty file.
-- `OverflowError` — a size in the file is larger than alphaTab accepts, usually because the file is damaged.
-- `FormatError` — the format was recognised but the content cannot be read, for example a protected TablEdit file or one saved by TablEdit before version 3.
-- `AlphaTabError` — everything else, including render-side failures and API misuse (for example, calling `renderTracks()` with tracks from different scores).
-
-Every `AlphaTabError` has a `type` field with an `AlphaTabErrorType` enum (`General`, `Format`, `AlphaTex`) — handy when you cannot rely on `instanceof` (workers, cross-realm bundles). `UnsupportedFormatError`, `EndOfReaderError`, `OverflowError` and `FormatError` all have the type `Format`, so check for it to catch every file alphaTab cannot read. Do not check for `FormatError` alone: a truncated file is no `FormatError`.
-
-An error is no complete check for damaged files. A Guitar Pro file which misses only a small part at the end can still load.
-
-The event fires for **any** error alphaTab raises, not only loading errors. Rendering exceptions, worker crashes, and playback synth failures all come through the same channel. Filter by type or class inside the handler if you want to show different UI per source.
-
-## Show it in code
-
-Subscribe to the error event and branch on the concrete class:
+```html
+<p id="message" role="alert"></p>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const message = document.getElementById('message');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
 api.error.on((error) => {
-  if (error instanceof alphaTab.importer.UnsupportedFormatError) {
-    showBanner('That file type is not supported.');
+  if (error instanceof alphaTab.FileLoadError) {
+    message.textContent = 'The download failed. Check your connection and try again.';
   } else if (error.type === alphaTab.AlphaTabErrorType.Format) {
-    showBanner('The file is corrupted or malformed.');
-  } else if (error instanceof alphaTab.FileLoadError) {
-    // a score or a SoundFont, for example: Could not load /scores/song.gp: HTTP 404 Not Found
-    showBanner(error.message);
+    message.textContent = 'This file cannot be opened. Choose a Guitar Pro or MusicXML file.';
   } else {
-    showBanner(`alphaTab error: ${error.message}`);
+    message.textContent = 'Something went wrong. Reload the page and try again.';
   }
+});
+
+api.scoreLoaded.on(() => {
+  message.textContent = '';
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+Write your own text for the user. `error.message` is meant for developers: send it to your log. If a score was already open, it stays on the screen when the next one does not load.
 
-## SoundFont errors
+The event also reports errors of the rendering and the player, so keep the last branch.
 
-A SoundFont that does not load also raises `error`: as a `FileLoadError` when the download failed, as a plain `Error` when the data cannot be read. Directly after it, [`api.soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) fires with the same error object. Subscribe to that event to react to SoundFonts only, for example to [load a fallback](../play-sync/custom-soundfonts#fallback). The score stays visible, and playback runs without sound until a SoundFont is loaded.
+:::tip
 
-## Worker errors {#worker-errors}
+A file can be damaged and still load, for example when only a small part at its end is missing. Do not use the event to check whether a file is complete.
 
-On the web, alphaTab renders in one Web Worker and synthesizes in another one. If a worker does not start, `error` fires with an `AlphaTabError` of the type `General`, once for each worker. The message names the worker: without `'alphaTab Renderer'` the score stays empty, without `'alphaSynth Worker'` there is no playback. There are two likely causes:
+:::
 
-- The address of the script is wrong. The network panel of the browser shows the failed request. Check [`core.scriptFile`](/docs/reference/settings/core/scriptfile), or the setup of [your bundler](/docs/getting-started/installation-web-projects).
-- The Content Security Policy of the page blocks the worker. The console of the browser names the blocked address. See [Content Security Policy](/docs/getting-started/installation-web#csp) for the entries alphaTab needs.
+## The error types
+
+Most errors extend `AlphaTabError`. Its `type` is enough for most messages, the class tells you more:
+
+| Class | `type` | What happened |
+| --- | --- | --- |
+| `FileLoadError` | `General` | The download of a score or a SoundFont failed: wrong address, no connection, or blocked by CORS. The message contains the address and the reason, `error.xhr.status` the HTTP status. Web only. |
+| `UnsupportedFormatError` | `Format` | alphaTab does not know the format, or the file is damaged. Also raised for alphaTex with syntax errors. |
+| `EndOfReaderError` | `Format` | The file is empty or ends too early, for example after an interrupted upload. |
+| `OverflowError` | `Format` | The file contains an impossible size, usually because it is damaged. |
+| `FormatError` | `Format` | alphaTab knows the format but cannot read this file, for example a protected TablEdit file. |
+| `AlphaTexErrorWithDiagnostics` | `AlphaTex` | The alphaTex is written correctly but contains something invalid, for example an unknown note name in a tuning. |
+| `AlphaTabError` | `General` | Everything else, for example a wrong call of the API. |
+
+Check for the type `Format` to catch every file that cannot be read. The class `FormatError` is only one of them.
+
+If your users write alphaTex, show them the line of the mistake. The [alphaTex importer](/docs/alphatex/importer#diagnostics) page explains how to read it from the error.
+
+## SoundFont errors {#soundfont-errors}
+
+When a SoundFont does not load, the score stays visible but plays without sound. After `error`, the event [`soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) fires too. Use it to tell the user, or to [load another SoundFont](/docs/features/play-sync/custom-soundfonts#fallback).
+
+On .NET, an error while alphaTab reads the stream you pass to `LoadSoundFont` does not reach the event. It is thrown to your code, so put the call into a `try` block.
+
+## The score stays empty or silent {#worker-errors}
+
+In the browser, alphaTab uses Web Workers. If one does not start, `error` fires with a message that names it: without `alphaTab Renderer` the score stays empty, without `alphaSynth Worker` there is no playback. This is a mistake in the setup of the page. Check these two:
+
+- The address of the script. Set [`core.scriptFile`](/docs/reference/settings/core/scriptfile), or check the setup of [your bundler](/docs/getting-started/installation-web-projects).
+- The [Content Security Policy](/docs/getting-started/installation-web#csp) of your server.
 
 ## Where to look next
 
-- [Reacting to a loaded score](./reacting-to-loaded-score) — the success-path counterpart to `error`.
-- [Load from URL](./load-from-url) — the network path that raises `FileLoadError` on failure.
-- [Direct importer use](./direct-importer-use) — when you invoke importers yourself, errors surface as thrown exceptions instead of an event.
-- [`api.error`](/docs/reference/api/error) in the reference.
-- [`AlphaTabError`](/docs/reference/types/alphataberror), [`FormatError`](/docs/reference/types/formaterror), [`FileLoadError`](/docs/reference/types/fileloaderror), [`UnsupportedFormatError`](/docs/reference/types/importer/unsupportedformaterror), [`EndOfReaderError`](/docs/reference/types/io/endofreadererror), [`OverflowError`](/docs/reference/types/io/overflowerror), and [`AlphaTabErrorType`](/docs/reference/types/alphataberrortype) — the error classes and enum shown above.
+- [Reacting to a loaded score](./reacting-to-loaded-score) — what to do when loading succeeds.
+- [Load from a URL](./load-from-url) and [Load from bytes](./load-from-bytes) — the two ways to load a file.
+- [Direct importer use](./direct-importer-use) — without an API object, errors are thrown instead.
+- [`AlphaTabError`](/docs/reference/types/alphataberror), [`FileLoadError`](/docs/reference/types/fileloaderror), [`UnsupportedFormatError`](/docs/reference/types/importer/unsupportedformaterror), [`EndOfReaderError`](/docs/reference/types/io/endofreadererror), [`OverflowError`](/docs/reference/types/io/overflowerror), [`FormatError`](/docs/reference/types/formaterror) and [`AlphaTabErrorType`](/docs/reference/types/alphataberrortype) in the reference.
