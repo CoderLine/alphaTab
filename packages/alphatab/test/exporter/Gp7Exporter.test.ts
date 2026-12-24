@@ -14,6 +14,7 @@ import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { BarLineStyle } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -86,6 +87,40 @@ describe('Gp7ExporterTest', () => {
         const actual = ScoreLoader.loadScoreFromBytes(exportGp7(expected));
         expect(actual.backingTrack!.originalFilePath).toBe(expected.backingTrack!.originalFilePath);
         expect(actual.backingTrack!.rawAudioFile).toEqual(expected.backingTrack!.rawAudioFile);
+    });
+
+    it('double-bar-lines-of-musicxml', () => {
+        // bar 1: double in both parts, bar 2: only in the first part
+        const doubleBar = '<barline location="right"><bar-style>light-light</bar-style></barline>';
+        const note =
+            '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>';
+        const musicXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>Violin</part-name></score-part>
+    <score-part id="P2"><part-name>Viola</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1"><attributes><divisions>1</divisions></attributes>${note}${doubleBar}</measure>
+    <measure number="2">${note}${doubleBar}</measure>
+    <measure number="3">${note}</measure>
+  </part>
+  <part id="P2">
+    <measure number="1"><attributes><divisions>1</divisions></attributes>${note}${doubleBar}</measure>
+    <measure number="2">${note}</measure>
+    <measure number="3">${note}</measure>
+  </part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(
+            exportGp7(ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(musicXml)))
+        );
+        for (const track of score.tracks) {
+            expect(track.staves[0].bars.map(b => b.getActualBarLineRight())).toEqual([
+                BarLineStyle.LightLight,
+                BarLineStyle.Regular,
+                BarLineStyle.LightHeavy
+            ]);
+        }
     });
 
     it('writes-sync-points-of-bar-passes-that-never-play', () => {
