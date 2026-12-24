@@ -1,6 +1,6 @@
 ---
 title: "Rests and full-bar notes"
-description: "Centered bar rests and full-bar notes, explicit rest positions per beat, and rest placement with several voices."
+description: "Center rests and notes that fill a bar, and move single rests up or down on the staff."
 sidebar_custom_props:
   feature_chapter: notation-coverage
   feature_order: 75
@@ -17,7 +17,7 @@ keywords:
 
 import { AlphaTexSample } from '@site/src/components/AlphaTexSample';
 
-A rest tells the reader to stay silent, and its position on the staff tells them which voice is silent. alphaTab centers rests that fill a whole bar, places rests automatically on the standard notation staff, and accepts an explicit position per rest when the automatic one does not fit the part. The alphaTex beat property `restDisplayPitch` and the model fields `Beat.restDisplayTone` and `Beat.restDisplayOctave` control the explicit position.
+alphaTab places every rest for you: a rest for a whole bar stands in the middle of the bar, and rests move out of the way of a second voice. Change the placement when your sheets follow another tradition, or when one rest should stand higher or lower.
 
 <AlphaTexSample player={true}>{`
 \\track "Piano"
@@ -27,11 +27,9 @@ A rest tells the reader to stay silent, and its position on the staff tells them
 
 ## Centered bar rests and full-bar notes *(new in 1.9)* {#centered}
 
-A whole rest that is the only beat of its voice is a bar rest: it stands for a whole bar of silence in any time signature. alphaTab centers a bar rest in the free space of its bar, between the clef, key and time signature (or the start barline) and the end barline. This applies regardless of what the other staves and voices play in the bar, following Behind Bars (pp. 159–160). Annotations attached to the rest, such as texts, move with it. In the demo above this applies to the whole rest of the second bar.
+A whole rest that is alone in its bar means silence for the whole bar, in any time signature. alphaTab centers it, as in the second bar above. All other rests and notes start at the beginning of the bar or on their beat.
 
-Notes that fill a whole bar, such as the whole note and the dotted half note in the demo above, start at the beginning of the bar like any other beat. So does a rest written with the exact duration of the bar, such as the dotted half rest in 3/4: Behind Bars (p. 160) aligns it like the note value it stands for.
-
-In this demo, the oboe rests while the flute holds whole notes, and the flute rests while the oboe plays quarters. Every whole rest is centered, the whole notes and the quarters start at the beginning of the bar:
+In a score with several instruments, the centered rest shows at a glance who is silent:
 
 <AlphaTexSample tracks="all" player={true}>{`
 \\track "Flute"
@@ -42,17 +40,17 @@ C5.1 | C5.1 | r.1
 r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
 `}</AlphaTexSample>
 
-[Multi-bar rests](./multi-bar-rests) are centered in their bar as well.
-
 ### Choose what is centered *(new in 1.10)* {#centering-mode}
 
-[`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) sets which beats alphaTab centers:
+In some traditional editions, a whole note that fills the bar stands in the middle too. Set [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode), or `\fullBarCenteringMode` in alphaTex:
 
-- [`FullBarCenteringMode.Rests`](/docs/reference/types/model/fullbarcenteringmode) (the default) centers bar rests as described above.
-- `FullBarCenteringMode.NotesAndRests` centers bar rests, and also centers the notes and rests that fill a whole bar when every voice of every staff rendered in the bar holds a single beat of the same duration that fills the bar. This is the traditional practice described in Behind Bars (p. 41). alphaTab 1.9 centered notes and rests only in such bars. A bar with a second voice that has several beats, or a bar with a grace note, keeps these notes at the start of the bar.
-- `FullBarCenteringMode.None` centers nothing: every beat starts at the beginning of the bar.
+| Mode | alphaTex | What is centered |
+| --- | --- | --- |
+| `Rests` (default) | `rests` | Rests for a whole bar. |
+| `NotesAndRests` | `notesAndRests` | Also notes and rests that fill the bar, if everybody in the bar plays or rests for the whole bar. |
+| `None` | `none` | Nothing. Every bar starts at its first beat. |
 
-Multi-bar rests stay centered in every mode. In alphaTex, use `\fullBarCenteringMode rests|notesAndRests|none`. The demo shows the bars of the first demo with `notesAndRests`: the whole note, the dotted half note and the dotted half rest are centered as well, the last bar keeps its grace note and half note at the start.
+[Multi-bar rests](./multi-bar-rests) are centered in every mode. This is the first demo with `notesAndRests`:
 
 <AlphaTexSample player={true}>{`
 \\fullBarCenteringMode notesAndRests
@@ -63,7 +61,7 @@ Multi-bar rests stay centered in every mode. In alphaTex, use `\fullBarCentering
 
 ## Rest position per beat *(new in 1.9)* {#rest-position}
 
-By default a rest sits in the middle of the standard notation staff. To move a single rest, give it the pitch whose staff position it should take. The alphaTex beat property [`restDisplayPitch`](/docs/alphatex/beat-properties#restdisplaypitch) takes a pitch name such as `C5` or `E4`:
+A rest stands in the middle of the standard notation staff. To move one, name the pitch whose line or space it should take. In alphaTex, use the beat property [`restDisplayPitch`](/docs/alphatex/beat-properties#restdisplaypitch):
 
 <AlphaTexSample player={true}>{`
 \\hideDynamics
@@ -72,19 +70,15 @@ By default a rest sits in the middle of the standard notation staff. To move a s
 :4 r C5 r C5 | r{restDisplayPitch C5} C5 r{restDisplayPitch E4} C5 | r.2{restDisplayPitch A5} r.2{restDisplayPitch D4} | r.1{restDisplayPitch C5}
 `}</AlphaTexSample>
 
-The first bar shows the automatic position. In the second and third bars every rest takes the line or space of its pitch, so the position follows the clef of the bar. The last bar shows that a centered full-bar rest keeps its explicit height.
+The first bar shows the automatic position, the other bars show rests that were moved.
 
-In the data model the position lives on [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) (the chromatic tone, `0`–`11`, with `0` = C) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave) (the octave of the pitch name, so `C5` is tone `0` in octave `5`). Both default to `NaN`, which means automatic placement. The rest only moves when both values are set.
+In code, set [`beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave). `C5` is tone `0` in octave `5`; the tones count the semitones from C, up to `11` for B. A rest moves only when both values are set.
 
-The explicit position applies to the standard notation staff. alphaTab reads rest positions from MusicXML files, but not from Guitar Pro files, and the alphaTex exporter does not write `restDisplayPitch`.
+MusicXML files bring their rest positions along, Guitar Pro files have none. The alphaTex exporter does not write them.
 
 ## Rests with several voices {#multi-voice}
 
-In a bar with several voices, a rest keeps its regular position unless it would overlap the notes or rests of another voice on the same beat. Then it moves in whole staff spaces until it is free: rests of the first voice move up, rests of the other voices move down. A centered bar rest stays clear of all notes in its bar. Where the notes of a voice have an explicit stem direction, as in many MusicXML and TablEdit files, the rests of that voice move to the side of the stems. Rests of several voices with the same start, duration and position are drawn once.
-
-A rest with an explicit position never moves. The automatic rests of the other voices make room for it.
-
-The demo shows rests of the upper voice over notes and a rest of the lower voice:
+When two voices share a staff, a rest makes room for the notes of the other voice. Rests of the first voice move up, rests of the other voices move down:
 
 <AlphaTexSample player={true}>{`
 \\hideDynamics
@@ -96,7 +90,7 @@ The demo shows rests of the upper voice over notes and a rest of the lower voice
 :4 B4 B4 A5.2 | :4 r D4 D4.2
 `}</AlphaTexSample>
 
-Where the automatic result is not what the part needs, `restDisplayPitch` works per voice. The demo pins the rest of the upper voice to `D5` and the rest of the lower voice to `F4` in the second bar:
+A rest with its own position stays where you put it, and the other voices make room for it. In the second bar, the rests of both voices are set by hand:
 
 <AlphaTexSample player={true}>{`
 \\hideDynamics
@@ -110,13 +104,12 @@ r.2 :4 E5 F5 | r.2{restDisplayPitch D5} :4 E5 F5
 
 ## Show it in code
 
-Set the rest position on the model in a `scoreLoaded` handler. This example moves every rest of the second voice to the position of `E4`:
+This example moves every rest of the second voice down to E4, the bottom line in treble clef:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
@@ -139,14 +132,12 @@ api.scoreLoaded.on((score) => {
 });
 ```
 
-alphaTab renders the score after the `scoreLoaded` handlers ran, so the changed positions show up in the first render. Set both values back to `NaN` to return to automatic placement.
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+To return to the automatic placement, set both values to `NaN`.
 
 ## Where to look next
 
 - [Multi-bar rests](./multi-bar-rests) — collapse runs of empty bars into one rest with a count.
-- [Special notes](./coverage-special-notes) — the sibling coverage page for harmonics, ghost notes, dead notes, and ties.
+- [Special notes](./coverage-special-notes) — harmonics, ghost notes, dead notes and cue notes.
 - [Density and spacing](./density-and-spacing) — how the width of a bar is distributed between its beats.
-- [`restDisplayPitch`](/docs/alphatex/beat-properties#restdisplaypitch) in the alphaTex beat properties.
-- [`Beat`](/docs/reference/types/model/beat) — the model type that carries `restDisplayTone` and `restDisplayOctave`.
+- [`restDisplayPitch`](/docs/alphatex/beat-properties#restdisplaypitch) — the alphaTex property for the position of a rest.
+- [Change a loaded score](/docs/features/extend/traversing-and-mutating-the-model) — when to render again after you move a rest.
