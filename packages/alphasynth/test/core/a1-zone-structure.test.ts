@@ -62,6 +62,27 @@ describe('A1 gaps — zone generator ordering and global zones (§7.3–§7.9)',
         expect(r[0].generators[17]).toBe(0);
     });
 
+    it('[SPEC-104] a generator of a local preset zone replaces the one of the global preset zone', () => {
+        // SF2 §9.4: a generator in a local preset zone supersedes the same generator of the global preset zone.
+        const b = new Sf2Builder();
+        const s = b.addSample({ data: Sf2Builder.sine(1000, 50) });
+        const inst = b.addInstrument('Inst');
+        inst.addZone().gen(48, 10).gen(8, 9000).sampleId(s);
+        const p = b.addPreset('Global', 0, 0);
+        p.globalZone().gen(48, 380).gen(51, 7).gen(8, -500);
+        p.addZone().genRange(43, 0, 59).gen(48, 400).gen(8, 0).instrument(inst.index);
+        p.addZone().genRange(43, 60, 127).instrument(inst.index);
+        const local = ZoneGapHelpers.regions(b.toArrayBuffer(), 40, 100);
+        expect(local.length).toBe(1);
+        expect(local[0].generators[48]).toBe(410);
+        expect(local[0].generators[51]).toBe(7);
+        expect(local[0].generators[8]).toBe(9000);
+        const inherited = ZoneGapHelpers.regions(b.toArrayBuffer(), 80, 100);
+        expect(inherited.length).toBe(1);
+        expect(inherited[0].generators[48]).toBe(390);
+        expect(inherited[0].generators[8]).toBe(8500);
+    });
+
     it('[SPEC-104] a preset zone without Instrument that is not first is ignored, not used as global', () => {
         // SF2 §7.3 p.22: "If a zone other than the first zone lacks an Instrument generator as its last
         // generator, that zone should be ignored."

@@ -153,7 +153,7 @@ NRPNs use CC99 (MSB) and CC98 (LSB) to select a parameter, then CC6 (Data Entry 
 | Pitch wheel (#10) | OK | Evaluated as a modulator (source 14 × sensitivity source 16 → fine tune); an identical instrument modulator overrides or disables it |
 | Modulator sources | OK | 7-bit sources span v/128; pitch wheel 14-bit; reserved/illegal sources ignore the modulator; poly pressure source reads 0 |
 | Linked modulators (§9.5.4) | OK | Chains validated and ordered at region build; not supported by FluidSynth/SpessaSynth |
-| Generator merge (§8.5) | OK | 4-layer merge: defaults → inst global → inst local → preset additive |
+| Generator merge (§8.5) | OK | 4-layer merge: defaults → inst global → inst local → preset additive (local replaces global) |
 | Modulator merge | OK | Instrument overrides defaults; preset modulators de-duplicated (local replaces global) and added |
 | PRESET_RESTRICTED generators | OK | 14 restricted generators excluded from preset additive offsets |
 | InitialAttenuation × 0.4 | OK (quirk) | Empirical correction for non-compliant soundfonts. Same as FluidSynth. Documented in `formulas.md`. |

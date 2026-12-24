@@ -36,7 +36,7 @@ const CORPORA: Corpus[] = [
         path: 'packages/alphatab/font/generaluser/default.sf3',
         streams: 728,
         frames: 14736544,
-        sha256: 'fc1fe6dabeb51106769aa03e3c6bc3b3bbff09e0f0259b84003607758921f0ff'
+        sha256: '6823a16a4b6cd34eed9bee7e22da52bc16158d38a31bf1d616921b4752045ecf'
     },
     {
         name: 'GeneralUser-GS.v2.0.3.sf3',
