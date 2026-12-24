@@ -1,0 +1,51 @@
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  font-size: 0.9rem;
+
+  legend {
+    float: left;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+}
+
+.page {
+  margin-bottom: var(--ifm-leading);
+  padding: 1rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.light {
+  --page: #fff;
+  --ink: #1b1b1f;
+  --staff-line: #a5a5a5;
+  --accent: #3b6db8;
+}
+
+.dark {
+  --page: #1b1b1f;
+  --ink: #e8e8ea;
+  --staff-line: #5c5c66;
+  --accent: #8ab4f8;
+}
+
+.paper {
+  --page: #f4ecd8;
+  --ink: #4a3424;
+  --staff-line: #bda98a;
+  --accent: #a0522d;
+}

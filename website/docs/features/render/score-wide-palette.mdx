@@ -1,6 +1,6 @@
 ---
-title: "Score-wide palette"
-description: "display.resources default colors for staff lines, glyphs, and text."
+title: "Colors and dark mode"
+description: "Set the colors of the whole score with display.resources, and let it follow the light or dark theme of the page."
 sidebar_custom_props:
   feature_chapter: coloring
   feature_order: 20
@@ -15,81 +15,42 @@ keywords:
 ---
 
 import { CoveragePaletteDemo } from '@site/src/components/CoveragePaletteDemo';
-import { SinceBadge } from '@site/src/components/SinceBadge';
+import { ThemeColorsDemo } from '@site/src/components/ThemeColorsDemo';
 
-Set the default color of every staff line, glyph, and text block from one place. The [`display.resources`](/docs/reference/settings/display/resources) container holds a color field per element category, so a single settings object retints the whole document without touching individual notes. Use it to match your corporate palette, to build a dark-mode themed player with tinted glyphs, or to reserve red for a highlight layer applied on top through [per-element colors](./per-element-colors).
+By default, alphaTab draws black notes, which nobody can read on a dark page. Give the score the colors of your app, and let it follow when the user switches between light and dark. You set the colors once for the whole score, in [`display.resources`](/docs/reference/settings/display/resources).
 
-<CoveragePaletteDemo showCode={false} />
+<ThemeColorsDemo />
 
-## What each field paints
+## Follow the theme of your page *(new in 1.10)* {#css-colors}
 
-Each color on [`RenderingResources`](/docs/reference/types/renderingresources/) covers one visual category:
+On the web, use CSS variables as colors. The score then changes together with the page: you switch the theme as you always do, and alphaTab needs no call. A song that plays goes on.
 
-- `staffLineColor` — the five horizontal lines of the notation staff and the tab staff lines.
-- `barSeparatorColor` — barlines, the accolade brace, and repeat signs.
-- `barNumberColor` — bar numbers rendered above each system.
-- `mainGlyphColor` — noteheads, stems, beams, and effect glyphs of the primary voice.
-- `secondaryGlyphColor` — the same glyphs when they belong to a secondary voice; defaults to a semi-transparent black so lower voices sit visually behind the main line.
-- `scoreInfoColor` — the title, subtitle, artist, album, and copyright text.
-- `tabUnplayableFretColor` — tab fret numbers that fit on no string after [transposing the track](/docs/features/render/guitar-tablature#transposed-tablature).
-
-The [`RenderingResources`](/docs/reference/types/renderingresources/) reference lists every field, including the font counterparts (`barNumberFont`, `copyrightFont`, and so on) that pair with each color.
-
-## Show it in code
-
-Configure the palette at construction time — it takes effect on the first render:
+```html
+<style>
+  :root {
+    --page: #ffffff;
+    --ink: #1b1b1f;
+    --staff-line: #a5a5a5;
+  }
+  :root.dark {
+    --page: #1b1b1f;
+    --ink: #e8e8ea;
+    --staff-line: #5c5c66;
+  }
+  body {
+    background: var(--page);
+    color: var(--ink);
+  }
+</style>
+<button id="theme">Light / dark</button>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
-  display: {
-    resources: {
-      mainGlyphColor: '#e91e63',
-      staffLineColor: '#3f51b5',
-      barSeparatorColor: '#3f51b5',
-      barNumberColor: '#3f51b5',
-      scoreInfoColor: '#3f51b5',
-    },
-  },
-});
-```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. The `display.resources` block is identical on every runtime.
-
-To change the palette after load, fill the settings with the new colors and render again:
-
-```js
-api.settings.fillFromJson({
-  display: { resources: { mainGlyphColor: '#ffffff' } },
-});
-api.updateSettings();
-api.render();
-```
-
-The properties of `api.settings` hold [`Color`](/docs/reference/types/model/color) objects, not texts. An assignment like `api.settings.display.resources.mainGlyphColor = '#ffffff'` does not work. To set a single property, create the object with `alphaTab.model.Color.fromJson('#ffffff')`.
-
-## CSS colors and dark mode {#css-colors}
-
-<SinceBadge since="1.10.0" />
-
-On the web, every color can be any CSS color: a variable such as `var(--ink)`, `currentColor`, `light-dark()`, `color-mix()`, `oklch()` or a color name. The score then takes its colors from the page:
-
-```css
-:root {
-  --ink: #1b1b1f;
-  --staff-line: #a5a5a5;
-}
-:root.dark {
-  --ink: #e8e8ea;
-  --staff-line: #5c5c66;
-}
-```
-
-```js
-const api = new alphaTab.AlphaTabApi(container, {
   display: {
     resources: {
       mainGlyphColor: 'var(--ink, #000)',
@@ -101,26 +62,80 @@ const api = new alphaTab.AlphaTabApi(container, {
     },
   },
 });
+
+document.getElementById('theme').addEventListener('click', () => {
+  document.documentElement.classList.toggle('dark');
+});
 ```
 
-What happens on a theme switch depends on the [render engine](./choosing-a-backend):
+Give each variable a dark color as fallback, like `#000` in `var(--ink, #000)`. A [printed score](/docs/reference/api/print) and an SVG file do not know the variables of your page and use the fallback. This way, a dark page still prints black on white.
 
-- With the SVG engine, the default on the web, the score follows at once. Toggling the class `dark` is enough. No `updateSettings()` or `render()` is needed, and playback goes on.
-- With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. The colors are resolved once per render, with the styles of the alphaTab element.
-- Skia, GDI and the Android canvas know no CSS. They draw these colors in black, and Skia logs a warning. Use hex, `rgb()` or `rgba()` colors there.
+Other CSS colors work too, for example color names, `oklch()` and `currentColor`. If your page uses `color-scheme`, `light-dark(#000, #fff)` follows it without variables.
 
-If your page sets `color-scheme`, `light-dark(#000, #fff)` needs no variables at all. `currentColor` is the text color of the element alphaTab is placed in.
+### With other render engines {#other-engines}
 
-Always give variables a fallback, as in `var(--ink, #000)`. An SVG that leaves the page does not know its variables. This is the case for the window of [`api.print()`](/docs/reference/api/print), for SVG files and for SVGs created in Node.js. It uses the fallback, so a dark page also prints black on white. Without a fallback, fills are black and outlines are not drawn.
+Only the SVG engine, the default on the web, follows the page on its own. With the [HTML5 engine](./html5-canvas), call [`api.render()`](/docs/reference/api/render) after the switch. The .NET and Android controls know no CSS: use hex or `rgba()` colors there, and [set the colors of the new theme](#change-later).
 
-The same colors work for single elements, see [per-element colors](./per-element-colors): `alphaTab.model.Color.fromJson('var(--wrong-note, #c00)')`. Color values with quotes, `<`, `>`, `&`, `;`, braces, backslashes or `url()` are not accepted, and `Color.fromJson` returns `null` for them, as for an empty text.
+## Choose what gets which color {#colors}
 
-The cursors and the selection are not part of the palette. They are HTML elements that you style with CSS, see [Styling the playback cursor](./player-cursor-styling).
+Pick some colors to see what each field paints:
+
+<CoveragePaletteDemo showCode={false} />
+
+- **`mainGlyphColor`** — notes, rests, clefs, lyrics and effects.
+- **`secondaryGlyphColor`** — the notes of the second and further voices of a bar. A transparent color keeps them in the background.
+- **`staffLineColor`** — the lines of all staves, and the [attribution](/docs/attribution).
+- **`barSeparatorColor`** — bar lines, repeat signs and the brace in front of the staves.
+- **`barNumberColor`** — the bar numbers.
+- **`scoreInfoColor`** — title, artist and the other texts at the top and bottom of the score.
+- **`tabUnplayableFretColor`** — fret numbers that no string can play after you [transposed the track](./guitar-tablature#transposed-tablature).
+
+The cursors and the selection are not part of the score. You [color them with CSS](./player-cursor-styling), or with the properties of the control on .NET and Android.
+
+To color a single note or voice instead, use [per-element colors](./per-element-colors). They accept CSS variables too.
+
+## Change the colors later {#change-later}
+
+Fill in the new colors and render again:
+
+```html
+<button id="brand">Blue score</button>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+function setColors(ink, staffLine) {
+  api.settings.fillFromJson({
+    display: {
+      resources: {
+        mainGlyphColor: ink,
+        scoreInfoColor: ink,
+        barNumberColor: ink,
+        barSeparatorColor: ink,
+        staffLineColor: staffLine,
+      },
+    },
+  });
+  api.updateSettings();
+  api.render();
+}
+
+document.getElementById('brand').addEventListener('click', () => {
+  setColors('#0b5394', '#9fc5e8');
+});
+```
+
+A field of `api.settings.display.resources` holds a [`Color`](/docs/reference/types/model/color) object, not a text. To assign one directly, create it with `alphaTab.model.Color.fromJson('#0b5394')`.
 
 ## Where to look next
 
-- [Per-element colors](./per-element-colors) — override the color of one notehead, stem, or effect glyph instead of the score-wide default.
-- [Styling the playback cursor](./player-cursor-styling) — CSS for the bar cursor, beat cursor, and beat highlight overlays.
-- [`display.resources`](/docs/reference/settings/display/resources) — the settings-side entry point for the palette.
-- [`RenderingResources`](/docs/reference/types/renderingresources/) — the full field list with default values.
-- [`updateSettings`](/docs/reference/api/updatesettings) and [`render`](/docs/reference/api/render) — apply palette changes made after load.
+- [Per-element colors](./per-element-colors) — mark a wrong note or give each voice its color.
+- [Styling the playback cursor](./player-cursor-styling) — the colors of the cursors, the played notes and the selection.
+- [Lazy loading](/docs/features/interact/lazy-loading#print-pdf-and-screenshots) — print the score or save it as PDF.
+- [`RenderingResources`](/docs/reference/types/renderingresources) — all fields with their default values.
