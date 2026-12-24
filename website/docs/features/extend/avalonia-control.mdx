@@ -19,21 +19,19 @@ keywords:
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-`AlphaTab.Avalonia` is the Avalonia control of alphaTab. `AlphaTabView` displays an engine, `AlphaTab.Avalonia.AlphaTabApi`, which a view model can own. The engine is the same one the web, Android and the other .NET controls use: every score format, every setting and every event is available through `Api`.
+You have an Avalonia app for Windows, Linux or macOS and want to show and play scores in it. `AlphaTabView` from the package `AlphaTab.Avalonia` shows the score, the cursors and the selection. Everything else is on its engine, the `Api` property: loading, playback, settings and events.
 
 <AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
 
-Rendered here on the Web backend. In an Avalonia app, `AlphaTabView` shows the same output through Skia.
+This demo runs in the browser. In an Avalonia app, `AlphaTabView` draws the same score.
 
 ## Install
-
-The package targets `net10.0` and Avalonia 12 and runs on Windows, Linux and macOS. It brings the native Skia libraries of the three systems and NAudio 3 for the WASAPI and ALSA devices of `AlphaTab`.
 
 ```bash
 dotnet add package AlphaTab.Avalonia
 ```
 
-Include the theme in `App.axaml`. It sets the cursor and selection colors for the light and dark theme variants; without it, the control uses a built-in template with alphaTab's default colors.
+The package needs .NET 10 and Avalonia 12. Include its theme in `App.axaml`, so that the view follows the light and dark variants of your app:
 
 ```xml
 <Application.Resources>
@@ -64,11 +62,13 @@ Include the theme in `App.axaml`. It sets the cursor and selection colors for th
 </Window>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. Properties set together, as in XAML, reach the engine as one combination. In XAML, `Source` is a URI: `avares:`, `file:` or `http(s):`, or a path relative to the app such as `Assets/song.gp`, which names an `AvaloniaResource` of the entry assembly. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+A relative path in `Source`, such as `Assets/song.gp`, names an `AvaloniaResource` of your app.
+
+Set `Source` again to show another score, and `TrackSelection` to show other tracks. Without `TrackSelection`, the first track is shown. A source can also be a file, a web address, bytes, a stream, a `Score` or alphaTex: [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists all of them.
 
 ## In a view model
 
-Keep the engine in the view model when the score must survive navigation, or when the view model drives playback. Create it on the UI thread and destroy it when the view model ends:
+Keep the engine in the view model when it controls the playback, or when the score must survive navigation. Create it on the UI thread, and destroy it when the view model ends:
 
 ```csharp
 using System;
@@ -113,70 +113,81 @@ public sealed class SongViewModel : IDisposable
 
 ## Settings
 
-A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging. Change settings later with `ApplySettings`, which applies them and renders once:
+The view starts with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `ApplySettings` on the engine. It applies the changes and renders the score once:
 
 ```csharp
-view.Api!.ApplySettings(s =>
+using AlphaTab;
+
+api.ApplySettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;
 });
 ```
 
-`new AlphaTabApi(settings)` uses the settings it gets as they are. The view draws the images of the Skia engine, the default; other render engines show nothing.
+`api` is the engine of your view model, or the `Api` of the view once it is shown.
+
+The view draws images of the Skia engine, the default. The SVG engine does not work in it.
 
 ## Playback and state
 
-`State` (on the engine and on the view) is an `AlphaTabState` with `Score`, `Tracks`, `IsRendering`, `PlayerState`, `IsReadyForPlayback`, `Position`, `PlaybackRange` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+`State`, on the engine and on the view, tells your UI what the player does: `Score`, `PlayerState`, `IsReadyForPlayback`, `Position`, `Error` and more, all with `PropertyChanged` for data binding. `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand` enable and disable your buttons on their own. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
 
-The player starts with the default SoundFont `default.sf3`, which the package `AlphaTab.SoundFont` embeds into your app; load another one with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts). To leave the default out, see [Default SoundFont](/docs/getting-started/installation-net#default-soundfont).
+For everything beyond that, use the engine: `PlaybackSpeed`, `IsLooping`, `PlaybackRange`, `ChangeTrackMute` and every other member of the [API](/docs/reference/api).
 
 ## Lifetime {#lifetime}
 
-- **An engine set or bound to `Api`** is displayed while the view is in the visual tree. The view never destroys it. A view shown again, or another view bound to the same view model, displays the score without loading it again.
-- **Without an engine**, the view creates its own once it is first shown, and destroys it when its window closes or the application lifetime exits. Setting another engine to `Api` immediately destroys the engine the view created.
-- Removing the view from the visual tree, for example when a `ContentControl` switches views, only detaches it. Playback continues.
-- A second view that attaches the same engine takes the display over, and the first one goes blank.
-- No engine is created in the XAML previewer.
+- An engine you set or bind to `Api` is yours: the view shows it and never destroys it. Call `Destroy()` when you no longer need it.
+- Without one, the view creates its own engine when it is first shown, and destroys it when its window closes or the app exits.
+- When you remove the view from the window, for example to show another page, playback continues. The view shows the score again when it comes back.
+- Show an engine in one view at a time. A second view with the same engine takes the display over, and the first one goes blank.
+
+The XAML previewer creates no engine, so it shows no score.
 
 ## Audio {#audio}
 
-The synthesizer runs on a thread of its own and plays through the audio output of the operating system:
+The view plays with the [default SoundFont](/docs/getting-started/installation-net#default-soundfont). To play with another one, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts); to let users pick the output device, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#output-device).
 
-| System | Synthesizer | Backing tracks |
+| System | Audio output | Formats of [backing tracks](/docs/features/play-sync/backing-track-audio) |
 |---|---|---|
-| Windows | WASAPI in shared mode (`WasapiSynthDevice`). Without a selected device, the output follows the default device of the system. | Media Foundation (MP3, AAC, WAV, WMA, FLAC and the other formats Windows has codecs for) and Ogg Vorbis. |
-| Linux | ALSA (`AlsaSynthDevice`) on the PCM `default`, which is PipeWire or PulseAudio on desktops. Needs `libasound.so.2`. | WAV and Ogg Vorbis. |
-| macOS | None, see below. | None. |
+| Windows | WASAPI, follows the default device of the system | MP3, AAC, WAV, WMA, FLAC, Ogg Vorbis and any other format Windows has a codec for |
+| Linux | ALSA, which is PipeWire or PulseAudio on desktops. Needs `libasound.so.2`. | WAV and Ogg Vorbis |
+| macOS | None | None |
 
-[`Api.EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the WASAPI devices or the ALSA PCMs, and [`Api.SetOutputDevice`](/docs/reference/api/setoutputdevice) moves playback to one of them. On Linux, NAudio feeds ALSA with a fixed buffer of 4 × 1024 frames, about 93 ms at 44.1 kHz; the cursor and the position follow the audio you hear. For backing-track files the platform cannot decode, play them with a player of your own through [external media](/docs/features/play-sync/video-sync).
+On macOS, the score is shown and the cursor moves, but there is no sound, and the `Error` event fires. To hear it, [connect an audio device of your own](/docs/features/play-sync/naudio-net#macos).
 
-On macOS, the control renders, and the player runs without sound and reports an error through the `Error` event and `State.Error`. To play, create the engine with an audio device of your own: the second constructor takes the function that opens it.
+To play a recording in a format that is missing in the table, use a player of your app as [external media](/docs/features/play-sync/video-sync).
+
+## Scrolling, clicks and colors
+
+The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. A click seeks to the beat, and a drag selects a playback range. With a finger or pen, a tap seeks, a swipe scrolls, and holding and then dragging [selects](/docs/reference/settings/player/touchholdtimeinmilliseconds). You can [turn seeking and selecting off](/docs/features/interact/enabling-and-disabling-interaction).
+
+To react to a click yourself, subscribe to the events of the engine:
 
 ```csharp
-using AlphaTab;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Avalonia;
-
-var engine = new AlphaTabApi(ControlDefaults.CreateSettings(),
-    (SpscAudioSink sink, int sampleRate) => new CoreAudioSynthDevice(sink, sampleRate));
+api.BeatMouseDown.On(beat => api.PlayBeat(beat));
 ```
 
-`CoreAudioSynthDevice` stands for a class of your app that implements `ISynthAudioDevice` with an audio library for macOS. [Custom audio device](/docs/features/play-sync/naudio-net#custom-audio-device) describes its duties.
+`NoteMouseDown` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
 
-## Scrolling, input and colors
+The cursors and the selection lie below the notation. Color them with `BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` on the view, or for the whole app with these resources, per theme variant:
 
-The score sits in a `ScrollViewer` and scrolls in both directions. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; the mouse wheel or a drag of a scrollbar stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
+| Resource of the theme | Colors |
+|---|---|
+| `AlphaTabBarCursorBrush` | The bar cursor |
+| `AlphaTabBeatCursorBrush` | The beat cursor |
+| `AlphaTabSelectionBrush` | The selection |
+| `AlphaTabBackgroundBrush` | The background of the view |
 
-A click seeks to the clicked beat and a drag selects a playback range. With touch or a pen, a tap seeks, holding and then dragging selects, and a swipe scrolls; [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) sets the hold time (500 ms by default). Seeking and selecting depend on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The engine events [`beatMouseDown`](/docs/reference/api/beatmousedown) and [`noteMouseDown`](/docs/reference/api/notemousedown) report the clicked beat and note; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds). Screen readers see the view as a document named after the title and artist of the score.
+Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources), which are made for a light background. This is why the theme puts white behind the score in the dark variant. If you set light notation colors, set a dark `AlphaTabBackgroundBrush` as well.
 
-`BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` color the cursors and the selection, which are drawn below the notation; `Background` applies to the score area, and the score is laid out between the `Padding`. The theme sets them from the resources `AlphaTabBarCursorBrush`, `AlphaTabBeatCursorBrush`, `AlphaTabSelectionBrush` and `AlphaTabBackgroundBrush`, per theme variant. The notation itself takes its colors from [`display.resources`](/docs/reference/settings/display/resources), so in the dark variant the theme keeps a white background behind the score. A custom `ControlTheme` must contain a `ScrollViewer` named `PART_ScrollViewer` with an `AlphaTabSurfacePresenter` named `PART_Surface`.
+A `ControlTheme` of your own must contain a `ScrollViewer` named `PART_ScrollViewer`, and in it an `AlphaTabSurfacePresenter` named `PART_Surface`.
 
-The view renders at the scaling of its window and renders again when the window moves to a monitor with a different scaling.
+The score is sharp at any display scaling. Screen readers announce the view with the title and artist of the score.
 
-## Where next
+## Where to look next
 
 - [Avalonia](/docs/getting-started/installation-net-avalonia): the first app, step by step.
-- [Configuration (.NET)](/docs/getting-started/configuration-net): engines, sources, settings, state and events, shared by every .NET control.
+- [Configuration (.NET)](/docs/getting-started/configuration-net): sources, settings, state and events of every .NET control.
 - [Build a music sheet player](/docs/tutorial/player/what-you-build?platform=net): a tutorial that builds a complete player app on Avalonia.
 - [NAudio (.NET)](/docs/features/play-sync/naudio-net): the audio devices and how to write your own.
