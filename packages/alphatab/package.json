@@ -99,7 +99,7 @@
         "@coderline/alphasynth": "*",
         "@coderline/alphatab-transpiler": "*",
         "@types/node": "^26.6.12",
-        "magic-string": "^1.4.5",
+        "magic-string": "^1.5.2",
         "opentype.js": "^2.0.0",
         "tsx": "^4.23.16",
         "typescript": "7.1.1-rc",
