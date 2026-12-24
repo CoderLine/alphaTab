@@ -63,7 +63,7 @@
         "@rspack/core": "^2.3.7",
         "@types/node": "^26.6.12",
         "html-webpack-plugin": "^5.6.6",
-        "typescript": "7.1.1-rc",
+        "typescript": "7.1.2",
         "vitest": "^5.1.2",
         "webpack": "^5.114.1"
     },

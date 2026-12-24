@@ -24,9 +24,9 @@
         "@coderline/alphatab": "*",
         "@types/node": "^26.6.12",
         "esbuild": "^0.28.2",
-        "playwright": "1.66.0",
+        "playwright": "1.66.1",
         "tsx": "^4.23.16",
-        "typescript": "7.1.1-rc",
+        "typescript": "7.1.2",
         "vitest": "^5.0.5"
     }
 }
