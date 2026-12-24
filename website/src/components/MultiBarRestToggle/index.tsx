@@ -29,10 +29,10 @@ const DEMO_TEX = `\\title "Multi-bar rests"
   :8 4.4 2.3 2.2 7.2 2.2 2.3 2.2 2.3 |
   :1 (0.4 4.4 2.3)
 \\track "Bass" "Bs" \\instrument 33
-  :1 0.4 | 0.5 |
+  :1 0.2 | 0.3 |
   r.1 | r.1 | r.1 | r.1 | r.1 |
-  :1 2.5 | 4.4 |
-  :1 0.4
+  :1 2.3 | 2.4 |
+  :1 0.2
 `;
 
 function ApplyMultiBarRest({ enabled }: { enabled: boolean }) {
