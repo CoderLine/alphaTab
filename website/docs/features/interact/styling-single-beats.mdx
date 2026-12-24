@@ -1,84 +1,90 @@
 ---
 title: "Styling single beats"
-description: "`api.uiFacade.getBeatElements(beat)` returns the SVG groups of a beat in the browser, so you can color, fade or mark it with CSS."
+description: "Mark beats of the displayed score with CSS, for example wrong notes in a practice app."
 sidebar_custom_props:
   feature_chapter: bounds
   feature_order: 30
+  feature_platforms: [web]
 keywords:
   - alphaTab
   - getBeatElements
   - SVG
   - CSS
-  - highlighting
+  - mark notes
 ---
 
-In the browser, `api.uiFacade.getBeatElements(beat)` returns the SVG elements that show a beat. Set a CSS class on them to color, fade or mark the beat without rendering the score again:
+import { BeatMarkDemo } from '@site/src/components/BeatMarkDemo';
+
+A practice app marks the notes the player missed. A teacher clicks on a beat to show the class where to look. In the browser, you color or fade single beats with CSS, and the score is not rendered again. Click a beat to mark it, and click it again to remove the mark.
+
+<BeatMarkDemo />
+
+## Pick the way to mark {#pick}
+
+| You want to | Use |
+| --- | --- |
+| color, fade or animate beats while the user works with the score | CSS classes, as shown below |
+| keep the color in exports and prints, or use .NET, Android or the `html5` engine | [Colors in the data model](/docs/features/render/per-element-colors) |
+| place an element of your own on a beat, such as a frame, a comment or a pin | The [bounds lookup](./bounds-lookup#draw-an-overlay) |
+
+## Show it in code
+
+`api.uiFacade.getBeatElements(beat)` returns the SVG elements of a beat. Set a class on them, and style the class in your stylesheet:
+
+```html
+<div id="alphaTab"></div>
+```
+
+```css
+.marked * {
+  fill: #d32f2f;
+  stroke: #d32f2f;
+}
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-});
-
-api.beatMouseDown.on((beat) => {
-  for (const element of api.uiFacade.getBeatElements(beat)) {
-    element.classList.toggle('selected');
-  }
-});
-```
-
-```css
-.selected * {
-  fill: #0078ff;
-  stroke: #0078ff;
-}
-```
-
-`getAlphaTabContainer()` is a placeholder for the step that finds the render target.
-
-## What you get
-
-The elements are `<g>` groups. A beat has one group for each staff kind it is drawn on, for example one on the standard notation and one on the tablature. On numbered staves, a beat that needs several numbers has one group for each of them. The groups contain the notes, the accidentals and the ties and slurs that start at the beat. Beams, staff lines and effects above or below the staff are not part of them.
-
-The position of the beat in the score decides which groups are returned: the index of its track, staff, bar, voice and beat. A beat of a score you loaded again finds the groups at the same position.
-
-The class names of the groups are internal and can change in every release. Do not build selectors from them.
-
-## When there are no elements
-
-The result is empty in these cases:
-
-- The beat is not displayed, for example because its track is not rendered.
-- The bar is hidden in a multi-bar rest.
-- The render engine is `html5`. Only the `svg` engine creates elements for beats.
-- The part of the score with the bar is not shown yet.
-
-The last case is common. With [lazy loading](./lazy-loading), alphaTab only draws the parts near the visible area. A part outside of it has no elements, and a part that is drawn again gets new elements without your classes. This happens after scrolling far away and back, and after a render or a resize.
-
-If your styles have to stay on every beat, turn off lazy loading and set the classes after each render:
-
-```js
-const api = new alphaTab.AlphaTabApi(container, {
+const marked = new Set();
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp', enableLazyLoading: false },
 });
 
-const selected = new Set();
+function updateMark(beat) {
+  for (const element of api.uiFacade.getBeatElements(beat)) {
+    element.classList.toggle('marked', marked.has(beat));
+  }
+}
+
+api.beatMouseDown.on((beat) => {
+  if (!marked.delete(beat)) {
+    marked.add(beat);
+  }
+  updateMark(beat);
+});
 
 api.postRenderFinished.on(() => {
-  for (const beat of selected) {
-    for (const element of api.uiFacade.getBeatElements(beat)) {
-      element.classList.add('selected');
-    }
+  for (const beat of marked) {
+    updateMark(beat);
   }
 });
 ```
 
-To color beats permanently and with every render engine, set styles in the data model instead, see [Coloring](/docs/guides/coloring). To place your own elements over a beat, use the [bounds lookup](./bounds-lookup).
+## Keep the marks
+
+Each render creates new elements, for example after a resize. Remember the marked beats and set the classes again in `postRenderFinished`, as above.
+
+The example also turns off [lazy loading](./lazy-loading), because a part of the score that is scrolled out of view has no elements. For a very long score, use the colors of the data model instead.
+
+## What is part of a beat
+
+The elements contain the notes, the accidentals, and the ties and slurs that start at the beat. Stems, beams, staff lines and effects such as dynamics are not part of them. A beat shown as standard notation and tablature has one element on each staff.
+
+Build selectors only from your own classes. The class names alphaTab sets on these elements are internal.
 
 ## Where to look next
 
-- [Cursor and element highlighting](./cursor-and-element-highlighting) — the highlighting of the played beat.
-- [Reacting to beat and note clicks](./reacting-to-beat-and-note-clicks) — how to get the beat under the mouse.
+- [Reacting to beat and note clicks](./reacting-to-beat-and-note-clicks) — get the beat or note under the pointer.
+- [Cursor and element highlighting](./cursor-and-element-highlighting) — highlight the beat that plays.
 - [Bounds lookup](./bounds-lookup) — the position and size of beats and notes.
+- [`IBrowserUiFacade`](/docs/reference/types/platform/ibrowseruifacade) in the types reference.

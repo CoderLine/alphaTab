@@ -1,0 +1,17 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 90%;
+}
+
+.score {
+  cursor: pointer;
+}
+
+.marked * {
+  fill: var(--ifm-color-danger);
+  stroke: var(--ifm-color-danger);
+}
