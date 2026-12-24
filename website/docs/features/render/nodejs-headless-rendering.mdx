@@ -1,6 +1,6 @@
 ---
 title: "Node.js headless rendering"
-description: "Server-side image rendering."
+description: "Render scores to SVG or PNG files in Node.js, without a browser."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 40
@@ -8,90 +8,94 @@ keywords:
   - alphaTab
   - Node.js
   - headless
+  - server
   - text measurement
+  - thumbnails
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Run alphaTab in Node.js to produce SVG or PNG images from a score — for server-side PNG thumbnails, CI-generated screenshots that guard against layout regressions, print-on-demand PDF pipelines, or preview generation. No browser, no DOM, no user interface.
-
-The preview below is a browser-side SVG rendering; the Node.js pipeline described afterwards produces the same output — as an SVG string, or as a PNG buffer with alphaSkia wired in — on the server.
+Create preview images when a user uploads a song, build a PDF songbook, or compare images of your scores in CI. In Node.js, alphaTab renders a score to SVG or PNG without a browser. The result looks like a score on a web page:
 
 <AlphaTab tex={true} settings={{ core: { engine: 'svg' } }}>{Riffs.STEADY_PULSE}</AlphaTab>
 
-## The Node.js pipeline
+## Pick the output {#output}
 
-alphaTab's core is platform-independent. In Node.js you skip `AlphaTabApi` (which expects a DOM host) and drive the low-level `ScoreRenderer` directly:
+- Write an SVG to embed the score into HTML pages. The script below does it.
+- Write a PNG for thumbnails, messengers and everything else that needs an image. It takes one more package, alphaSkia. The tutorial shows [how to render a PNG](/docs/tutorial/headless/render-png?platform=js) and [how to write thumbnails](/docs/tutorial/headless/write-thumbnails?platform=js).
 
-1. Load the score bytes with `fs` and hand them to `ScoreLoader.loadScoreFromBytes`.
-2. Set `settings.core.engine` to `'svg'` for text output or `'skia'` for PNG.
-3. Instantiate `ScoreRenderer`, subscribe to `partialLayoutFinished` and `partialRenderFinished`, and call `renderScore`.
-4. Collect the partial results — SVG strings or Skia image handles — and stitch them into your final artifact.
-
-For PNG output, install `@coderline/alphaskia` plus the platform native package (`@coderline/alphaskia-windows`, `-linux`, or `-macos`), enable it via `alphaTab.Environment.enableAlphaSkia`, then render onto an `AlphaSkiaCanvas` and call `endRender().toPng()`.
+To write the audio of a score to a file, see [Audio export without an audio device](/docs/guides/lowlevel-apis#headless-audio-export).
 
 ## Show it in code
 
+`AlphaTabApi` needs a web page. In Node.js, use the `ScoreRenderer`. It gives you the score in parts, one after the other, and the script puts them into one SVG file. Save it as `render.mjs`, and run `node render.mjs song.gp`:
+
 ```js
 import * as alphaTab from '@coderline/alphatab';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
-const fileData = await fs.promises.readFile(process.argv[2]);
 const settings = new alphaTab.Settings();
 settings.core.engine = 'svg';
+settings.core.enableLazyLoading = false;
 
 const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(
-  new Uint8Array(fileData),
+  new Uint8Array(fs.readFileSync(process.argv[2])),
   settings,
 );
 
 const renderer = new alphaTab.rendering.ScoreRenderer(settings);
 renderer.width = 1200;
 
-const svgChunks = [];
-renderer.preRender.on(() => { svgChunks.length = 0; });
-renderer.partialLayoutFinished.on((r) => renderer.renderResult(r.id));
-renderer.partialRenderFinished.on((r) => svgChunks.push(r.renderResult));
+const parts = [];
+renderer.partialRenderFinished.on((part) => {
+  parts.push(`<g transform="translate(${part.x} ${part.y})">${part.renderResult}</g>`);
+});
+renderer.renderFinished.on((result) => {
+  const musicFontSize = settings.display.resources.engravingSettings.musicFontSize;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${result.totalWidth}" height="${result.totalHeight}">
+<style>
+@font-face {
+  font-family: alphaTab;
+  src: url('https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2') format('woff2');
+}
+.at { font-family: alphaTab; font-size: ${musicFontSize}px; }
+text { dominant-baseline: alphabetic; white-space: pre; }
+</style>
+<rect width="100%" height="100%" fill="white" />
+${parts.join('\n')}
+</svg>`;
+  fs.writeFileSync('score.svg', svg);
+});
 
 renderer.renderScore(score, [0]);
-await fs.promises.writeFile('out.svg', svgChunks.join('\n'));
 ```
 
-Swap `engine` to `'skia'` and wire `Environment.enableAlphaSkia` plus an `AlphaSkiaCanvas` to emit PNG instead. The complete PNG walkthrough — Bravura loading, custom text fonts, and the final `toPng()` — lives in the Node.js guide linked below.
+The last line renders the first track. List more track indexes to show several tracks together. The tutorial explains [each step of the script](/docs/tutorial/headless/render-svg?platform=js).
 
-The audio of a score needs no browser either: `AlphaSynthAudioExporter` renders it in Node.js, see [Audio export without an audio device](/docs/guides/lowlevel-apis#headless-audio-export).
+## Get the space for texts right {#text-measurement}
 
-## Text measurement {#text-measurement}
+To place titles, lyrics and chord names, alphaTab has to know how wide they are. Node.js cannot measure text, so alphaTab estimates it, and some texts sit a little off. There are two ways to get exact widths. Set up either of them before the first render.
 
-An SVG only names its fonts; whatever displays it draws the glyphs. alphaTab still measures every text to lay out the score, and in Node.js it needs a text engine for that ([how SVG measures text](svg-output#text-measurement)):
+- If you use alphaSkia for PNG images already, [enable it](/docs/tutorial/headless/render-png?platform=js) for the SVG script too. alphaTab then measures with alphaSkia. Register your text fonts with `Environment.registerAlphaSkiaCustomFont()`.
+- Otherwise, let another package measure the texts, as shown here.
 
-- With alphaSkia enabled through `Environment.enableAlphaSkia`, the SVG engine measures text with alphaSkia too. alphaSkia uses the first family of a font it knows by name: a font you registered with `Environment.registerAlphaSkiaCustomFont`, or a font installed on the system. For a font with none of these families, alphaSkia measures with its default face, which comes close but does not match the displayed font.
-- Without alphaSkia and without a custom measurer, alphaTab estimates a fixed width per character. Text gets roughly the right space, but the layout differs from a browser render of the same score.
-
-Enable alphaSkia before the first render. A renderer measures each text once per layout and keeps short texts, such as fret and bar numbers, across renders. It measures them again after a font is registered with `Environment.registerAlphaSkiaCustomFont` or another measurer is assigned.
-
-### Measure with your own text engine
-
-To measure with another text engine, for example a canvas package for Node.js, implement [`ITextMeasurer`](/docs/reference/types/platform/itextmeasurer) and assign it to [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer). alphaTab asks it first for every text the SVG engine measures. Fill all four fields of `result` and return `true`, or return `false` to let alphaTab measure the font with its built-in engines. Other render engines measure with the engine they draw with and ignore the measurer.
-
-The example uses [`@napi-rs/canvas`](https://www.npmjs.com/package/@napi-rs/canvas) (`npm install @napi-rs/canvas`):
+This file uses [`@napi-rs/canvas`](https://www.npmjs.com/package/@napi-rs/canvas) as [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer) *(new in 1.10)*. Save it as `text-measurer.mjs`:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
-import * as fs from 'fs';
 
-// 1. Make the fonts known to the canvas and measure with it
 GlobalFonts.registerFromPath('fonts/OpenSans-Regular.ttf');
 GlobalFonts.registerFromPath('fonts/OpenSans-Bold.ttf');
 GlobalFonts.registerFromPath('fonts/OpenSans-Italic.ttf');
 
 const context = createCanvas(1, 1).getContext('2d');
+
 alphaTab.Environment.textMeasurer = {
   measureText(text, font, result) {
     if (!font.families.some((family) => GlobalFonts.has(family))) {
+      // alphaTab measures this font on its own
       return false;
     }
     context.font = font.toCssString();
@@ -99,66 +103,32 @@ alphaTab.Environment.textMeasurer = {
     result.width = metrics.width;
     result.ascent = metrics.actualBoundingBoxAscent;
     result.descent = metrics.actualBoundingBoxDescent;
-    result.height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+    result.height = result.ascent + result.descent;
     return true;
   },
 };
-
-// 2. Use the fonts for the text of the score
-const fileData = await fs.promises.readFile(process.argv[2]);
-const settings = new alphaTab.Settings();
-settings.core.engine = 'svg';
-for (const element of [
-  alphaTab.NotationElement.ScoreTitle,
-  alphaTab.NotationElement.ScoreSubTitle,
-  alphaTab.NotationElement.ScoreWords,
-]) {
-  settings.display.resources.elementFonts.get(element).families = ['Open Sans', 'sans-serif'];
-}
-
-// 3. Render the SVG
-const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(
-  new Uint8Array(fileData),
-  settings,
-);
-
-const renderer = new alphaTab.rendering.ScoreRenderer(settings);
-renderer.width = 1200;
-
-const svgChunks = [];
-renderer.preRender.on(() => { svgChunks.length = 0; });
-renderer.partialLayoutFinished.on((r) => renderer.renderResult(r.id));
-renderer.partialRenderFinished.on((r) => svgChunks.push(r.renderResult));
-
-renderer.renderScore(score, [0]);
-await fs.promises.writeFile('out.svg', svgChunks.join('\n'));
 ```
 
-`font.toCssString()` returns the CSS `font` value of the font, such as `bold 32px "Open Sans", sans-serif`. For fonts the canvas does not know, the measurer returns `false`, and alphaTab measures with alphaSkia when it is enabled, or estimates.
-
-### Font names in the SVG and in the browser {#font-aliases}
-
-alphaSkia and most canvas packages for Node.js know a font by the family name stored inside the font file. The browser that displays the SVG knows it by the family name of the page's `@font-face` rule, which can differ. When the page declares the Open Sans file as `Brand`, list both families:
+Import the file in `render.mjs`, and use the font for the texts of the score:
 
 ```js
-import * as alphaTab from '@coderline/alphatab';
+import './text-measurer.mjs';
 
-const settings = new alphaTab.Settings();
-settings.display.resources.elementFonts.get(alphaTab.NotationElement.ScoreTitle).families = [
-  'Brand',
-  'Open Sans',
-  'sans-serif',
-];
+// after `const settings = new alphaTab.Settings();`
+for (const font of settings.display.resources.elementFonts.values()) {
+  font.families = ['Open Sans', 'sans-serif'];
+}
 ```
 
-The browser displays `Brand`, and alphaSkia, which has no font named `Brand`, measures with `Open Sans`. Both are the same file, so the measured and the displayed text match.
+## Show the SVG on a web page {#embed}
 
-Where you embed the SVG, apply the text reset that alphaTab uses on its own pages, so page styles such as `letter-spacing` do not change the width of the displayed text:
+The SVG contains only the names of the text fonts. Declare the fonts on the page with `@font-face`. Reset the text styles around the SVG too, because spacing and capital letters from your page make the texts wider than measured. `.score` stands for the element that contains the SVG:
 
 ```css
 .score svg text {
   letter-spacing: normal;
   word-spacing: normal;
+  font-kerning: normal !important;
   text-transform: none;
   text-rendering: auto;
   font-feature-settings: normal;
@@ -166,12 +136,18 @@ Where you embed the SVG, apply the text reset that alphaTab uses on its own page
 }
 ```
 
-`.score` stands for the element that contains the SVG.
+### If the font has another name on the page {#font-aliases}
+
+In Node.js, a font has the name that is stored in the font file. On the page, it has the name of your `@font-face` rule. If they differ, list both names. The browser uses the first one, and Node.js the second one:
+
+```js
+font.families = ['Brand', 'Open Sans', 'sans-serif'];
+```
 
 ## Where to look next
 
-- [Render scores without a UI](/docs/tutorial/headless/introduction?platform=js) — the tutorial from loading a file to SVG, PNG and thumbnails.
-- [Skia rendering (.NET / Kotlin)](skia-backend) — the same backend used for PNG output.
-- [alphaSkia on GitHub](https://github.com/CoderLine/alphaSkia) — the raster rendering library.
-- [`ScoreRenderer`](/docs/reference/types/rendering/scorerenderer) in the API reference.
-- [`core.engine`](/docs/reference/settings/core/engine) in the settings reference.
+- [Render scores without a UI](/docs/tutorial/headless/introduction?platform=js) — the tutorial, from loading a file to SVG, PNG and thumbnails.
+- [Low-level APIs](/docs/guides/lowlevel-apis) — load, render and play without the API object.
+- [Custom text fonts](./custom-text-fonts) — choose the fonts of the score.
+- [Skia rendering (.NET / Kotlin)](./skia-backend) — the engine for PNG images.
+- [`ScoreRenderer`](/docs/reference/types/rendering/scorerenderer) — all methods and events in the reference.
