@@ -8,7 +8,7 @@ import {
     type UiTheme,
 } from '@coderline/alphatab-ui';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { applySiteColors } from '@site/src/alphatab-settings';
+import { applySiteColors } from '@site/src/site-colors';
 import { SITE_SOUNDFONTS } from '@site/src/soundfonts';
 import { PlatformSync } from '@site/src/components/Platform/usePlatform';
 

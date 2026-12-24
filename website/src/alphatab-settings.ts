@@ -1,6 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { applyThemeColors, type UiTheme, useUiEnvironment } from '@coderline/alphatab-ui';
 import { useCallback, useMemo, useRef } from 'react';
+import { applySiteColors } from '@site/src/site-colors';
 
 export interface SiteAlphaTabSettingsOptions {
     /**
@@ -19,14 +20,6 @@ export interface SiteAlphaTabSettings {
 }
 
 type JsonObject = Record<string, unknown>;
-
-/**
- * The colors every score on the site shares. `--at-accent` follows the color mode; a printed score,
- * which does not know the variable, gets the light value.
- */
-export function applySiteColors(settings: alphaTab.Settings): void {
-    settings.fillFromJson({ display: { resources: { barNumberColor: 'var(--at-accent, #3b6db8)' } } });
-}
 
 let themePatches: Record<UiTheme, alphaTab.json.SettingsJson> | null = null;
 
