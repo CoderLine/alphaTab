@@ -41,12 +41,14 @@ This will allow you to build a way better integrated UI for your website than re
     <h3 class="album"></h3>
 </div>
 <div id="alphaTab"></div>
-<script>
+<script type="module">
+import * as alphaTab from '@coderline/alphatab';
+
 const songDetails = document.querySelector('#song-details');
-const at = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
 	display: {
 		layoutMode: 'horizontal'
-	}
+	},
     notation: {
         elements: {
             scoreTitle: false,
@@ -60,9 +62,9 @@ const at = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
         }
     }
 });
-at.scoreLoaded.on(score => {
+api.scoreLoaded.on(score => {
 	songDetails.querySelector('.title').innerText = score.title;
-	songDetails.querySelector('.subTitle').innerText = score.subTitle;
+	songDetails.querySelector('.subtitle').innerText = score.subTitle;
 	songDetails.querySelector('.artist').innerText = score.artist;
 	songDetails.querySelector('.album').innerText = score.album;
 })
@@ -75,15 +77,21 @@ This will result in something like:
 
 ## Song length
 
-The length of a song depends on its repeats and jumps, so read it from the generated MIDI instead of adding up the bars of the score. Once alphaTab has generated the MIDI ([`midiLoad`](/docs/reference/api/midiload)), [`api.tickCache`](/docs/reference/api/tickcache) holds one entry per played bar, repeats included, in playback order. The end of the last entry is the length:
+Show how long a song takes before the user starts it. [`midiLoaded`](/docs/reference/api/midiloaded) gives you the length with all repeats, at the current playback speed:
+
+```js
+api.midiLoaded.on((args) => {
+  const seconds = Math.round(args.endTime / 1000);
+  document.querySelector('#song-length').innerText = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+});
+```
+
+The player must be enabled. For the length at normal speed, or the length in a recording, take the end of the last bar in the [tick cache](./times-of-bars-and-beats.mdx):
 
 ```js
 api.midiLoad.on(() => {
   const bars = api.tickCache.masterBars;
   const last = bars[bars.length - 1];
-  const songMs = last.endTime; // at the score's tempo and 100 % speed
-  const mediaMs = last.endSyncTime; // in the backing track or video, through the sync points
+  console.log('song', last.endTime, 'recording', last.endSyncTime);
 });
 ```
-
-[`api.endTime`](/docs/reference/api/endtime) and the `endTime` of [`midiLoaded`](/docs/reference/api/midiloaded) give the length of the loaded MIDI in song time divided by the playback speed. Without an API object, generate the MIDI with `MidiFileGenerator` and read `generator.tickLookup` in the same way; `tickLookup.tickToTime(last.end)` converts the end tick to the same time. See [Times of bars and beats](/docs/features/play-sync/seeking-by-tick-and-time#times-of-bars-and-beats).
