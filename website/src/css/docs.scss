@@ -583,3 +583,14 @@ $sidebar-panel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
   overflow: hidden;
   border: 1px solid var(--at-line);
 }
+
+// ─── Docs: images and media ─────────────────────────────────────────
+// Notation and diagrams with dark ink and a transparent background need a light one in dark
+// mode; opaque images cover it. Only images of the text: components style their own.
+[data-theme="dark"] .theme-doc-markdown {
+  > img,
+  :is(p, li, td) > img {
+    background: #fff;
+    border-radius: 8px;
+  }
+}
