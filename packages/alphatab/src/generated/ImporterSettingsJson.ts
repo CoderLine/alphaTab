@@ -42,8 +42,7 @@ export interface ImporterSettingsJson {
      * @since 0.9.6
      * @defaultValue `false`
      * @category Importer
-     * @remarks
-     * This setting controls whether multiple `part-group` tags will result into a single track with multiple staves.
+     * @deprecated Has no effect. Every part of a MusicXML file is loaded as a track of its own.
      */
     mergePartGroupsInMusicXml?: boolean;
     /**
