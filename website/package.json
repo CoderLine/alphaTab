@@ -46,13 +46,13 @@
     "@docusaurus/faster": "3.10.2",
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/tsconfig": "3.10.2",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "docusaurus-plugin-sass": "^0.2.6",
     "remark-github-admonitions-to-directives": "^2.1.0",
     "resolve-url-loader": "^5.0.0",
     "sass": "^2.2.0",
     "tsx": "^4.23.16",
-    "typescript": "7.1.1-rc",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2"
   },
   "browserslist": {
