@@ -611,3 +611,27 @@ $sidebar-panel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
     aspect-ratio: 16 / 9;
   }
 }
+
+// ─── Docs: scores ───────────────────────────────────────────────────
+// On the scroll element of every score with a player: a long score follows the cursor in its own
+// box, so the page and the controls above the score stay where they are.
+.playing-score {
+  max-height: min(30rem, 60vh);
+  overflow: auto;
+}
+
+// A score in horizontal layout is wider than the text.
+.still-score {
+  overflow-x: auto;
+}
+
+// Controls of the demos on a phone.
+.theme-doc-markdown {
+  .pills {
+    flex-wrap: wrap;
+  }
+
+  input[type="range"] {
+    max-width: 100%;
+  }
+}

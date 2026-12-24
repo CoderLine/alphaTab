@@ -3,7 +3,10 @@ import { applyThemeColors, type UiTheme, useUiEnvironment } from '@coderline/alp
 import { useCallback, useMemo, useRef } from 'react';
 
 export interface SiteAlphaTabSettingsOptions {
-    /** Enables playback with the SoundFont the reader picked in the navbar. */
+    /**
+     * Enables playback with the SoundFont the reader picked in the navbar and lets a long score
+     * scroll in a box of its own, so the page stays where it is.
+     */
     player?: boolean;
     /** The demo's own settings patch; it takes precedence over the site's theme colors. */
     settings?: alphaTab.json.SettingsJson;
@@ -82,6 +85,8 @@ export function useSiteAlphaTabSettings(options: SiteAlphaTabSettingsOptions = {
         }
         if (player) {
             settings.player.playerMode = alphaTab.PlayerMode.EnabledAutomatic;
+            // The scroll element is the host of the score, see `.playing-score` in docs.scss.
+            (settings.player.scrollElement as HTMLElement).classList.add('playing-score');
             const soundFont = env.soundFonts?.find(env.playbackPreferences.getSnapshot().soundFontId);
             if (soundFont) {
                 settings.player.soundFont = soundFont.url;

@@ -547,9 +547,7 @@ dedicated components and allow devs to set their own implementations.
 
 This way new extended scrolling systems can be built. 
 
-<div id="smooth-scroll-h" className="horizontal-player-wrap">
-
-<AlphaTab tex={true} player={true} settings={{player: {scrollElement: '#smooth-scroll-h .alphaTab', scrollOffsetX: -100, scrollMode: "smooth"}, display: {layoutMode: 'horizontal'}}}>{`
+<AlphaTab tex={true} player={true} settings={{player: {scrollOffsetX: -100, scrollMode: "smooth"}, display: {layoutMode: 'horizontal'}}}>{`
 \\title "Prelude in D Minor"
 \\artist "J.S. Bach (1685-1750)"
 \\copyright "Public Domain"
@@ -562,11 +560,7 @@ This way new extended scrolling systems can be built.
 (3.2 0.4).16 (3.2 -.4) (3.1 -.4) (6.1 -.4) 3.1 3.2 3.1 3.2 3.3.8 (3.2 0.3) |
 `}</AlphaTab>
 
-</div>
-
-<div id="smooth-scroll-v" className="vertical-player-wrap">
-
-<AlphaTab tex={true} player={true} settings={{player: {scrollElement: '#smooth-scroll-v .alphaTab', scrollOffsetY: -200, scrollMode: "smooth"}, display: {layoutMode: 'parchment'}}}>{`
+<AlphaTab tex={true} player={true} settings={{player: {scrollOffsetY: -200, scrollMode: "smooth"}, display: {layoutMode: 'parchment'}}}>{`
 \\artist "Johann Pachelbel"
 \\title "Canon in D"
 \\track ("Piano" "Pno.") {instrument acousticgrandpiano}
@@ -620,7 +614,6 @@ This way new extended scrolling systems can be built.
         G2 D3 G3 B3 D2 A2 D3 Gb3 |
         G2 D3 G3 B3 A2 E3 A3 Db4
 `}</AlphaTab>
-</div>
 
 This feature can be used via 
 

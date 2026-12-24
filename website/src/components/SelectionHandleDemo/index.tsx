@@ -101,7 +101,7 @@ export const SelectionHandleDemo: React.FC<SelectionHandleDemoProps> = ({
         player: true,
         settings: {
             player: {
-                scrollMode: "Off",
+                scrollMode: "OffScreen",
                 scrollOffsetY: -50,
             },
         },

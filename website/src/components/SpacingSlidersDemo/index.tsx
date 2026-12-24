@@ -47,7 +47,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 
   const rowStyle: React.CSSProperties = {
     display: "grid",
-    gridTemplateColumns: "10rem 1fr 4rem",
+    gridTemplateColumns: "minmax(6rem, 10rem) minmax(0, 1fr) 3rem",
     alignItems: "center",
     gap: "1rem",
   };

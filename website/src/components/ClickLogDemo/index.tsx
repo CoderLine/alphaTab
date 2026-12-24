@@ -243,7 +243,7 @@ export const ClickLogDemo: React.FC<ClickLogDemoProps> = ({
     const settings: alphaTab.json.SettingsJson = {
         core: { includeNoteBounds: includeNoteBounds || showInteractionToggle },
         player: {
-            scrollMode: "Off",
+            scrollMode: "OffScreen",
             enableSeekToClick: true,
             enablePlaybackRangeSelection: true,
             resetPlaybackRangeOnClick: true,
