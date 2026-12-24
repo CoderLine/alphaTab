@@ -46,8 +46,8 @@ class ZoneSet {
  *   1. Instrument defaults (from `_buildDefaultGenerators`)
  *   2. Instrument global zone — overrides defaults
  *   3. Instrument local zone — overrides global
- *   4. Preset global zone — added to instrument result (restricted gens skipped)
- *   5. Preset local zone — added to instrument result (restricted gens skipped)
+ *   4. Preset zone — added to instrument result (restricted gens skipped); a generator of the local
+ *      zone replaces the same generator of the global zone (§9.4)
  *
  * Sample bounds are computed by combining `shdr` offsets with the fine/coarse
  * offset generators. Key and velocity ranges are intersected across the preset
@@ -349,7 +349,11 @@ export class Sf2RegionResolver {
                     if (pGlobalZone !== null) {
                         for (let g = 0; g < pGlobalZone.gens.length; g++) {
                             const gen = pGlobalZone.gens[g];
-                            if (gen.oper < 61 && !Sf2RegionResolver._presetRestricted.has(gen.oper)) {
+                            if (
+                                gen.oper < 61 &&
+                                !Sf2RegionResolver._presetRestricted.has(gen.oper) &&
+                                Sf2RegionResolver._findGenInZone(pZoneData.gens, gen.oper) === null
+                            ) {
                                 gens[gen.oper] += gen.amount;
                             }
                         }

@@ -7,7 +7,7 @@ export const SITE_SOUNDFONTS: readonly SoundFontEntry[] = [
         label: 'Standard',
         description: 'GeneralUser GS 2.0.3, General MIDI set (alphaTab default)',
         url: 'soundfont/default.sf3',
-        sizeBytes: 4_309_774,
+        sizeBytes: 4_305_944,
         attribution: {
             author: 'S. Christian Collins',
             license: 'GeneralUser GS License: free for any use, including commercial use and modification',
