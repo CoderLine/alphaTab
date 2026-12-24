@@ -1,6 +1,6 @@
 ---
 title: "Responsive resize"
-description: "ResizeObserver, containers without a width, resize event."
+description: "The score follows the width of its container; what the container needs, and how to change the scale by width."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 60
@@ -8,53 +8,81 @@ keywords:
   - alphaTab
   - resize
   - responsive
+  - container width
+  - mobile
 ---
 
 import { ResponsiveResizeDemo } from '@site/src/components/ResponsiveResizeDemo';
 
-alphaTab watches its container and reflows the score whenever the width changes. This is what lets a resizable panel in a DAW, a two-pane editor where the score share of the width changes as the user drags a splitter, or a responsive page layout stay in sync with the container it lives in — no manual re-render call needed. Drag the right edge of the demo below and watch the score re-paginate without a page reload.
+A user rotates the phone, drags the splitter between two panes, or opens a sidebar. The score fits itself to the new width of its container on every platform, without a call from you. You decide how wide the container is, and how large the notes are at each width.
 
-<ResponsiveResizeDemo showCode={false} />
+<ResponsiveResizeDemo />
 
-## How the reflow happens
+Make the container narrow: the bars move to new rows, and below a certain width the demo uses a smaller scale.
 
-- On Web, alphaTab attaches a `ResizeObserver` to the render container. When the observer fires and the width changed meaningfully, alphaTab reruns layout and repaints. No user code is needed for the default responsive behavior.
-- On .NET and Android the platform hosting control drives the same pipeline through the layout system's size-change callbacks.
-- The `resize` event fires immediately before the re-render. Its `ResizeEventArgs` carries `oldWidth`, `newWidth`, and a mutable `settings` object — mutate `settings.display.*` in the handler to change scale, layout mode, or spacing as a function of width.
+## Change the scale by width {#scale}
 
-You do not need an observer of your own, a `window` resize handler or an extra `render()`. alphaTab also sees changes that do not resize the window, for example a sidebar that opens with a CSS transition.
+On a phone, smaller notes put more music on the screen. On a large screen, larger notes are easier to read from the music stand. Choose the [scale](./zoom-and-scale) for the first width, and change it in the [`resize`](/docs/reference/api/resize) event:
 
-## Containers without a width
-
-On the web, a container can have no width when you create the API object, for example in a closed dialog, a hidden tab panel or an element that is not in the page yet. alphaTab waits and renders once the container has a width and is visible. If it is shown outside the visible area, the score renders when the reader scrolls to it.
-
-A container that collapses to width 0 later keeps its layout. When it opens again at the same width, nothing is rendered and the scroll position stays. At another width, the score is laid out once for the new width.
-
-Give the container a width from outside. Block elements, flex items with `flex: 1` and grid cells of a `1fr` column have one. An element that is only as wide as its content, such as an `inline-block`, a float or an absolutely positioned element without `width`, stays at width 0 and shows nothing, because the score itself needs a width first.
-
-## Flex and grid panes
-
-On the web, the page and parchment layouts never keep a flex, grid or table pane from shrinking. When you shrink the pane, the score follows, and you do not need `min-width: 0` for it. In the horizontal layout, the score is as wide as all its bars: put the container into an element with `overflow: auto` to scroll it.
-
-## Show it in code
+```html
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
+const container = document.getElementById('alphaTab');
+
+function scaleFor(width) {
+  if (width < 480) {
+    return 0.75;
+  }
+  return width > 1200 ? 1.3 : 1;
+}
+
 const api = new alphaTab.AlphaTabApi(container, {
   core: { file: '/scores/song.gp' },
+  display: { scale: scaleFor(container.clientWidth) },
 });
 
 api.resize.on((args) => {
-  args.settings.display.scale =
-    args.newWidth > 1300 ? 1.5 : args.newWidth > 800 ? 1.2 : 1.0;
+  args.settings.display.scale = scaleFor(args.newWidth);
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+The event fires before alphaTab draws the score at the new width. You can change every other display setting there in the same way, for example the [spacing](./density-and-spacing).
+
+## Give the container a width {#container}
+
+On the web, the score is as wide as its container and as high as its music. So the container needs a width that does not come from its content:
+
+- A block element has one, and so has a flex item with `flex: 1` or a grid cell in a `1fr` column.
+- An `inline-block`, a float and an absolutely positioned element have none. They stay empty until you set a `width`, for example `width: 100%`.
+
+To keep a long score inside a panel, put the container into an element with a fixed height and `overflow: auto`, and set it as the [scroll target](/docs/features/interact/scroll-target-and-offsets).
+
+## Flex and grid panes {#flex-and-grid-panes}
+
+In a split view, give the pane with the score the rest of the width. The score shrinks and grows with the pane:
+
+```html
+<div style="display: flex">
+  <aside style="width: 240px">Songs</aside>
+  <main style="flex: 1">
+    <div id="alphaTab"></div>
+  </main>
+</div>
+```
+
+The [horizontal layout](./horizontal-layout) is the exception: it is as wide as all bars together. Set `overflow: auto` on its pane, so that the user can scroll the score.
+
+## Dialogs, tabs and hidden panels {#hidden}
+
+You can create the `AlphaTabApi` while its container is still hidden. alphaTab renders as soon as the container is visible and has a width. When the user closes and opens the panel again, the score is still there.
 
 ## Where to look next
 
-- [Zoom and scale](./zoom-and-scale) — the scale knob you'll most often tune from a `resize` handler.
-- [`resize`](/docs/reference/api/resize) event and [`ResizeEventArgs`](/docs/reference/types/resizeeventargs) reference entries.
+- [Zoom and scale](./zoom-and-scale) — let the user choose the size of the notes.
+- [Page layout](./page-layout) — how the bars are spread over the rows.
+- [Parchment layout](./parchment-layout) — keep the same bars in each row at every width.
+- [`ResizeEventArgs`](/docs/reference/types/resizeeventargs) — the arguments of the `resize` event.
