@@ -76,7 +76,7 @@ See [How alphaTab loads its code](installation-web-projects#bundle-structure) fo
 Sharing the core needs two optimization settings, which the plugin configures:
 
 - `optimization.usedExports` is set to `'global'` in production builds unless you set it. With `true`, used exports are optimized per runtime and the core is bundled once for the page and once more for the workers; the plugin warns in that case.
-- The `splitChunks` cache group `alphaTabCore` moves the core into its own chunk. Your other cache groups and the `splitChunks` defaults stay as configured.
+- The `splitChunks` cache group `alphaTabCore` moves the core into its own chunk. Your other cache groups and the `splitChunks` defaults stay as configured. With a fixed `output.filename` such as `bundle.js`, the page's script keeps its own copy of the core and the workers and worklet share another, because a second file cannot have the same name.
 
 Because the core is a chunk of the entrypoint, the HTML must load every file of the entrypoint. `HtmlWebpackPlugin`, `HtmlRspackPlugin`, Rsbuild and Next.js do. If you write the `<script>` tags yourself, include every file webpack lists for the entrypoint in its stats or manifest.
 

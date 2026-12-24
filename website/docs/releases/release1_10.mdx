@@ -589,6 +589,7 @@ api.applySettings((settings) => {
 
 * A relative [`core.scriptFile`](/docs/reference/settings/core/scriptfile) works. The workers of `alphaTab.js` on your own server need no `blob:` URL, so a strict [Content Security Policy](/docs/getting-started/installation-web#csp) can stay.
 * The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin.
+* `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict.
 * A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors).
 * When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor.
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).

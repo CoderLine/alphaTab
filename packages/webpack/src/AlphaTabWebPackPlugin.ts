@@ -70,9 +70,13 @@ export class AlphaTabWebPackPlugin {
             options.optimization.splitChunks ??= {};
             const splitChunks = options.optimization.splitChunks;
             splitChunks.cacheGroups ??= {};
+            // A chunk split out of an entry is named by `output.filename` too, and a fixed name (common for
+            // server bundles) belongs to the entry. Such an entry keeps its core, the workers share another.
+            const filename = options.output.filename;
+            const isFixedFilename = typeof filename === 'string' && !filename.includes('[');
             splitChunks.cacheGroups.alphaTabCore ??= {
                 test: alphaTabCorePattern,
-                chunks: 'all',
+                chunks: isFixedFilename ? 'async' : 'all',
                 enforce: true,
                 priority: 10,
                 reuseExistingChunk: true
