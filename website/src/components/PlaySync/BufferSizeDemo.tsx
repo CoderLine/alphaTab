@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlphaTabHost, AlphaTabProvider } from '@coderline/alphatab-react';
+import React, { useEffect, useState } from 'react';
+import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
 import styles from './styles.module.scss';
@@ -12,33 +12,43 @@ export interface BufferSizeDemoProps {
   showCode?: boolean;
 }
 
-const OPTIONS = [
-  { value: 100, label: '100 ms (responsive)' },
-  { value: 500, label: '500 ms (balanced)' },
-  { value: 1500, label: '1500 ms (stable)' },
-];
+const OPTIONS = [200, 500, 1500];
 
 const BufferSizeControls: React.FC<{
   buffer: number;
   onChange: (buffer: number) => void;
 }> = ({ buffer, onChange: setBuffer }) => {
+  const api = useAlphaTabApi();
+  const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (api) { api.masterVolume = isMuted ? 0 : 1; }
+  }, [api, isMuted]);
+
   return (
     <div className={styles.extras}>
-      <div className={styles.fieldRow}>
-        {OPTIONS.map((opt) => (
-          <label key={opt.value} className={styles.fieldRow}>
+      <button
+        className={`${styles.mixerBtn} ${isMuted ? styles.active : ''}`}
+        onClick={() => setIsMuted(!isMuted)}
+        aria-pressed={isMuted}
+      >
+        Mute
+      </button>
+      <div className={styles.fieldRow} role="radiogroup" aria-label="Buffer size">
+        Buffer:
+        {OPTIONS.map((value) => (
+          <label key={value} className={styles.fieldRow}>
             <input
               type="radio"
               name="buffer-size"
-              value={opt.value}
-              checked={buffer === opt.value}
-              onChange={() => setBuffer(opt.value)}
+              value={value}
+              checked={buffer === value}
+              onChange={() => setBuffer(value)}
             />
-            {opt.label}
+            {value} ms
           </label>
         ))}
       </div>
-      <span className={styles.badge}>bufferTimeInMilliseconds = {buffer}</span>
     </div>
   );
 };
@@ -52,7 +62,9 @@ export const BufferSizeDemo: React.FC<BufferSizeDemoProps> = ({ file, tex, showC
   });
   return (
     <div className={styles.wrapper}>
+      {/* The player reads the buffer size when it is created. */}
       <AlphaTabProvider
+        key={buffer}
         file={file}
         tex={tex}
         configureSettings={site.configureSettings}
