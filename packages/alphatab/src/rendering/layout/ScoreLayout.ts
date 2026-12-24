@@ -530,6 +530,7 @@ export abstract class ScoreLayout {
 
         const notation = settings.notation;
         const res = settings.display.resources;
+        this.tuningGlyph = null;
         if (notation.isNotationElementVisible(NotationElement.GuitarTuning)) {
             const stavesWithTuning: Staff[] = [];
             for (const track of this.renderer.tracks!) {
@@ -573,8 +574,6 @@ export abstract class ScoreLayout {
                         this.tuningGlyph.addGlyph(item);
                     }
                 }
-            } else {
-                this.tuningGlyph = null;
             }
         }
         // chord diagram glyphs
