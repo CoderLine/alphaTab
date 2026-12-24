@@ -3,154 +3,89 @@ title: Data Model
 description: "The structure of a score in alphaTab: tracks, staves, bars, voices, beats and notes."
 ---
 
-The core of alphaTab is the data model. It contains all the information about a music piece, from the title and the author down to the 
-individual notes and their effects. 
+The data model contains everything alphaTab knows about a song, from the title down to the effects of a single note. The importers create it from a file, and alphaTab draws the music sheet and generates the playback from it.
 
-Everything in alphaTab is built around this data model: 
-
-- Importers fill it from the supported file formats.
-- The `ScoreRenderer` draws the music sheet from it.
-- The `MidiFileGenerator` creates the MIDI file for the playback from it.
-
-The data model describes the music: which tracks, bars and notes exist, and what effects they have. Colors, line breaks and other display options of a file are stored in it as well.
-
-This page describes the structure and where to find what. The reference lists all properties of [`Score`](/docs/reference/types/model/score), [`MasterBar`](/docs/reference/types/model/masterbar), [`Track`](/docs/reference/types/model/track), [`Staff`](/docs/reference/types/model/staff), [`Bar`](/docs/reference/types/model/bar), [`Voice`](/docs/reference/types/model/voice), [`Beat`](/docs/reference/types/model/beat) and [`Note`](/docs/reference/types/model/note).
+This page explains the structure and where to find what. To look up a single property, open the reference of the class. To read or change a loaded score, see [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model).
 
 ## Main Hierarchy
 
-The hierarchy starts with the `alphaTab.model.Score` class and goes down to the individual note:
+A score has seven levels, and each level is a list in the level above:
 
-Score > Track > Staff > Bar > Voice > Beat > Note
+[`Score`](/docs/reference/types/model/score) > [`Track`](/docs/reference/types/model/track) > [`Staff`](/docs/reference/types/model/staff) > [`Bar`](/docs/reference/types/model/bar) > [`Voice`](/docs/reference/types/model/voice) > [`Beat`](/docs/reference/types/model/beat) > [`Note`](/docs/reference/types/model/note)
 
-Some general facts about the data model: 
+What applies to a bar in all tracks is in a list of its own, the [`MasterBar`](/docs/reference/types/model/masterbar) items.
 
-* You can navigate in both directions, for example from a note up to the score. 
-* Many levels link to their neighbours in time. For example, from a beat you can go to the next beat of the same voice. 
-* After you change the model, call `score.finish(settings)`. It calculates the times and links the notes, see [Change a loaded score](#change-a-loaded-score).
+- Every level links back to the one above it, so you can go from a note up to the score.
+- Bars and beats also link to the previous and the next one.
+- After you change the model, call `score.finish(settings)`. It calculates the times and links the notes.
 
 ### Score
 
-The `Score` class contains some high-level information like the song title, artist, copyright holder and main tempo.
-Its `stylesheet` property holds the display options that some file formats, like Guitar Pro, store for the whole song, see [Stylesheet](#stylesheet).
+One loaded file with all its instruments. The `Score` has the title, the artist, the copyright and the other song details, the tempo at the start, and the [stylesheet](#stylesheet).
 
-**Example**
-
-A score is one whole file loaded (e.g. Guitar Pro or MusicXML) where all the individual instruments are inside. 
-![Score](/img/reference/score/score.png)
+![A complete music sheet](/img/reference/score/score.png)
 
 ### MasterBar (Score.masterBars)
 
-The `MasterBar` items stored in `score.masterBars` contain information which is valid across all tracks for a particular bar or measure.
+One bar across all tracks. `MasterBar` items contain the time signature, repeats, alternate endings, sections and tempo changes. All tracks follow the same sequence: one instrument cannot repeat a bar while another one continues.
 
-This includes information like time signatures or repeats. All tracks follow the same playback sequence: one instrument cannot repeat a bar while another one continues.
+`score.masterBars` and the `bars` of every staff have the same length and order. In a song with 5 bars and 3 instruments, the first master bar describes the first bar of all 3 instruments.
 
-**Example**
-
-When you have a music piece which has e.g. 5 bars (aka. measures) and 3 instruments, the master bar 1 describes the details about the first bar of all 3 instruments. 
-![MasterBar](/img/reference/score/masterbar.png)
-
+![The first bar of all tracks](/img/reference/score/masterbar.png)
 
 ### Track (Score.tracks)
 
-A [`Track`](https://en.wikipedia.org/wiki/Part_(music)) (aka. Part) represents a single instrument of the overall music piece. Like the lead guitar or the drums. 
+One instrument or part, such as the vocals, the lead guitar or the drums. A `Track` has a name, a color and its staves. `playbackInfo` contains the instrument sound, the volume, the balance and the MIDI channels.
 
-The track has a name and defines some playback information via the `playbackInfo` property. 
-The `playbackInfo` of the track contains info like the midi channels and program used for playback. 
-
-On the next level, the track contains the staves of the instrument. 
-
-**Example**
-
-When you have a song with vocals and guitar, the vocals are one track and the guitar is one track.
-![Track](/img/reference/score/track.png)
+![The tracks of a score](/img/reference/score/track.png)
 
 ### Staff (Score.tracks[].staves)
 
-A [`Staff`](https://en.wikipedia.org/wiki/Staff_(music)) is the logical separation of the track into the individually played parts on the instrument. 
-Like on a piano two separate staves might indicate what notes to play on the left and right hand. 
+One separately written line of an instrument, with its own notes. Most tracks have one `Staff`. A piano has two, one for each hand.
 
-This staff object in the data model must not be confused with a "visual" staff when the music sheet is rendered. 
-A single staff in the data model, might result in 2 visual staffs being rendered: one staff for the standard notation, a second staff for the guitar tabs. 
+A staff of the model is not the same as a staff on the music sheet: the standard notation and the tablature of a guitar are two views of one `Staff`. `showStandardNotation`, `showTablature`, `showSlash` and `showNumbered` select the views. The staff also has the tuning, the capo and the chord diagrams.
 
-The staff is again just a container for the individual bars of the song. It contains some information about which visual staves to show or the string tuning for fretted instruments.
+In this example, the first track has two staves with different notes. The second track has one staff, shown as standard notation and as tablature.
 
-**Example**
-
-In the following example you can see both kinds of staff representations visually. For the first track we have two individual staves in the data model.
-Each staff of the first track has its own notes. 
-On the second track there is only one staff in the data model but still it is displayed as two visual staff representations. Both visual staves of the second
-track have the same notes, but just with a different display (standard notation or guitar tabs).
-![Staff](/img/reference/score/staff.png)
+![Two staves of a piano, and one staff of a guitar in two views](/img/reference/score/staff.png)
 
 ### Bar (Score.tracks[].staves[].bars)
 
-A [`Bar`](https://en.wikipedia.org/wiki/Bar_(music)) (aka. measure) is another container to bring us closer to the individual notes.
-Bars split the staff into segments separated with vertical lines when rendered. 
+One bar of one staff. A `Bar` has the clef, the key signature, the simile mark and the voices.
 
-The bar itself defines basics like the clef, the key signature and the simile marks. The list of bars is ordered in time.
-
-The bars contain voices as a next level. 
-
-**Example**
-![Bar](/img/reference/score/bar.png)
-
+![A bar](/img/reference/score/bar.png)
 
 ### Voice (Score.tracks[].staves[].bars[].voices)
 
-A [`Voice`](https://en.wikipedia.org/wiki/Voicing_(music)) allows to have multiple independent notes placed within the same bar indicating the simultaneous playing of them with different duration.
+A sequence of beats. Several voices in a bar sound at the same time, each with its own rhythm, for example a bass line below a melody.
 
-The voice is again just a container for the individual beats played in it. Multiple voices are usually only used for certain types of instruments where 
-this kind of display and play type is possible and common. It is similar to the concept of multiple staves. Voices can also be seen as multiple staves squashed
-into one. 
+Every bar has a first voice. Further voices exist only in the bars that use them. alphaTab draws the first voice in black and the others lighter.
 
-This list is ordered in the fashion that the first item is the primary voice, and others are considered additional ones. Every bar has a primary voice; additional voices exist only in the bars that use them.
-
-**Example**
-
-By default alphaTab renders the primary voices fully black and additional voices as semi transparent.
-![Voice](/img/reference/score/voices.png)
+![A bar with two voices](/img/reference/score/voices.png)
 
 ### Beat (Score.tracks[].staves[].bars[].voices[].beats)
 
-A [`Beat`](https://en.wikipedia.org/wiki/Chord_(music)) (aka. Chord) groups the notes that are played at the same time with the same length. 
+The notes that start together and have the same duration: a single note, a chord, or a rest if the list of notes is empty. The `Beat` has the duration, dots and tuplets, and what applies to all its notes, such as the dynamics, texts, chords, whammy bar effects and grace notes.
 
-This level contains most of the music notation: the durations, tuplets, lyrics, whammy bar effects, chord diagrams, grace notes, etc. 
-The list is ordered in time. A beat without notes is a rest.
-
-**Example**
-![Beat](/img/reference/score/beats.png)
+![Beats](/img/reference/score/beats.png)
 
 ### Note (Score.tracks[].staves[].bars[].voices[].beats[].notes)
 
-A [`Note`](https://en.wikipedia.org/wiki/Note_(music)) represents a single musical sound played by the instrument. 
+One sound. There are three kinds of a `Note`:
 
-In alphaTab there can be 3 types of notes: 
+1. Fretted notes have a `string` and a `fret`. The tuning of the staff gives the pitch.
+2. Piano notes have an `octave` and a `tone` within this octave.
+3. Percussion notes have a `percussionArticulation`, which selects one of the drum sounds of the track.
 
-1. Fretted notes where the note pitch is determined by combining the string tuning of the staff, and the fret played on a particular string of the instrument. 
-2. Piano notes where the note pitch is determined by combining an octave and the tone within this octave. 
-3. Percussion notes where `percussionArticulation` selects one of the drum sounds of the track.
+The `Note` also has the effects that apply to a single note, such as bends, slides, hammer-ons and pull-offs, harmonics, palm mute, let ring and accents. The order of the notes in a beat has no meaning.
 
-The note list is not ordered in any particular fashion.
-
-Notes have a huge set of annotations and effects which can influence the display and playback like: 
-
-* Hammer-Ons/Pull-Offs
-* Harmonics
-* Accentuations
-* Bends
-* Palm Mutes / Let Rings
-* Slides
-* and much more...
-
-**Example**
 ![Notes](/img/reference/score/notes.png)
-
 
 ## Stylesheet
 
-Many file formats store options for what to display and how, for example whether the tuning and the track names are shown. alphaTab reads them into `score.stylesheet` and follows them. Change them in `scoreLoaded` if you want a different look.
+Many files also store what to show and how, for example whether the tuning and the track names are visible. alphaTab reads these options into `score.stylesheet` and follows them. Change them in [`scoreLoaded`](/docs/reference/api/scoreloaded) if you want a different look. [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) lists all options.
 
-All options are listed in the reference of [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet).
+Colors are stored in the `style` property of the score, the tracks, bars, voices, beats and notes, see [Per-element colors](/docs/features/render/per-element-colors).
 
 ## Change a loaded score {#change-a-loaded-score}
 
