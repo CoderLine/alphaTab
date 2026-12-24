@@ -21,11 +21,8 @@ export interface SoundFontSwitcherProps {
    * `url`) resets to the bundled font shipped with the synth.
    */
   options?: SoundFontOption[];
-  /**
-   * Show a text input for a user-supplied SoundFont URL. Handy for
-   * `custom-soundfonts` where the reader wants to test their own file.
-   */
-  allowCustomUrl?: boolean;
+  /** Let the reader pick a SoundFont file from the computer. */
+  allowFile?: boolean;
   /**
    * Load each button additively via `loadSoundFont(url, true)`. Used on the
    * `combining-multiple-soundfonts` page where each click layers another
@@ -39,13 +36,12 @@ const DEFAULT_OPTIONS: SoundFontOption[] = [{ label: 'Bundled default' }];
 
 const SoundFontControls: React.FC<{
   options: SoundFontOption[];
-  allowCustomUrl: boolean;
+  allowFile: boolean;
   append: boolean;
   bundledUrl: string;
-}> = ({ options, allowCustomUrl, append, bundledUrl }) => {
+}> = ({ options, allowFile, append, bundledUrl }) => {
   const api = useAlphaTabApi();
   const [selected, setSelected] = useState(0);
-  const [customUrl, setCustomUrl] = useState('');
   const [status, setStatus] = useState('bundled default SoundFont active');
   const [loading, setLoading] = useState(false);
 
@@ -53,7 +49,7 @@ const SoundFontControls: React.FC<{
     'soundFontLoaded',
     () => {
       setLoading(false);
-      setStatus((prev) => prev.replace('loading ', 'loaded: '));
+      setStatus((prev) => prev.replace(/^loading (.*)…$/, 'loaded: $1'));
     },
   );
 
@@ -63,29 +59,23 @@ const SoundFontControls: React.FC<{
   };
   useAlphaTabEvent('soundFontLoadFailed', showFailure);
 
-  const loadFromUrl = (url: string, label: string) => {
+  const load = (data: string | ArrayBuffer, label: string) => {
     if (!api) { return; }
     setLoading(true);
     setStatus(`loading ${label}…`);
-    try {
-      api.loadSoundFont(url, append);
-    } catch (err) {
-      // the browser rejects a malformed URL before the download starts
-      showFailure(err as Error);
-    }
+    api.loadSoundFont(data, append);
   };
 
   const chooseOption = (index: number) => {
     setSelected(index);
     const opt = options[index];
-    if (!api) { return; }
-    if (!opt.url) {
-      setLoading(true);
-      setStatus('loading bundled default SoundFont…');
-      api.loadSoundFont(bundledUrl, false);
-      return;
-    }
-    loadFromUrl(opt.url, opt.label);
+    load(opt.url ?? bundledUrl, opt.label);
+  };
+
+  const chooseFile = async (file: File | undefined) => {
+    if (!file) { return; }
+    setSelected(-1);
+    load(await file.arrayBuffer(), file.name);
   };
 
   const isSingle = options.length === 1;
@@ -113,6 +103,7 @@ const SoundFontControls: React.FC<{
             onChange={(e) => chooseOption(parseInt(e.target.value, 10))}
             disabled={loading || isSingle}
           >
+            {selected < 0 && <option value={-1}>Your file</option>}
             {options.map((opt, i) => (
               <option key={i} value={i}>
                 {opt.label}
@@ -121,24 +112,19 @@ const SoundFontControls: React.FC<{
           </select>
         </label>
       )}
-      {allowCustomUrl && (
-        <div className={styles.fieldRow}>
+      {allowFile && (
+        <label className={styles.fieldRow}>
+          File:
           <input
-            type="url"
-            placeholder="https://example.com/your.sf2"
-            value={customUrl}
-            onChange={(e) => setCustomUrl(e.target.value)}
+            type="file"
+            accept=".sf2,.sf3"
+            onChange={(e) => {
+              chooseFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
             disabled={loading}
-            style={{ flex: 1, minWidth: 240 }}
           />
-          <button
-            className={styles.mixerBtn}
-            onClick={() => customUrl && loadFromUrl(customUrl, 'custom URL')}
-            disabled={loading || !customUrl}
-          >
-            Load URL
-          </button>
-        </div>
+        </label>
       )}
       <span className={styles.badge}>{status}</span>
     </div>
@@ -149,7 +135,7 @@ export const SoundFontSwitcher: React.FC<SoundFontSwitcherProps> = ({
   file,
   tex,
   options = DEFAULT_OPTIONS,
-  allowCustomUrl = false,
+  allowFile = false,
   append = false,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   showCode = true,
@@ -168,7 +154,7 @@ export const SoundFontSwitcher: React.FC<SoundFontSwitcherProps> = ({
         <TransportBar />
         <SoundFontControls
           options={options}
-          allowCustomUrl={allowCustomUrl}
+          allowFile={allowFile}
           append={append}
           bundledUrl={bundledUrl}
         />

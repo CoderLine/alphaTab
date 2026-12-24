@@ -1,6 +1,6 @@
 ---
 title: "Combining multiple SoundFonts"
-description: "Layered SoundFonts via `append`."
+description: "Add instruments to the loaded SoundFont and load them only for the songs that need them, live demo."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 30
@@ -11,112 +11,84 @@ keywords:
 ---
 
 import { SoundFontSwitcher, Riffs } from '@site/src/components/PlaySync';
-import CodeBlock from '@theme/CodeBlock';
 
-Pair a rock drum kit with an acoustic guitar pack. Layer a percussion library over a melodic-instrument SoundFont. Pull the horns file only when the loaded score has a brass track. Any of these is a case for loading several SoundFonts side by side — alphaTab merges their preset banks into a single synth and you spend bandwidth only on the instruments the current score actually needs.
+You want a better drum kit, but keep all other instruments. Or a few songs in your library need an instrument that the others do not. Load a second SoundFont on top of the first one: alphaTab plays the instruments of both.
+
+The song below is written for a 12-string guitar. The bundled SoundFont has none and plays a steel-string guitar instead. Add the second SoundFont and play again to hear the 12-string guitar.
 
 <SoundFontSwitcher
-  tex={Riffs.AM_VERSE_CHORUS}
+  tex={Riffs.AM_VERSE_CHORUS.replace('\\track "Guitar"', '\\track "12-string guitar" { instrument 25 bank 8 }')}
   options={[
-    { label: 'Append GeneralUser GS', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
+    { label: 'GeneralUser GS, complete', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
   ]}
   append={true}
   showCode={false}
 />
 
-Start playback, then click **Append** — the second SoundFont merges its presets on top without dropping the first. `loadSoundFont(url, /* append */ true)` always layers instead of replacing.
+## Add a SoundFont
 
-The in-repo demo layers the complete [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) (about 9 MB as compressed SF3) on top of the bundled default SoundFont, which is its General MIDI set. Because both banks define the same GM programs, the later file wins the collision on every program, and the complete bank adds the GS variation instruments and drum kits the bundled file leaves out. That is the point of the mechanism, not a limitation of it — a real app would layer *disjoint* SoundFonts (guitars-only atop drums-only) so appending genuinely widens the palette instead of overriding existing presets.
+Pass `true` as the second parameter of [`loadSoundFont`](/docs/reference/api/loadsoundfont), `append`. If both SoundFonts contain an instrument, alphaTab plays the one you added last. A drum SoundFont therefore replaces the bundled drum kit, and the guitars stay as they are.
 
-<CodeBlock language="js">{`import * as alphaTab from '@coderline/alphatab';
-
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer },
-});
-
-// First append — merges into the bundled presets already loaded.
-const guitarBytes = await readScoreFile('/assets/guitars.sf2');
-api.loadSoundFont(guitarBytes, /* append */ true);
-
-// Second append — layers a drums-only SoundFont on top.
-// Preset conflicts resolve in load order; later wins.
-const drumBytes = await readScoreFile('/assets/drums.sf2');
-api.loadSoundFont(drumBytes, true);
-
-api.soundFontLoaded.on(() => {
-  console.log('Layer ready.');
-});
-`}</CodeBlock>
-
-## The `append` flag
-
-`api.loadSoundFont(data, append)` takes a second boolean argument. When it is `false` (the default) alphaTab replaces the currently loaded presets. When it is `true`, alphaTab merges the new file's presets on top of the existing ones. Preset conflicts resolve in load order — the later file wins.
-
-Layering shines when your instrument palette exceeds any single SoundFont, or when you want a per-track SoundFont strategy without shipping one giant file.
-
-## Slice the bank first
-
-The biggest win from layering is bandwidth: users only download the presets they need for the current score. Slice a monolithic SoundFont into targeted files with [Polyphone](https://www.polyphone-soundfonts.com/):
-
-1. Copy the SoundFont to two files, one per instrument family (for example `guitars.sf2` and `orchestra.sf2`).
-2. Open each copy and delete the presets that do not belong. Polyphone can trim unused instruments and samples automatically.
-3. Save each file. Combined size stays close to the original; per-file size drops dramatically.
+Add SoundFonts after the first one is loaded. A SoundFont you load without `append` removes all others.
 
 ## Show it in code
+
+This example starts with the bundled SoundFont. When a song has a brass instrument, it adds a SoundFont with better brass. Users without such songs never download it.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
   },
 });
 
-const loaded = new Set();
+let isBundledLoaded = false;
+let isBrassAdded = false;
 
-async function ensureSoundFont(url) {
-  if (loaded.has(url)) return;
-  loaded.add(url);
-  const bytes = await readScoreFile(url);
-  api.loadSoundFont(bytes, /* append */ true);
-}
-
-// After the score arrives, inspect the tracks and pull only the SoundFonts you need.
-api.scoreLoaded.on((score) => {
-  for (const track of score.tracks) {
-    const program = track.playbackInfo.program;
-    const isDrums = track.playbackInfo.primaryChannel === 9;
-    const isGuitar = program >= 24 && program <= 31;
-    if (isDrums || isGuitar) {
-      ensureSoundFont('/assets/guitars-and-drums.sf2');
-    } else {
-      ensureSoundFont('/assets/others.sf2');
-    }
+function addBrassIfNeeded() {
+  if (!api.score || !isBundledLoaded || isBrassAdded) {
+    return;
   }
-});
-
-// Drop the whole stack later to free memory before loading a different set.
-function reset() {
-  loaded.clear();
-  api.resetSoundFonts();
+  // The programs 56 to 63 are the General MIDI brass instruments.
+  const hasBrass = api.score.tracks.some(
+    ({ isPercussion, playbackInfo }) =>
+      !isPercussion && playbackInfo.program >= 56 && playbackInfo.program <= 63,
+  );
+  if (hasBrass) {
+    isBrassAdded = true;
+    api.loadSoundFont('/soundfont/brass.sf3', true);
+  }
 }
+
+api.scoreLoaded.on(addBrassIfNeeded);
+api.soundFontLoaded.on(() => {
+  isBundledLoaded = true;
+  addBrassIfNeeded();
+});
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+A song that plays pauses when a SoundFont is added. On .NET and Android, pass the bytes of the file instead of the URL.
 
-`readScoreFile()` is a placeholder for the platform-specific step of producing a `Uint8Array` — `fs.promises.readFile` on Node.js, `System.IO.File.ReadAllBytes` on .NET, `ContentResolver.openInputStream` on Android, or `fetch(...).then(r => r.arrayBuffer())` in the browser. Track download progress there if the UI needs a loading bar.
+## Make a small SoundFont
 
-## Memory hygiene
+Cut the instruments you need out of a large SoundFont with [Polyphone](https://www.polyphone-soundfonts.com/):
 
-Every appended SoundFont stays resident in the synth. On long-running sessions where the user browses many scores, call `api.resetSoundFonts()` between loads to reclaim RAM, then re-append only what the next score needs. `soundFontLoaded` fires on each successful call, so hook it if you want to gate playback until every layer is ready.
+1. Make a copy of the SoundFont and open it.
+2. Delete the presets you do not need.
+3. Remove the instruments and samples that are no longer used. Polyphone has a command for this.
+4. Save the file.
+
+## Free the memory
+
+Every SoundFont stays in memory until you remove it. In an app that stays open for many songs, call [`resetSoundFonts()`](/docs/reference/api/resetsoundfonts) to remove all of them, and load the ones for the next song. This also stops the playback.
 
 ## Where to look next
 
-- [Custom SoundFonts](custom-soundfonts) — the single-file replacement path.
-- [Synthesizer](synthesizer) — how the synth resolves preset banks.
-- [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) — the `scoreLoaded` hook the layering strategy fires from.
-- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.resetSoundFonts`](/docs/reference/api/resetsoundfonts), and [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) in the reference.
+- [Custom SoundFonts](./custom-soundfonts) — replace the SoundFont and handle a failed download.
+- [Synthesizer](./synthesizer) — SF2 or SF3, and the instrument of a track.
+- [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) — read tracks and instruments from a score.
+- [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) in the reference.
