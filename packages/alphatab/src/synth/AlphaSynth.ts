@@ -618,26 +618,10 @@ export class AlphaSynth implements IAlphaSynth {
         }
         exporter.applyTranspositionPitches(mainTranspositionPitches);
 
-        for (const [channel, semitones] of options.trackTranspositionPitches) {
-            exporter.setChannelTranspositionPitch(channel, semitones);
-        }
-
-        for (const [channel, volume] of options.trackVolume) {
-            exporter.channelSetMixVolume(channel, volume);
-        }
-
-        if (options.soundFonts) {
-            for (const f of options.soundFonts!) {
-                exporter.loadSoundFont(f);
-            }
-        } else {
+        if (!options.soundFonts) {
             for (const f of this._soundFonts) {
                 exporter.loadSoundFont(f);
             }
-        }
-
-        if (options.playbackRange) {
-            exporter.limitExport(options.playbackRange);
         }
 
         exporter.setup();
@@ -690,10 +674,24 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
 
     /**
      * Initializes a new instance of the {@link AlphaSynthAudioExporter} class.
-     * @param options The export options to use.
+     * @param options The export options to use. The values per track must be keyed by MIDI channel.
      */
     constructor(options: AudioExportOptions) {
         this._options = options;
+        for (const [channel, semitones] of options.trackTranspositionPitches) {
+            this.setChannelTranspositionPitch(channel, semitones);
+        }
+        for (const [channel, volume] of options.trackVolume) {
+            this.channelSetMixVolume(channel, volume);
+        }
+        if (options.soundFonts) {
+            for (const f of options.soundFonts!) {
+                this.loadSoundFont(f);
+            }
+        }
+        if (options.playbackRange) {
+            this.limitExport(options.playbackRange);
+        }
     }
 
     /**

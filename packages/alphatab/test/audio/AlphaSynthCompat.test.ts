@@ -859,6 +859,21 @@ describe('AlphaSynthCompatTests', () => {
         const fullSecondHalf = CompatExportedAudio.peakOf(fullAudio.samples, 1000, 1050);
         expect(limitedAudio.peak(0, 50) / fullSecondHalf).toBeCloseTo(0.5, 1);
 
+        // the options passed to the constructor give the same audio
+        const limitedOptions = new AudioExportOptions();
+        limitedOptions.sampleRate = 44100;
+        limitedOptions.masterVolume = 1;
+        limitedOptions.soundFonts = [soundFont];
+        limitedOptions.trackVolume.set(0, 0.5);
+        limitedOptions.trackVolume.set(1, 0.5);
+        limitedOptions.trackTranspositionPitches.set(0, 0);
+        limitedOptions.playbackRange = range;
+        const fromOptions = new AlphaSynthAudioExporter(limitedOptions);
+        fromOptions.loadMidiFile(midi);
+        const optionsAudio = CompatExportedAudio.renderAll(fromOptions, 500);
+        expect(optionsAudio.frames).toBe(limitedAudio.frames);
+        expect(optionsAudio.peak(0, 50)).toBe(limitedAudio.peak(0, 50));
+
         // transposed by an octave: the chunk differs from the untransposed one
         const transposed = new AlphaSynthAudioExporter(options);
         transposed.loadMidiFile(midi);
