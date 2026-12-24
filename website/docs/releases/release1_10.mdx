@@ -341,6 +341,7 @@ api.synthesizerVolume = 0.5; // the balance to api.mediaVolume
 For a video, use `EnabledExternalMediaWithSynthesizer`. Songs with sync points also follow the timing of the recording when only the synthesizer plays; `api.useSyncPoints = false` turns this off. See [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording).
 
 #### player: instrument and balance of a track while the song plays
+https://github.com/CoderLine/alphaTab/pull/3172
 
 A mixer can change the instrument and the balance of a track during playback. The score is not changed.
 
@@ -528,9 +529,9 @@ api.applySettings((settings) => {
 * The new event [`soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) tells you that a SoundFont could not be loaded, for example to [load another one](/docs/features/play-sync/custom-soundfonts#fallback). A failed download keeps the loaded SoundFont ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) also fires with a backing track or a video ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * An [audio export](/docs/reference/api/exportaudio) with a backing track or a video uses the SoundFont you loaded into the player ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
-* A volume above `1` plays a backing track at full volume instead of failing with an error.
-* Listing the output devices with [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) no longer keeps the microphone on.
-* [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export) applies all its options, also the track volumes, the transposition, the playback range and the SoundFonts.
+* A volume above `1` plays a backing track at full volume instead of failing with an error ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Listing the output devices with [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) no longer keeps the microphone on ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export) applies all its options, also the track volumes, the transposition, the playback range and the SoundFonts ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
 #### Scrolling and selection
 
@@ -544,11 +545,11 @@ api.applySettings((settings) => {
 
 #### Notation and layout
 
-* Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
 * Rests in bars with several voices no longer overlap the notes of other voices. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
-* The octave signs `8vb` and `15mb` are drawn below the staff.
-* The first bar of a [bar range](/docs/features/render/bar-range#what-the-first-bar-shows) shows the time signature and the tempo.
+* The octave signs `8vb` and `15mb` are drawn below the staff ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The first bar of a [bar range](/docs/features/render/bar-range#what-the-first-bar-shows) shows the time signature and the tempo ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Tabs with a single string show the string, the clef and the numbers ([#3136](https://github.com/CoderLine/alphaTab/pull/3136)).
 * Dots in the rhythm of tabs are visible above beams and flags ([#3073](https://github.com/CoderLine/alphaTab/pull/3073)).
 * Drum tabs show the number of a drum tied over a bar line instead of `NaN` ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -556,7 +557,7 @@ api.applySettings((settings) => {
 * Eighth notes in 2/2 are beamed per half note ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
 * Segno, coda and jump texts push up only what stands below them, so scores get a little shorter ([#3161](https://github.com/CoderLine/alphaTab/pull/3161)).
 * The names of hidden tracks take no space ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
-* The tuning above the score disappears when you hide it after the score was rendered.
+* The tuning above the score disappears when you hide it after the score was rendered ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
 #### Guitar Pro, MIDI and alphaTex files
 
@@ -568,13 +569,13 @@ api.applySettings((settings) => {
 * Exported Guitar Pro files contain bends with more than four points, the right octave for harmonics, tempo steps that do not glide, and voices that start late in a bar at their place ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files play the right drums when the score uses the ids of the default drum kit. Guitar Pro no longer crashes on drum sounds without a note head ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * Guitar Pro can turn the embedded audio of an exported file into a linked file, because the export keeps [`BackingTrack.originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath) ([#3024](https://github.com/CoderLine/alphaTab/pull/3024)).
-* Exported Guitar Pro files keep the double bar lines of MusicXML files.
+* Exported Guitar Pro files keep the double bar lines of MusicXML files ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * [MIDI files](/docs/features/export/export-midi) of songs with many tracks keep every track on its own channel, and the highest bend and repeated notes are right ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * An alphaTex song without `\tempo` starts at 120 BPM, also when the tempo changes later in the first bar ([#3085](https://github.com/CoderLine/alphaTab/pull/3085)).
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
-* The alphaTex export with comments and without formatting keeps the whole song.
+* The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
 #### Scores in code
 
@@ -587,11 +588,11 @@ api.applySettings((settings) => {
 
 #### Web
 
-* A relative [`core.scriptFile`](/docs/reference/settings/core/scriptfile) works. The workers of `alphaTab.js` on your own server need no `blob:` URL, so a strict [Content Security Policy](/docs/getting-started/installation-web#csp) can stay.
-* The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin.
-* `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict.
-* A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors).
-* When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor.
+* A relative [`core.scriptFile`](/docs/reference/settings/core/scriptfile) works. The workers of `alphaTab.js` on your own server need no `blob:` URL, so a strict [Content Security Policy](/docs/getting-started/installation-web#csp) can stay ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * A slow download no longer replaces a score that you loaded later ([#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
