@@ -1,6 +1,6 @@
 ---
 title: "NAudio (.NET)"
-description: "On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, with device selection and a hook for custom audio devices."
+description: "Play the song on .NET: pick an output device, write your own audio device, or play without a control."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 20
@@ -13,91 +13,60 @@ keywords:
   - WASAPI
   - ALSA
   - macOS
+  - output device
   - audio backend
 ---
 
-import { TransportControls } from '@site/src/components/PlaySync';
-import * as Riffs from '@site/src/tex-riffs';
+The .NET controls play the song through the audio system of the platform, on Windows and Linux with the library [NAudio](https://github.com/naudio/NAudio). With a control, you do not have to set anything up. This page is for you if your users pick the output device, if your app runs on macOS or uses another audio library, or if you play songs without a control.
 
-
-:::note Runtime scope
-The in-browser demo below uses Web Audio because these docs live in a browser. The code snippet on this page applies on the .NET runtime.
-:::
-
-On .NET, the synthesizer renders 44.1 kHz stereo float samples on a thread of its own, and an audio device plays them. The controls open the device of their platform; most of them use [NAudio](https://github.com/naudio/NAudio):
-
-| Package | Platform | Device | Opener |
+| Package | Platform | Plays through | Class |
 |---|---|---|---|
-| `AlphaTab.Windows` (WPF, WinForms) | Windows | DirectSound, NAudio 2.4 | `DirectSoundSynthDevice.Open` |
-| `AlphaTab.Avalonia` | Windows | WASAPI in shared mode, NAudio 3 | `WasapiSynthDevice.Open` |
-| `AlphaTab.Avalonia` | Linux | ALSA, NAudio 3 | `AlsaSynthDevice.Open` |
-| `AlphaTab.Avalonia` | macOS | none, see [macOS](#macos) | — |
-| `AlphaTab.Maui` | Android | `AudioTrack` | `AudioTrackSynthDevice.Open` |
+| `AlphaTab.Windows` (WPF, WinForms) | Windows | DirectSound | `DirectSoundSynthDevice` |
+| `AlphaTab.Avalonia` | Windows | WASAPI | `WasapiSynthDevice` |
+| `AlphaTab.Avalonia` | Linux | ALSA | `AlsaSynthDevice` |
+| `AlphaTab.Avalonia` | macOS | [your own device](#macos) | — |
+| `AlphaTab.Maui` | Android | `AudioTrack` | `AudioTrackSynthDevice` |
 
-`WasapiSynthDevice` and `AlsaSynthDevice` belong to the core package `AlphaTab` (its .NET 10 build), so console players and servers play through them without a UI package, see [Without a control](#without-a-control). `DirectSoundSynthDevice` belongs to `AlphaTab.Windows`, `AudioTrackSynthDevice` to `AlphaTab.Maui`.
+## Let users pick the output device {#output-device}
 
-<TransportControls
-  tex={Riffs.AMAZING_GRACE}
-  showCode={false}
-/>
+- [`EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the headphones, speakers and audio interfaces.
+- [`SetOutputDevice`](/docs/reference/api/setoutputdevice) moves the song to one of them while it plays. Pass `null` for the default device of the system.
+- [`GetOutputDevice`](/docs/reference/api/getoutputdevice) returns the chosen device, or `null` for the default device.
 
-## What runs on the audio thread
-
-Playback uses two threads besides the UI thread:
-
-- **The synthesis thread** ("alphaSynth worker") runs the sequencer and the synthesizer and writes the rendered audio into a lock-free ring buffer (`SpscAudioSink`). The size of the ring comes from [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds), read when the player is created.
-- **The audio thread** belongs to the device. DirectSound and WASAPI are opened with a latency of 40 ms; ALSA plays with NAudio's fixed buffer of 4 × 1024 frames, about 93 ms at 44.1 kHz. The device pulls samples from the ring whenever it needs them. Pulling never blocks; if the ring runs empty, the device plays silence.
-
-Pause, stop and seek are applied inside the ring, so the device keeps running for the lifetime of the player. alphaTab counts only the samples the device has pulled and holds the position back by the device latency. The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) therefore follow the audio you hear.
-
-You do not create the device yourself: the controls open it when the player is enabled, and `AlphaSynth.CreateWithAudioDevice` opens it for a player without a control. What you can configure is which output receives the audio.
-
-## Selecting an output device
-
-`EnumerateOutputDevices` of the engine lists the outputs of the device, with the system default flagged, and `SetOutputDevice` moves playback to one of them while the song plays; `null` returns to the system default.
-
-- **DirectSound** lists every DirectSound playback device except the null GUID, and reopens `DirectSoundOut` on the chosen one.
-- **WASAPI** lists the active playback endpoints. Without a selected device, the output follows the default device of the system when the user changes it; when a selected device disappears, playback falls back to the default.
-- **ALSA** lists the playback PCMs, with `default` (PipeWire or PulseAudio on desktops) as the system default. When the PCM fails, the device opens it again.
-- **AudioTrack** lists the output devices of the Android `AudioManager`.
-
-## Show it in code
+This example plays on the headphones if there are any:
 
 ```csharp
+using System.Linq;
 using AlphaTab;
 using AlphaTab.Synth;
 
-var api = score.Api; // the engine of an Avalonia, MAUI, WPF or WinForms control
+var api = score.Api; // score: the AlphaTab control of your window or page
 
 api.PlayerReady.On(async () =>
 {
     var devices = await api.EnumerateOutputDevices();
-    foreach (var device in devices)
-    {
-        Console.WriteLine($"{device.Label} (default: {device.IsDefault})");
-    }
-
-    // Route to a specific device; pass null to fall back to the system default.
-    var preferred = devices.FirstOrDefault(d => d.Label.Contains("Headphones"));
-    await api.SetOutputDevice(preferred);
+    var headphones = devices.FirstOrDefault(d => d.Label.Contains("Headphones"));
+    await api.SetOutputDevice(headphones);
 });
 ```
 
-`score` stands for the control you embedded; an engine kept in a view model works the same way.
+For a list on the screen, show the `Label` of each device. `IsDefault` marks the default device of the system, except on Android.
 
-## Custom audio device {#custom-audio-device}
+In Avalonia on Windows, the song follows the user to another default device, and returns to the default device when the chosen one is unplugged.
 
-A device of your own plays the synthesizer where alphaTab has no device, for example in the Avalonia control on macOS. The Avalonia engine takes the function that opens it in its constructor, see [macOS](#macos). Without a control, pass the function to `AlphaSynth.CreateWithAudioDevice`, see [Without a control](#without-a-control). alphaTab calls it once for every synthesized player, on the thread that creates the player, and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything.
+## Write your own audio device {#custom-audio-device}
 
-A device has three duties:
+Write a device if your app uses another audio library, or runs where alphaTab has no device. It is a class that implements `ISynthAudioDevice`. alphaTab creates it with the player, and gives it a buffer with the finished sound, the `SpscAudioSink`, and the sample rate.
 
-- **Pull the audio.** In its audio callback it calls `sink.Read(buffer, offset, frames)`, which fills `frames` interleaved stereo frames (two floats each) starting at the float index `offset`. `Read` never blocks and never allocates; where the synthesizer has not rendered enough audio, it writes silence. Call it only from the audio callback.
-- **Report its latency.** It sets `sink.OutputLatencyFrames` to the number of frames its own buffer holds after `Read` handed them over. alphaTab holds the reported position back by that many frames, so the cursor follows what is audible. `sink.CapacityFrames` is the size of the ring, which comes from [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds).
-- **Keep playing.** The device plays from its creation until alphaTab disposes it, when the player is destroyed. Pause, stop and seek are applied inside the ring, and positions only advance while the device pulls, so it must not stop while the player is paused.
+Your device has three duties:
 
-`ISynthAudioDevice` also carries the routing behind [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices), [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) and [`api.getOutputDevice`](/docs/reference/api/getoutputdevice). A device that cannot choose an output returns an empty list from `EnumerateOutputDevices`, `null` from `GetOutputDevice`, and ignores `SetOutputDevice`.
+- Play the sound. In the callback of your audio library, call `sink.Read(buffer, offset, frames)`. It writes `frames` stereo frames into `buffer`, starting at the index `offset`. A frame is two floats, left and right. If no sound is ready, you get silence. Call `Read` only from this callback.
+- Report the latency. Set `sink.OutputLatencyFrames` to the number of frames between `Read` and the speaker. The cursor then follows what the user hears.
+- Keep playing. Start in the constructor and stop in `Dispose`. While the song is paused, `Read` returns silence.
 
-The following device plays through WASAPI in shared mode with NAudio 2.4 (Windows). The core package ships a complete WASAPI device on NAudio 3 as `WasapiSynthDevice`; the sample shows the structure for other audio libraries. Keep it and replace the NAudio calls: open a stereo float stream at `sampleRate` whose callback calls `sink.Read`.
+The other three methods of the interface are those of the output devices above. If your device cannot switch the output, return an empty list from `EnumerateOutputDevices` and `null` from `GetOutputDevice`, and do nothing in `SetOutputDevice`.
+
+This device plays through WASAPI on Windows with NAudio 2.4. For another library, keep the structure and replace the NAudio calls:
 
 ```csharp
 using System.Collections.Generic;
@@ -216,37 +185,33 @@ internal sealed class MyAudioDevice : ISynthAudioDevice
 }
 ```
 
-## macOS {#macos}
+In Avalonia, pass the device to the constructor of the engine, see the next section. Without a control, pass it to `AlphaSynth.CreateWithAudioDevice`, see [Play without a control](#without-a-control). The WPF, WinForms and MAUI controls always play through their own device.
 
-`AlphaTab.Avalonia` has no built-in audio device on macOS. The control renders, and the player runs without sound and reports an error through the `Error` event and `State.Error`. Create the engine with a device of your own, written as shown [above](#custom-audio-device) with an audio library for macOS:
+## Play on macOS {#macos}
+
+`AlphaTab.Avalonia` has no audio device for macOS. The score is shown and the cursor moves, but there is no sound, and the `Error` event fires. Write a [device of your own](#custom-audio-device) with an audio library for macOS and create the engine with it:
 
 ```csharp
+using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
 
-var engine = new AlphaTabApi(ControlDefaults.CreateSettings(),
-    (sink, sampleRate) => new MyAudioDevice(sink, sampleRate));
+var settings = ControlDefaults.CreateSettings();
+var engine = OperatingSystem.IsMacOS()
+    ? new AlphaTabApi(settings, (sink, sampleRate) => new MyAudioDevice(sink, sampleRate))
+    : new AlphaTabApi(settings);
 ```
 
-Bind or set the engine as `Api` of the `AlphaTabView`, see [Avalonia control](/docs/features/extend/avalonia-control#audio). Backing tracks need a player of the app on macOS, through [external media](/docs/features/play-sync/video-sync).
+Set the engine as `Api` of the `AlphaTabView`, see [Avalonia control](/docs/features/extend/avalonia-control#audio).
 
-## Without a control {#without-a-control}
+A song with a recording needs a player of your app on macOS, connected as [external media](./video-sync).
 
-The shipped devices and your own devices also play a player without an API object. [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player) takes the function that opens the device: `WasapiSynthDevice.Open` (Windows) and `AlsaSynthDevice.Open` (Linux) from `AlphaTab` on .NET 10 and later, `DirectSoundSynthDevice.Open` from `AlphaTab.Windows`, `AudioTrackSynthDevice.Open` (namespace `AlphaTab.Maui.Platforms.Android`) from `AlphaTab.Maui`, or one that returns your `ISynthAudioDevice`. The player synthesizes on its own thread, exactly as in the controls.
+## Play without a control {#without-a-control}
 
-The devices of `AlphaTab` play through NAudio 3, which the package does not bring in, so apps that only render or export do not ship it. An app without a UI package adds the NAudio package of its platform; `AlphaTab.Avalonia` brings them:
-
-```xml
-<PackageReference Include="AlphaTab" Version="1.10.*" />
-<!-- Windows -->
-<PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
-<!-- Linux -->
-<PackageReference Include="NAudio.Alsa" Version="3.3.0" />
-```
-
-An app with `AlphaTab.Windows` plays through `DirectSoundSynthDevice` instead: DirectSound needs NAudio 2.4, and NAudio 3 in the same app replaces it.
+A console app, or an app that plays songs without showing them, creates the player with [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player). This console app plays a file on Windows:
 
 ```csharp
+using System;
 using System.IO;
 using AlphaTab;
 using AlphaTab.Importer;
@@ -261,28 +226,48 @@ var midiFile = new MidiFile();
 new MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midiFile)).Generate();
 var soundFont = File.ReadAllBytes("default.sf3");
 
-var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
-// or: AlsaSynthDevice.Open, WasapiSynthDevice.Open, AudioTrackSynthDevice.Open,
-// or: (sink, sampleRate) => new MyAudioDevice(sink, sampleRate)
-
+var player = AlphaSynth.CreateWithAudioDevice(settings, WasapiSynthDevice.Open);
 player.Ready.On(() =>
 {
     player.LoadSoundFont(soundFont, false);
     player.LoadMidiFile(midiFile);
 });
 player.ReadyForPlayback.On(() => player.Play());
+
+Console.WriteLine("Press Enter to stop.");
+Console.ReadLine();
+player.Destroy();
 ```
 
-The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows how to load the SoundFont and generate the `MidiFile`.
+The second argument opens the audio device. Pick the one for your platform:
 
-## NAudioSynthOutput (deprecated) {#naudiosynthoutput}
+| Platform | Second argument | Packages |
+|---|---|---|
+| Windows | `WasapiSynthDevice.Open` | `AlphaTab` on .NET 10 or later, `NAudio.Wasapi` 3 |
+| Windows with WPF or WinForms | `DirectSoundSynthDevice.Open` | `AlphaTab.Windows` |
+| Linux | `AlsaSynthDevice.Open` | `AlphaTab` on .NET 10 or later, `NAudio.Alsa` 3 |
+| Android with MAUI | `AudioTrackSynthDevice.Open` | `AlphaTab.Maui` |
+| any other | `(sink, sampleRate) => new MyAudioDevice(sink, sampleRate)` | the audio library you use |
 
-`NAudioSynthOutput` from alphaTab 1.9 is still part of `AlphaTab.Windows`, marked obsolete. It is an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) for the [`AlphaSynth` constructor](/docs/guides/lowlevel-apis#custom-output): `new AlphaSynth(new NAudioSynthOutput(), 500)` plays through DirectSound, with the audio rendered on NAudio's playback thread. Use `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead, as shown [above](#without-a-control): it plays on the same DirectSound device and synthesizes on a thread of its own. The WPF and WinForms controls do not use `NAudioSynthOutput`.
+Add the NAudio package to your project yourself, unless you use `AlphaTab.Avalonia`, which contains both:
+
+```xml
+<PackageReference Include="AlphaTab" Version="{{alphaTabVersion}}" />
+<!-- Windows -->
+<PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+<!-- Linux -->
+<PackageReference Include="NAudio.Alsa" Version="3.3.0" />
+```
+
+Do not add NAudio 3 to an app with `AlphaTab.Windows`: DirectSound needs NAudio 2.
+
+:::tip
+Does your app use `NAudioSynthOutput`? It is deprecated. Create the player with `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead.
+:::
 
 ## Where to look next
 
-- [Audio buffer size](audio-buffer-size) — how much audio the synthesizer renders ahead.
-- [Selecting an output device (Web)](selecting-an-output-device) — the same shape of API on the browser side.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
-- [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) and [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) — the routing API in the reference.
-- The device sources on GitHub: [`DirectSoundSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Windows/DirectSoundSynthDevice.cs), [`WasapiSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab/Platform/CSharp/Audio/WasapiSynthDevice.cs), [`AlsaSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab/Platform/CSharp/Audio/AlsaSynthDevice.cs) and [`AudioTrackSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Maui/Platforms/Android/AudioTrackSynthDevice.cs).
+- [Audio buffer size](./audio-buffer-size) — help devices on which the sound stutters.
+- [Low-level APIs](/docs/guides/lowlevel-apis#platform-player) — more about the player without a control.
+- [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls), [Avalonia control](/docs/features/extend/avalonia-control) and [MAUI control](/docs/features/extend/maui-control) — the controls that show and play a score.
+- The [sources of the devices](https://github.com/CoderLine/alphaTab/tree/develop/packages/csharp/src/AlphaTab/Platform/CSharp/Audio) for WASAPI and ALSA — complete examples for a device of your own.
