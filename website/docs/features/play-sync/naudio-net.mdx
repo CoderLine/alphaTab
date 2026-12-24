@@ -247,14 +247,20 @@ The devices of `AlphaTab` play through NAudio 3, which the package does not brin
 An app with `AlphaTab.Windows` plays through `DirectSoundSynthDevice` instead: DirectSound needs NAudio 2.4, and NAudio 3 in the same app replaces it.
 
 ```csharp
+using System.IO;
 using AlphaTab;
+using AlphaTab.Importer;
+using AlphaTab.Midi;
 using AlphaTab.Synth;
-
-var midiFile = /* Load score and convert it to midi here */;
-var soundFont = /* Load the SoundFont as Uint8Array here */;
 
 var settings = new Settings();
 settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
+
+var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes("song.gp"), settings);
+var midiFile = new MidiFile();
+new MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midiFile)).Generate();
+var soundFont = File.ReadAllBytes("default.sf3");
+
 var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
 // or: AlsaSynthDevice.Open, WasapiSynthDevice.Open, AudioTrackSynthDevice.Open,
 // or: (sink, sampleRate) => new MyAudioDevice(sink, sampleRate)

@@ -20,7 +20,7 @@ Hide every dynamics marking — `ppp` through `fff` and the crescendo / decresce
 
 [`score.stylesheet.hideDynamics`](/docs/reference/types/model/renderstylesheet/#hidedynamics) is a score-wide boolean. When `true`, the renderer skips every dynamics glyph and hairpin during layout. Notes, rests, and articulations stay put; only the volume script disappears. The change is visual — playback still honors the underlying velocity data.
 
-The flag lives on the stylesheet, so it belongs to the loaded [`Score`](/docs/reference/types/model/score), not to `Settings`. Set it after the score is parsed, then call [`api.render()`](/docs/reference/api/render) to redraw.
+The flag lives on the stylesheet, so it belongs to the loaded [`Score`](/docs/reference/types/model/score), not to `Settings`. Set it in a `scoreLoaded` handler; alphaTab renders the score afterwards. When you change it later, call [`api.render()`](/docs/reference/api/render) to redraw.
 
 ## Show it in code
 
@@ -34,7 +34,6 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 api.scoreLoaded.on((score) => {
   score.stylesheet.hideDynamics = true;
-  api.render();
 });
 ```
 
@@ -46,4 +45,4 @@ api.scoreLoaded.on((score) => {
 - [Toggling notation elements off](/docs/features/render/coverage-toggle-elements) — finer-grained control over individual notation categories via `notation.elements`.
 - [`hideDynamics`](/docs/reference/types/model/renderstylesheet/#hidedynamics) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
 - [`notation.elements`](/docs/reference/settings/notation/elements) — the map that hides individual effect bands such as `EffectDynamics` and `EffectCrescendo`.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

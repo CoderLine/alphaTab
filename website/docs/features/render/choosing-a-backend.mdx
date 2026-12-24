@@ -21,8 +21,8 @@ Three render backends ship with alphaTab, each optimizing for a different constr
 ## Pick by runtime first
 
 - **Web** — SVG (default) or HTML5 Canvas. Skia is not available in the browser.
-- **.NET** — Skia (default). SVG works too if you need scalable text output.
-- **Kotlin** — Skia (default) on the JVM and on Android. SVG works too.
+- **.NET** — Skia (default). For SVG, use the low-level [`ScoreRenderer`](/docs/guides/lowlevel-apis#rendering-files-via-scorerenderer); the controls cannot show it.
+- **Kotlin** — Skia (default) on the JVM and on Android. For SVG, use `ScoreRenderer` as on .NET; the Android controls cannot show it.
 - **Node.js** — SVG for text output; Skia (via [alphaSkia](https://github.com/CoderLine/alphaSkia)) for PNG.
 
 Leaving `core.engine` at `'default'` picks the right backend for the runtime you are on.
@@ -62,7 +62,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. `engine: 'default'` picks SVG on Web and Skia on .NET / Android. Replace with `'svg'`, `'html5'`, or `'skia'` when you want to override.
+`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. `engine: 'default'` picks SVG on Web and Skia on .NET / Android. To override it, use `'svg'` or `'html5'` on Web and `'skia'` on .NET / Android.
 
 ## Where to look next
 

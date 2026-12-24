@@ -60,22 +60,24 @@ Under the hood it uses [Web Workers](https://developer.mozilla.org/en-US/docs/We
 
 ### .NET {#dotnet}
 
-Four NuGet packages, depending on where you need it:
+Five NuGet packages, depending on where you need it:
 
 - [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0, .NET 8 and .NET 10 for console, server, and headless use.
 - [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) is the [Avalonia control](/docs/features/extend/avalonia-control) for desktop apps on Windows, Linux and macOS.
 - [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) is the [.NET MAUI control](/docs/features/extend/maui-control) for Android.
 - [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) contains the [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
+- [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) holds the [default SoundFont](/docs/getting-started/installation-net#default-soundfont) of the controls.
 
 The .NET build has a small number of third-party dependencies for drawing (through alphaSkia) and audio (NAudio).
 
 ### Kotlin (JVM and Android) {#android}
 
-Three packages on Maven Central, depending on where you need it:
+Four packages on Maven Central, depending on where you need it:
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer for servers, command-line tools, and headless use.
 - [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the [Jetpack Compose control](/docs/features/extend/compose-android) for Android apps.
 - [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library with the [`AlphaTabView`](/docs/features/extend/alphatabview-android) for classic Android layouts. The Compose control is built on it.
+- [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the [default SoundFont](/docs/getting-started/installation-kotlin#default-soundfont) of the Android controls.
 
 ## Next steps
 

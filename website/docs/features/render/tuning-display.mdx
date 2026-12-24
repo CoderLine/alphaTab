@@ -91,7 +91,6 @@ api.scoreLoaded.on((score) => {
     new alphaTab.model.SpelledPitch(1, 1, 2),
   ];
   console.log(tuning.pitches[0].toString(), tuning.tunings[0]); // D#4 63
-  api.render();
 });
 ```
 
@@ -118,8 +117,6 @@ api.scoreLoaded.on((score) => {
       s.perTrackDisplayTuning.set(track.index, false);
     }
   }
-
-  api.render();
 });
 ```
 
@@ -134,4 +131,4 @@ api.scoreLoaded.on((score) => {
 - [`TuningDisplayMode`](/docs/reference/types/model/tuningdisplaymode) — the enum reference.
 - [`Tuning`](/docs/reference/types/model/tuning) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) — the tuning values and their written spelling.
 - [`display.inlineTuningPaddingRight`](/docs/reference/settings/display/inlinetuningpaddingright) and [`\tuningDisplayMode`](/docs/alphatex/score-metadata#tuningdisplaymode) — the padding setting and the alphaTex tag.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

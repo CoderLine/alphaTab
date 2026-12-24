@@ -74,7 +74,6 @@ api.scoreLoaded.on((score) => {
   s.otherSystemsTrackNameMode = alphaTab.model.TrackNameMode.ShortName;
   s.firstSystemTrackNameOrientation = alphaTab.model.TrackNameOrientation.Horizontal;
   s.otherSystemsTrackNameOrientation = alphaTab.model.TrackNameOrientation.Vertical;
-  api.render();
 });
 ```
 
@@ -87,4 +86,4 @@ api.scoreLoaded.on((score) => {
 - [Multi-bar rests](/docs/features/render/multi-bar-rests) — how the label block interacts with hidden or collapsed staves.
 - [`TrackNamePolicy`](/docs/reference/types/model/tracknamepolicy), [`TrackNameMode`](/docs/reference/types/model/tracknamemode), [`TrackNameOrientation`](/docs/reference/types/model/tracknameorientation) — the enum references.
 - [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) — the full stylesheet reference.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

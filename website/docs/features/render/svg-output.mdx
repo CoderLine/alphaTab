@@ -25,7 +25,7 @@ SVG is the default backend on Web and the recommended output whenever the render
 - **Scales without loss.** Zoom or export at any DPI; the glyph outlines stay crisp.
 - **Prints cleanly.** Browsers rasterize SVG at printer resolution, so bar lines and note heads land pixel-accurate on paper.
 - **Hit-testable.** Each rendered element sits in the DOM, so custom overlays and DOM queries work directly against the score geometry.
-- **Available on every platform.** SVG runs the same on Web, .NET, and Kotlin — pass `engine: 'svg'` anywhere and get identical output.
+- **Available without a browser.** In Node.js, on .NET and in Kotlin, the low-level [`ScoreRenderer`](/docs/guides/lowlevel-apis#rendering-files-via-scorerenderer) renders to SVG. The .NET and Android controls cannot show SVG.
 
 The trade-off is throughput. On very dense scores (hundreds of bars in a single view) the DOM grows large and layout thrash can appear during scroll. For that case, reach for [HTML5 Canvas](html5-canvas) on Web or [Skia](skia-backend) on .NET / Kotlin.
 
@@ -43,7 +43,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+`getAlphaTabContainer()` is a placeholder for the `<div>` that shows the score.
 
 ## Colors from CSS {#css-colors}
 

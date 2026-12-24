@@ -102,12 +102,11 @@ const api = new alphaTab.AlphaTabApi(container, {
 [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) and [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) switch the synthesizer and the backing track on and off at any time; the position and the play state stay. Switching `playerMode` between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` sets the two switches on the existing player, without new ready events. With `isMediaEnabled = false` the backing track pauses and the synthesizer plays the song on its own, in the timing of the sync points, with the count-in and seamless loops; set it to `true` again and the backing track continues at the current position.
 
 ```js
-// Hear the synthesizer instead of the recording, then go back.
-api.isSynthesizerEnabled = true;
-api.isMediaEnabled = false;
-// ...
-api.isMediaEnabled = true;
-api.isSynthesizerEnabled = false;
+// true: hear the synthesizer instead of the recording; false: go back to the recording.
+function useSynthesizer(enabled) {
+  api.isSynthesizerEnabled = enabled;
+  api.isMediaEnabled = !enabled;
+}
 ```
 
 [`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` report the song's own time, at the score tempo and the playback speed. The backing track plays on the time of the recording; alphaTab maps between the two through the sync points. Without sync points both are the same.

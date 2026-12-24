@@ -182,7 +182,7 @@ score.BeatClicked += (_, beat) => score.Api!.PlayBeat(beat);
 
 `BarCursorColor`, `BeatCursorColor` and `SelectionColor` color the cursors and the selection, which are drawn below the notation; they take `AppThemeBinding` for light and dark themes. Screen readers read the title and artist of the score from `SemanticProperties.Description`, unless the app sets a description itself.
 
-The view renders at the density of its display and renders again when it changes. alphaTab keeps one display scale per process: two windows on displays with different densities at the same time share the scale of the last one that changed.
+The view renders at the density of its display and renders again when it changes.
 
 ## Where next
 
