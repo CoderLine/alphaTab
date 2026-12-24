@@ -6,203 +6,101 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.10.0
 
-This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. The tick cache converts between ticks and milliseconds and gives the time of every played bar and beat. alphaTab reads TablEdit files, shows the systems of MusicXML files in the Parchment layout, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings, shows articulations and staccatissimo on every kind of staff, and shapes and places ties and slurs clear of the notes, with a direction you can set per curve. The SVG engine measures text with real text engines: the browser's canvas, also in the background worker, and alphaSkia in Node.js, on .NET and on Kotlin. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM, and `alphaTab-compose`, a Jetpack Compose control for Android. alphaTab for .NET gains `AlphaTab.Avalonia`, a control for Avalonia on Windows, Linux and macOS, and `AlphaTab.Maui`, a control for .NET MAUI on Android; the WPF and WinForms controls keep their engine across views and bind to view models, and the .NET and Android controls play with the smaller SF3 SoundFont by default. The player API stays the same, but playback sounds different, `AlphaSynth` remains the low-level player and gains factories for the platform's audio output, and a few hooks for custom integrations are removed. The API objects and controls of all platforms run on one shared engine, gain `applySettings`, and custom UI facades are no longer supported. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+This release brings a new synthesizer that plays SoundFonts the way their authors intend and can play along with a recording. There are new controls for Jetpack Compose, Avalonia and .NET MAUI, and alphaTab opens TablEdit files. The notation gets lyrics with hyphens and melisma lines, new ties and slurs, chords on numbered staves, and grace and cue notes as they are written. The colors of a score can be CSS colors that follow the dark mode of your page.
+
+Songs sound different, and some defaults changed. Read the [upgrade notes](#upgrade-notes) before you update.
 
 ### File Formats
+
+#### importer: TablEdit files
+https://github.com/CoderLine/alphaTab/pull/3013
+
+alphaTab opens the `.tef` files of [TablEdit](https://tabledit.com/) 3 like any other file. Notes, effects, grace notes, fingerings, lyrics and markers are read. The reading list becomes repeats, alternate endings and jumps; what these cannot express is written out in the order it is played. The [TablEdit format page](/docs/formats/tabledit) lists what is supported.
+
+<AlphaTab tex={false} file="/files/tabledit-effects.tef" />
+
+#### importer: MusicXML files look and sound closer to the original
+https://github.com/CoderLine/alphaTab/pull/3169
+https://github.com/CoderLine/alphaTab/pull/3159
+
+* Tempo changes outside of a `<direction>`, as Finale writes them, and changes of instrument, volume, balance and swing are played.
+* Staccato and accents of a chord apply to all its notes. Arpeggio arrows point in the right direction.
+* Hammer-ons and pull-offs connect the notes the file connects ([#3137](https://github.com/CoderLine/alphaTab/pull/3137)).
+* Chord names contain the bass note, like `C/G`. Texts on the same note are joined, and rehearsal marks are complete.
+* Rests stand at their written position. Octave lines and beams end where the file ends them.
+* Drum parts are percussion staves with note heads, also with a treble clef.
+* Files from Songsterr show their tablature.
+
+See [MusicXML](/docs/formats/musicxml).
+
+#### importer: the rows of MusicXML files
+https://github.com/CoderLine/alphaTab/pull/3079
+
+MusicXML files bring their own systems: which bars share a row, and how wide each bar is. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows them like the printed score:
+
+```js
+api.applySettings((settings) => {
+  settings.display.layoutMode = alphaTab.LayoutMode.Parchment;
+});
+```
+
+The Page layout still arranges the bars to fit your page.
 
 #### export: open the audio track panel in Guitar Pro, settings per exporter
 https://github.com/CoderLine/alphaTab/pull/3024
 
-`Gp7Exporter` can make Guitar Pro show its audio track panel when it opens an exported file that has an embedded backing track. alphaTab writes the panel state to `Content/Preferences.json` of the file; it stays hidden by default.
+You export a song with a backing track: Guitar Pro can now show its audio track panel when it opens the file.
 
 ```js
 const exporter = new alphaTab.exporter.Gp7Exporter({ showBackingTrackPanel: true });
 const data = exporter.export(api.score, api.settings);
 ```
 
-The option lives in [`Gp7ExporterSettings`](/docs/reference/types/exporter/gp7exportersettings), the settings of the Guitar Pro exporter. Each exporter now takes its own settings in its constructor: `AlphaTexExporter` takes [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) with `indent` and `comments`. In JavaScript, pass a plain object with the values to change, on .NET and Kotlin an instance. Details: [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel) and [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs) of the alphaTex export.
+Each exporter takes its own settings in the constructor, also the [alphaTex exporter](/docs/features/export/export-to-alphatex#formatting-knobs). See [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel).
 
-Exported Guitar Pro files keep the path of the audio file their backing track was embedded from, [`BackingTrack.originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath). Guitar Pro offers to turn the embedded audio into a linked audio file only when this path is set; files exported from alphaTab now keep this option.
-
-Thanks to [@sgabenov](https://github.com/sgabenov) for contributing the audio track panel option, which this feature builds on.
+Thanks to [@sgabenov](https://github.com/sgabenov) for contributing the audio track panel option.
 
 #### playback: per-note audio settings
 https://github.com/CoderLine/alphaTab/pull/3022
 
-Guitar Pro files keep per-note velocity, relative gain, timing offsets and duration changes when you import and export them. These settings also affect alphaTab playback and MIDI export. MusicXML can set a note's attack, release and MIDI velocity, and [alphaTex note properties](../alphatex/note-properties) let you write the same performance changes by hand.
+Single notes can be louder, softer, longer, shorter, earlier or later than written. alphaTab reads these settings from Guitar Pro and MusicXML files, plays them, and writes them to Guitar Pro and MIDI files. In alphaTex, use the [note properties](/docs/alphatex/note-properties).
 
 <AlphaTab tex={true}>{`
 :4 0.6 0.6{durationPercent 0.5} 0.6{playbackVelocityGain -6} 0.6{playbackStartOffset 120}
 `}</AlphaTab>
 
+#### alphatex: links between source and score
+https://github.com/CoderLine/alphaTab/pull/3132
 
-#### importer: TablEdit files
-
-alphaTab reads `.tef` files saved by [TablEdit](https://tabledit.com/) 3. The importer rebuilds beats and voices from TablEdit's note grid, maps its special effects, grace notes, fingerings and markers, and expresses the reading list through repeats, alternate endings and jump directions. Passages of a reading list that these cannot express are written out in the order they are played. The feature table on the [TablEdit format page](/docs/formats/tabledit) lists what is supported.
-
-<AlphaTab tex={false} file="/files/tabledit-effects.tef" />
-
-#### importer: systems layout of MusicXML files
-https://github.com/CoderLine/alphaTab/issues/2909
-
-MusicXML files get a fixed systems layout when they are loaded, and the [Parchment layout](/docs/features/render/parchment-layout) shows it: the systems of the file, with the relative bar widths of the file. Every system is decided from the file; nothing is estimated from the music, and a different render width never moves bars to another system. alphaTab keeps the system and page breaks of every part. When the file declares that it writes every system break (a `<supports>` declaration, or a file before MusicXML 2.0), the measures between two breaks are one system. Otherwise the measure widths and the page fill the systems where the file writes them, else the measures between two breaks are split into systems of `defaultSystemsLayout` bars. The measure widths become relative bar widths, without the space before the first note, which holds the clefs and signatures alphaTab draws at their natural width. A last system that ends where the other systems of the file end fills the row, a shorter one keeps its share of the width. The Page layout arranges the bars automatically and no longer applies forced line breaks.
-
-Details: [Systems from MusicXML files](/docs/features/render/parchment-layout#musicxml).
-
-#### importer: links between alphaTex source and score
-https://github.com/CoderLine/alphaTab/issues/3127
-
-Editors that show alphaTex next to the rendered score can link the two. With [`recordSourceNodes`](/docs/alphatex/importer#source-links) on the `AlphaTexImporter`, the importer records the syntax node each beat, note and voice of the score comes from, in `beatNodes`, `noteNodes` and `voiceNodes` of its `state`. Beats repeated with a multiplier like `C4 * 4` map to the node they repeat, and the placeholder beat of an empty bar maps to the bar. An editor moves its caret to a beat clicked in the score, or marks the playing beat in the text. Without the option, nothing is recorded.
+An editor that shows alphaTex next to the score can link the two: move the caret to the beat the user clicks, or mark the playing beat in the text. Set `recordSourceNodes` on the `AlphaTexImporter` to get the source position of every beat, note and voice. See [Source links](/docs/alphatex/importer#source-links).
 
 ### Music Notation
 
-#### render: transposed tabs on playable strings
+#### render: lyrics with hyphens, lines and verses in rows
+https://github.com/CoderLine/alphaTab/pull/3064
+https://github.com/CoderLine/alphaTab/pull/3019
 
-Guitar tabs of a track transposed with [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches) (or the alphaTex `\transpose` metadata tag) no longer show negative frets or frets beyond the neck. A note keeps its string while the shifted fret is playable there; otherwise it moves to another string, together with the notes it is tied, slid, or hammered to. Natural harmonics move to the node of the transposed pitch. Notes that fit on no string keep their string and show the fret in the new [`display.resources.tabUnplayableFretColor`](/docs/reference/types/renderingresources/).
-
-<AlphaTab
-  tex={true}
-  settings={{ notation: { transpositionPitches: [-4] } }}
->{`
-\\track "Guitar"
-  \\staff{score tabs}
-  :4 0.6 3.5 2.4 0.3 | (0.1 0.2 0.3) 3.5 3.5 3.5 | 3.5{t} 2.3{h} 4.3 4.3{b (0 4)}
-`}</AlphaTab>
-
-The loaded score is not changed: the new positions exist only on the rendered tab. Details: [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature).
-
-#### render: chords and multiple voices on numbered staves
-https://github.com/CoderLine/alphaTab/issues/2437
-
-Numbered staves write every note instead of a single digit per beat. A chord is a stack of digits with the lowest note at the bottom, each with its own octave dots, accidental and augmentation dot; the duration lines stay with the lowest digit. Every voice is written on its own row, the first voice on top, with beats lined up in time.
-
-<AlphaTab tex={true}>{`
-\\track "Piano"
-  \\staff {score numbered}
-  \\voice
-    :4 (E4 G4 C5) (F4 A4 C5) (G4 B4 D5) (E4 G4 C5) | :2 (D4 F4 B4) (C4 E4 C5)
-  \\voice
-    :8 C3 G3 E4 G3 F3 C4 A3 C4 | :4 G2 G3 :2 C3
-`}</AlphaTab>
-
-The previous display with a single digit of the first voice, as in Guitar Pro, is available as the new [`NumberedNoteMode.SingleNote`](/docs/reference/types/model/numberednotemode); it now shows the highest note of a chord. Details: [Chords and multiple voices](/docs/features/render/numbered-notation#chords-and-multiple-voices).
-
-#### render: lyrics above or below the staff, or hidden
-https://github.com/CoderLine/alphaTab/issues/2776
-
-The new [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) places lyrics [`LyricsPlacement.Below`](/docs/reference/types/model/lyricsplacement) (default) or `LyricsPlacement.Above` the standard notation staff, or hides them with `LyricsPlacement.Hidden`, like the lyrics setting of the Guitar Pro stylesheet. Without standard notation, the lyrics move to the next shown staff (tablature, slash, numbered). alphaTex sets it with `\lyricsPlacement`, the Guitar Pro importer and exporter read and write it, and the MusicXML importer sets `Above` when all lyrics are placed above the staff. Details: [Lyrics placement](/docs/features/render/coverage-lyrics#placement).
-
-<AlphaTab tex={true}>{`
-\\lyricsPlacement above
-\\track "Guitar"
-\\staff {score tabs}
-\\lyrics "Bend it up and let it ring"
-:4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
-`}</AlphaTab>
-
-#### render: centered bar rests, configurable full-bar centering
-https://github.com/CoderLine/alphaTab/issues/3063
-
-A bar rest, a whole rest that is the only beat of its voice, is centered in the free space of its bar also when other staves or voices play in the bar, following Behind Bars (pp. 159–160). Notes that fill a whole bar start at the beginning of the bar like any other beat. The new [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) controls this: [`FullBarCenteringMode.Rests`](/docs/reference/types/model/fullbarcenteringmode) is the default, `NotesAndRests` also centers full-bar notes when every voice of every staff holds a single beat that fills the bar, like alphaTab 1.9, and `None` centers nothing. alphaTex sets it with `\fullBarCenteringMode`. Details: [Centered bar rests and full-bar notes](/docs/features/render/coverage-rests#centered).
-
-<AlphaTab tex={true} tracks="all">{`
-\\track "Flute"
-\\staff {score}
-C5.1 | C5.1 | r.1
-\\track "Oboe"
-\\staff {score}
-r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
-`}</AlphaTab>
-
-#### render: sharp and flat tunings
-https://github.com/CoderLine/alphaTab/issues/2802
-
-Tunings keep the sharp or flat spelling of the source file per string, and the score tuning and the staff tuning show the accidentals as ♯ and ♭. alphaTex keeps the spelling written in `\tuning` and writes it back on export, the Guitar Pro importer and exporter read and write the sharp or flat choice of the tuning, and the MusicXML importer reads the spelling from `tuning-step` and `tuning-alter`. The new [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) holds the written pitch of every string as a [`SpelledPitch`](/docs/reference/types/model/spelledpitch); [`Tuning.tunings`](/docs/reference/types/model/tuning/#tunings) gives the MIDI values of the same strings. Details: [Sharp and flat tunings](/docs/features/render/tuning-display#sharp-and-flat-tunings).
-
-<AlphaTab tex={true}>{`
-\\track "Guitar"
-\\staff {tabs}
-\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2)
-:4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
-`}</AlphaTab>
-
-#### render: lyric verses in straight rows
-https://github.com/CoderLine/alphaTab/issues/3035
-
-Every verse sits on one row with a single baseline, across all beats, bars and systems of a staff. A row is as tall as the tallest syllable of its verse, so accented capitals, emoji and other tall characters get room in their own verse without moving the others. The rows are separated by [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween). Above the staff, all bars of a system share one lyrics height, so the rows line up there too.
-
-<AlphaTab tex={true}>{`
-\\track "Guitar"
-\\staff {score}
-\\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
-\\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
-:4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1
-`}</AlphaTab>
-
-Custom [`ICanvas`](/docs/reference/types/platform/icanvas) implementations can report the extents above and below the alphabetic baseline through the new [`MeasuredText.ascent`](/docs/reference/types/platform/measuredtext/#ascent) and [`MeasuredText.descent`](/docs/reference/types/platform/measuredtext/#descent). Without them, alphaTab derives both from the measured height. Lyrics are drawn on the alphabetic baseline, so `fillText` must support `TextBaseline.Alphabetic`.
-
-#### model: lyrics as verses
-https://github.com/CoderLine/alphaTab/issues/2908
-
-A verse of lyrics is a [`Lyrics`](/docs/reference/types/model/lyrics) object in [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics) that owns its syllables. Read and change the verse as [`text`](/docs/reference/types/model/lyrics/#text), read every syllable with its [`LyricsConnector`](/docs/reference/types/model/lyricsconnector) (hyphen or extender), and set syllables by index or by beat with [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat); [`voice`](/docs/reference/types/model/lyrics/#voice) selects the voice the verse is sung on. The lyric syntax of Guitar Pro gains `~` for elisions and backslash escapes for literal characters, so alphaTex expresses every verse the model holds.
-
-alphaTex `\lyrics` adds the verse to the staff where it is written, the new `{ voice n }` property sets its voice, and the exporter writes `\lyrics` for every verse. The Guitar Pro, MusicXML and Capella importers keep hyphens, extenders and elisions, and the Guitar Pro exporter writes the verse text together with the syllables of every beat. Details: [Lyric syntax](/docs/features/render/coverage-lyrics#syntax) and [Editing lyrics](/docs/features/render/coverage-lyrics#editing).
-
-<AlphaTab tex={true}>{`
-\\track "Vocals"
-\\tuning voice
-\\lyrics "Glo- - - ri-a in ex-cel-sis De~o_ _"
-:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4
-`}</AlphaTab>
-
-#### render: lyric hyphens, melisma lines and elisions
-https://github.com/CoderLine/alphaTab/issues/2908
-
-Lyrics show the word structure of their verse. A hyphen is centered between the notes of the syllables of a word, so the hyphens of all verses line up; over a long distance, also across barlines, rests and the notes of a melisma, several hyphens are spread evenly, at most 16 staff spaces apart. When a word continues on the next system, one hyphen follows the syllable at the end of the line. A syllable held over several notes gets a melisma line on the baseline of its verse, up to the end of its last held note; a rest ends the line. Held syllables start at the left edge of their notehead, all other syllables stay centered under the note. Elisions, two vowels sung on one note, are joined by an undertie. The new [`EngravingSettings.lyricLineThickness`](/docs/reference/types/engravingsettings/#lyriclinethickness) sets the thickness of the melisma line; by default it follows the size of the lyrics font. Details: [Hyphens, melisma lines and elisions](/docs/features/render/coverage-lyrics#rendering).
+Lyrics look like in a printed song book. Hyphens stand between the syllables of a word, a melisma line follows a syllable that is held over several notes, and two vowels on one note are joined by an undertie. Every verse has its own straight row.
 
 <AlphaTab tex={true}>{`
 \\track "Vocals"
 \\tuning voice
 \\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a"
+\\lyrics "Mu-sic for ev-er, light_ _ _ and joy, we sing_ _ all day"
 :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4
 `}</AlphaTab>
 
-#### render: articulations on tablature, slash and numbered staves
-https://github.com/CoderLine/alphaTab/issues/2906
-
-Staccato, staccatissimo, tenuto, accent and heavy accent marks are shown above the tablature when a staff does not show standard notation, like in Guitar Pro. Without tablature, the marks go above the slash notation, then above the numbered notation. With standard notation, only the standard notation staff shows them. The marks of a beat stack with staccato or staccatissimo closest to the staff, then tenuto, accent and heavy accent, and a chord shows each mark once. The new [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) hides them on all staves. Details: [Accents and staccato](/docs/features/render/coverage-dynamics#accents).
-
-<AlphaTab tex={true}>{`
-\\track "Guitar"
-\\staff {tabs}
-:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} | :4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
-`}</AlphaTab>
-
-#### model: staccatissimo
-https://github.com/CoderLine/alphaTab/issues/2906
-
-The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`StaccatoType`](/docs/reference/types/model/staccatotype): `None`, `Staccato` or `Staccatissimo`. The Guitar Pro 6–8 importer and exporter read and write staccatissimo, which earlier versions dropped, and the MusicXML importer reads `staccatissimo`. alphaTex writes it as the new note property `sti`. Staccatissimo is drawn as a wedge and plays for a third of the note's duration; staccato plays for half.
-
-<AlphaTab tex={true}>{`
-\\track "Guitar"
-\\staff {score tabs}
-:4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
-`}</AlphaTab>
+* Put the lyrics above or below the staff or hide them with [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) or `\lyricsPlacement`, see [Placement](/docs/features/render/coverage-lyrics#placement).
+* Write hyphens, lines and elisions in alphaTex with the [lyric syntax](/docs/features/render/coverage-lyrics#syntax).
+* Read and change verses and syllables in code through [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), see [Editing lyrics](/docs/features/render/coverage-lyrics#editing).
 
 #### render: ties and slurs
+https://github.com/CoderLine/alphaTab/pull/3162
+https://github.com/CoderLine/alphaTab/pull/3169
 
-Ties and slurs follow the engraving rules of *Behind Bars* and of current notation programs, on standard notation, tablature, slash and numbered staves:
+Ties and slurs are drawn by a new engine. The ties of a chord split above and below it, slurs keep clear of notes, stems and articulations, and long curves stay flat. This needs no setting.
 
-* The height of a curve grows with its length and levels off, so long ties and slurs stay flat. Curves are drawn with the tie and slur thicknesses of the music font, thin at the ends and thickest in the middle.
-* The ties of a chord split above and below it, the curves of a voice in a bar with several voices go to its stem side, and a slur over notes with mixed stem directions goes above. On tablature the side follows the string like in Guitar Pro: notes on the upper half of the strings curve up, the others down. Numbered staves draw note slurs and legato slurs; their ties and slurs stand level over the digits and above the high octave dots, each tied digit of a chord gets its own tie, and a slur between two chords is drawn once above the top digits.
-* Ties start near the notehead center, keep their ends and middle clear of the staff lines, start after the augmentation dots of inner chord notes, and never pass between ledger lines.
-* Slurs keep clear of the noteheads, stems, flags, accidentals, augmentation dots, articulations, tuplets, ties and shorter slurs on their side. Obstacles in the middle of a slur raise its arc. An obstacle near one end turns that end steeper, so the slur comes over the obstacle and down onto its note, and lifts that end only for what remains. Without an obstacle a slur keeps its normal shape. Of nested slurs the shorter one goes inside.
-* Articulations at the notes go inside a slur, accents and heavy accents included.
-* At a system break a curve stops before the barline and continues after the clef, key signature and time signature of the next system, with the same direction; the open end of a slur piece leans toward the note next to the break. In the horizontal layout, the bars a curve connects are rendered in one part, so the curve is never cut.
-
-The new [`EngravingSettings.tieEndpointThickness`](/docs/reference/types/engravingsettings/#tieendpointthickness) and [`slurEndpointThickness`](/docs/reference/types/engravingsettings/#slurendpointthickness) set the thickness at the ends. Details: [Ties and slurs](/docs/features/render/ties-and-slurs).
-
-Ties of chords and slurs with articulations in 1.9:
+Ties and slurs in 1.9:
 
 ![Ties of chords in 1.9](/img/release/v110/ties-slurs-chords-1.9.png)
 
@@ -226,40 +124,71 @@ G4{slur s2 ac} A4{ten} B4{ac} C5{slur s2 ten} |
 :8 E4{slur s3 st} F4{st} G4{st} A4{slur s3 st} C5{slur s4 ac} B4{ten} A4{ac} G4{slur s4 ten}
 `}</AlphaTab>
 
-#### alphatex: direction of ties, slurs and legato slurs
+To put a curve on the other side, set its direction: `C4{t up}` or `C4{slur (s1 down)}` in alphaTex. MusicXML files bring their directions along. See [Ties and slurs](/docs/features/render/ties-and-slurs#explicit-direction).
 
-A tie, slur or legato slur can be placed above (`up`) or below (`down`) the notes. In alphaTex the direction is an optional argument of the property that creates the curve: [`t`](/docs/alphatex/note-properties#t) (also `-`) for ties, on the note where the tie ends, [`slur`](/docs/alphatex/note-properties#slur) on the start of a slur and [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin), and the exporter writes it where it is set. The MusicXML importer reads `orientation` and `placement` on the start of `<tied>` and `<slur>`. Guitar Pro files cannot store the direction, see [Guitar Pro 8](/docs/formats/guitar-pro-8). Details: [Set the direction](/docs/features/render/ties-and-slurs#explicit-direction).
+#### render: chords and multiple voices on numbered staves
+https://github.com/CoderLine/alphaTab/pull/3017
+https://github.com/CoderLine/alphaTab/pull/3145
+
+Numbered staves write every note of a chord as a stack of digits and every voice on its own row. They also draw slurs.
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+  \\staff {score numbered}
+  \\voice
+    :4 (E4 G4 C5) (F4 A4 C5) (G4 B4 D5) (E4 G4 C5) | :2 (D4 F4 B4) (C4 E4 C5)
+  \\voice
+    :8 C3 G3 E4 G3 F3 C4 A3 C4 | :4 G2 G3 :2 C3
+`}</AlphaTab>
+
+For a single digit per beat, as in 1.9 and in Guitar Pro, use the [single note mode](/docs/features/render/numbered-notation#single-note-mode). See [Chords and multiple voices](/docs/features/render/numbered-notation#chords-and-multiple-voices).
+
+#### render: transposed tabs on playable strings
+https://github.com/CoderLine/alphaTab/pull/3007
+
+Transpose a guitar track with [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches), and the tab stays playable: a note whose fret would be below 0 or beyond the neck moves to another string, together with the notes it is tied or slid to. A note that fits on no string is drawn in its own color. The loaded score is not changed.
+
+<AlphaTab
+  tex={true}
+  settings={{ notation: { transpositionPitches: [-4] } }}
+>{`
+\\track "Guitar"
+  \\staff{score tabs}
+  :4 0.6 3.5 2.4 0.3 | (0.1 0.2 0.3) 3.5 3.5 3.5 | 3.5{t} 2.3{h} 4.3 4.3{b (0 4)}
+`}</AlphaTab>
+
+See [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature).
+
+#### render: articulations on every staff, and staccatissimo
+https://github.com/CoderLine/alphaTab/pull/3070
+
+A tab without standard notation shows staccato, tenuto and accents above the staff. The same applies to slash and numbered staves. Staccatissimo is new: a wedge that plays a third of the note. It is read from Guitar Pro 6 to 8 and MusicXML files and written as `sti` in alphaTex.
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
-\\staff {score tabs}
-:4 5.3 5.3{t down} 7.2 7.2{t up} | 3.3{slur (s1 up)} 5.3 7.3 8.3{slur s1} | 3.3{legatoOrigin down} 5.3 :2 7.3
+\\staff {tabs}
+:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} | :4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
 `}</AlphaTab>
 
-#### model: names of drum sounds and the default drum kit
-https://github.com/CoderLine/alphaTab/issues/3126
+In code, set [`Note.staccato`](/docs/reference/types/model/note/#staccato). See [Accents and staccato](/docs/features/render/coverage-dynamics#accents).
 
-Drum articulations carry the display name of their sound in [`InstrumentArticulation.name`](/docs/reference/types/model/instrumentarticulation#name), like `Snare (side stick)`. alphaTab keeps the names of Guitar Pro files and writes them back on export, reads the instrument names of unpitched MusicXML instruments, and names the articulations of its default drum kit like Guitar Pro. [`Note.getPercussionArticulation()`](/docs/reference/types/model/note#getpercussionarticulation) resolves the articulation of a drum note, from its track or from the default drum kit. Every track holds its own copies of the articulations it uses, so changing an articulation of one track no longer changes the default kit and other scores. Details: [Names of the drum sounds](/docs/features/render/drum-tabs#articulation-names).
+#### render: grace notes with their written values
+https://github.com/CoderLine/alphaTab/pull/3169
 
-#### model: load the default drum kit into a track
-
-[`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations) adds all sounds of the default Guitar Pro drum kit to the articulations of a track. Apps that build drum notes in code, or show a palette of drum sounds, read the sounds from there and no longer need their own copy of the list. Details: [Build drum notes in code](/docs/features/render/drum-tabs#build-drum-notes).
-
-#### model: hammer-ons and slides keep the pairing of the file
-https://github.com/CoderLine/alphaTab/issues/3128
-
-Hammer-ons, pull-offs, legato slides and shift slides connect the notes the file connects: Guitar Pro's note on the same string on the next beat, the start and stop of MusicXML, and TablEdit's next note on the string. A mark without such a note stays in the score and is drawn as in Guitar Pro, as a short arc after the note or as a short falling line. The SongBook notation mode keeps the earlier hammer-on and pull-off search and draws no arc for a hammer-on without destination. alphaTex names an explicit target with a quoted link ID on the two notes, for example `h "a"` or `sl "b"`, and the exporter writes such IDs where the next-beat rule would connect another note, so every link survives an export and import. A link that cannot exist, such as a hammer-on to a note on another string that is not left-hand tapped, is reported as [`AT222`](/docs/alphatex/troubleshooting#at222). Details: [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
+Grace notes are drawn with the note values, beams and slashes of the file. They keep a small space to the note they lead to, and at the end of a bar they stand at the bar line and play before it.
 
 <AlphaTab tex={true}>{`
-\\track "Guitar"
-\\staff {score tabs}
-:4 3.3{h "a"} 0.2 5.3{h "a"} r | 5.3{h} r 7.3{sl} 0.2
+\\track "Flute"
+\\staff {score}
+C5.4 D5.16{gr} D5.4 E5.8{gr} C5.4 F5.32{gr} E5.32{gr} D5.32{gr} E5.4 | C5.4 G4.4 A4.4 B4.4 C5.16{gr} D5.16{gr} | C5.1
 `}</AlphaTab>
 
-#### render: cue-sized beats
+In alphaTex, write a duration on the grace beat, and set the slash with [`graceSlash`](/docs/alphatex/beat-properties#graceslash). See [Grace notes](/docs/features/render/coverage-grace-tuplets-ornaments#grace).
+
+#### render: cue notes
 https://github.com/CoderLine/alphaTab/pull/3159
 
-The new [`Beat.size`](/docs/reference/types/model/beat/#size) decides how large a beat is drawn, independent of whether it is a grace beat. [`BeatSize.Cue`](/docs/reference/types/model/beatsize) draws noteheads, stems, flags, beams, accidentals, rests, dots, tab numbers and numbered digits at cue size, `BeatSize.Full` draws a grace beat at full size, and `BeatSize.Auto` (default) keeps grace beats small and all other beats at full size. The spacing still follows the rhythm, so a cue-sized beat takes the same space as a full-size beat of the same duration. Beats of different size are not beamed together. alphaTex writes the size as the beat property `size cue` or `size full`, and the MusicXML importer reads it from `<type size>` and from `<cue/>` notes. Details: [Cue notes](/docs/features/render/coverage-special-notes#cue-notes).
+Show notes of another instrument in small print. The new [`Beat.size`](/docs/reference/types/model/beat/#size) draws a beat at cue size, or a grace note at full size. MusicXML files bring their cue notes along; in alphaTex, write `size cue`.
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
@@ -267,266 +196,12 @@ The new [`Beat.size`](/docs/reference/types/model/beat/#size) decides how large 
 :8 0.3 2.3 4.3 5.3 0.2{size cue} 1.2{size cue} 3.2{size cue} 5.2{size cue} | :4 3.3 r{size cue} 5.2{gr size full} :2 7.2
 `}</AlphaTab>
 
-### Rendering
+See [Cue notes](/docs/features/render/coverage-special-notes#cue-notes).
 
-#### render: SVG measures text with real text engines
-https://github.com/CoderLine/alphaTab/issues/2407
-
-The SVG engine measures titles, lyrics, chord names and every other text with a real text engine instead of size tables. Text gets the space it takes when displayed, with kerning and the real bold and italic faces.
-
-* Browsers: the SVG engine measures with a canvas, also in the background worker. alphaTab hands the files of the page's `@font-face` fonts to the worker, whose canvas measures with them. Fonts that alphaTab cannot read from the page, such as a `FontFace` created in JavaScript or a font blocked by a Content Security Policy, can be handed over with the new [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). Details: [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg).
-* Node.js, .NET and Kotlin: with alphaSkia, the SVG engine measures text like the Skia engine. Details: [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
-* The new [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer) plugs in your own text engine, for example a canvas package for Node.js.
-
-The size tables remain as the last resort, for environments without a text engine and in the worker of browsers without `OffscreenCanvas`. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).
-
-Each renderer measures a text in a font once per layout, with every render engine, also a custom [`ICanvas`](/docs/reference/types/platform/icanvas). Short texts of up to four characters, such as fret numbers, bar numbers and effect labels, are reused across resizes, re-renders and newly loaded files, until fonts are registered or loaded or `Environment.textMeasurer` changes. Lyrics are measured once per layout instead of three times. alphaTab never modifies the `MeasuredText` that `measureText` returns and reads it only until the next `measureText` call, so a canvas may reuse one object for all measurements.
-
-#### render: staff kind and staff lines in bar bounds
-https://github.com/CoderLine/alphaTab/issues/3126
-
-[`BarBounds`](/docs/reference/types/rendering/barbounds) report the staff kind they are rendered on and the position of their staff lines. `staffId` is `score`, `tab`, `slash` or `numbered`, so a click on the tablature of a staff shown as standard notation and tablature can be told apart from a click on its standard notation. `firstLineY`, `lineSpacing` and `getLineY(line)` give the y of the staff lines as they are drawn, to map a pointer to a string or a step of the staff. The values are the same in the main thread, from the background worker and after `BoundsLookup.toJson` and `fromJson`.
-
-The bounds lookup page now describes bar bounds as the staff body of a bar and explains where the beats of a bar start. Details: [Staff kinds and staff lines](/docs/features/interact/bounds-lookup#staff-kinds-and-staff-lines) and [Where the beats of a bar start](/docs/features/interact/bounds-lookup#where-the-beats-of-a-bar-start).
-
-#### render: attribution position, side and label
-https://github.com/CoderLine/alphaTab/issues/3160
-
-The attribution is the official alphaTab logo, "♪ αlphαTab", in a semibold cut. Three new settings place it and add a label; none of them hides it.
-
-* [`display.attributionPosition`](/docs/reference/settings/display/attributionposition) places it at the end of the first system (`AttributionPosition.FirstSystemEnd`, default) or at the clef, key and time signature of the first bar (`FirstBar`). The horizontal layout has no end of the first system and uses the first bar.
-* [`display.attributionSide`](/docs/reference/settings/display/attributionside) puts it `Above` or `Below` the system. The default, `AttributionSide.Automatic`, keeps the position's own side, above at the system end and below at the first bar, while the attribution adds at most one staff space of height there; otherwise it takes the other side when that side has room without adding height. It never goes below a system with several staves when another system follows.
-* [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel) shows a text such as `rendered by` in front of the logo, in the bar number font and the staff line color. A line break at the end puts the logo on its own line below the label. The label is cut to 40 characters, and control and text-direction characters are removed.
-
-The attribution uses free space the score already reserves, also below effects that notes elsewhere pushed up. The height it adds to the first system is taken from the bottom page padding. Details: [Position and label](/docs/attribution#position-and-label).
-
-<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
-:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
-:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
-:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
-:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
-`}</AlphaTab>
-
-#### render: the SVG elements of a beat
-
-In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) returns the SVG groups showing a beat, for example to color it with CSS. It replaces the undocumented class `b{beat.id}`, see [Behaviour changes](#behaviour-changes). Details: [Styling single beats](/docs/features/interact/styling-single-beats).
-
-#### render: CSS colors and dark mode
-
-On the web, the colors in [`display.resources`](/docs/reference/settings/display/resources) and the colors of [single elements](/docs/features/render/per-element-colors) can be any CSS color, such as `var(--ink, #000)`, `currentColor`, `light-dark(#000, #fff)` or `oklch(0.7 0.2 30)`. Before, alphaTab understood only hex, `rgb(r,g,b)` and `rgba(r,g,b,a)` colors, and other colors in the settings ended in an error without a score.
-
-* With the SVG engine, the score follows a theme switch of the page at once, without a new render, also with the background worker.
-* With the HTML5 engine, the colors are resolved at every render, with the styles of the alphaTab element. Call [`api.render()`](/docs/reference/api/render) after a theme switch.
-* Skia, GDI and the Android canvas draw these colors in black. Skia logs a warning.
-
-The new property [`Color.css`](/docs/reference/types/model/color) holds the text of such a color. The score JSON and the settings JSON keep it. Details: [CSS colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
-
-### Player
-
-#### player: a new synthesizer
-
-alphaTab still turns the score into MIDI and plays it with a SoundFont, but the synthesizer that renders the audio is new. Compared with 1.9 it adds:
-
-* the SoundFont 2 modulators, including the ten default modulators of the specification, so velocity and the controllers shape the sound as the SoundFont author intended;
-* reverb, chorus and a delay. Playback, [`playBeat`](/docs/reference/api/playbeat)/[`playNote`](/docs/reference/api/playnote) and the audio export use the GS default reverb (Hall 2) and chorus (Chorus 1), and every channel starts with the GS default reverb send, so songs sound less dry than in 1.9;
-* volume and modulation envelopes that are computed for every sample, with the decay and release shapes of the specification;
-* the sustain, sostenuto and soft pedals, the modulation wheel, portamento and the sound controllers 71 to 78;
-* voice stealing: when many notes sound at the same time, alphaSynth reuses released and quiet voices, up to 512 voices;
-* 24-bit samples of SoundFont 2.04 files. The samples of a SoundFont 2 file are played directly from the bytes of the file, and audio exports read the same bytes.
-
-alphaTab's MIDI generator writes notes, program and bank changes, pitch bends with the pitch-bend range (registered parameter 0), volume, pan and expression, so every score benefits from the modulators, the envelopes, the effects and the voice handling. The other controllers take effect in MIDI files that you build yourself and load into [`api.player`](/docs/reference/api/player). The engine also understands the GM and GS system exclusive messages, but alphaTab does not pass system exclusive events to the synthesizer.
-
-With SF3 SoundFonts, alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
-
-Pausing and the end of the song fade the audio out over 80 ms instead of cutting it off. The playback position, the cursor and the [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) event follow the audio you hear, also when the output device buffers audio of its own. On the web, alphaTab takes the output latency the browser reports for the audio context into account (in Chromium about 130 ms): positions, events, loop restarts and the end of the song are reported when they are heard, no longer that much ahead of the sound. Seeks and play report their target at once; when the latency grows during playback, the position waits until the sound catches up and never moves back. On .NET and Android the outputs already report the audio that has been heard.
-
-The API you use for playback is unchanged apart from additions: two new [`PlayerMode`](/docs/reference/types/playermode) values, the player switches [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), [`isMediaEnabled`](/docs/reference/api/ismediaenabled), [`synthesizerVolume`](/docs/reference/api/synthesizervolume), [`mediaVolume`](/docs/reference/api/mediavolume) and [`useSyncPoints`](/docs/reference/api/usesyncpoints) (see below), [`releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer), [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) (see below) and, on [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), the members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance` (see [below](#player-alphasynth-without-the-api-object)). The player modes, the playback methods and events of the [API](/docs/reference/api), [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), sync points, backing tracks, external media and [audio export](/docs/reference/api/exportaudio) work as before, except that `EnabledSynthesizer` now follows the sync points of a file (see [Upgrade notes](#upgrade-notes)). Projects that only use these need no code changes, but they should listen to their songs again: with the new engine, the same SoundFont sounds different, and exported audio differs too.
-
-The synthesizer is part of alphaTab's core bundle. There is no separate package to install. The [Synthesizer](/docs/features/play-sync/synthesizer) page describes what it supports.
-
-#### player: synthesis in a worker, without SharedArrayBuffer
-
-In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer: through NAudio, DirectSound in the WinForms and WPF controls, WASAPI in the Avalonia control on Windows and ALSA on Linux ([NAudio (.NET)](/docs/features/play-sync/naudio-net)); `AudioTrack` on Android and in the MAUI control on Android ([AudioTrack (Android)](/docs/features/play-sync/audiotrack-android)).
-
-In backing-track and external-media mode, the position follows the media on the calling thread, as in 1.9. alphaTab starts a worker or thread there only to play [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote), to render an [audio export](/docs/reference/api/exportaudio), and, while the synthesizer is enabled ([`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)), to play the song.
-
-#### player: effects and own sounds with Web Audio
-
-In the browser, `api.player.output` of a synthesizer player is an [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput). Its `context` is the audio context alphaTab plays into, and `destination` sets the node that gets alphaTab's sound, for example a limiter, an equalizer or an analyser:
-
-```js
-const output = api.player.output;
-const limiter = output.context.createDynamicsCompressor();
-limiter.connect(output.context.destination);
-output.destination = limiter;
-```
-
-A new `destination` applies at once, also during playback. Once your code has read `context`, alphaTab keeps the context running after a pause, so you can play your own sounds in it. See [Effects and own sounds](/docs/features/play-sync/web-audio-and-audioworklet#effects-and-own-sounds).
-
-#### player: the synthesizer and the media as switches
-
-The player has two switches that you can change at any time, also during playback, without losing the position or the play state:
-
-* [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled): whether the synthesizer plays the song.
-* [`isMediaEnabled`](/docs/reference/api/ismediaenabled): whether the backing track or the external media plays and defines the time. Set to `false`, the media is paused and gets no play, rate or seek commands, and its time updates are ignored; set to `true` again, alphaTab sends it to the media time of the current position and, during playback, starts it.
-
-[`synthesizerVolume`](/docs/reference/api/synthesizervolume) and [`mediaVolume`](/docs/reference/api/mediavolume) set the balance between the two; both are multiplied with [`masterVolume`](/docs/reference/api/mastervolume).
-
-The [`PlayerMode`](/docs/reference/types/playermode) values are presets of the switches; each change of the player mode sets them:
-
-| Player mode | Media | Synthesizer |
-|---|---|---|
-| `EnabledSynthesizer` | none | on |
-| `EnabledBackingTrack` | backing track | off |
-| `EnabledExternalMedia` | external media | off |
-| `EnabledBackingTrackWithSynthesizer` (new, 5) | backing track | on |
-| `EnabledExternalMediaWithSynthesizer` (new, 6) | external media | on |
-
-`EnabledAutomatic` chooses `EnabledBackingTrack` for a file with a backing track and `EnabledSynthesizer` otherwise; it never chooses one of the new values. Changing between the two modes of one media kind (3 and 5, 4 and 6) keeps the player, its position and its play state.
-
-What moves the position follows from the switches: the media while it is present and enabled; otherwise the synthesizer; with both off, the platform clock, silently.
-
-* **With the media.** The media plays and is controlled as with `EnabledBackingTrack` and `EnabledExternalMedia`, and the cursor, the positions and the events are the same. The synthesizer plays each part of the song at the moment the media plays it: it takes its tempo from the media and the sync points, corrects small differences gradually and starts anew when the media seeks or changes its speed. The latency of the synthesizer's own audio output is taken into account. A constant offset between the media and the song, for example from a media player that reports its time ahead of its sound, is expressed through the sync points; there is no separate setting. The metronome can be heard, the count-in is skipped, and a loop is not seamless: the media seeks back and the synthesizer waits until the media plays at the loop start, which leaves a short gap.
-* **Without the media** (a file without a backing track, no [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) attached yet, or `isMediaEnabled = false`). The synthesizer plays the song on its own in the timing its sync points describe, with count-in and seamless loops, and the cursor, the positions and the events follow it. A media that appears or is enabled takes over at the current position: alphaTab seeks it there and, during playback, starts it. A media that is paused or buffering holds the synthesizer.
-* The synthesizer needs a SoundFont. The players of alphaTab load it when the player is ready and when the synthesizer is enabled on a player without one: [`player.soundFont`](/docs/reference/settings/player/soundfont) on the web, the embedded default SoundFont on .NET and Android. Until it is loaded, only the media is heard. In the new modes, [`playerReady`](/docs/reference/api/playerready) fires once the song is loaded, as with `EnabledBackingTrack`, and again when the SoundFont is loaded; [`soundFontLoaded`](/docs/reference/api/soundfontloaded) fires only for that SoundFont.
-* The master volume applies to the media and the synthesizer; track volume, mute and solo apply to the synthesizer. The playback speed sets the rate of the media, and the synthesizer follows the media.
-* [`setOutputDevice`](/docs/reference/api/setoutputdevice) applies to the synthesizer of every player. Where the media output offers device selection, it moves the media to the same device: the audio element on the web, the DirectSound devices of the WinForms and WPF controls, the WASAPI devices and ALSA PCMs of the Avalonia control, the output devices of the Android backing-track players. External media offers no devices.
-* An audio export without SoundFonts in its options uses the SoundFont the player loaded, as in all media modes.
-
-**Sync points in every mode.** The sync points of a file apply in every player mode, also in `EnabledSynthesizer`: the synthesizer plays the song in the timing of the recording, and the cursor, the events and the metronome follow it. [`useSyncPoints`](/docs/reference/api/usesyncpoints) (default `true`) turns them off: `api.useSyncPoints = false` plays at the score's tempo, the 1.9 timing of `EnabledSynthesizer`, and `true` applies the score's sync points again. [`tickPosition`](/docs/reference/api/tickposition) is the song tick and [`timePosition`](/docs/reference/api/timeposition) the song's own time (score tempo at the playback speed) in every mode; the media time, which a backing track or an `IExternalMediaHandler` receives in `seekTo` and reports with its time updates, is the time of the recording, and alphaTab maps between the two through the sync points. A seek by tick, by time or by a click on a beat lands on the same place in the media and in the synthesizer.
-
-See [Synthesizer](/docs/features/play-sync/synthesizer), [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer), [Video sync](/docs/features/play-sync/video-sync#with-the-synthesizer) and [Sync points at runtime](/docs/features/play-sync/sync-points-at-runtime).
-
-#### player: instrument and balance of a track while the song plays
-
-A mixer can change the instrument and the balance of a track during playback, without changing the score and without generating the MIDI again:
-
-```js
-const guitar = [api.score.tracks[0]];
-api.changeTrackProgram(guitar, 25); // steel guitar, from the next note on
-api.changeTrackBalance(guitar, 0); // left, also for the notes that sound
-
-api.changeTrackProgram(guitar, null); // as in the song
-api.changeTrackBalance(guitar, null);
-```
-
-[`changeTrackProgram`](/docs/reference/api/changetrackprogram) takes a MIDI program from 0 to 127, which selects the drum kit on a drum track. [`changeTrackBalance`](/docs/reference/api/changetrackbalance) takes 0 (left) to 16 (right). Both replace what the song has, also when the song changes the instrument or the balance later. They stay through seeks, loops, reloads and player changes, and a new score starts without them. [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) use them. Files exported from the score keep the instruments and the balance of the song. An audio export has options of its own, [`trackProgram`](/docs/reference/types/synth/audioexportoptions#trackprogram) and [`trackBalance`](/docs/reference/types/synth/audioexportoptions#trackbalance).
-
-If your listener app changes [`playbackInfo`](/docs/reference/types/model/playbackinformation) and calls [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) for this, the two methods replace that code. In an editor, where the change belongs to the song, keep changing the score. See [Per-track mixing](/docs/features/play-sync/per-track-mixing#balance-and-instrument-replace-the-ones-of-the-song).
-
-#### player: playBeat and playNote play on top of the song
-
-[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. The beat or note is rendered on a synthesizer of its own and mixed on top of the playback, which keeps playing with an unchanged position, cursor and state. A new call replaces a beat that is still sounding. They now also work in backing-track and external-media mode once a SoundFont is loaded with [`loadSoundFont`](/docs/reference/api/loadsoundfont); the media keeps playing. In the two modes that play the synthesizer with the media, the SoundFont the player loads serves them as well. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
-
-alphaTab keeps the synthesizer of these sounds between calls. Two additions control how long:
-
-* [`api.releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer) releases it at once. In backing-track and external-media mode it also releases the worker or thread and the audio output that alphaTab started for these sounds; in the two modes that play the synthesizer with the media, these keep playing the song.
-* [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) releases it after the given time without `playBeat`/`playNote` (default 60000, at least 10000; a negative value never).
-
-#### player: playback without a SoundFont
-
-In synthesizer mode, [`play()`](/docs/reference/api/play) works as soon as the song is loaded, also before the SoundFont has arrived. Until then the player plays silently: the cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) move in time, the count-in runs for its bar and reports its clicks, and loops, the playback range and [`playerFinished`](/docs/reference/api/playerfinished) work. The silent playback runs on the platform clock and leaves the audio device alone, so it also moves when the browser keeps the audio context suspended because the page has had no user gesture yet; its position is reported every 50 ms.
-
-When the SoundFont is loaded, the sound joins at the current position, without a pause and without a count-in. The position holds until the first audio has been played, about 20 ms with an SF2 file, longer with an SF3 file whose instruments are decoded first, and it never moves back. A SoundFont loaded during the silent count-in joins when the count-in ends.
-
-In synthesizer mode, [`playerReady`](/docs/reference/api/playerready) and [`isReadyForPlayback`](/docs/reference/api/isreadyforplayback) keep their meaning: the song and a SoundFont are loaded. Code that starts playback in `playerReady` still hears the first note. An application that wants to let users play earlier can enable its play button once [`midiLoaded`](/docs/reference/api/midiloaded) fired. An `AlphaSynth` created with its constructor keeps moving by the audio its output plays, as in 1.9.
-
-#### player: alphaSynth without the API object
-https://github.com/CoderLine/alphaTab/pull/3088
-
-[`AlphaSynth`](/docs/reference/types/synth/alphasynth) creates the player of the API object without an API object, a UI or a score on screen. [`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) builds the player for `settings.player.playerMode`. On the web it synthesizes in alphaTab's Web Worker and plays through its Audio Worklet, which the bundler plugins or `core.scriptFile` set up. The core packages of .NET and the JVM have no audio device: there, `AlphaSynth.createWithAudioDevice(settings, …)` plays the same player through a device you open, such as `WasapiSynthDevice.Open` and `AlsaSynthDevice.Open` of the .NET 10 build of `AlphaTab`, which play through NAudio 3 in console apps and servers as well, `AudioTrackSynthDevice.Open` of `AlphaTab.Maui`, `DirectSoundSynthDevice.Open` of `AlphaTab.Windows` or `AudioTrackSynthDevice` of the Android library. The 1.9 constructor `new AlphaSynth(output, bufferTimeInMilliseconds)` stays for custom outputs and synthesizes in the calling thread; `exportAudio` and `AlphaSynthAudioExporter` render audio headless, for example in Node.js.
-
-[`IAlphaSynth`](/docs/reference/types/synth/ialphasynth) gains the members that the API object used to implement around its player: the switches `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled` and `mediaVolume`, the device selection `enumerateOutputDevices`, `setOutputDevice` and `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, which exports on the player's worker or thread, and [`setChannelProgram` and `setChannelBalance`](#player-instrument-and-balance-of-a-track-while-the-song-plays). The API object drives its player only through `IAlphaSynth`. The API members of the same names delegate to [`api.player`](/docs/reference/api/player), and [`api.exportAudio`](/docs/reference/api/exportaudio) works as before. Classes that implement `IAlphaSynth` must add the new members, see [Custom players](#custom-players). The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) shows the player, media and export without an API object.
-
-#### player: times of bars and beats in the tick cache
-https://github.com/CoderLine/alphaTab/issues/1580
-
-[`api.tickCache`](/docs/reference/api/tickcache) converts between ticks and milliseconds and holds the time of every played bar and beat, so an application can show timestamps or find the beat at a time without walking the tempo changes itself.
-
-* [`MidiTickLookup`](/docs/reference/types/midi/miditicklookup) has `tickToTime`, `timeToTick`, `getMasterBarStartTime` and `getBeatStartTime`. The last two return the time a bar or beat is first played, like `getMasterBarStart` and `getBeatStart` return its first tick.
-* Every entry of `masterBars`, one per played bar with repeats included, has `startTime`, `endTime`, `startSyncTime` and `endSyncTime` in absolute milliseconds. Every beat slice in it has the same fields relative to the start of the bar, like its `start` and `end` ticks.
-* By default the times are song time, at the score's tempo at 100 % speed: `tickToTime(api.tickPosition)` is about `api.timePosition * api.playbackSpeed`. With `respectSyncPoints` set to `true`, they are media time, the position in the backing track or external media according to the sync points the player uses, counted from 0 where playback starts; without sync points it is song time plus the duration of any grace notes before the first beat. The playback speed does not change media time.
-* The beat at a time is `findBeat(trackIndexes, timeToTick(time, respectSyncPoints), previousResult)`.
-* `MidiTickLookup.updateSyncPoints` sets the sync points of the media times. alphaTab and `MidiFileGenerator` call it themselves; call it only to give a lookup other sync points.
-
-With grace notes before the first beat of the song, [`timePosition`](/docs/reference/api/timeposition) now counts from the first beat, like the ticks, see [Behaviour changes](#behaviour-changes). Details: [Times of bars and beats](/docs/features/play-sync/seeking-by-tick-and-time#times-of-bars-and-beats).
-
-#### player: select a range with a finger or pen
-
-On the web, a finger or pen selects a playback range: hold it on a beat for half a second, then drag. Near an edge of the viewport the score scrolls along. Taps and swipes work as before. [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection) turns the gesture on and off together with the selection by mouse.
-
-[`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) sets how long the finger must rest, on the web, on Android and in the Avalonia control. The default, `null`, waits 500 ms on the web and in the Avalonia control and follows the touch-and-hold time of the system on Android. See [Select with a finger or pen](/docs/features/interact/range-selection#select-with-a-finger-or-pen).
-
-#### player: scroll to a bar or beat
-
-[`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) scrolls to any beat, without a cursor, without a player and without waiting for a seek. It uses the scroll mode, the offsets and the [custom scroll handler](/docs/features/interact/custom-scroll-handler) of the player settings, and returns `false` if the beat is not displayed. See [Scroll to a bar or beat](/docs/features/interact/auto-scroll-modes#scroll-to-a-bar-or-beat) for examples: a bar number, a section, a tick, a selection and a link to a bar.
-
-#### player: performance
-
-The new synthesizer does more work per note than the one in 1.9. All numbers below were measured on a development machine (8 cores, Linux, Node.js 24, .NET and the desktop JVM) and vary with the hardware and the load of the machine.
-
-* In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
-* For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
-* A player needs more memory than in 1.9. With a SoundFont 2 file of 32 MB, a page with one player uses about 257 MiB in Chromium, compared with 225 MiB in 1.9.
-* Released notes now end once they have faded by 71 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
-* On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
-* Loading SF3 SoundFonts and Guitar Pro 7 files is faster on the JVM and on .NET: the Kotlin runtime reads and writes typed arrays without a method call, and the ZIP and Ogg Vorbis code uses integer types in its inner loops. On the desktop JVM, decoding the SF3 SoundFont of the tests takes 22 % less time (54 % less before the JIT has fully optimized the code), reading and writing Guitar Pro 7 files 20 % less (25 %). On .NET, the SF3 decoding takes 10 % less time and the Guitar Pro 7 files 8 % less. Android devices have not been measured.
-
-A benchmark in the repository guards these numbers. It synthesizes fixed scenes in Node.js with the SF3 SoundFont of the tests and fails when a scene exceeds its budget. The real-time factor (RTF) is the time spent synthesizing divided by the duration of the audio; the block time is the time for one block of 128 frames at 48 kHz, for which the Audio Worklet allows 2.667 ms.
-
-* 64 voices, with and without effects, linear and cubic interpolation: median RTF at most 0.071, 99th percentile of the block time at most 0.262 ms.
-* 256 voices, the same combinations: median RTF at most 0.281.
-* The first 30 seconds of "Main Code" by Korp, with effects: median RTF at most 0.0394, 99th percentile of the block time at most 0.293 ms.
-* The first 30 seconds of "Theme Song [8-bit]" by nene, with effects: median RTF at most 0.0457, 99th percentile of the block time at most 0.327 ms.
-
-Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
-
-#### player: GeneralUser GS as the default SoundFont
-https://github.com/CoderLine/alphaTab/issues/3092
-
-The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls play with a new default SoundFont: `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins. It holds the 128 programs of bank 0 and the standard drum kit (bank 128, program 0) in 4,309,786 bytes, and replaces `sonivox.sf2` (1,351,896 bytes), which the controls embedded in 1.9. The SoundFont is free for any use, including commercial use and modification; its [licence](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/font/generaluser/default-LICENSE.txt) and a [README](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/font/generaluser/default-README.md) with its origin ship next to it in the repository. On .NET and Android the SoundFont comes in a package of its own, which apps that load their own SoundFont leave out, see [below](#packages-the-default-soundfont-in-a-package-of-its-own).
-
-The file is a reduced repack of GeneralUser GS: the presets, instruments, generators, modulators and loop points are those of the original, the GS variation banks and the other drum kits are left out, and each sample is stored as Ogg Vorbis at the lowest quality at which every instrument that plays it stays within the masking threshold of the original, or at the highest quality where none does. `npm run build-default-soundfont` (`packages/default-soundfont`) rebuilds it in the repository from the original bank, byte for byte with libvorbis 1.3.7.
-
-The samples of GeneralUser GS are longer than those of Sonivox, so the synthesizer needs more time and memory to decode the instruments of a song before its first note. In Node.js on a desktop, a 9-track Guitar Pro file took 185 ms and 7.4 MB of decoded samples (`sonivox.sf3`: 15 ms and 0.13 MB), a larger multi-track file 225 ms and 10.3 MB (28 ms and 0.25 MB). The .NET and Android devices have not been measured. The packages of the SoundFont, `AlphaTab.SoundFont` on NuGet and `alphaTab-soundfont` on Maven Central, are 3.76 and 3.77 MB, see [sizes](#packages-sizes). To keep the sound of 1.9, load `sonivox.sf2` from the npm package with [`loadSoundFont`](/docs/reference/api/loadsoundfont).
-
-On the web, the npm package ships the same file as `dist/soundfont/default.sf3`, next to its licence `default-LICENSE.txt` and a README `default-README.md` that covers this file only. The name says what the file is for, not which bank it holds, so the URL stays the same when a later version ships a different default bank. The Vite and webpack plugins copy it to `soundfont/` in the build output, and the docs, the React readme, the playground and the bundler test projects use it. GeneralUser GS is free for any use, including commercial use and modification; credit goes to S. Christian Collins, see the [licence](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/font/generaluser/default-LICENSE.txt). The licence applies where an app plays with this file; an app that loads its own SoundFont is not affected by it.
-
-`sonivox.sf2` and `sonivox.sf3`, the SoundFonts of 1.9, are deprecated. The npm package still ships both files unchanged in `dist/soundfont/`, and alphaTab 2.0 removes them. Loading one of them by URL, through [`player.soundFont`](/docs/reference/settings/player/soundfont), [`loadSoundFont`](/docs/reference/api/loadsoundfont) or `loadSoundFontFromUrl`, logs a warning once per URL and API object. Nothing else changes: the file loads and plays as in 1.9. To migrate, change the file name in the URL:
-
-```js
-const api = new alphaTab.AlphaTabApi(element, {
-  // before: soundFont: '/soundfont/sonivox.sf3'
-  player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer, soundFont: '/soundfont/default.sf3' },
-});
-```
-
-From a CDN, the file is at `https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.10.0/dist/soundfont/default.sf3`. With 4,309,786 bytes (3,756,257 with gzip at level 9), it is 4.4 times the size of `sonivox.sf3` (977,208 bytes), so the first download takes longer, and decoding the instruments of a song before its first note takes more time and memory, as measured above. Apps that need the small file for now keep `sonivox.sf3` until 2.0.
-
-Details: [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
-
-#### playback: one starting sound per track
-https://github.com/CoderLine/alphaTab/issues/3124
-
-A track starts with the instrument of its playback information, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) and [`playbackInfo.bank`](/docs/reference/types/model/playbackinformation#bank), and instrument and bank automations are changes of it. Every importer, exporter and the playback follow this meaning. Details: [Instruments and instrument changes](/docs/features/play-sync/synthesizer#instrument-changes).
-
-* Guitar Pro 7 and 8: the track starts with the sound that the automation at the start of bar 1 names, also when it is not the first sound of the track. Sound changes inside a bar apply at their position, also on grace notes, and playback uses the MIDI program and bank of a sound. A sound change adds a bank change only where its bank differs from the bank in effect, so alphaTex export writes no `bank` for a song that keeps one bank.
-* Guitar Pro export writes the starting sound first, one sound per program and bank, and a sound automation for every instrument or bank change, on any staff or voice. Bank changes without a new program and changes inside a bar keep their position. Guitar Pro 8 opens the exported sounds and their changes unchanged; before, every change named the first sound of the track there. A change on a grace note is written where Guitar Pro places it, just before the beat.
-* Setting `track.playbackInfo.program` or `bank` and generating the MIDI again plays the new instrument. A repeat or a da capo back to the first bar plays the starting instrument again; a jump back to a later bar keeps the instrument that was playing, as in Guitar Pro. A bank select is sent only when the bank changes, together with a program change.
-* [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play with the instrument and tempo in effect at the beat.
-* Guitar Pro 3 to 5, MusicXML, alphaTex and TablEdit: an instrument change on the first beat of a track is the instrument the track starts with, as Guitar Pro plays it.
-* The program of a drum track selects the drum kit and is kept. Guitar Pro and TablEdit files store no drum kit, their drum tracks play the standard kit (program 0), as does `instrument percussion` in alphaTex.
-* alphaTex export writes bank changes of beats and no instrument on the first beat.
-* TablEdit: a patch change back to bank 0 changes the bank, a patch that keeps the bank in effect adds no bank change.
-
-#### playback: silent notes and staff roles
+#### playback: notes and staves that are shown, but not played
 https://github.com/CoderLine/alphaTab/pull/3159
 
-A note with a [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) of 0 is shown but not played. The new [`Staff.role`](/docs/reference/types/model/staff/#role) holds a [`StaffRole`](/docs/reference/types/model/staffrole): `Regular` (default), `Alternate`, `Cue`, `Ossia` or `Editorial`. Only regular staves are played; the role does not change how the staff is displayed. Silent notes and the notes of staves with another role generate no MIDI events, and the cursor still follows their beats. A tied note or the target of a legato slide is played or silent like the note that starts its sound.
-
-* MusicXML: `<cue/>` notes and notes with `dynamics="0"` are silent, and `<staff-details><staff-type>` sets the role of the staff.
-* alphaTex: the note property `playbackVelocity 0` and the staff metadata tag `\staffRole`, for example `\staffRole alternate`.
-* Guitar Pro: the exporter writes a velocity of 0 and the importer reads it back, so silent notes survive alphaTab's own round trips. Guitar Pro 8 removes a velocity of 0 when it saves a file and does not use the velocity for playback. The exporter does not write the staff role and the beat size.
+A note with a [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) of 0 is silent. A whole staff is silent when its [`Staff.role`](/docs/reference/types/model/staff/#role) is not `Regular`, for example for an ossia or an alternate tab. The cursor still follows the silent beats.
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
@@ -537,70 +212,255 @@ A note with a [`playbackVelocity`](/docs/reference/types/model/note/#playbackvel
   :4 3.3 5.3 7.3 8.3
 `}</AlphaTab>
 
-### Platforms and Packages
+#### render: centered bar rests, configurable full-bar centering
+https://github.com/CoderLine/alphaTab/pull/3089
 
-#### platforms: one engine for the web, Android and .NET
-https://github.com/CoderLine/alphaTab/issues/3091
+A rest for a whole bar is centered in its bar, also when other staves play. A whole note starts at the beginning of the bar, like all other notes. To center whole notes as in 1.9, change [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) or write `\fullBarCenteringMode notesAndRests`.
 
-The web `AlphaTabApi`, the Android `AlphaTabView`, the Compose `AlphaTab` and the Avalonia, MAUI, WPF and WinForms controls run on one engine, written once and shared by all platforms. It keeps the rendered parts of the score, the cursors and the selection, scrolls, and decides which load is shown, the same way everywhere; several fixes in [Improvements & Bugfixes](#improvements--bugfixes) come from it. The API objects keep their members, events and behaviour. The layer through which the controls attach to the engine is internal, so alphaTab 1.10 does not support custom UI facades, see [Custom UI facades](#custom-ui-facades).
+<AlphaTab tex={true} tracks="all">{`
+\\track "Flute"
+\\staff {score}
+C5.1 | C5.1 | r.1
+\\track "Oboe"
+\\staff {score}
+r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
+`}</AlphaTab>
 
-On .NET and Android, the types the controls take are one type each, shared by all controls: `AlphaTabSource` for the source, `TrackSelection` for the tracks, `AlphaTabState` for the values of the score, the rendered tracks, whether a render runs, the player state, the readiness, the position, the playback range and the last error, and `ControlDefaults` for the default settings. Sources are created with factories of the same names everywhere: in Kotlin `AlphaTabSource.asset("song.gp")`, `url`, `bytes`, `score` and `tex`; in C# `AlphaTabSource.Asset("song.gp")`, `Url`, `Bytes`, `Score` and `Tex`. The platforms add overloads: C# `Url(System.Uri)`, `Open(Func<Stream>)` and `Open(Func<CancellationToken, Task<Stream>>)`, read on the thread pool, and `Bytes` also takes a `byte[]`; Kotlin `url(android.net.Uri)`, `open { inputStream }`, read off the main thread, and `bytes(ByteArray)`. Tracks are selected with `TrackSelection.first`, `all`, `indexes(…)` and `tracks(…)` (C#: `First`, `All`, `Indexes(…)` and `Tracks(…)`). Sources and selections are compared by value with `isSameAs`. The Kotlin overloads and `TrackSelection.indexes` for `Int` values are extensions in the `alphaTab` package of the Android library, used by the `AlphaTabView` and the Compose control; `AlphaTabSource.Saver` for `rememberSaveable` is in `alphaTab.compose`. On .NET, `AlphaTabState` also offers the commands `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand` and raises `PropertyChanged`; playback itself is controlled through the API object. In Kotlin, `alphaTab.AlphaTabState` holds the values and the Compose `alphaTab.compose.AlphaTabState` offers them as `StateFlow`s; import them by name, because star imports of both packages make `AlphaTabState` ambiguous. The npm package exports the same types. On every platform, `api.load` also accepts an `AlphaTabSource` and loads it like the controls do, alphaTex through `tex`; on the web, an asset path is a URL relative to the page. Apart from that, the web `AlphaTabApi` does not take these types.
+See [Centered bar rests and full-bar notes](/docs/features/render/coverage-rests#centered).
 
-#### api: applySettings
-https://github.com/CoderLine/alphaTab/issues/3091
+#### render: sharp and flat tunings
+https://github.com/CoderLine/alphaTab/pull/3020
 
-[`applySettings(change)`](/docs/reference/api/applysettings) changes the settings, applies them like [`updateSettings()`](/docs/reference/api/updatesettings) and renders the loaded score again, once. Without a loaded score, it applies the settings without rendering:
+The tuning of a guitar in E♭ can be shown with flats: alphaTab keeps the sharp or flat spelling of Guitar Pro, MusicXML and alphaTex files and writes it back on export. In code, [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) holds the written pitch of every string.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2)
+:4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
+`}</AlphaTab>
+
+See [Sharp and flat tunings](/docs/features/render/tuning-display#sharp-and-flat-tunings).
+
+#### model: hammer-ons and slides connect the right notes
+https://github.com/CoderLine/alphaTab/pull/3137
+
+Hammer-ons, pull-offs and slides lead to the note the file names, or else to the note on the same string on the next beat, as in Guitar Pro. Without such a note, alphaTab draws a short arc or a short falling line. In alphaTex, a link ID on both notes connects them over other beats:
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 3.3{h "a"} 0.2 5.3{h "a"} r | 5.3{h} r 7.3{sl} 0.2
+`}</AlphaTab>
+
+See [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
+
+#### model: names of drum sounds and the default drum kit
+https://github.com/CoderLine/alphaTab/pull/3131
+https://github.com/CoderLine/alphaTab/pull/3169
+
+You build a drum editor or a legend: every drum sound has a display name such as `Snare (side stick)` in [`InstrumentArticulation.name`](/docs/reference/types/model/instrumentarticulation#name), and [`Note.getPercussionArticulation()`](/docs/reference/types/model/note#getpercussionarticulation) gives the sound of a drum note.
+
+[`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations) adds the full Guitar Pro drum kit to a track, so you need no list of your own. See [Names of the drum sounds](/docs/features/render/drum-tabs#articulation-names) and [Drum tracks in code](/docs/features/extend/programmatic-score-construction#drum-tracks).
+
+### Rendering
+
+#### render: CSS colors and dark mode
+https://github.com/CoderLine/alphaTab/pull/3169
+
+On the web, every color of the score can be a CSS color, such as `var(--ink, #000)`, `currentColor` or `light-dark(#000, #fff)`:
 
 ```js
-api.applySettings(settings => {
-    settings.display.scale = 1.5;
+api.applySettings((settings) => {
+  settings.display.resources.mainGlyphColor = alphaTab.model.Color.fromJson('var(--ink, #000)');
 });
 ```
 
-Without a loaded score, it applies the settings and the next score renders with them. The `updateSettings { … }` of the Compose state calls it.
+With the SVG engine, the score follows a theme switch of the page at once. With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. See [CSS colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
 
-#### kotlin: platform-independent alphaTab-core library
-https://github.com/CoderLine/alphaTab/issues/2458
+#### render: attribution position, side and label
+https://github.com/CoderLine/alphaTab/pull/3161
 
-alphaTab for Kotlin is published as two packages, like the .NET version. The new [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer: load files, render to PNG or SVG through alphaSkia, generate MIDI and synthesize audio on servers, in command-line tools or in desktop applications. [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) stays the Android library with the `AlphaTabView` and is built on top of the core. Details: [Platforms and packages](/docs/platforms) and [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
+The attribution is the official logo, "♪ αlphαTab". You can move it to the first bar with [`display.attributionPosition`](/docs/reference/settings/display/attributionposition), put it above or below the system with [`display.attributionSide`](/docs/reference/settings/display/attributionside), and add a text such as `rendered by` with [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel).
 
-The Javadoc jars of the Kotlin packages contain only a README: IDEs show the documentation from the KDoc in the sources jars, and the [API reference](/docs/reference/api) is on this site.
+<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
+`}</AlphaTab>
+
+See [Position and label](/docs/attribution#position-and-label).
+
+#### render: text gets the space it needs in SVG
+https://github.com/CoderLine/alphaTab/pull/3115
+
+The SVG engine measures text with the real font: with the browser on the web, with alphaSkia in Node.js, on .NET and on the JVM. Titles, lyrics and chord names in your own font no longer overlap or leave gaps. A font that alphaTab cannot find in the style sheets of your page is handed over with [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). See [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg) and [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
+
+#### render: staff kind and staff lines in the bounds
+https://github.com/CoderLine/alphaTab/pull/3131
+
+You draw an overlay or let users click a string: the bounds of a bar tell which kind of staff it is (`score`, `tab`, `slash` or `numbered`) and where its lines are. See [Staff kinds and staff lines](/docs/features/interact/bounds-lookup#staff-kinds-and-staff-lines).
+
+#### render: the SVG elements of a beat
+https://github.com/CoderLine/alphaTab/pull/3166
+
+In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) returns the SVG elements of a beat, for example to color it with CSS. See [Styling single beats](/docs/features/interact/styling-single-beats).
+
+### Player
+
+#### player: a new synthesizer
+https://github.com/CoderLine/alphaTab/pull/3078
+
+alphaSynth, written for alphaTab, replaces the synthesizer of 1.9 on all platforms. The same SoundFont sounds closer to what its author intended:
+
+* Stereo samples, filter resonance and modulators of the SoundFont are played.
+* Songs have reverb and chorus, so they sound less dry.
+* Songs with many tracks no longer clip.
+* Pausing fades the sound out instead of cutting it off.
+* The cursor and the events follow the sound you hear. On the web, alphaTab takes the delay of the audio output into account.
+* On the web, the sound is made in a Web Worker, so a busy page does not disturb it. You need no `SharedArrayBuffer` and no cross-origin isolation.
+
+You change no code for it. Listen to your songs again and read [what changes](#upgrade-playback). See [Synthesizer](/docs/features/play-sync/synthesizer).
+
+We thank the authors of TinySoundFont, the base of the synthesizer in 1.9 and before.
+
+#### player: the synthesizer together with a recording
+https://github.com/CoderLine/alphaTab/pull/3078
+
+The synthesizer can play along with a backing track or a video, for example a click or a guide melody. Users can switch between the recording and the synthesizer while the song plays; the position stays.
+
+```js
+api.settings.player.playerMode = alphaTab.PlayerMode.EnabledBackingTrackWithSynthesizer;
+api.updateSettings();
+
+api.isMediaEnabled = false; // only the synthesizer
+api.synthesizerVolume = 0.5; // the balance of the two
+```
+
+For a video, use `EnabledExternalMediaWithSynthesizer`. Songs with sync points also follow the timing of the recording when only the synthesizer plays; `api.useSyncPoints = false` turns this off. See [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording).
+
+#### player: instrument and balance of a track while the song plays
+
+A mixer can change the instrument and the balance of a track during playback. The score is not changed.
+
+```js
+const guitar = [api.score.tracks[0]];
+api.changeTrackProgram(guitar, 25); // steel guitar
+api.changeTrackBalance(guitar, 0); // left
+
+api.changeTrackProgram(guitar, null); // as in the song
+```
+
+The audio export has the options [`trackProgram`](/docs/reference/types/synth/audioexportoptions#trackprogram) and [`trackBalance`](/docs/reference/types/synth/audioexportoptions#trackbalance). If your app changed `playbackInfo` and generated the MIDI again for this, the two methods replace that code. See [Per-track mixing](/docs/features/play-sync/per-track-mixing).
+
+#### player: play from the first moment
+https://github.com/CoderLine/alphaTab/pull/3078
+
+[`play()`](/docs/reference/api/play) works as soon as the song is loaded, also while the SoundFont is still downloading. The cursor moves, and the sound joins when the SoundFont is there. To let users start early, enable your play button on [`midiLoaded`](/docs/reference/api/midiloaded). [`playerReady`](/docs/reference/api/playerready) still waits for the SoundFont.
+
+#### player: playBeat and playNote play on top of the song
+https://github.com/CoderLine/alphaTab/pull/3078
+
+[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. They also work with a backing track or a video once you load a SoundFont. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
+
+#### player: effects and own sounds with Web Audio
+https://github.com/CoderLine/alphaTab/pull/3166
+
+Send the sound of alphaTab through your own audio nodes, or play your own sounds in the same audio context:
+
+```js
+const output = api.player.output;
+const limiter = output.context.createDynamicsCompressor();
+limiter.connect(output.context.destination);
+output.destination = limiter;
+```
+
+See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
+
+#### player: play and export without a score on the page
+https://github.com/CoderLine/alphaTab/pull/3088
+
+[`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) creates the player without an element and without rendering, for example for an ear training app. On .NET and Android you open the audio device yourself with `createWithAudioDevice`. [Audio exports](/docs/guides/lowlevel-apis#headless-audio-export) work in Node.js and on servers. See [Playing files](/docs/guides/lowlevel-apis#playing-files) in the low-level API guide.
+
+#### player: times of bars and beats
+https://github.com/CoderLine/alphaTab/pull/3087
+
+Build a timeline, a marker list or karaoke text: [`api.tickCache`](/docs/reference/api/tickcache) gives the time of every bar and beat in milliseconds, in the song or in the recording.
+
+```js
+const time = api.tickCache.getMasterBarStartTime(api.score.masterBars[16]);
+const tick = api.tickCache.timeToTick(30000); // the position after 30 seconds
+```
+
+See [Times of bars and beats](/docs/guides/times-of-bars-and-beats).
+
+#### player: select a range with a finger or pen
+https://github.com/CoderLine/alphaTab/pull/3167
+
+On the web, users select a playback range by touch: hold a beat for half a second, then drag. The score scrolls along at the edges. The gesture is on whenever range selection is on. [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) changes the hold time. See [Range selection](/docs/features/interact/range-selection#touch).
+
+#### player: scroll to a bar or beat
+https://github.com/CoderLine/alphaTab/pull/3169
+
+[`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) scrolls to any beat, also without a player: for a list of sections, a bar number or a link to a bar. See [Scroll to a bar](/docs/features/interact/scroll-to-a-bar).
+
+#### player: a new default SoundFont
+https://github.com/CoderLine/alphaTab/pull/3121
+
+`default.sf3` replaces the Sonivox SoundFonts. It holds the General MIDI instruments of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins and is free for any use, also commercial. On the web, change the file name in the URL:
+
+```js
+const api = new alphaTab.AlphaTabApi(element, {
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3', // was sonivox.sf3
+  },
+});
+```
+
+The file is 4.3 MB instead of 1 MB. `sonivox.sf2` and `sonivox.sf3` stay in the npm package until alphaTab 2.0; loading one logs a warning. The .NET and Android controls play `default.sf3` without a change. An app with its own SoundFont can [leave the default one out](#upgrade-packages) and is about 4 MB smaller. See [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
+
+#### playback: instruments play as in Guitar Pro
+https://github.com/CoderLine/alphaTab/pull/3129
+
+A track starts with the instrument Guitar Pro starts it with, and changes of the instrument play at their exact position. A repeat back to the first bar brings the first instrument back. Exported Guitar Pro files keep every instrument change. In code, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) is the instrument a track starts with, on a drum track the drum kit. See [Instruments and instrument changes](/docs/features/play-sync/synthesizer#instrument-changes).
+
+### Platforms and Packages
 
 #### android: a Jetpack Compose control
-https://github.com/CoderLine/alphaTab/issues/1475
+https://github.com/CoderLine/alphaTab/pull/3096
 
-The new [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) displays alphaTab in Compose UIs, without wrapping the `AlphaTabView` in an `AndroidView`:
+The new package [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) shows and plays scores in Compose:
 
 ```kotlin
 val state = rememberAlphaTabState()
 AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.asset("song.gp"))
 ```
 
-`rememberAlphaTabState` keeps the engine in a `ViewModel`: a rotation keeps the score, the layout, the playback position and the scroll position, and playback continues. The scroll position, the playback position, the range, looping and the speed are saved like `rememberSaveable` state and come back after a process death once the score is loaded again. The state offers the score, the rendered tracks, whether a render runs, the player state, the readiness, the position, the playback range and the last error as `StateFlow`s, `play`, `pause`, `playPause`, `stop` and `updateSettings { … }`; `state.api` is the full engine API. `AlphaTab` takes the `source` (URI, asset, bytes, a stream, `Score` or alphaTex) and the `trackSelection` as reactive parameters like the React provider: a new source loads, a change of the tracks re-renders, equal values do nothing while the score of the source is displayed. The score scrolls in both directions with fling and nested scrolling, a tap seeks, a long press and drag selects a playback range, `onBeatClick` and `onNoteClick` report taps, and playback pauses when the app goes to the background but not on rotation. Cursor and selection colors and a content padding are parameters. Apps need minSdk 26 and compileSdk 37.1 or newer. Details: [Jetpack Compose on Android](/docs/features/extend/compose-android).
+The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
 
-#### android: the AlphaTabView keeps its engine across rotations
-https://github.com/CoderLine/alphaTab/issues/1475
+#### android: the AlphaTabView survives rotations
+https://github.com/CoderLine/alphaTab/pull/3096
 
-The engine of an `AlphaTabView` lives longer than the view. A view with an id keeps it in a `ViewModel` of its activity or fragment: after a rotation the score, the layout, the playback position, the loop and the selection are still there, and playback continues. Removing the view from the window, as a `RecyclerView`, a `ViewPager2`, the fragment back stack or a reused Compose `AndroidView` do, only detaches it from the engine. Apps that want to own the engine create it with `AlphaTabView.createApi(context, settings)` and pass it to `view.attachApi(api)`. The view saves its scroll position, tracks, playback position, range, looping, speed and a URI or alphaTex source with the instance state and restores them after a process death, without resuming playback. Details: [Lifetime](/docs/features/extend/alphatabview-android#lifetime).
-
-The view gets a `(context)` constructor and XML attributes (`alphaTab:file`, `tex`, `tracks`, `layoutMode`, `scale`, `playerMode` and the cursor and selection colors, themeable through `alphaTabViewStyle`). The score scrolls horizontally and vertically at once, flings diagonally and works inside nested-scrolling parents. Playback holds the audio focus and pauses when another app takes it or the headphones are unplugged (`handleAudioFocus`); `pauseOnBackground` (off by default, as in 1.9) pauses it when the app goes to the background. Like the Compose control, the view takes a declarative `source` and `trackSelection` and offers the core `AlphaTabState` as `state`; the XML attributes, `tracks` and `renderTracks()` go through the same path. `api.applySettings { … }` changes, applies and renders settings in one call, and `asFlow()` collects any event as a Kotlin `Flow`. `alphaTab.AlphaTabApi` is the engine without a view, which the Compose control displays.
+An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView`, a `ViewPager2` or on the back stack. The view can be configured in XML (`alphaTab:file`, `tex`, `tracks`, `layoutMode`, `scale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
 
 #### dotnet: an Avalonia control
-https://github.com/CoderLine/alphaTab/issues/3092
+https://github.com/CoderLine/alphaTab/pull/3101
 
-The new [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) package displays and plays scores in Avalonia 12 apps on Windows, Linux and macOS:
+The new package [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) shows and plays scores in Avalonia 12 apps on Windows and Linux. On macOS it shows them; for sound, you provide an audio device.
 
 ```xml
 <alphaTab:AlphaTabView x:Name="Score" Source="avares://MyApp/Assets/song.gp" TrackSelection="all" />
 <Button Content="Play / Pause" Command="{Binding #Score.State.PlayPauseCommand}" />
 ```
 
-The engine, `AlphaTab.Avalonia.AlphaTabApi`, outlives the view: a view model keeps it and binds it to `Api`, and a view shown again displays the score without loading it again. `Source` takes `avares:`, `file:` and `http(s):` URIs, resources of the app, bytes, streams, a `Score` or alphaTex, and `TrackSelection` takes `all` or track indexes. `State` offers the score, the rendered tracks, whether a render runs, the player state, the readiness, the position, the playback range and the last error for data binding, with commands for player buttons. The synthesizer plays through WASAPI on Windows and ALSA on Linux, both through NAudio 3; backing tracks play through Media Foundation and Ogg Vorbis on Windows and as WAV and Ogg Vorbis on Linux. On macOS, the control renders but has no built-in audio device: the engine takes an audio device of the app. A click seeks, a drag selects a playback range, the beat cursor moves on the compositor, and the theme sets the cursor colors for the light and dark variants. Details: [Avalonia control](/docs/features/extend/avalonia-control).
+Your view model can own the player and bind it to `Api`, so a view shown again does not load the song again. See [Avalonia control](/docs/features/extend/avalonia-control).
 
 #### dotnet: a MAUI control for Android
-https://github.com/CoderLine/alphaTab/issues/3092
+https://github.com/CoderLine/alphaTab/pull/3101
 
-The new [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) package displays and plays scores in .NET MAUI 11 apps on Android 8.0 (API 26) and later:
+The new package [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) shows and plays scores in .NET MAUI 11 apps on Android 8.0 and later. Windows, iOS and Mac Catalyst are not supported.
 
 ```csharp
 builder.UseMauiApp<App>().UseAlphaTab();
@@ -610,19 +470,16 @@ builder.UseMauiApp<App>().UseAlphaTab();
 <alphaTab:AlphaTabView Source="song.gp" TrackSelection="all" Api="{Binding Engine}" />
 ```
 
-`AlphaTabView` takes the same `Source`, `TrackSelection`, `Api` and `State` as the Avalonia control, and `BarCursorColor`, `BeatCursorColor` and `SelectionColor` take `AppThemeBinding`. A view creates its own engine when it gets a handler and destroys it when MAUI disconnects the handler, for example when its page is popped; an engine of the app, `AlphaTab.Maui.AlphaTabApi`, stays until the app destroys it. The score scrolls in both directions with fling and nested scrolling, a tap seeks, a long press and drag selects a playback range, `BeatClicked` and `NoteClicked` report taps, playback holds the audio focus, pauses when the headphones are unplugged and, with `PauseOnBackground` (on by default), when the app goes to the background; the synthesizer plays through `AudioTrack` and backing tracks through `MediaPlayer`. The Windows, iOS and Mac Catalyst heads of MAUI are not supported; Windows apps use the WPF, WinForms or Avalonia control. Details: [.NET MAUI control](/docs/features/extend/maui-control).
+See [.NET MAUI control](/docs/features/extend/maui-control).
 
-#### dotnet: WPF and WinForms controls keep their engine
-https://github.com/CoderLine/alphaTab/issues/3092
+#### dotnet: WPF and WinForms controls for view models
+https://github.com/CoderLine/alphaTab/pull/3101
 
-The WPF control `AlphaTab` and the WinForms control `AlphaTabControl` stay source-compatible and gain the model of the new controls. An engine created with `CreateApi` lives in a view model or presenter and is set or bound to `Api`, which is now settable; `Source`, `TrackSelection` and the read-only `State` with its commands are bindable:
+Existing code still compiles. New is that a view model or presenter can own the player, and that `Source`, `TrackSelection` and the player state are bindable:
 
 ```csharp
-public SongViewModel()
-{
-    Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
-    State = Engine.GetState();
-}
+Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+State = Engine.GetState();
 ```
 
 ```xml
@@ -630,33 +487,28 @@ public SongViewModel()
 <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
 ```
 
-Unloading a control or recreating its window handle only detaches it from the engine; the engine a control creates itself ends with its window (WPF) or when the control is disposed (WinForms). `api.ApplySettings(s => …)` changes, applies and renders settings in one call, on every .NET engine, and `api.GetState()` returns the `State` of every engine of the controls, so a view model binds its commands without a reference to the view. `TrackSelection.Tracks(tracks)` selects tracks picked from `Score.Tracks`, for example in a list. Both controls render lazily, only the parts in the viewport, follow DPI changes of their monitor and draw the cursors and the selection below the notation, which WinForms did not draw at all before. Setting `Tracks` goes through the same path as `Source` and `TrackSelection`, so the one set last decides what is shown. WinForms data binding follows the new `SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` events, and buttons take the commands of `State` through `Button.Command`. Details: [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) and [Configuration (.NET)](/docs/getting-started/configuration-net).
+Both controls render only the visible part of the score. The WinForms control now shows the cursors and the selection. See [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
 
-#### dotnet: .NET 8 and .NET 10 builds
+#### kotlin: alphaTab on servers and desktops
+https://github.com/CoderLine/alphaTab/pull/3018
 
-The `AlphaTab` NuGet package contains `net8.0` and `net10.0` builds next to the `netstandard2.0` one. Apps on .NET 8 and 9 get the `net8.0` build, apps on .NET 10 and later the `net10.0` build; both use the span and memory APIs of the platform instead of the `System.Memory` package, and each depends on a System.Drawing.Common version that supports its runtime. The XML documentation of the package leaves out alphaTab's internal types, so `AlphaTab.xml` is smaller than in 1.9. See [Package changes](#package-changes).
+The new package [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer. Load files, render them to PNG or SVG, and generate MIDI or audio, without Android. The Android package is built on top of it. See [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
 
-#### packages: the default SoundFont in a package of its own
+#### platforms: the same behavior on the web, Android and .NET
+https://github.com/CoderLine/alphaTab/pull/3117
 
-On .NET and Android, the default SoundFont `default.sf3` comes in a package of its own that the controls depend on: [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) on NuGet and [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) on Maven Central. Apps get it without a change and play with it. Apps that play with a SoundFont of their own leave it out and get about 4 MB smaller: in the test apps, 4.31 MB for an Avalonia single-file app, 3.58 MB for the APK of a MAUI app and 3.83 MB for the APK of an Android app.
+Loading, scrolling, selection and cursors are now written once and work the same in every control. On all platforms, `api.load` accepts an `AlphaTabSource`, and the controls share the types for the source, the tracks and the player state. See [Platforms and packages](/docs/platforms) and [Configuration (.NET)](/docs/getting-started/configuration-net).
 
-* NuGet: `AlphaTab.Windows`, `AlphaTab.Avalonia` and `AlphaTab.Maui` depend on `AlphaTab.SoundFont` in the same version. The package holds no assembly. Its build file embeds the SoundFont into the assembly of the app as the resource `AlphaTab.SoundFont.default.sf3`, where the controls find it with single-file publishing, trimming and .NET MAUI; a MAUI app carries it once. Apps and test projects embed it, class libraries do not. The MSBuild property `<AlphaTabDefaultSoundFont>false</AlphaTabDefaultSoundFont>` in the project file of the app leaves it out, `true` embeds it into a library, for example a plugin that a host application loads. See [Default SoundFont](/docs/getting-started/installation-net#default-soundfont).
-* Android: `net.alphatab:alphaTab` depends on `net.alphatab:alphaTab-soundfont` in the same version, an AAR with the asset `alphaTab/default.sf3` and its licence and README next to it. An app leaves it out with `exclude(group = "net.alphatab", module = "alphaTab-soundfont")` on its alphaTab dependency. See [Default SoundFont](/docs/getting-started/installation-kotlin#default-soundfont).
-* Without the default SoundFont, the controls start without a SoundFont, as before one is loaded: backing tracks and external media play, the synthesizer stays silent until the app calls [`loadSoundFont`](/docs/reference/api/loadsoundfont), and alphaTab logs at the info level that it found no default SoundFont.
+#### api: change settings and render in one call
+https://github.com/CoderLine/alphaTab/pull/3117
 
-#### packages: sizes
+[`applySettings`](/docs/reference/api/applysettings) replaces `updateSettings()` followed by `render()`:
 
-The new synthesizer makes the packages larger. The numbers compare the published 1.9.0 packages with a release build of 1.10.
-
-* Web: `alphaTab.core.min.mjs` in the npm package is 1335 KiB, or 359 KiB with gzip and 292 KiB with Brotli. That is 158 KiB more than in 1.9, or 56 KiB with gzip and 48 KiB with Brotli. The synthesizer and alphaTab's code around it take about 198 KiB of the minified file, where the old synthesizer took 104 KiB; the rest of the growth comes from the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
-* npm: the `@coderline/alphatab` package is 20.82 MB unpacked, against 14.41 MB for 1.9.0. Of the growth, 4.31 MB is the new default SoundFont `default.sf3`; the deprecated `sonivox.sf2` and `sonivox.sf3` stay in the package until 2.0.
-* Android: an app installs the `alphaTab` AAR (0.53 MB, including the Bravura font and its licence), `alphaTab-soundfont` (3.77 MB, the default SoundFont `default.sf3`) and `alphaTab-core` (4.47 MB), together 8.77 MB, 77 % more than the 4.95 MB of the 1.9 AAR. Without `alphaTab-soundfont` they are 5.00 MB, 1 % more. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
-* Compose: Compose apps add the `alphaTab-compose` AAR (0.11 MB) to the Android libraries.
-* JVM: `alphaTab-core` is 4.47 MB. It contains no font or SoundFont files.
-* .NET: the `AlphaTab` package is 3.80 MB with its three builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 547 KB for each build, down from 834 KB.
-* .NET UI packages: `AlphaTab.Windows` is 0.04 MB, `AlphaTab.Avalonia` 0.03 MB and `AlphaTab.Maui` 0.04 MB with its `net11.0` and `net11.0-android` builds; none of them contains a SoundFont. `AlphaTab.SoundFont` is 3.76 MB, nearly all of it `default.sf3`, which an app embeds once (4.31 MB).
-
-Web sizes are measured on the files, compressed with gzip at level 9 and Brotli at quality 11 (1 KiB = 1024 bytes); package sizes are the sizes of the AAR, JAR and nupkg files (1 MB = 1,000,000 bytes).
+```js
+api.applySettings((settings) => {
+  settings.display.scale = 1.5;
+});
+```
 
 ### Improvements & Bugfixes
 
