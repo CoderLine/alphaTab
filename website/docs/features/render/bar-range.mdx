@@ -28,7 +28,7 @@ A musician on stage turns pages instead of scrolling. A lesson shows the four ba
 
 ## Page through a long song {#paging}
 
-Change `startBar` and render again. The song stays loaded, so turning a page needs no download:
+Change `startBar` and render again. The song stays loaded, so turning a page needs no download. In the same step, [`notation.elements`](/docs/reference/settings/notation/elements) shows the title, artist, tuning and tempo on the first page and hides them on the later ones:
 
 ```html
 <button id="previous">Previous bars</button>
@@ -39,30 +39,42 @@ Change `startBar` and render again. The song stays loaded, so turning a page nee
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
+const { NotationElement } = alphaTab;
 const barsPerPage = 8;
+const firstPageOnly = [
+  NotationElement.ScoreTitle,
+  NotationElement.ScoreSubTitle,
+  NotationElement.ScoreArtist,
+  NotationElement.ScoreWords,
+  NotationElement.ScoreMusic,
+  NotationElement.ScoreWordsAndMusic,
+  NotationElement.GuitarTuning,
+  NotationElement.EffectTempo,
+];
+
 const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   display: { startBar: 1, barCount: barsPerPage },
 });
+let currentPage = 0;
 
-/** Shows the page with the bar of the given index; the first bar has the index 0. */
-function showPageOf(barIndex) {
-  const startBar = barIndex - (barIndex % barsPerPage) + 1;
-  const isOutside = barIndex < 0 || barIndex >= api.score.masterBars.length;
-  if (isOutside || startBar === api.settings.display.startBar) {
+/** Shows the page with the given index; the first page has the index 0. */
+function showPage(page) {
+  const barCount = api.score?.masterBars.length ?? 0;
+  if (page === currentPage || page < 0 || page * barsPerPage >= barCount) {
     return;
   }
-  api.settings.display.startBar = startBar;
+  currentPage = page;
+  api.settings.display.startBar = page * barsPerPage + 1;
+  for (const element of firstPageOnly) {
+    api.settings.notation.elements.set(element, page === 0);
+  }
   api.updateSettings();
   api.render();
 }
 
-document.getElementById('previous').addEventListener('click', () => {
-  showPageOf(api.settings.display.startBar - 1 - barsPerPage);
-});
-document.getElementById('next').addEventListener('click', () => {
-  showPageOf(api.settings.display.startBar - 1 + barsPerPage);
-});
+document.getElementById('previous').addEventListener('click', () => showPage(currentPage - 1));
+document.getElementById('next').addEventListener('click', () => showPage(currentPage + 1));
 ```
 
 If your page also plays the song, let the pages turn with the music. The [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) event gives you the position in the song, and the [tick cache](/docs/reference/api/tickcache) knows which bar is played there:
@@ -71,10 +83,17 @@ If your page also plays the song, let the pages turn with the music. The [`playe
 api.playerPositionChanged.on(({ currentTick }) => {
   const bar = api.tickCache?.masterBars.find((b) => currentTick >= b.start && currentTick < b.end);
   if (bar) {
-    showPageOf(bar.masterBar.index);
+    showPage(Math.floor(bar.masterBar.index / barsPerPage));
   }
 });
 ```
+
+### What the first bar shows {#what-the-first-bar-shows}
+
+A range can start anywhere, so its first bar repeats what the musician has to know there: clef, key signature, time signature, tempo, capo and swing feel.
+
+- Tempo: without `EffectTempo`, the later pages do not show a change of tempo either. If your songs have such changes, remove it from the list.
+- Time signature: it has no entry in `notation.elements`. Hide it on the first bar of a page with the [staff element display](./staff-element-display).
 
 ## Show an excerpt {#excerpt}
 
@@ -95,38 +114,12 @@ const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/ode-to-joy.gp' },
   display: { startBar: 5, barCount: 4 },
   notation: {
-    elements: new Map([
-      [alphaTab.NotationElement.ScoreTitle, false],
-      [alphaTab.NotationElement.ScoreSubTitle, false],
-      [alphaTab.NotationElement.TrackNames, false],
-      [alphaTab.NotationElement.GuitarTuning, false],
-    ]),
+    elements: { scoreTitle: false, scoreSubTitle: false, trackNames: false, guitarTuning: false },
   },
 });
 ```
 
 The player still plays the whole song. To play only the bars of the excerpt, [set the playback range](/docs/features/play-sync/looping-a-section) to them.
-
-## What the first bar shows {#what-the-first-bar-shows}
-
-A range can start anywhere, so its first bar repeats what the musician has to know there: clef, key signature, time signature, tempo, capo and swing feel.
-
-For an app that turns pages, tempo and time signature on every page can be too much. This hides both in the whole song:
-
-```js
-api.settings.notation.elements.set(alphaTab.NotationElement.EffectTempo, false);
-api.updateSettings();
-
-api.scoreLoaded.on((score) => {
-  const stylesheet = score.stylesheet;
-  stylesheet.scoreConfig.timeSignature = { isVisible: false };
-  stylesheet.tabConfig.timeSignature = { isVisible: false };
-  stylesheet.slashConfig.timeSignature = { isVisible: false };
-  stylesheet.numberedConfig.timeSignature = { isVisible: false };
-});
-```
-
-The musician then does not see a change of tempo or time signature either. If your songs have such changes, hide the time signature only [on the first bar of the page](./staff-element-display).
 
 ## Where to look next
 
