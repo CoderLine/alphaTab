@@ -20,7 +20,6 @@ const CountInControls: React.FC = () => {
   const [countIn, setCountIn] = useState(true);
   const [metronome, setMetronome] = useState(false);
   const [phase, setPhase] = useState<PlaybackPhase>('Stopped');
-  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     if (api) { api.countInVolume = countIn ? 0.7 : 0; }
@@ -34,21 +33,11 @@ const CountInControls: React.FC = () => {
     'playerStateChanged',
     (e) => {
       const isPlaying = e.state === alphaTab.synth.PlayerState.Playing;
-      setPlaying(isPlaying);
-      if (e.stopped) {
-        setPhase('Stopped');
-      } else if (!isPlaying) {
-        setPhase('Paused');
-      }
-    },
-  );
-
-  // A negative currentTick means the count-in bar is currently playing.
-  useAlphaTabEvent(
-    'playerPositionChanged',
-    (e) => {
-      if (playing) {
-        setPhase(e.currentTick < 0 ? 'Count-in bar' : 'Playing');
+      if (!isPlaying) {
+        setPhase(e.stopped ? 'Stopped' : 'Paused');
+      } else {
+        // The first Playing starts the count-in, the second one ends it.
+        setPhase((p) => (countIn && p !== 'Count-in bar' ? 'Count-in bar' : 'Playing'));
       }
     },
   );
