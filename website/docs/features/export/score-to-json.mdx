@@ -1,6 +1,6 @@
 ---
 title: "Score to JSON and back"
-description: "Copy a `Score` or send it to a worker or another part of your app as JSON with `JsonConverter`, and load it back."
+description: "Copy a `Score`, or send it to a Web Worker or another part of your app with `JsonConverter`."
 sidebar_custom_props:
   since: "1.2"
   feature_chapter: serialization
@@ -17,75 +17,91 @@ keywords:
 
 import { ScoreJsonDemo } from '@site/src/components/ScoreJsonDemo';
 
-`JsonConverter` turns a `Score` into a JSON string or into nested `Map` objects, and back. Use it to copy a score, or to send a score to a worker or between two parts of your app that run the same alphaTab version.
-
-:::warning
-
-Do not store scores as JSON in files or databases. The format is internal to alphaTab and can change with every version, so a later version may load an older JSON without its slurs, for example, or not at all. Store the original file, or write the score with [`Gp7Exporter`](export-to-guitar-pro-7) or [`AlphaTexExporter`](export-to-alphatex).
-
-:::
+You want to change a score but keep the original, or read a large file in a Web Worker so that the page stays responsive. A `Score` is a graph of linked objects, so `structuredClone`, `postMessage` and `JSON.stringify` do not give you a working copy. `JsonConverter` turns it into plain data and back into a `Score`.
 
 <ScoreJsonDemo showCode={false} />
 
-The score above is a live `Score` instance. Pass it through `JsonConverter.scoreToJson(...)` and you get a JSON string. `JsonConverter.scoreToJsObject(...)` returns the same data as nested `Map` objects.
+:::warning
 
-## Round-trip in code
+Do not store scores as JSON in files or databases. The format is internal to alphaTab and can change with every version, so another version may load the JSON with missing parts or not at all. Store the original file, or write the score with [`Gp7Exporter`](export-to-guitar-pro-7) or [`AlphaTexExporter`](export-to-alphatex).
+
+:::
+
+## Copy a score {#copy-a-score}
+
+Change the copy as you like, the original stays as it is:
+
+```html
+<button id="practice-version">Practice version</button>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const { JsonConverter } = alphaTab.model;
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
-function sendScore(score, worker) {
-  const json = alphaTab.model.JsonConverter.scoreToJson(score);
-  worker.postMessage({ type: 'score', json });
+function copyScore(score) {
+  return JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), api.settings);
 }
 
-function receiveScore(message) {
-  const score = alphaTab.model.JsonConverter.jsonToScore(message.json, api.settings);
+document.getElementById('practice-version').addEventListener('click', () => {
+  const copy = copyScore(api.score);
+  copy.title = `${copy.title} (practice version)`;
+  api.renderScore(copy);
+});
+```
+
+If you changed notes of the original in code, call `score.finish(api.settings)` on it before you copy it.
+
+## Load a score in a Web Worker
+
+The worker reads the file and sends the score to the page. The page shows it with [`renderScore()`](/docs/reference/api/renderscore):
+
+```js title="score-worker.js"
+import * as alphaTab from '@coderline/alphatab/core';
+
+self.addEventListener('message', (e) => {
+  const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(e.data);
+  self.postMessage(alphaTab.model.JsonConverter.scoreToJsObject(score));
+});
+```
+
+```js title="page.js"
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {});
+
+const worker = new Worker(new URL('./score-worker.js', import.meta.url), { type: 'module' });
+worker.addEventListener('message', (e) => {
+  const score = alphaTab.model.JsonConverter.jsObjectToScore(e.data, api.settings);
   api.renderScore(score);
-}
+});
+
+const response = await fetch('/scores/song.gp');
+worker.postMessage(new Uint8Array(await response.arrayBuffer()));
 ```
 
-`getAlphaTabContainer()` is the platform-specific render target.
+In your own worker, import `@coderline/alphatab/core`. The main module would turn it into a worker of alphaTab as well.
 
-`scoreToJson` and `jsonToScore` work with a string and exist on Web only. `scoreToJsObject` and `jsObjectToScore` exist on all platforms and work with nested `Map` objects, which `postMessage` can send without an intermediate string.
+## Pick the method
 
-## What survives the round-trip
+| You want to | Methods | Platforms |
+| --- | --- | --- |
+| copy a score, or send it with `postMessage` | `scoreToJsObject`, `jsObjectToScore` | all |
+| send a score as text, for example from a Node.js server to the page | `scoreToJson`, `jsonToScore` | Web and Node.js |
 
-`scoreToJsObject` walks every level of the model — score metadata, tracks, staves, bars, voices, beats, notes — and emits a `Map` per node with:
+`scoreToJsObject` returns nested `Map` objects. Do not pass them to `JSON.stringify`, which writes a `Map` as `{}`; use `scoreToJson` for text. Both sides must run the same version of alphaTab.
 
-- All primitive and enum properties (durations, pitches, fret numbers, effect flags).
-- Style containers (`ScoreStyle`, `TrackStyle`, and so on) with their color maps.
-- Playback information, tuning, chord definitions, and lyric assignments.
-- Backing-track metadata, without the audio. Set [`BackingTrack.rawAudioFile`](/docs/reference/types/model/backingtrack#rawaudiofile) of the loaded score again if you need it.
-- Ties, slurs, slides, hammer-ons and pull-offs between notes.
-
-`jsObjectToScore` reconstructs the graph and calls `Score.finish(settings)` to relink parent references, rebuild caches, and validate durations. Pass a `Settings` instance if you want the reconstruction to apply your project's notation flags; omit it to accept defaults.
-
-## Copy a score
-
-A round trip through the JavaScript object gives you an independent copy of a score. Use it to keep the original while you change the copy in code:
-
-```js
-const { JsonConverter } = alphaTab.model;
-const copy = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(api.score), api.settings);
-```
-
-Changes to the copy do not affect the original. Because `jsObjectToScore` runs `finish` again, the copy carries freshly derived state, such as ties, lookups and beat positions, the same as a score loaded from a file. If you changed the original in code, call `score.finish(settings)` on it before you copy it, so the links written to the JSON match the notes. A link to a note that is not part of the score is left out.
-
-## Use cases
-
-- Copy a score before you change it, see [above](#copy-a-score).
-- Build a score in a worker and send it to the main thread to render it there.
-- Send a score from a backend to a frontend that runs the same alphaTab version.
+The result contains the whole score with its styles and playback information, except for the audio of a backing track. Set [`score.backingTrack.rawAudioFile`](/docs/reference/types/model/backingtrack#rawaudiofile) again if you need it.
 
 ## Where to look next
 
-- [Settings to JSON](settings-to-json) — the sibling call for `Settings`.
-- [Export to Guitar Pro 7](export-to-guitar-pro-7) and [Export to alphaTex](export-to-alphatex) — the formats to store a score in. alphaTex is text, so it also suits version control.
-- [`api.renderScore`](/docs/reference/api/renderscore) — hand the deserialized `Score` back to the renderer.
-- [`JsonConverter`](/docs/reference/types/model/jsonconverter) in the API reference — the methods `scoreToJson`, `jsonToScore`, and `scoreToJsObject` live here.
+- [Settings to JSON](settings-to-json) — the same for the settings.
+- [Export to Guitar Pro 7](export-to-guitar-pro-7) and [Export to alphaTex](export-to-alphatex) — the formats to store a score in.
+- [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model) — change the notes of a score.
+- [`JsonConverter`](/docs/reference/types/model/jsonconverter) in the reference.

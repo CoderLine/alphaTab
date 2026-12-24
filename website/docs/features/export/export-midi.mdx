@@ -1,6 +1,6 @@
 ---
 title: "Export MIDI"
-description: "Write a Standard MIDI File from the loaded score — the browser one-liner and the cross-platform pipeline in one page."
+description: "Let users download a song as a MIDI file for a DAW or another player, or create the file in your own code."
 sidebar_custom_props:
   since: "1.3"
   feature_chapter: midi
@@ -15,98 +15,83 @@ keywords:
 
 import { MidiExporterDemo } from '@site/src/components/MidiExporterDemo';
 
-Hand the score to a DAW so a producer can layer a professional sampler on top. Drive an external hardware synth from a rendered `.mid`. Ship rehearsal tracks to a music-notation tool that speaks MIDI. alphaTab writes Standard MIDI File 1.0 output from any loaded score — tempo map, time signatures, program changes, note on/off with expression and pitch bend all come out of the same `MidiFileGenerator` that drives the built-in synth.
+A user wants to continue with a song in a DAW such as Cubase or Reaper, play it on a hardware synthesizer, or open it in another player. Offer the song as a MIDI file: almost every music program can read it. The file contains the notes of all tracks with their instruments, volumes and bends, the tempo and the time signatures. Repeats are written out as they are played.
 
 <MidiExporterDemo showCode={false} />
 
-## Browser one-liner
+## Add a download button
 
-On Web, `AlphaTabApi.downloadMidi(format?)` builds the file and triggers a browser download in a single call:
+In the browser, [`downloadMidi()`](/docs/reference/api/downloadmidi) creates the file and starts the download:
+
+```html
+<button id="download-midi">Download MIDI</button>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = document.querySelector('#alphaTab');
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
-api.scoreLoaded.on(() => {
+document.getElementById('download-midi').addEventListener('click', () => {
   api.downloadMidi();
 });
 ```
 
-The download uses `<score.title>.mid` as the filename, falling back to `File.mid` when the score has no title.
+The file is named after the title of the song, or `File.mid` if it has no title. The export does not need the player.
 
-## Programmatic pipeline
+## Choose the file format
 
-For server-side rendering, .NET, Kotlin, or any flow where you want the bytes without a download, build the pipeline yourself:
+Pass a [`MidiFileFormat`](/docs/reference/types/midi/midifileformat) to `downloadMidi()`, or set it as the `format` of a `MidiFile`:
+
+- `MultiTrack` (SMF Type 1) — every track of the song is a track of the file, with its name. Use it for DAWs and notation programs. This is the default of `downloadMidi()`.
+- `SingleTrackMultiChannel` (SMF Type 0) — all tracks of the song are merged into one track. Use it for simple players and devices that cannot read the other format. This is the default of a new `MidiFile`.
+
+## Get the bytes instead of a download {#programmatic-pipeline}
+
+To upload the file, or to export on .NET, Android or a server, generate the `MidiFile` yourself. This needs only a score and settings, no API object:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-});
-
-api.scoreLoaded.on(() => {
+function createMidi(score, settings) {
   const midiFile = new alphaTab.midi.MidiFile();
   midiFile.format = alphaTab.midi.MidiFileFormat.MultiTrack;
 
   const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midiFile);
-  const generator = new alphaTab.midi.MidiFileGenerator(
-    api.score,
-    api.settings,
-    handler
-  );
+  const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
   generator.generate();
 
-  const bytes = midiFile.toBinary();
-  // bytes is a Uint8Array holding a valid SMF 1.0 file
+  return midiFile.toBinary(); // Uint8Array
+}
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+api.scoreLoaded.on(async (score) => {
+  await fetch('/api/midi', { method: 'POST', body: createMidi(score, api.settings) });
 });
 ```
 
-`getAlphaTabContainer()` is the platform-specific render target. `bytes` is a `Uint8Array` on every runtime. Persist it, ship it over the network, or hand it to a native audio subsystem.
+Two things you can change on the way:
 
-## Two file formats
+- Track names: set `midiFile.tracks[index].name` after `generate()`. The names are written as UTF-8. Some programs expect another encoding and show wrong characters for umlauts and accents.
+- Transposition: the notes are written as they sound, with the transposition of the tracks. If the other program transposes the tracks itself, set `generator.applyTranspositionPitches = false` before `generate()`.
 
-`MidiFileFormat` picks the container layout SMF 1.0 defines:
+## Limits of MIDI files {#limits}
 
-- `SingleTrackMultiChannel` (SMF Type 0) — every event in one merged track, tracks distinguished by MIDI channel. Compact, and the default of a new `MidiFile`.
-- `MultiTrack` (SMF Type 1) — one MIDI track per alphaTab track, all sharing a common time base. Preserves the tracks and their names when you import the file into a DAW. This is the default for `downloadMidi()`.
-
-Pick `MultiTrack` when the target opens the file in a multi-track editor. Pick `SingleTrackMultiChannel` for simple playback tools that expect Type 0.
-
-## Track names
-
-Files with several tracks contain the name of every track as UTF-8 text. The MIDI standard does not define an encoding: MuseScore reads the names as UTF-8, while Guitar Pro 8 shows other characters in place of umlauts and accents. To write other names, set `midiFile.tracks[index].name` between `generate()` and `toBinary()`.
-
-## Channels
-
-A MIDI file has 16 channels, and channel 10 is reserved for drums. alphaTab uses up to two channels per track, so bends and vibrato do not affect the other notes of the track. A song with many tracks therefore has channel numbers beyond 16 in memory. `toBinary()` fits them into the file:
-
-- Channels that never play a note are left out.
-- If all others are within the first 16, they keep their numbers.
-- Otherwise, every track gets a channel first, and the channels for bent notes take the free ones. If none is left, the bent notes play on the channel of their track.
-- With more than 15 tracks besides the drums, some tracks share a channel, and with it the instrument, the volume and the bends. alphaTab logs a warning.
-
-The events in the `MidiFile` object keep their channels.
-
-## SMF 1.0 caveats
-
-Standard MIDI File 1.0 has no per-note pitch bend. Where the score assigns independent bends to notes on the same channel — two simultaneous strings bending at different rates, vibrato layered on top of a whole-step bend — the exporter merges them into a single channel-wide pitch-bend curve. The audible result approximates the notation; the fine detail available in alphaTab's own synth does not survive the export.
-
-The generator also reads `settings.notation.transpositionPitches` when emitting events. If you export for playback in an external tool that applies its own transposition, disable that step:
-
-```js
-generator.applyTranspositionPitches = false;
-generator.generate();
-```
+- A MIDI file has 16 channels, one of them for drums. In a song with more than 15 other tracks, some tracks share a channel and therefore the instrument and the volume. alphaTab logs a warning in this case.
+- A bend always applies to a whole channel. If a track bends two strings at the same time by different amounts, both notes follow the same bend.
+- The sound comes from the program that plays the file. To give users the sound of alphaTab, [export audio](./export-audio-to-wav).
+- Volume, mute and solo that a user sets in your mixer are not in the file. It contains the values of the song.
 
 ## Where to look next
 
-- [Export audio to WAV](export-audio-to-wav) — render synthesized audio instead of MIDI events.
-- [MIDI event stream](/docs/features/play-sync/midi-event-stream) — subscribe to the same events at play time instead of writing them to a file.
-- [`AlphaTabApi.downloadMidi`](/docs/reference/api/downloadmidi) in the API reference.
-- [`MidiFile`](/docs/reference/types/midi/midifile), [`MidiFileGenerator`](/docs/reference/types/midi/midifilegenerator), and [`MidiFileFormat`](/docs/reference/types/midi/midifileformat) in the API reference.
+- [Export audio to WAV](./export-audio-to-wav) — a file that sounds the same everywhere.
+- [Export to Guitar Pro 7](./export-to-guitar-pro-7) — a file that keeps the notation.
+- [MIDI event stream](/docs/features/play-sync/midi-event-stream) — react to the MIDI events while the song plays.
+- [Generating MIDI files](/docs/guides/lowlevel-apis#generate-midi) — the same code for C# and Kotlin.
+- [`MidiFile`](/docs/reference/types/midi/midifile) and [`MidiFileGenerator`](/docs/reference/types/midi/midifilegenerator) in the reference.
