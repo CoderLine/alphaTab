@@ -12,4 +12,5 @@ export { BufferSizeDemo } from './BufferSizeDemo';
 export { OutputDeviceDemo } from './OutputDeviceDemo';
 export { MidiEventLog } from './MidiEventLog';
 export { SongListDemo } from './SongListDemo';
+export { FilterDemo } from './FilterDemo';
 export * as Riffs from '@site/src/tex-riffs';
