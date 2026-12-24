@@ -419,7 +419,7 @@ const api = new alphaTab.AlphaTabApi(element, {
 });
 ```
 
-The file is 4.3 MB instead of 1 MB. `sonivox.sf2` and `sonivox.sf3` stay in the npm package until alphaTab 2.0; loading one logs a warning. The .NET and Android controls play `default.sf3` without a change. An app with its own SoundFont can [leave the default one out](#upgrade-packages) and is about 4 MB smaller. See [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
+The file is larger than the Sonivox ones, so the first download takes longer. `sonivox.sf2` and `sonivox.sf3` stay in the npm package until alphaTab 2.0; loading one logs a warning. The .NET and Android controls play `default.sf3` without a change. An app with its own SoundFont can [leave the default one out](#upgrade-packages) to stay small. See [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
 
 #### playback: instruments play as in Guitar Pro
 https://github.com/CoderLine/alphaTab/pull/3129
@@ -568,7 +568,7 @@ api.applySettings((settings) => {
 * An alphaTex song without `\tempo` starts at 120 BPM, also when the tempo changes later in the first bar ([#3085](https://github.com/CoderLine/alphaTab/pull/3085)).
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
-* The alphaTex export of large songs on .NET and Android is many times faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
 
 #### Scores in code
 
@@ -615,7 +615,7 @@ The notes are grouped by what you use. The first two groups concern everybody.
 
 #### Sound and playback {#upgrade-playback}
 
-* Playback and exported audio sound different and are about 11 dB quieter, because the new synthesizer leaves room for songs with many tracks. Listen to your songs, and raise [`masterVolume`](/docs/reference/api/mastervolume) (up to `3`) if they are too quiet.
+* Playback and exported audio sound different and are quieter, because the new synthesizer leaves room for songs with many tracks. Listen to your songs, and raise [`masterVolume`](/docs/reference/api/mastervolume) (up to `3`) if they are too quiet.
 * You changed a SoundFont so that it sounds right in alphaTab: use the original file again. The new synthesizer reads SoundFonts as their authors intend, so your corrections would be applied twice. Files converted to mono keep working.
 * Your app has volume sliders for tracks: start them at `1`, not at `playbackInfo.volume / 16`. `1` stands for the volume written in the song. Tracks that are not at full volume play louder than in 1.9. Volume, mute, solo and transposition stay when the same song is loaded again, and a new song starts fresh. See [Per-track mixing](/docs/features/play-sync/per-track-mixing) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * Songs with sync points follow the timing of the recording also in `EnabledSynthesizer`, for example Guitar Pro 8 files with an audio track. Set [`api.useSyncPoints = false`](/docs/reference/api/usesyncpoints) to play them at the tempo of the score.
@@ -702,7 +702,7 @@ Scores look different in several places, so compare your reference images again.
 * `AlphaSynthBase`, `AlphaSynthWebWorkerApi`, the Web Audio outputs and `CircularSampleBuffer` are removed. Create the player with [`AlphaSynth.createWithPlatformOutput`](/docs/reference/types/synth/alphasynth#createwithplatformoutput). The Audio Worklet processor has the name `alphasynth`.
 * [`api.player.output`](/docs/reference/types/synth/ialphasynth#output) no longer receives the samples: `addSamples` is not called, and `sampleRequest` does not fire. To record the sound, use the [audio export](/docs/reference/api/exportaudio) or, on the web, an audio node at `output.destination`.
 * Web: `output.context` is read-only, do not close it. To insert effects, set `output.destination` instead of connecting the inner nodes. `activate()` takes no callback; listen to the `statechange` event of the context. See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
-* You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the 11 new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
+* You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
 * [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
 * Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [Custom UI facade](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
 * You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and a method with the name `applySettings` overrides the new one.
@@ -739,7 +739,7 @@ The deprecated members still work, except where the table says that they have no
 | `NAudioSynthOutput` (.NET) | `DirectSoundSynthDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control) |
 | `sonivox.sf2`, `sonivox.sf3` | `default.sf3`; removed in 2.0 |
 | [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) | none; has no effect |
-| [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) | none; has no effect. The position is reported about 15 times per second, and the cursor still moves smoothly |
+| [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) | none; has no effect. The position is reported several times per second, and the cursor still moves smoothly |
 
 #### Packages {#upgrade-packages}
 
@@ -751,4 +751,4 @@ The deprecated members still work, except where the table says that they have no
 * NuGet: `AlphaTab` contains builds for `netstandard2.0`, `net8.0` and `net10.0`. The `netstandard2.0` build, which .NET Framework, Mono and Unity use, now depends on `System.Memory`.
 * NuGet: `WasapiSynthDevice` and `AlsaSynthDevice` in the `net10.0` build need `NAudio.Wasapi` or `NAudio.Alsa` 3 in console apps and servers.
 * Android: `net.alphatab:alphaTab` depends on `net.alphatab:alphaTab-core` and `net.alphatab:alphaTab-soundfont`. Add both yourself if your build does not resolve transitive dependencies.
-* The packages are larger. On the web, alphaTab grows by about 110 KB with gzip, and the SoundFont `default.sf3` has 4.3 MB instead of 1 MB. An Android app grows by about 4 MB, nearly all of it the SoundFont.
+* The packages are larger than in 1.9. On the web, serve the scripts compressed and let the browser cache the SoundFont. On .NET and Android, leave the default SoundFont out if your app loads its own.
