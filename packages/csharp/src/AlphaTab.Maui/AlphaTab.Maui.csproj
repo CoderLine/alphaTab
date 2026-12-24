@@ -33,7 +33,7 @@
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android'">
-        <PackageReference Include="AlphaSkia.Native.Android" Version="4.0.157" />
+        <PackageReference Include="AlphaSkia.Native.Android" Version="4.1.157" />
     </ItemGroup>
 
 </Project>
