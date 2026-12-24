@@ -1,6 +1,6 @@
 ---
 title: "Selecting an output device (Web)"
-description: "`enumerateOutputDevices` and `setOutputDevice` on the web platform."
+description: "Let users pick the headphones, speakers or audio interface the song plays on."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 50
@@ -8,78 +8,90 @@ sidebar_custom_props:
 keywords:
   - alphaTab
   - output device
+  - headphones
+  - speakers
+  - audio interface
   - Web Audio
 ---
 
 import { OutputDeviceDemo } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
+A guitarist practises with headphones on an audio interface, while the other sounds of the computer stay on the speakers. Give your users a list of the devices. The song moves to the chosen device while it plays.
 
-A desktop user has a USB audio interface plugged in for practice, Bluetooth headphones for the couch, and the built-in speakers for casual listening — they want to pick where alphaTab's audio comes out. Build a device dropdown, hand the selection back to alphaTab, and the audio graph re-routes without stopping playback.
+<OutputDeviceDemo tex={Riffs.GREENSLEEVES} showCode={false} />
 
-<OutputDeviceDemo
-  tex={Riffs.GREENSLEEVES}
-  showCode={false}
-/>
+[Not every browser](https://caniuse.com/mdn-api_audiocontext_sinkid) can switch the device. On .NET and Android the same methods exist, see [NAudio (.NET)](./naudio-net#output-device) and [AudioTrack (Android)](./audiotrack-android#output-device).
 
-**Web-only.** Runs against the browser's [Audio Output Devices API](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/sinkId) — the same experimental `setSinkId` support used by `<audio>` and `<video>` elements. Browser coverage is uneven; see [caniuse](https://caniuse.com/mdn-api_audiocontext_sinkid). On .NET the output device is chosen through [NAudio](naudio-net); on Android through [AudioTrack](audiotrack-android). Point native readers at those pages.
+## The three methods
 
-## Three async methods
+- **[`api.enumerateOutputDevices()`](/docs/reference/api/enumerateoutputdevices)** — the devices for your list, each with `deviceId`, `label` and `isDefault`. The list is empty if the browser cannot switch the device, or if no song has been loaded yet in the mode `EnabledAutomatic`.
+- **[`api.setOutputDevice(device)`](/docs/reference/api/setoutputdevice)** — play on this device. Pass `null` for the default device of the system.
+- **[`api.getOutputDevice()`](/docs/reference/api/getoutputdevice)** — the chosen device, or `null` for the default device.
 
-- `api.enumerateOutputDevices()` — returns a `Promise<ISynthOutputDevice[]>`. Each device exposes `deviceId`, `label` and `isDefault`. In a browser that cannot switch the output device you get an empty array. Most browsers show the device labels only once the page has a media permission: in backing-track mode alphaTab asks for the microphone permission itself; in synthesizer mode it does not, so the labels can be empty until your page has obtained the permission.
-- `api.setOutputDevice(device)` — accepts one of the returned entries or `null` to fall back to the system default. Returns a `Promise` that resolves once the audio graph is rewired.
-- `api.getOutputDevice()` — returns the device previously set through `setOutputDevice`, or `null` when alphaTab is still on the default. Useful for restoring UI state after a page reload.
-
-In backing-track mode the device applies to the audio element of the backing track. In the modes that play the synthesizer with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`), `setOutputDevice` moves the media and the synthesizer to the same device. External media offers no devices of its own: `enumerateOutputDevices` returns an empty array, and the synthesizer plays on the default device unless you pass a device to `setOutputDevice`. The device applies to the synthesizer of every player, also when you switch it on with [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) in backing-track or external-media mode.
-
-The three methods also exist on [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth#enumerateoutputdevices), so a player without an API object ([`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player)) selects its device the same way. The methods of the API delegate to [`api.player`](/docs/reference/api/player).
-
-Devices can appear and disappear at runtime — a Bluetooth headset connects, a USB interface unplugs. Enumerate again when you know the environment changed, or listen for the `navigator.mediaDevices.devicechange` event and refresh your dropdown from there.
+:::tip
+Browsers show the names of the devices only to pages that may use the microphone. So `enumerateOutputDevices()` makes the browser ask for the microphone. Call it when the user opens your device list, not when the page loads, and explain the question. If the user declines, the labels can be empty.
+:::
 
 ## Show it in code
+
+```html
+<button id="find-devices">Find devices</button>
+<select id="device"><option value="">System default</option></select>
+<button id="play">Play / pause</button>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
   },
 });
+document.querySelector('#play').addEventListener('click', () => api.playPause());
 
-async function buildDeviceDropdown(select) {
-  const devices = await api.enumerateOutputDevices();
-  select.replaceChildren();
-  const defaultOption = new Option('System default', '');
-  select.append(defaultOption);
-  for (const device of devices) {
-    select.append(new Option(device.label, device.deviceId));
-  }
+const select = document.querySelector('#device');
+let devices = [];
 
+async function findDevices() {
+  devices = await api.enumerateOutputDevices();
   const current = await api.getOutputDevice();
+  select.replaceChildren(
+    new Option('System default', ''),
+    ...devices.map((device) => new Option(device.label || 'Unnamed device', device.deviceId)),
+  );
   select.value = current ? current.deviceId : '';
-
-  select.addEventListener('change', async () => {
-    const picked = devices.find((d) => d.deviceId === select.value) ?? null;
-    await api.setOutputDevice(picked);
-  });
 }
 
-navigator.mediaDevices.addEventListener('devicechange', () => {
-  buildDeviceDropdown(document.querySelector('#audio-out'));
+document.querySelector('#find-devices').addEventListener('click', findDevices);
+
+select.addEventListener('change', () => {
+  const device = devices.find((d) => d.deviceId === select.value);
+  api.setOutputDevice(device ?? null);
 });
 
-buildDeviceDropdown(document.querySelector('#audio-out'));
+// The user connects or removes headphones.
+navigator.mediaDevices?.addEventListener('devicechange', () => {
+  if (devices.length > 0) {
+    findDevices();
+  }
+});
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — on Web that's a `<div>` alphaTab attaches to.
+A new player starts on the default device. After a change of [`player.playerMode`](/docs/reference/settings/player/playermode), or on the next visit of the user, call `setOutputDevice` again. To find the device again, store its `deviceId` and look for it in the list.
+
+## With a recording or video
+
+With a [recording](./backing-track-audio), `setOutputDevice` moves the recording and the synthesizer to the same device.
+
+A [video or audio player of your own](./video-sync) is not moved: choose its device with [`setSinkId`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/setSinkId). alphaTab then lists no devices. If the synthesizer plays along, pass the same device to `api.setOutputDevice`.
 
 ## Where to look next
 
-- [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices), [`api.setOutputDevice`](/docs/reference/api/setoutputdevice), and [`api.getOutputDevice`](/docs/reference/api/getoutputdevice) in the reference.
-- [`ISynthOutputDevice`](/docs/reference/types/synth/isynthoutputdevice) — the shape of each entry returned by `enumerateOutputDevices`.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet) — the browser audio backend the routing decision applies to.
-- [NAudio (.NET)](naudio-net) and [AudioTrack (Android)](audiotrack-android) — the equivalent routing story on the other runtimes.
-- [Audio buffer size](audio-buffer-size) — pair a routing change with a matching buffer adjustment when latency matters.
+- [Web Audio and AudioWorklet](./web-audio-and-audioworklet) — what your page has to do so that users hear the song.
+- [Synthesizer with a recording](./synthesizer-with-a-recording) — play the missing parts over a recording.
+- [`ISynthOutputDevice`](/docs/reference/types/synth/isynthoutputdevice) in the reference.
