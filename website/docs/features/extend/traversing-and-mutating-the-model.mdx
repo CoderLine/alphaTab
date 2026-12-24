@@ -1,6 +1,6 @@
 ---
 title: "Traversing and mutating the model"
-description: "Walk the loaded score tree — tracks, staves, bars, voices, beats, notes — and apply changes before or after render."
+description: "Look things up in a loaded score and change it: transpose a note, remove an effect, insert a beat."
 sidebar_custom_props:
   feature_chapter: model
   feature_order: 20
@@ -10,70 +10,60 @@ keywords:
   - mutation
   - traversal
   - scoreLoaded
+  - edit score
 ---
 
 import { MutateModelExample } from '@site/src/components/MutateModelExample';
 
-Applying user-configured transposition, batch-tinting notes by scale degree for a music-theory viewer, algorithmically boosting velocities on a target passage — the moment a score is loaded, its full tree is walkable and mutable in JavaScript. Iterate `Score → Track → Staff → Bar → Voice → Beat → Note`, change fields, call `api.render()`, and the render reflects the changes.
+A practice app lists the bars with bends, a lesson shows an easier version of a song, an editor moves the note the user clicks. For all of them you work with the loaded score in code: you read its tracks, bars and notes, change them, and alphaTab shows and plays the result.
 
 <MutateModelExample />
 
-Three shapes cover most use cases:
+## Walk through the score {#walk}
 
-- **Analysis** — walk the tree read-only, collect statistics (note counts, effect usage, pitch range).
-- **Annotation** — walk the tree and set display-only fields (colors, styles, chord names) without changing the music.
-- **Batch transformation** — walk the tree and rewrite musical content (transpose every note, boost velocities across a passage, uppercase lyrics for a karaoke view).
-
-## The traversal pattern
-
-Every mutation follows the same structure: wait for `scoreLoaded`, walk from `Score` down to the level you care about and apply your changes. alphaTab renders the score right after the event.
+A [`Score`](/docs/reference/types/model/score) contains tracks, and below them staves, bars, voices, beats and notes. Loop over these levels to find what you need. This example lists the bars with bends for each track:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   core: { file: '/scores/song.gp' },
 });
 
 api.scoreLoaded.on((score) => {
-  // Transpose every note down one octave.
   for (const track of score.tracks) {
+    const barsWithBends = new Set();
     for (const staff of track.staves) {
       for (const bar of staff.bars) {
         for (const voice of bar.voices) {
           for (const beat of voice.beats) {
             for (const note of beat.notes) {
-              if (!Number.isNaN(note.octave)) {
-                note.octave -= 1;
-              } else if (!Number.isNaN(note.fret)) {
-                note.fret = Math.max(0, note.fret - 12);
+              if (note.hasBend) {
+                barsWithBends.add(bar.index + 1);
               }
             }
           }
         }
       }
     }
+    console.log(track.name, [...barsWithBends]);
   }
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+On .NET and Android, use the API object of the control instead of creating one. The model has the same structure there.
 
-## When to fire
+The [data model reference](/docs/reference/score) explains what each level contains. Time signatures, repeats and other information that applies to all tracks are in `score.masterBars`, with the same index as the bars.
 
-- **`scoreLoaded`** — fires once per load. Right for changes that apply to the whole score after import. alphaTab renders afterwards, so you do not call `api.render()`.
-- **Before `renderScore`** — for hand-built scores, mutate the tree before you call `api.renderScore(score)` and skip the event.
-- **After `renderScore` / `render`** — safe as long as you re-render afterward. Mutations to a rendered score do not appear until the next render.
+### Go directly to a bar or the next beat {#traversal-shortcuts}
 
-## Traversal shortcuts
+- To reach a bar whose position you know, use the indexes: `score.tracks[0].staves[0].bars[4]` is the fifth bar of the first track.
+- To go up from a note, use `note.beat`, `beat.voice`, `voice.bar`, `bar.staff` and `staff.track`.
+- To go to the neighbours of a beat, use `beat.previousBeat` and `beat.nextBeat`. They cross bar lines and stay in the same voice. They are `null` where the next or previous bar does not have this voice.
 
-Two shortcuts collapse the six-level loop:
+### Bars with several voices {#voices}
 
-- **`score.tracks[i].staves[j].bars[k]`** is index-addressable at every level. Reach for a specific bar directly when you know its position.
-- **The `beat.previousBeat` / `beat.nextBeat` chain** walks the beats of one voice across bar lines after the score has been finished. It does not change to another voice or staff. It ends (`null`) where the next or previous bar does not have the voice.
-
-Bars only contain the voices that are used, so `bar.voices[1]` can be missing in some bars of a staff. Check `bar.voices.length`, or loop over `bar.voices`. The first voice always has at least one beat. To follow a second voice through the whole song, also across bars in which it pauses, loop over the bars:
+Every bar has a first voice. Further voices exist only in the bars that use them, so `bar.voices[1]` can be missing. To follow the second voice through a whole song, go through the bars:
 
 ```js
 for (const bar of staff.bars) {
@@ -85,21 +75,166 @@ for (const bar of staff.bars) {
 }
 ```
 
-For read-only analysis, a plain nested `for` loop is the clearest form and reads the whole score once. Do not build a generator or async iterator — the model is fully materialized in memory.
+## Change a score {#change-a-score}
 
-## What triggers a re-render
+After your changes, always call [`score.finish(api.settings)`](/docs/reference/types/model/score/#finish) once on the whole score. It updates everything that depends on the changed values, such as times, tuplets, and the connections between notes. What follows depends on when you make the change:
 
-Changes to display-only fields (`style.colors`, chord names, `Beat.text`) require `api.render()` to appear. After changes to the music (pitches, durations, added or removed notes and beats, ties, hammer-ons, tuplets, time signatures), call `score.finish(api.settings)` on the whole score before `api.render()`. For scores that will be played, call `api.loadMidiForScore()` as well, so the synth picks up the change. [Change a loaded score](/docs/reference/score#change-a-loaded-score) lists the links between notes that you clear yourself when you remove an effect.
+| You change the score | Call after the change |
+|---|---|
+| in [`scoreLoaded`](/docs/reference/api/scoreloaded), or before you pass it to [`renderScore`](/docs/reference/api/renderscore) | `score.finish(api.settings)` |
+| while it is on screen | `score.finish(api.settings)`, then [`api.render()`](/docs/reference/api/render) and, if the score is played, [`api.loadMidiForScore()`](/docs/reference/api/loadmidiforscore) |
 
-## Re-render only what changed {#rerender-changed-bars}
+To play and show whole tracks in another key, you do not need to change the notes: use [`notation.transpositionPitches`](/docs/features/render/guitar-tablature#transposed-tablature).
 
-Available since 1.8.3. A plain `api.render()` lays out every bar again. When an edit touches one bar, as in a live editor or a recording app, pass the index of the first changed master bar as `firstChangedMasterBar` in the [`RenderHints`](/docs/reference/types/rendering/renderhints). alphaTab keeps the systems before that bar and lays out only the system containing it and everything after. `api.render(renderHints)`, `api.renderScore(score, trackIndexes, renderHints)` and `api.renderTracks(tracks, renderHints)` all accept the hints.
+### Before it is shown {#change-before-render}
+
+Use `scoreLoaded` for changes that apply to every song you load. alphaTab draws the score after the event. This example removes all bends and vibratos to get an easier version of a song:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container);
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+api.scoreLoaded.on((score) => {
+  for (const track of score.tracks) {
+    for (const staff of track.staves) {
+      for (const bar of staff.bars) {
+        for (const voice of bar.voices) {
+          for (const beat of voice.beats) {
+            for (const note of beat.notes) {
+              note.bendPoints = null;
+              note.vibrato = alphaTab.model.VibratoType.None;
+            }
+          }
+        }
+      }
+    }
+  }
+  score.finish(api.settings);
+});
+```
+
+### While it is on screen {#change-on-screen}
+
+In this example, a click on a note moves it up by one semitone:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: {
+    file: '/scores/song.gp',
+    includeNoteBounds: true, // needed for clicks on notes
+  },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+function updateScore() {
+  api.score.finish(api.settings);
+  api.render();
+  api.loadMidiForScore();
+}
+
+api.noteMouseDown.on((note) => {
+  // a tied note takes its pitch from the first note of the tie
+  while (note.tieOrigin) {
+    note = note.tieOrigin;
+  }
+
+  if (note.isStringed) {
+    note.fret += 1;
+  } else if (note.isPiano) {
+    const pitch = note.octave * 12 + note.tone + 1;
+    note.octave = Math.floor(pitch / 12);
+    note.tone = pitch % 12;
+  }
+  updateScore();
+});
+```
+
+Notes with a string and a fret store their pitch in `fret`, other pitched notes in `octave` and `tone`. Drum notes have neither, so the example leaves them as they are.
+
+The next sections use the same `updateScore()`.
+
+### Add or remove an effect {#effects}
+
+To add an effect, set its property, for example `note.isHammerPullOrigin = true`. `finish` finds the note it leads to. To remove an effect that belongs to one note, such as a bend, vibrato, accent or palm mute, reset its property.
+
+Ties, slurs, hammer-ons and slides also link two notes, and `finish` keeps existing links. When you remove one of them, clear the links on both notes:
+
+| Remove | Reset on the first note | Links to clear on the first note | Links to clear on the second note |
+|---|---|---|---|
+| Tie | | `tieDestination` | `tieOrigin`, and set `isTieDestination = false` |
+| Slur | | `slurDestination` | `slurOrigin` |
+| Hammer-on or pull-off | `isHammerPullOrigin = false` | `hammerPullDestination`, `effectSlurDestination` | `hammerPullOrigin` |
+| Legato or shift slide | `slideOutType = SlideOutType.None` | `slideTarget`, `effectSlurDestination` | `slideOrigin` |
+
+To clear a link, set it to `null`. For a hammer-on, the code looks like this:
+
+```js
+function removeHammerOn(note) {
+  const target = note.hammerPullDestination;
+  if (target) {
+    target.hammerPullOrigin = null;
+  }
+  note.isHammerPullOrigin = false;
+  note.hammerPullDestination = null;
+  note.effectSlurDestination = null;
+}
+
+removeHammerOn(api.score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0]);
+updateScore();
+```
+
+The link can be missing, for example for a hammer-on on the last note of a song, so check it as shown.
+
+Let ring is also stored on the beat. Set `note.isLetRing = false`. If no other note of the beat rings, also set `isLetRing = false` on the beat and on the rests that follow it.
+
+### Insert or remove beats and notes {#beats-and-notes}
+
+This example adds a quarter note after the first beat of a guitar track:
+
+```js
+const firstBeat = api.score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+
+const note = new alphaTab.model.Note();
+note.string = 1; // the lowest string
+note.fret = 3;
+
+const beat = new alphaTab.model.Beat();
+beat.duration = alphaTab.model.Duration.Quarter;
+beat.addNote(note);
+
+firstBeat.voice.insertBeat(firstBeat, beat);
+updateScore();
+```
+
+- The other beats keep their durations. Shorten or remove some of them if the bar gets too long.
+- To insert several beats in a row, call `score.finish(api.settings)` after each one, or insert them in reverse order after the same beat.
+- To add a beat at the end of a bar, use [`voice.addBeat(beat)`](/docs/reference/types/model/voice/#addbeat).
+- To insert a beat between two notes with a tie, hammer-on or slide, remove that effect first. Set it again after the insertion if it should lead to the new note.
+- To remove a note, call [`beat.removeNote(note)`](/docs/reference/types/model/beat/#removenote). It clears the links of the note. If a hammer-on or slide leads to the note, remove this effect first, as shown above. A beat without notes is a rest.
+- To remove a beat, remove its notes with `removeNote`, then take it out of the list: `voice.beats.splice(beat.index, 1)`. Leave at least one beat in the first voice of a bar.
+- To move a note to another string, call `removeNote`, set `string` and `fret`, and add the note again with [`addNote`](/docs/reference/types/model/beat/#addnote).
+
+## Re-render only what changed {#rerender-changed-bars}
+
+In an editor or a recording app, an edit often touches a single bar. Pass the index of the first changed bar as `firstChangedMasterBar` in the [`RenderHints`](/docs/reference/types/rendering/renderhints), so that alphaTab keeps the systems before that bar and draws only the rest again. `api.render(renderHints)`, `api.renderScore(score, trackIndexes, renderHints)` and `api.renderTracks(tracks, renderHints)` accept the hints.
+
+```html
+<button id="edit-bar">Change bar 3</button>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
 api.tex(':4 5.3 7.3 5.3 7.3 | 5.3 7.3 5.3 7.3 | 5.3 7.3 5.3 7.3 | 5.3 7.3 5.3 7.3');
 
 // Move every note of the third bar to fret 9 and redraw from that bar on.
@@ -122,18 +257,14 @@ function editThirdBar() {
 document.getElementById('edit-bar').addEventListener('click', editThirdBar);
 ```
 
-- The hint affects rendering only. Call `api.loadMidiForScore()` when the change must be audible.
-- `reuseViewport: true` asks alphaTab to keep the drawn notation on screen instead of clearing it first, which avoids flicker. alphaTab can still decide to clear.
-- The incremental path applies to the page and parchment layouts while `core.enableLazyLoading` is on (the default). The horizontal layout renders fully.
-- An index outside the rendered systems falls back to a full render. When you append bars, pass the index of the last bar that was already rendered.
-- Leave `firstChangedMasterBar` undefined for a full render, for example after loading a different score.
+- `reuseViewport: true` keeps the drawn notation on screen until the new one is ready, which avoids flicker. alphaTab can still decide to clear it.
+- The hints affect only the drawing. The playback still needs `api.loadMidiForScore()`.
+- They work in the page and parchment layouts while [`core.enableLazyLoading`](/docs/reference/settings/core/enablelazyloading) is on, which is the default. The horizontal layout always draws everything.
+- When you append bars, pass the index of the last bar that was already drawn. An index outside the drawn bars draws everything again.
 
 ## Where to look next
 
-- [Per-element colors](/docs/features/render/per-element-colors) — the annotation use case: walk the tree and paint sub-elements.
-- [Programmatic score construction](/docs/features/extend/programmatic-score-construction) — the mirror workflow: build the tree in code instead of walking one that was loaded.
-- [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) — the [`scoreLoaded`](/docs/reference/api/scoreloaded) event and adjacent post-load hooks.
-- [`render`](/docs/reference/api/render) and [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) — the two calls that push mutations into the visual and audio pipelines.
-- [`RenderHints`](/docs/reference/types/rendering/renderhints) — `firstChangedMasterBar` and `reuseViewport` for incremental renders.
-- [`DynamicValue`](/docs/reference/types/model/dynamicvalue) — the enum used by the velocity-boost example.
-- The [model reference](/docs/reference/score) — every field on every level.
+- [Per-element colors](/docs/features/render/per-element-colors) — color single notes, beats and bars.
+- [Programmatic score construction](/docs/features/extend/programmatic-score-construction) — build a score in code instead of loading one.
+- [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) — what else to do when a score is loaded.
+- [Data model](/docs/reference/score) — what each level of the score contains.
