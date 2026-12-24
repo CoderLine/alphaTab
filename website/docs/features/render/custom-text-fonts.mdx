@@ -1,6 +1,6 @@
 ---
 title: "Custom text fonts"
-description: "Configure title / subtitle / lyrics / chord / effect / marker fonts."
+description: "Load a font, use it for the title, lyrics, chord names and other texts of the score, and check that the texts fit."
 sidebar_custom_props:
   feature_chapter: fonts
   feature_order: 40
@@ -8,141 +8,181 @@ keywords:
   - alphaTab
   - text font
   - resources
+  - elementFonts
   - web font
   - registerFontFace
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 
-Every piece of text alphaTab draws around the notation — titles, tempo marks, chord names, lyrics, fingerings — reads its font from `display.resources`. Configure it to match a corporate typography brief, to use a language-specific font for lyric text (a CJK font for Mandarin lyrics, a serif with proper Cyrillic support for a Russian song), or to give a publishing catalogue a consistent visual voice across every score.
+Show the title, the lyrics and the chord names in the font of your brand, or in a font that has the characters of your language. You load the font on your page, name it in the settings, and look once if all texts fit.
 
 <AlphaTab
   tex={true}
   settings={{
     display: {
       resources: {
-        titleFont: 'bold 34px "Courier New", monospace',
-        subTitleFont: 'italic 18px "Courier New", monospace',
-        wordsFont: '16px "Georgia", serif',
-        markerFont: 'bold 14px "Courier New", monospace',
+        elementFonts: {
+          ScoreTitle: 'bold 34px "Noto Sans", sans-serif',
+          ScoreSubTitle: '18px "Noto Sans", sans-serif',
+          EffectMarker: 'bold 15px "Noto Sans", sans-serif',
+          EffectChordNames: 'bold 14px "Noto Sans", sans-serif',
+          EffectLyrics: '15px "Noto Sans", sans-serif',
+        },
       },
     },
   }}
 >{`
-\\title "Custom Text Fonts"
-\\subtitle "Title, subtitle, lyrics, and markers restyled"
-\\tempo 80
-\\track "Vocals"
-\\lyrics "Ti-tle in Cou-ri-er lyr-ics in Ge-or-gia se-rif"
+\\title "Twinkle, Twinkle, Little Star"
+\\subtitle "All texts in Noto Sans"
+\\tempo 100
 .
-\\section "Verse" :4 G3 :8 C4 :4 E4 D4 | :4 C4 :8 D4 :4 E4 C4
+\\track "Voice"
+\\staff { score }
+\\lyrics "Twin-kle, twin-kle, lit-tle star, How I won-der what you are!"
+\\section ("Verse")
+C4.4 { ch "C" } C4 G4 G4 | A4 { ch "F" } A4 G4.2 { ch "C" } |
+F4.4 { ch "F" } F4 E4 { ch "C" } E4 | D4 { ch "G" } D4 C4.2 { ch "C" }
 `}</AlphaTab>
 
-## The font fields
+The notes, clefs and other music symbols come from a font of their own, see [Custom music font](./custom-smufl-fonts).
 
-`display.resources` exposes one `Font` per text element. Each accepts a CSS `font` shorthand string, a `Font` instance, or a JSON object with `families`, `size`, `style`, and `weight`.
+## Load and use your font {#use}
 
-Score metadata (rendered at the top of the sheet):
+Declare the font with `@font-face`, with one rule for each style and weight that you use. Then name it for the texts of the score:
 
-- `titleFont`, `subTitleFont`, `wordsFont`, `copyrightFont`
-
-Playback and timing marks:
-
-- `timerFont` — beat timers.
-- `directionsFont` — D.C., D.S., segno, coda text.
-- `markerFont` — section marker labels.
-
-Chords and fingering:
-
-- `fretboardNumberFont` — fret numbers inside chord diagrams.
-
-Alternate notations:
-
-- `tablatureFont` — fret numbers on the tablature staff.
-- `numberedNotationFont`, `numberedNotationGraceFont` — jiǎnpǔ digits and their grace notes.
-- `graceFont` — grace-note-related labels on standard notation.
-
-Every text element that appears in the score also has an entry in the `elementFonts` map keyed by `NotationElement` — the deprecated named getters (`titleFont`, `subTitleFont`, and friends) read and write through that map. Prefer `elementFonts` for new code; both keep the score in sync.
-
-## Show it in code
+```html
+<style>
+  @font-face {
+    font-family: 'Brand';
+    src: url('/fonts/Brand-Regular.woff2') format('woff2');
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: 'Brand';
+    src: url('/fonts/Brand-Bold.woff2') format('woff2');
+    font-weight: 700;
+  }
+</style>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   display: {
     resources: {
-      titleFont: 'bold 34px "Playfair Display", Georgia, serif',
-      subTitleFont: 'italic 18px "Playfair Display", Georgia, serif',
-      wordsFont: '14px "Inter", sans-serif',
-      copyrightFont: 'bold 11px "Inter", sans-serif',
-      tablatureFont: '13px "JetBrains Mono", monospace',
-      markerFont: 'bold 14px "Inter", sans-serif',
+      elementFonts: new Map([
+        [alphaTab.NotationElement.ScoreTitle, 'bold 32px Brand, sans-serif'],
+        [alphaTab.NotationElement.ScoreSubTitle, '20px Brand, sans-serif'],
+        [alphaTab.NotationElement.EffectChordNames, 'bold 13px Brand, sans-serif'],
+        [alphaTab.NotationElement.EffectLyrics, '14px Brand, sans-serif'],
+      ]),
+      tablatureFont: '14px Brand, sans-serif',
     },
   },
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
+End each font with a family that every system has, such as `sans-serif`. It is used if your font cannot be loaded, see [Font family fallbacks](./font-family-fallbacks).
 
-Ensure the fonts you reference are actually available: declared as web fonts on the page on the Web, registered with alphaSkia on .NET / Kotlin. alphaTab does not add text fonts to the page for you. Before the first render, it waits until the browser has loaded the regular face of the text fonts it uses, and up to 3 seconds longer for their other styles and weights. A bold or italic face that fails to load or takes longer is drawn as the browser synthesizes it from the regular face, and alphaTab logs a warning. If the regular face fails to load or takes longer than 5 seconds, alphaTab uses the next family of the font's family list.
+On .NET and Kotlin, first [register the font file](./custom-fonts-on-skia), then set the same fields.
 
-## Web fonts and the SVG engine {#web-fonts-svg}
+### One font for all texts {#all-texts}
 
-The SVG engine measures text with a canvas ([details](svg-output#text-measurement)). On the main thread, that canvas sees every font of the page. The background worker, which renders by default, has no access to the page's fonts. alphaTab therefore reads the `@font-face` rules of the page's stylesheets, fetches the font files of the text fonts and hands them to the worker, which measures with them. A font whose files alphaTab cannot hand over is measured in the worker with a fallback font: the layout still works, but text can end up slightly too wide or too narrow.
-
-Some fonts alphaTab cannot read from the page. Register their files with `Environment.registerFontFace` before you create the `AlphaTabApi`. It takes the same arguments as `new FontFace()` and only affects measuring in the worker; it does not add the font to the page. Register the files when:
-
-- The page creates the font in JavaScript with `new FontFace()`.
-- The font is declared in a cross-origin stylesheet that alphaTab may not read or fetch, or in a sheet such a stylesheet pulls in with `@import`.
-- A [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/connect-src) blocks the download. alphaTab fetches the font files with `fetch()`, which `connect-src` governs, not `font-src`. Allow the font origin in `connect-src` or register the files. This includes fonts embedded as `data:` URLs, which need `data:` in `connect-src`.
+To replace every text font and keep the sizes and styles, start from the default settings:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const regular = await (await fetch('/fonts/Brand-Regular.woff2')).arrayBuffer();
-const bold = await (await fetch('/fonts/Brand-Bold.woff2')).arrayBuffer();
+const settings = new alphaTab.Settings();
+settings.core.file = '/scores/song.gp';
 
-for (const [data, weight] of [[regular, '400'], [bold, '700']]) {
-  // hand the files to alphaTab for measuring in the worker
+const resources = settings.display.resources;
+for (const font of [
+  ...resources.elementFonts.values(),
+  resources.tablatureFont,
+  resources.graceFont,
+  resources.numberedNotationFont,
+  resources.numberedNotationGraceFont,
+]) {
+  font.families = ['Brand', 'sans-serif'];
+}
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), settings);
+```
+
+## Choose the text {#elements}
+
+[`elementFonts`](/docs/reference/types/renderingresources#elementfonts) has a font for each kind of text. The most common ones are:
+
+| Text | Key in `elementFonts` |
+| --- | --- |
+| Title, subtitle, artist, album | `ScoreTitle`, `ScoreSubTitle`, `ScoreArtist`, `ScoreAlbum` |
+| Authors and copyright | `ScoreWords`, `ScoreMusic`, `ScoreWordsAndMusic`, `ScoreCopyright` |
+| Lyrics, chord names, free texts | `EffectLyrics`, `EffectChordNames`, `EffectText` |
+| Section names | `EffectMarker` |
+| Track names and tuning | `TrackNames`, `GuitarTuning` |
+| Bar numbers | `BarNumber` |
+
+[`NotationElement`](/docs/reference/types/notationelement) lists all keys. The numbers in the staves have fields of their own in [`display.resources`](/docs/reference/settings/display/resources): `tablatureFont` for the frets, `graceFont` for the frets of grace notes, and `numberedNotationFont` and `numberedNotationGraceFont` for numbered notation.
+
+## Check that the texts fit {#web-fonts-svg}
+
+Open a score with a title, lyrics and chord names. Texts that overlap, or that have gaps around them, tell you that alphaTab could not read your font file and measured the text with another font. Often the browser console also shows a warning with the name of the font. These are the usual causes:
+
+| Your page | What to do |
+| --- | --- |
+| creates the font in JavaScript with `new FontFace()` | [Register the font file](#register). |
+| uses a style sheet from another server that scripts may not read (CORS) | Write the `@font-face` rule into your own CSS, or [register the font file](#register). |
+| has a [Content Security Policy](/docs/getting-started/installation-web#csp) | Allow the source of the font in `connect-src`, not only in `font-src`. For a font embedded in the CSS, allow `data:`. |
+| shows lyrics in another script than Latin, with a font from Google Fonts | Load these characters before you create the `AlphaTabApi`: `await document.fonts.load('14px "Noto Sans"', 'Привет')`. |
+| shows characters that the font does not have, for example Chinese lyrics | Choose a font with these characters. |
+| uses very large font files, and the console says that they exceed the limit | Use font files with only the characters you need, or set `core.useWorkers` to `false`. |
+| changes the font later with `updateSettings()` | Set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`, or create the `AlphaTabApi` again. |
+
+With `core.useWorkers: false`, alphaTab always measures with the fonts of the page. The page then does not react to the user while a long score is drawn.
+
+## Register a font file {#register}
+
+[`Environment.registerFontFace()`](/docs/reference/types/environment#registerfontface) *(new in 1.10)* gives the font file to alphaTab. It takes the same values as `new FontFace()`. Call it for each style and weight, before you create the `AlphaTabApi`:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const files = [
+  { url: '/fonts/Brand-Regular.woff2', weight: '400' },
+  { url: '/fonts/Brand-Bold.woff2', weight: '700' },
+];
+
+for (const { url, weight } of files) {
+  const data = await (await fetch(url)).arrayBuffer();
+  // the page shows the font
+  document.fonts.add(await new FontFace('Brand', data, { weight }).load());
+  // alphaTab measures with it
   alphaTab.Environment.registerFontFace('Brand', data, { weight });
-
-  // the page itself uses the fonts through FontFace objects created in JavaScript
-  const face = new FontFace('Brand', data, { weight });
-  document.fonts.add(face);
-  await face.load();
 }
 
 const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   display: {
     resources: {
-      titleFont: 'bold 32px Brand, sans-serif',
-      wordsFont: '15px Brand, sans-serif',
+      elementFonts: new Map([
+        [alphaTab.NotationElement.ScoreTitle, 'bold 32px Brand, sans-serif'],
+        [alphaTab.NotationElement.EffectLyrics, '14px Brand, sans-serif'],
+      ]),
     },
   },
 });
 ```
 
-A family with registered faces is not looked up in the page's stylesheets, so register every style and weight you use. The source can also be a URL or a CSS `src` value, like for `new FontFace()`. If alphaTab cannot read all files of a family, it logs a warning that names the family.
-
-Known limits:
-
-- Of fonts split into `unicode-range` subsets, as Google Fonts serves them, only the subsets the page has loaded are handed over. alphaTab loads the Latin and Latin Extended subsets itself. Text in another script, for example Cyrillic lyrics, is then measured in the worker with its fallback font. Load the subset before you create the `AlphaTabApi`, for example with `await document.fonts.load('15px "Noto Sans"', 'Привет')`, or register all files of the family, including that subset.
-- alphaTab hands over at most about 8 MB of font files in total and logs a warning when they exceed it.
-- Fonts you change with `updateSettings()` after creating the `AlphaTabApi` are not handed over; the worker measures them with a fallback font.
-- CJK characters missing from the configured font are drawn with a fallback font that browsers choose by the language of the page. The measuring canvas can pick another one. Configure a font that contains these characters.
-- Rendering waits for the font files for about 3 seconds. Files that arrive later apply from the next render.
-- A style or weight that the browser has not loaded when rendering starts is not handed over. The worker measures it with the style synthesized from the regular face until the page is loaded again.
-- To hand the files over, alphaTab downloads them with `fetch()`. Chrome and Firefox answer this from the cache the page's own font loading filled. WebKit-based browsers such as Safari can download the files again, and every browser does for files sent with `Cache-Control: no-store`. With slow connections this delays the first render by about one more font download.
-
-To measure with the page's fonts directly, render on the main thread with `core.useWorkers` set to `false`, or use the [HTML5 Canvas engine](html5-canvas).
+`registerFontFace()` does not add the font to the page. Load it there too, as in the example.
 
 ## Where to look next
 
-- [Font family fallbacks](/docs/features/render/font-family-fallbacks) — list more than one family per field.
-- [Score-wide palette](/docs/features/render/score-wide-palette) — colors that pair with these fonts.
-- [How SVG measures text](/docs/features/render/svg-output#text-measurement) — the text engines behind the layout.
-- [`RenderingResources`](/docs/reference/types/renderingresources) and [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface) in the reference.
+- [Font family fallbacks](./font-family-fallbacks) — what happens if a font is missing.
+- [Custom fonts on Skia](./custom-fonts-on-skia) — register font files on .NET, on the JVM and on Android.
+- [Colors and dark mode](./score-wide-palette) — the colors of the texts and notes.
+- [Custom music font](./custom-smufl-fonts) — replace the font of the music symbols.
