@@ -5,6 +5,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
+import clsx from 'clsx';
 import styles from './styles.module.scss';
 
 export interface MidiEventLogProps {
@@ -83,10 +84,8 @@ const MidiLog: React.FC<{ maxEntries: number }> = ({ maxEntries }) => {
   );
 
   return (
-    <div className={styles.extras} style={{ display: 'block' }}>
-      <div className={styles.caption}>
-        Filter: NoteOn, AlphaTabMetronome, TempoChange
-      </div>
+    <div className={clsx('demo-controls', styles.block)}>
+      Filter: NoteOn, AlphaTabMetronome, TempoChange
       <div className={styles.midiLog}>
         {entries.length === 0 && <div>Press play to see events…</div>}
         {entries.map((e) => (
@@ -108,7 +107,7 @@ export const MidiEventLog: React.FC<MidiEventLogProps> = ({
 }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

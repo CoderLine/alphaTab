@@ -63,12 +63,12 @@ const OutputDeviceControls: React.FC = () => {
   }
 
   return (
-    <div className={styles.extras}>
-      <button className={styles.mixerBtn} onClick={refresh} disabled={!api}>
+    <div className="demo-controls">
+      <button className="button button--secondary" onClick={refresh} disabled={!api}>
         Find devices
       </button>
-      <label className={styles.fieldRow}>
-        Output device:
+      <label>
+        Output device
         <select
           value={selectedId}
           onChange={(e) => onSelect(e.target.value)}
@@ -83,7 +83,7 @@ const OutputDeviceControls: React.FC = () => {
           ))}
         </select>
       </label>
-      {status && <span className={styles.badge}>{status}</span>}
+      {status && <span className="demo-value">{status}</span>}
     </div>
   );
 };
@@ -92,7 +92,7 @@ const OutputDeviceControls: React.FC = () => {
 export const OutputDeviceDemo: React.FC<OutputDeviceDemoProps> = ({ file, tex, showCode = true }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

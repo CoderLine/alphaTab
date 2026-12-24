@@ -17,7 +17,7 @@ const Readout: React.FC = () => {
         setWidth(args.newWidth);
     });
     return (
-        <output className={styles.readout}>
+        <output className="demo-value">
             {width !== null && `${width} pixels, scale ${scaleFor(width)}`}
         </output>
     );
@@ -38,7 +38,7 @@ export const ResponsiveResizeDemo: React.FC = () => {
 
     return (
         <AlphaTabProvider tex={AM_VERSE_CHORUS} configureSettings={configureSettings} settings={site.settings}>
-            <div className={styles.controls}>
+            <div className="demo-controls">
                 <label>
                     Width of the container
                     <input

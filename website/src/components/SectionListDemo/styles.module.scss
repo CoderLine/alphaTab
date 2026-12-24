@@ -17,41 +17,18 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 4px;
   grid-row: 2;
 
   @media (max-width: 767px) {
     flex-flow: row wrap;
-    gap: 0.35rem;
   }
 }
 
-.section {
-  display: flex;
+// Outweighs the centered text of `.button`.
+.wrapper .sections button {
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
   text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--ifm-color-emphasis-200);
-  }
-
-  &[aria-current='true'] {
-    border-color: var(--ifm-color-primary);
-    background: var(--ifm-color-emphasis-100);
-  }
-
-  @media (max-width: 767px) {
-    border-color: var(--ifm-color-emphasis-300);
-  }
 }
 
 .bar {

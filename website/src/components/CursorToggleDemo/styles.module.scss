@@ -2,32 +2,6 @@
   position: relative;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-  font-size: 90%;
-}
-
-.checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-  cursor: pointer;
-  user-select: none;
-
-  input {
-    margin: 0;
-  }
-}
-
-.pills {
-  margin: 0;
-}
-
 // Theme: neon — bright glow cursor and highlight
 .themeNeon {
   :global(.at-cursor-bar) {

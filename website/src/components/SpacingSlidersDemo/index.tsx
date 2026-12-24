@@ -45,78 +45,45 @@ const api = new alphaTab.AlphaTabApi(container, {
   },
 });`;
 
-  const rowStyle: React.CSSProperties = {
-    display: "grid",
-    gridTemplateColumns: "minmax(6rem, 10rem) minmax(0, 1fr) 3rem",
-    alignItems: "center",
-    gap: "1rem",
-  };
-
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.5rem",
-          marginBottom: "0.75rem",
-          padding: "0.75rem",
-          border: "1px solid var(--ifm-color-emphasis-300)",
-          borderRadius: "6px",
-          background: "var(--ifm-background-surface-color)",
-        }}
-      >
-        <div style={rowStyle}>
-          <label htmlFor="stretch-force" style={{ fontWeight: 600 }}>
-            stretchForce
-          </label>
+      <div className="demo-controls">
+        <label>
+          stretchForce
           <input
-            id="stretch-force"
             type="range"
             min={0.5}
             max={2.5}
             step={0.05}
             value={stretchForce}
-            onChange={(e) => setStretchForce(Number(e.target.value))}
+            onChange={(e) => setStretchForce(e.target.valueAsNumber)}
           />
-          <span style={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}>
-            {stretchForce.toFixed(2)}
-          </span>
-        </div>
-        <div style={rowStyle}>
-          <label htmlFor="spacing-ratio" style={{ fontWeight: 600 }}>
-            spacingRatio
-          </label>
+          <span className="demo-value">{stretchForce.toFixed(2)}</span>
+        </label>
+        <label>
+          spacingRatio
           <input
-            id="spacing-ratio"
             type="range"
             min={1.2}
-            max={2.0}
+            max={2}
             step={0.02}
             value={spacingRatio}
-            onChange={(e) => setSpacingRatio(Number(e.target.value))}
+            onChange={(e) => setSpacingRatio(e.target.valueAsNumber)}
           />
-          <span style={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}>
-            {spacingRatio.toFixed(2)}
-          </span>
-        </div>
-        <div style={rowStyle}>
-          <label htmlFor="fill-threshold" style={{ fontWeight: 600 }}>
-            lastSystemFillThreshold
-          </label>
+          <span className="demo-value">{spacingRatio.toFixed(2)}</span>
+        </label>
+        <label>
+          lastSystemFillThreshold
           <input
-            id="fill-threshold"
             type="range"
             min={0}
             max={1}
             step={0.05}
             value={lastSystemFillThreshold}
-            onChange={(e) => setLastSystemFillThreshold(Number(e.target.value))}
+            onChange={(e) => setLastSystemFillThreshold(e.target.valueAsNumber)}
           />
-          <span style={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}>
-            {lastSystemFillThreshold.toFixed(2)}
-          </span>
-        </div>
+          <span className="demo-value">{lastSystemFillThreshold.toFixed(2)}</span>
+        </label>
       </div>
       <AlphaTabProvider
         file={file}

@@ -125,33 +125,32 @@ document.getElementById('tex-input').addEventListener('input', (e) => {
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         tex={renderedTex}
         tracks={tracks}
         configureSettings={site.configureSettings}
         settings={site.settings}
       >
-        <textarea
-          className={styles.editor}
-          value={text}
-          rows={rows}
-          spellCheck={false}
-          aria-label="alphaTex source"
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <TexDiagnostics />
-        <div className={styles.actions}>
+        <div className="demo-controls">
+          <textarea
+            value={text}
+            rows={rows}
+            spellCheck={false}
+            aria-label="alphaTex source"
+            onChange={(e) => onChange(e.target.value)}
+          />
           <DemoPlayButton />
           <button
             type="button"
-            className="button button--secondary button--sm"
+            className="button button--secondary"
             onClick={onReset}
             disabled={text === initialTex}
           >
             Reset
           </button>
         </div>
+        <TexDiagnostics />
         <AlphaTabHost />
       </AlphaTabProvider>
       {showCode ? <CodeBlock language="js">{code}</CodeBlock> : null}

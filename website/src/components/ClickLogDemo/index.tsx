@@ -7,10 +7,9 @@ import {
     AlphaTabProvider,
     useAlphaTabApi,
     useAlphaTabEvent,
-    useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
 import styles from "./styles.module.scss";
 
 export interface ClickLogDemoProps {
@@ -75,12 +74,6 @@ interface InnerProps {
 }
 
 const Inner: React.FC<InnerProps> = ({ showInteractionToggle }) => {
-    const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue(
-            "playerStateChanged",
-            (e) => e.state === alphaTab.synth.PlayerState.Playing,
-        ) ?? false;
     const [entries, setEntries] = useState<LogEntry[]>([]);
     const [seekToClick, setSeekToClick] = useState(true);
     const [playbackRangeSelection, setPlaybackRangeSelection] = useState(true);
@@ -155,26 +148,20 @@ const Inner: React.FC<InnerProps> = ({ showInteractionToggle }) => {
     });
 
     return (
-        <div className={styles.wrapper}>
-            <div className={styles.toolbar}>
-                <button
-                    className="button button--primary"
-                    onClick={() => api?.playPause()}
-                    aria-label={isPlaying ? "Pause" : "Play"}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
+        <div>
+            <div className="demo-controls">
+                <DemoPlayButton />
                 {showInteractionToggle && (
                     <>
-                        <label className={styles.checkbox}>
+                        <label>
                             <input
                                 type="checkbox"
                                 checked={seekToClick}
                                 onChange={(e) => setSeekToClick(e.target.checked)}
                             />
-                            <span>player.enableSeekToClick</span>
+                            player.enableSeekToClick
                         </label>
-                        <label className={styles.checkbox}>
+                        <label>
                             <input
                                 type="checkbox"
                                 checked={playbackRangeSelection}
@@ -182,9 +169,9 @@ const Inner: React.FC<InnerProps> = ({ showInteractionToggle }) => {
                                     setPlaybackRangeSelection(e.target.checked)
                                 }
                             />
-                            <span>player.enablePlaybackRangeSelection</span>
+                            player.enablePlaybackRangeSelection
                         </label>
-                        <label className={styles.checkbox}>
+                        <label>
                             <input
                                 type="checkbox"
                                 checked={resetPlaybackRangeOnClick}
@@ -192,12 +179,12 @@ const Inner: React.FC<InnerProps> = ({ showInteractionToggle }) => {
                                     setResetPlaybackRangeOnClick(e.target.checked)
                                 }
                             />
-                            <span>player.resetPlaybackRangeOnClick</span>
+                            player.resetPlaybackRangeOnClick
                         </label>
                     </>
                 )}
                 <button
-                    className="button button--secondary button--sm"
+                    className="button button--secondary"
                     onClick={() => setEntries([])}
                 >
                     Clear log

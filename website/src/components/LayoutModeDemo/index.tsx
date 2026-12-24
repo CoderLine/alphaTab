@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
-import styles from './styles.module.scss';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 
 // Two bars are one line of the verse, which `defaultSystemsLayout` keeps on one row.
 const VERSE = `\\title "The Star"
@@ -23,8 +23,8 @@ C4.4 { ch "C" } C4 G4 G4 | A4 { ch "F" } A4 G4.2 { ch "C" } |
 F4.4 { ch "F" } F4 E4 { ch "C" } E4 | D4 { ch "G" } D4 C4.2 { ch "C" }`;
 
 const LAYOUTS: [alphaTab.LayoutMode, string][] = [
-    [alphaTab.LayoutMode.Parchment, 'Parchment layout'],
-    [alphaTab.LayoutMode.Page, 'Page layout']
+    [alphaTab.LayoutMode.Parchment, 'Parchment'],
+    [alphaTab.LayoutMode.Page, 'Page']
 ];
 
 /** A verse whose rows are set in the score, in the Parchment and in the Page layout. */
@@ -35,20 +35,9 @@ export const LayoutModeDemo: React.FC = () => {
 
     return (
         <div>
-            <fieldset className={styles.layouts}>
-                <legend>Layout</legend>
-                {LAYOUTS.map(([value, label]) => (
-                    <label key={value}>
-                        <input
-                            type="radio"
-                            name="layout-mode-demo"
-                            checked={layoutMode === value}
-                            onChange={() => setLayoutMode(value)}
-                        />
-                        {label}
-                    </label>
-                ))}
-            </fieldset>
+            <div className="demo-controls">
+                <DemoChoice label="Layout" options={LAYOUTS} value={layoutMode} onChange={setLayoutMode} />
+            </div>
             <AlphaTabProvider tex={VERSE} configureSettings={site.configureSettings} settings={site.settings}>
                 <AlphaTabHost />
             </AlphaTabProvider>

@@ -5,7 +5,6 @@ import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface SoundFontOption {
   label: string;
@@ -81,13 +80,13 @@ const SoundFontControls: React.FC<{
   const isSingle = options.length === 1;
 
   return (
-    <div className={styles.extras}>
+    <div className="demo-controls">
       {append ? (
-        <div className={styles.fieldRow}>
+        <div>
           {options.map((opt, i) => (
             <button
               key={i}
-              className={styles.mixerBtn}
+              className="button button--secondary"
               onClick={() => chooseOption(i)}
               disabled={loading || !opt.url}
             >
@@ -96,8 +95,8 @@ const SoundFontControls: React.FC<{
           ))}
         </div>
       ) : (
-        <label className={styles.fieldRow}>
-          SoundFont:
+        <label>
+          SoundFont
           <select
             value={selected}
             onChange={(e) => chooseOption(parseInt(e.target.value, 10))}
@@ -113,8 +112,8 @@ const SoundFontControls: React.FC<{
         </label>
       )}
       {allowFile && (
-        <label className={styles.fieldRow}>
-          File:
+        <label>
+          File
           <input
             type="file"
             accept=".sf2,.sf3"
@@ -126,7 +125,7 @@ const SoundFontControls: React.FC<{
           />
         </label>
       )}
-      <span className={styles.badge}>{status}</span>
+      <span className="demo-value">{status}</span>
     </div>
   );
 };
@@ -144,7 +143,7 @@ export const SoundFontSwitcher: React.FC<SoundFontSwitcherProps> = ({
   const settings = useMemo(() => ({ player: { soundFont: bundledUrl } }), [bundledUrl]);
   const site = useSiteAlphaTabSettings({ player: true, settings });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

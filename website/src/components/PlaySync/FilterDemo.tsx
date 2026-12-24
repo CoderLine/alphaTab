@@ -5,7 +5,6 @@ import type * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 const SETTINGS: alphaTab.json.SettingsJson = {
   player: { playerMode: 'EnabledSynthesizer' },
@@ -32,12 +31,12 @@ const FilterControls: React.FC = () => {
   }, [api, isOn, cutoff]);
 
   return (
-    <div className={styles.extras}>
-      <label className={styles.fieldRow}>
+    <div className="demo-controls">
+      <label>
         <input type="checkbox" checked={isOn} onChange={(e) => setIsOn(e.target.checked)} />
         Low-pass filter
       </label>
-      <label className={styles.fieldRow}>
+      <label>
         Cutoff
         <input
           type="range"
@@ -49,7 +48,7 @@ const FilterControls: React.FC = () => {
           aria-valuetext={`${cutoff} Hz`}
           onChange={(e) => setCutoff(e.target.valueAsNumber)}
         />
-        <span className={styles.value}>{cutoff} Hz</span>
+        <span className="demo-value">{cutoff} Hz</span>
       </label>
     </div>
   );
@@ -59,7 +58,7 @@ const FilterControls: React.FC = () => {
 export const FilterDemo: React.FC = () => {
   const site = useSiteAlphaTabSettings({ player: true, settings: SETTINGS });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file="/files/iron-waltz-band.gp"
         configureSettings={site.configureSettings}

@@ -45,7 +45,7 @@ const Inner: React.FC = () => {
           <button
             key={masterBar.index}
             type="button"
-            className={styles.section}
+            className="button button--secondary"
             aria-current={selected === masterBar.index}
             onClick={() => goTo(masterBar)}
           >

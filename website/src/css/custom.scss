@@ -6,6 +6,7 @@
 @use '@coderline/alphatab-ui/styles/tokens';
 @use './highlight.scss';
 @use './docs.scss';
+@use './demo-controls.scss';
 
 // Latin subsets only: each weight file otherwise also pulls in the Cyrillic, Greek,
 // Vietnamese and Devanagari faces, ~200 extra font assets the English site never uses.
@@ -320,12 +321,4 @@ li.types-item .menu__link {
 // docusaurus.config.mts to feature-catalog external-link stubs.
 .theme-doc-sidebar-menu .menu__list-item.sidebar-hidden {
   display: none;
-}
-
-// Infima's prose rule `.markdown li + li { margin-top: var(--ifm-list-item-margin); }`
-// applies to every non-first list item inside `.markdown`, including flex-row
-// pill selectors used across the demo components. In a flex row that shows up
-// as the first pill floating higher than the rest. Reset it here.
-.pills .pills__item {
-  margin-top: 0;
 }

@@ -72,7 +72,7 @@ function RangeLoop({ showEndLoop }: { showEndLoop: boolean }) {
     return (
         <button
             type="button"
-            className={`button button--secondary button--sm ${styles.endLoop}`}
+            className="button button--secondary"
             disabled={!hasRange}
             onClick={() => {
                 if (api) {
@@ -113,15 +113,17 @@ export const SelectionHandleDemo: React.FC<SelectionHandleDemoProps> = ({
         bar !== null && beat !== null ? `bar ${bar + 1} beat ${beat + 1}` : "—";
 
     return (
-        <div className={styles.wrapper}>
+        <div>
             <AlphaTabProvider
                 tex={tex}
                 configureSettings={site.configureSettings}
                 settings={site.settings}
             >
                 {showEventLog && <HighlightPayloadTap onPayload={setPayload} />}
-                <DemoPlayButton className={styles.play} />
-                <RangeLoop showEndLoop={showEndLoop} />
+                <div className="demo-controls">
+                    <DemoPlayButton />
+                    <RangeLoop showEndLoop={showEndLoop} />
+                </div>
                 <AlphaTabHost overlay={<SelectionHandlesOverlay />} />
             </AlphaTabProvider>
             {showEventLog && (

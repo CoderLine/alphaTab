@@ -1,124 +1,37 @@
-.wrapper {
-  position: relative;
-}
-
-.transport {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 6px;
-  background: var(--ifm-background-surface-color);
-  margin-bottom: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.transportButtons {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.iconButton {
-  min-width: 2.25rem;
-  padding: 0.25rem 0.6rem;
-  background: var(--ifm-color-primary);
-  color: var(--ifm-color-white);
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.9rem;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-.timeReadout {
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.9rem;
-  min-width: 7.5rem;
-}
-
 .progressTrack {
+  display: block;
   flex: 1 1 8rem;
-  height: 6px;
-  background: var(--ifm-color-emphasis-300);
-  border-radius: 3px;
+  height: 4px;
+  background: var(--demo-line);
+  border-radius: 2px;
   overflow: hidden;
-  position: relative;
 }
 
 .progressFill {
   height: 100%;
-  background: var(--ifm-color-primary);
+  background: var(--at-accent);
   transition: width 100ms linear;
 }
 
-.extras {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 6px;
-  background: var(--ifm-background-surface-color);
-  margin-bottom: 0.75rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  font-size: 0.85rem;
-}
-
-.fieldRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  font-size: 0.85rem;
-}
-
-.value {
-  font-family: var(--ifm-font-family-monospace);
-  color: var(--ifm-color-emphasis-700);
-}
-
-.caption {
-  font-size: 0.85rem;
-  color: var(--ifm-color-emphasis-700);
-  margin-top: 0.35rem;
-}
-
-.badge {
-  padding: 0.1rem 0.4rem;
-  border-radius: 4px;
-  background: var(--ifm-color-emphasis-200);
-  color: var(--ifm-color-emphasis-800);
-  font-size: 0.75rem;
-  font-family: var(--ifm-font-family-monospace);
+.block {
+  display: block;
 }
 
 .mixerRow {
   display: grid;
   grid-template-columns: minmax(6rem, 1fr) 2fr 1fr auto auto auto auto;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0;
-  border-bottom: 1px solid var(--ifm-color-emphasis-200);
-  font-size: 0.85rem;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--at-line);
 
-  &:last-child {
-    border-bottom: none;
+  > button {
+    align-self: end;
   }
 
-  label,
-  input,
-  select {
+  .field > * {
+    width: 100%;
     min-width: 0;
   }
 
@@ -136,39 +49,28 @@
   }
 }
 
-.mixerBtn {
-  padding: 0.15rem 0.5rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 4px;
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.8rem;
-
-  &.active {
-    background: var(--ifm-color-primary);
-    color: var(--ifm-color-white);
-    border-color: var(--ifm-color-primary);
-  }
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 13px;
 }
 
-.transposeGroup {
+.field .transpose {
   display: flex;
-  gap: 0.15rem;
   align-items: center;
+  gap: 4px;
+  text-align: center;
 }
 
 .midiLog {
-  max-height: 200px;
+  height: 200px;
   overflow-y: auto;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 6px;
-  background: var(--ifm-background-surface-color);
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.8rem;
+  font-family: var(--at-font-mono);
+  font-size: 12.5px;
 
   > div {
-    padding: 0.05rem 0;
     animation: fadeIn 0.3s ease-out;
   }
 }
@@ -179,16 +81,10 @@
 }
 
 .notice {
-  padding: 0.5rem 0.75rem;
+  margin-bottom: 12px;
+  padding: 8px 12px;
   border-left: 3px solid var(--ifm-color-warning);
   background: var(--ifm-color-warning-contrast-background);
   color: var(--ifm-color-warning-contrast-foreground);
-  font-size: 0.85rem;
-  margin-bottom: 0.75rem;
-}
-
-.videoElement {
-  width: 100%;
-  max-height: 300px;
-  background: black;
+  font-size: 14px;
 }

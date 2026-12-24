@@ -79,18 +79,18 @@ const Inner: React.FC<InnerProps> = ({
 
   return (
     <>
-      <div className={styles.controls}>
-        <label className={styles.control}>
+      <div className="demo-controls">
+        <label>
           <input
             type="checkbox"
             checked={beatTextAsLyrics}
             onChange={toggleLyrics}
           />
-          <span>Beat text as lyrics</span>
+          Beat text as lyrics
         </label>
 
-        <label className={styles.control}>
-          <span>Encoding (GP3-5)</span>
+        <label>
+          Encoding (GP3-5)
           <select value={encoding} onChange={onEncodingChange}>
             {ENCODINGS.map((e) => (
               <option key={e} value={e}>
@@ -136,7 +136,7 @@ export const ImporterKnobsDemo: React.FC<ImporterKnobsDemoProps> = ({
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         configureSettings={site.configureSettings}
         settings={site.settings}

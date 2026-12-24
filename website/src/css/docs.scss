@@ -624,14 +624,3 @@ $sidebar-panel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
 .still-score {
   overflow-x: auto;
 }
-
-// Controls of the demos on a phone.
-.theme-doc-markdown {
-  .pills {
-    flex-wrap: wrap;
-  }
-
-  input[type="range"] {
-    max-width: 100%;
-  }
-}

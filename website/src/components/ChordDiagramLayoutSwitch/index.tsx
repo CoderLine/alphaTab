@@ -3,8 +3,14 @@ import type * as alphaTab from "@coderline/alphatab";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from "@coderline/alphatab-react";
 import CodeBlock from "@theme/CodeBlock";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoChoice } from "@site/src/components/DemoChoice";
 
 type Placement = "Top" | "Inline";
+
+const PLACEMENTS: [Placement, string][] = [
+  ["Top", "On top"],
+  ["Inline", "Inline"],
+];
 
 export interface ChordDiagramLayoutSwitchProps {
   showCode?: boolean;
@@ -45,26 +51,11 @@ export const ChordDiagramLayoutSwitch: React.FC<
   api.render();
 });`;
 
-  const options: { key: Placement; label: string }[] = [
-    { key: "Top", label: "Diagrams on top" },
-    { key: "Inline", label: "Diagrams inline" },
-  ];
-
   return (
     <div>
-      <ul className="pills" style={{ marginBottom: "0.75rem" }}>
-        {options.map((o) => (
-          <li
-            key={o.key}
-            className={`pills__item${
-              placement === o.key ? " pills__item--active" : ""
-            }`}
-            onClick={() => setPlacement(o.key)}
-          >
-            {o.label}
-          </li>
-        ))}
-      </ul>
+      <div className="demo-controls">
+        <DemoChoice label="Chord diagrams" options={PLACEMENTS} value={placement} onChange={setPlacement} />
+      </div>
       <AlphaTabProvider
         file="/files/features/Chords.gp5"
         configureSettings={site.configureSettings}

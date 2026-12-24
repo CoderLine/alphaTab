@@ -67,13 +67,13 @@ const Inner: React.FC = () => {
 
   return (
     <div>
-      <div className={styles.toolbar}>
-        <button type="button" className="button button--primary button--sm" onClick={markMissed}>
+      <div className="demo-controls">
+        <button type="button" className="button button--primary" onClick={markMissed}>
           Mark missed notes
         </button>
         <button
           type="button"
-          className="button button--secondary button--sm"
+          className="button button--secondary"
           onClick={clear}
           disabled={count === 0}
         >

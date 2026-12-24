@@ -6,6 +6,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider } from '@coderline/alphatab-react';
 import { useUiEnvironment } from '@coderline/alphatab-ui';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 import { GREENSLEEVES } from '@site/src/tex-riffs';
 import styles from './styles.module.scss';
 
@@ -41,20 +42,9 @@ export const ThemeColorsDemo: React.FC = () => {
 
     return (
         <div>
-            <fieldset className={styles.themes}>
-                <legend>Theme of the page</legend>
-                {THEMES.map(([value, label]) => (
-                    <label key={value}>
-                        <input
-                            type="radio"
-                            name="theme-colors-demo"
-                            checked={theme === value}
-                            onChange={() => setPicked(value)}
-                        />
-                        {label}
-                    </label>
-                ))}
-            </fieldset>
+            <div className="demo-controls">
+                <DemoChoice label="Theme of the page" options={THEMES} value={theme} onChange={setPicked} />
+            </div>
             <div className={`${styles.page} ${styles[theme]}`}>
                 <p>Lesson 4: play the melody slowly, then with the metronome.</p>
                 <AlphaTabProvider

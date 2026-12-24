@@ -6,10 +6,10 @@ import {
     AlphaTabHost,
     AlphaTabProvider,
     useAlphaTabApi,
-    useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoChoice } from "@site/src/components/DemoChoice";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
 import styles from "./styles.module.scss";
 
 type BuiltInMode = "Continuous" | "OffScreen" | "Smooth" | "Off";
@@ -99,6 +99,11 @@ function ApplyOffsets({
     return null;
 }
 
+const SMOOTH_SCROLLING = [
+    ["native", "Native smooth"],
+    ["alphaTab", "alphaTab timed"],
+] as const;
+
 interface InnerProps {
     modes: BuiltInMode[];
     showOffsetSliders: boolean;
@@ -107,52 +112,34 @@ interface InnerProps {
 
 const Inner: React.FC<InnerProps> = ({ modes, showOffsetSliders, customHandler }) => {
     const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue(
-            "playerStateChanged",
-            (e) => e.state === alphaTab.synth.PlayerState.Playing,
-        ) ?? false;
 
-    const pillModes: Mode[] =
+    const allModes: Mode[] =
         customHandler === "center-bar" ? [...modes, "Center bar"] : modes;
-    const initialMode: Mode = showOffsetSliders ? "Continuous" : pillModes[0];
+    const initialMode: Mode = showOffsetSliders ? "Continuous" : allModes[0];
     const [mode, setMode] = useState<Mode>(initialMode);
     const [offsetX, setOffsetX] = useState(0);
     const [offsetY, setOffsetY] = useState(-40);
     const [nativeSmooth, setNativeSmooth] = useState(true);
 
     return (
-        <div className={styles.wrapper}>
-            <div className={styles.toolbar}>
-                <button
-                    className="button button--primary"
-                    onClick={() => api?.playPause()}
-                    aria-label={isPlaying ? "Pause" : "Play"}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
+        <div>
+            <div className="demo-controls">
+                <DemoPlayButton />
                 <button
                     className="button button--secondary"
                     onClick={() => api?.scrollToCursor()}
                 >
                     Scroll to cursor
                 </button>
-                <ul className={`pills ${styles.pills}`}>
-                    {pillModes.map((m) => (
-                        <li
-                            key={m}
-                            className={`pills__item ${
-                                mode === m ? "pills__item--active" : ""
-                            }`}
-                            onClick={() => setMode(m)}
-                        >
-                            {m}
-                        </li>
-                    ))}
-                </ul>
+                <DemoChoice
+                    label="Scroll mode"
+                    options={allModes.map((m) => [m, m] as const)}
+                    value={mode}
+                    onChange={setMode}
+                />
             </div>
             {showOffsetSliders && (
-                <div className={styles.sliders}>
+                <div className="demo-controls">
                     <label>
                         scrollOffsetX
                         <input
@@ -162,7 +149,7 @@ const Inner: React.FC<InnerProps> = ({ modes, showOffsetSliders, customHandler }
                             value={offsetX}
                             onChange={(e) => setOffsetX(parseInt(e.target.value, 10))}
                         />
-                        <span className={styles.value}>{offsetX}</span>
+                        <span className="demo-value">{offsetX}</span>
                     </label>
                     <label>
                         scrollOffsetY
@@ -173,26 +160,14 @@ const Inner: React.FC<InnerProps> = ({ modes, showOffsetSliders, customHandler }
                             value={offsetY}
                             onChange={(e) => setOffsetY(parseInt(e.target.value, 10))}
                         />
-                        <span className={styles.value}>{offsetY}</span>
+                        <span className="demo-value">{offsetY}</span>
                     </label>
-                    <ul className={`pills ${styles.pills}`}>
-                        <li
-                            className={`pills__item ${
-                                nativeSmooth ? "pills__item--active" : ""
-                            }`}
-                            onClick={() => setNativeSmooth(true)}
-                        >
-                            Native smooth
-                        </li>
-                        <li
-                            className={`pills__item ${
-                                !nativeSmooth ? "pills__item--active" : ""
-                            }`}
-                            onClick={() => setNativeSmooth(false)}
-                        >
-                            alphaTab timed
-                        </li>
-                    </ul>
+                    <DemoChoice
+                        label="Animation"
+                        options={SMOOTH_SCROLLING}
+                        value={nativeSmooth ? "native" : "alphaTab"}
+                        onChange={(v) => setNativeSmooth(v === "native")}
+                    />
                 </div>
             )}
             <ApplyScrollMode mode={mode} />

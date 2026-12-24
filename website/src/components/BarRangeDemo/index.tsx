@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabEventValue } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
-import styles from './styles.module.scss';
 
 const BARS_PER_PAGE = 8;
 
@@ -38,10 +37,10 @@ const Pager: React.FC<PagerProps> = ({ startBar, onStartBarChange }) => {
     const total = useAlphaTabEventValue('scoreLoaded', s => s.masterBars.length, a => a.score?.masterBars.length ?? 0) ?? 0;
     const endBar = Math.min(startBar + BARS_PER_PAGE - 1, total);
     return (
-        <div className={styles.pager}>
+        <div className="demo-controls">
             <button
                 type="button"
-                className="button button--secondary button--sm"
+                className="button button--secondary"
                 disabled={startBar === 1}
                 onClick={() => onStartBarChange(startBar - BARS_PER_PAGE)}
             >
@@ -49,7 +48,7 @@ const Pager: React.FC<PagerProps> = ({ startBar, onStartBarChange }) => {
             </button>
             <button
                 type="button"
-                className="button button--secondary button--sm"
+                className="button button--secondary"
                 disabled={endBar >= total}
                 onClick={() => onStartBarChange(startBar + BARS_PER_PAGE)}
             >

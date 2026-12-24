@@ -67,37 +67,13 @@ export const CoveragePaletteDemo: React.FC<CoveragePaletteDemoProps> = ({
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "1rem",
-          marginBottom: "0.75rem",
-          alignItems: "center",
-        }}
-      >
+      <div className="demo-controls">
         {fields.map((f) => (
-          <label
-            key={f.key}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-              fontSize: "0.85rem",
-            }}
-          >
+          <label key={f.key}>
             <input
               type="color"
               value={palette[f.key]}
               onChange={(e) => set(f.key, e.target.value)}
-              style={{
-                width: "2rem",
-                height: "1.75rem",
-                border: "none",
-                padding: 0,
-                background: "transparent",
-                cursor: "pointer",
-              }}
             />
             {f.label}
           </label>

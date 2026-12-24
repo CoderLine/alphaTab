@@ -12,7 +12,6 @@ import {
 import { IconPause, IconPlay } from '@coderline/alphatab-ui';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { AMAZING_GRACE, ODE_TO_JOY, STEADY_PULSE } from '@site/src/tex-riffs';
-import styles from './styles.module.scss';
 
 const firstFourBars = (tex: string) => tex.split('|').slice(0, 4).join('|');
 
@@ -79,10 +78,10 @@ const SongControls: React.FC<SongControlsProps> = ({ title, isActive, onActivate
   };
 
   return (
-    <div className={styles.extras}>
+    <div className="demo-controls">
       <button
         type="button"
-        className={styles.iconButton}
+        className="button button--primary"
         onClick={onClick}
         aria-busy={isLoading}
         aria-label={`${showPause ? 'Pause' : 'Play'} ${title}`}
@@ -91,7 +90,7 @@ const SongControls: React.FC<SongControlsProps> = ({ title, isActive, onActivate
         {showPause ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
       </button>
       <span>{title}</span>
-      {isLoading && <span className={styles.badge}>loading…</span>}
+      {isLoading && <span className="demo-value">loading…</span>}
     </div>
   );
 };
@@ -101,7 +100,7 @@ export const SongListDemo: React.FC = () => {
   const [active, setActive] = useState<string | null>(null);
   const site = useSiteAlphaTabSettings({ player: true, settings: SETTINGS });
   return (
-    <div className={styles.wrapper}>
+    <div>
       {SONGS.map(({ title, tex }) => (
         <AlphaTabProvider
           key={title}

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import CodeBlock from "@theme/CodeBlock";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabEventValue } from "@coderline/alphatab-react";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
-import styles from "./styles.module.scss";
+import { DemoChoice } from "@site/src/components/DemoChoice";
 
 export interface GpVersionSwitcherProps {
   showCode?: boolean;
@@ -56,24 +56,16 @@ const Inner: React.FC<InnerProps> = ({ active, setActive }) => {
 
   return (
     <>
-      <div className={styles.tabs} role="tablist">
-        {VARIANTS.map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            role="tab"
-            aria-selected={active.key === v.key}
-            className={`${styles.tab} ${
-              active.key === v.key ? styles.tabActive : ""
-            }`}
-            onClick={() => pick(v)}
-          >
-            {v.label}
-          </button>
-        ))}
-        <span className={styles.badge}>{active.badge}</span>
+      <div className="demo-controls">
+        <DemoChoice
+          label="File"
+          options={VARIANTS.map((v) => [v.key, v.label] as const)}
+          value={active.key}
+          onChange={(key) => pick(VARIANTS.find((v) => v.key === key)!)}
+        />
+        <span className="demo-value">{active.badge}</span>
         {loadedTitle && (
-          <span className={styles.title}>
+          <span>
             Loaded: <strong>{loadedTitle}</strong>
           </span>
         )}
@@ -99,7 +91,7 @@ api.load('/scores/legacy.gpx');  // GP6 container
 api.load('/scores/newer.gp');    // GP7/8 ZIP`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         file={active.file}
         configureSettings={site.configureSettings}

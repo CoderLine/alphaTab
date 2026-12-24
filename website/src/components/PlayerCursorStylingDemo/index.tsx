@@ -1,14 +1,12 @@
 import React, { useState } from "react";
-import * as alphaTab from "@coderline/alphatab";
 import {
   AlphaTabHost,
   AlphaTabProvider,
-  useAlphaTabApi,
-  useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import CodeBlock from "@theme/CodeBlock";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoChoice } from "@site/src/components/DemoChoice";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
 
 type ThemeKey = "default" | "blue" | "orange" | "dark";
 
@@ -72,33 +70,10 @@ const themes: Record<ThemeKey, Theme> = {
   },
 };
 
+const THEME_OPTIONS = (Object.keys(themes) as ThemeKey[]).map((k) => [k, themes[k].label] as const);
+
 export interface PlayerCursorStylingDemoProps {
   showCode?: boolean;
-}
-
-function PlayPauseButton() {
-  const api = useAlphaTabApi();
-  const isPlaying =
-    useAlphaTabEventValue(
-      "playerStateChanged",
-      (e) => e.state === alphaTab.synth.PlayerState.Playing
-    ) ?? false;
-  return (
-    <button
-      className="button button--primary"
-      onClick={() => api?.playPause()}
-      disabled={!api}
-    >
-      {isPlaying ? (
-        <IconPause aria-hidden="true" />
-      ) : (
-        <IconPlay aria-hidden="true" />
-      )}
-      <span style={{ marginLeft: "0.4rem" }}>
-        {isPlaying ? "Pause" : "Play"}
-      </span>
-    </button>
-  );
 }
 
 export const PlayerCursorStylingDemo: React.FC<
@@ -117,29 +92,9 @@ export const PlayerCursorStylingDemo: React.FC<
         configureSettings={site.configureSettings}
         settings={site.settings}
       >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "0.5rem",
-            alignItems: "center",
-            marginBottom: "0.75rem",
-          }}
-        >
-          <PlayPauseButton />
-          <ul className="pills" style={{ margin: 0 }}>
-            {(Object.keys(themes) as ThemeKey[]).map((k) => (
-              <li
-                key={k}
-                className={`pills__item${
-                  themeKey === k ? " pills__item--active" : ""
-                }`}
-                onClick={() => setThemeKey(k)}
-              >
-                {themes[k].label}
-              </li>
-            ))}
-          </ul>
+        <div className="demo-controls">
+          <DemoPlayButton />
+          <DemoChoice label="Style" options={THEME_OPTIONS} value={themeKey} onChange={setThemeKey} />
         </div>
         <AlphaTabHost />
       </AlphaTabProvider>

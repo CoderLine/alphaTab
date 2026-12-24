@@ -67,18 +67,11 @@ const MutateModelInner: React.FC = () => {
 
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "0.5rem",
-          marginBottom: "1rem",
-        }}
-      >
+      <div className="demo-controls">
         <DemoPlayButton />
         <button
           type="button"
-          className="button button--primary"
+          className="button button--secondary"
           onClick={() => changeBeats(removeBendsAndVibratos)}
           disabled={!ready}
         >
@@ -86,7 +79,7 @@ const MutateModelInner: React.FC = () => {
         </button>
         <button
           type="button"
-          className="button button--primary"
+          className="button button--secondary"
           onClick={() => changeBeats(transposeUp)}
           disabled={!ready}
         >
@@ -94,7 +87,7 @@ const MutateModelInner: React.FC = () => {
         </button>
         <button
           type="button"
-          className="button button--primary"
+          className="button button--secondary"
           onClick={() => changeBeats(playLouder)}
           disabled={!ready}
         >
@@ -109,13 +102,7 @@ const MutateModelInner: React.FC = () => {
           Reset
         </button>
       </div>
-      <p
-        style={{
-          fontSize: "0.9rem",
-          opacity: 0.75,
-          marginBottom: "0.75rem",
-        }}
-      >
+      <p>
         Each button changes the notes of the loaded score. Play it to hear the change.
       </p>
       <AlphaTabHost />

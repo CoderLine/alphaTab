@@ -7,6 +7,7 @@ import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from '@site/src/components/PlaySync/TransportControls';
 import { SONG } from './song';
+import clsx from 'clsx';
 import styles from './styles.module.scss';
 
 const SETTINGS: alphaTab.json.SettingsJson = {
@@ -68,7 +69,7 @@ const Controls: React.FC<{ recording: Uint8Array }> = ({ recording }) => {
     }, [api, balance]);
 
     return (
-        <div className={styles.controls}>
+        <div className={clsx('demo-controls', styles.controls)}>
             <Source name="Recording" isOn={isRecordingOn} parts={SONG.recordedTracks} onChange={setIsRecordingOn} />
             <Source
                 name="Synthesizer"
@@ -76,7 +77,7 @@ const Controls: React.FC<{ recording: Uint8Array }> = ({ recording }) => {
                 parts={isRecordingOn ? SONG.synthesizerTracks : [...SONG.synthesizerTracks, ...SONG.recordedTracks]}
                 onChange={setIsSynthesizerOn}
             />
-            <label className={styles.balance}>
+            <label>
                 Recording
                 <input
                     type="range"

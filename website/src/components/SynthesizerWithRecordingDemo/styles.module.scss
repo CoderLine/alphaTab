@@ -1,25 +1,12 @@
 .controls {
-  display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 6px;
-  background: var(--ifm-background-surface-color);
-  margin-bottom: 0.75rem;
-  font-size: 0.9rem;
-
-  label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
+  align-items: flex-start;
 }
 
 .source {
   display: grid;
   grid-template-columns: 8.5rem 1fr;
-  gap: 0.5rem;
+  gap: 8px;
 
   label {
     align-self: start;
@@ -28,14 +15,5 @@
 }
 
 .off {
-  color: var(--ifm-color-emphasis-600);
-}
-
-.balance {
-  max-width: 26rem;
-
-  input {
-    flex: 1;
-    min-width: 4rem;
-  }
+  color: var(--at-muted);
 }

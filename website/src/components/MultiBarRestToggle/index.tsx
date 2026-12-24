@@ -65,13 +65,12 @@ export const MultiBarRestToggle: React.FC<MultiBarRestToggleProps> = ({
 
   return (
     <div>
-      <div style={{ marginBottom: "0.75rem" }}>
-        <label style={{ cursor: "pointer", userSelect: "none" }}>
+      <div className="demo-controls">
+        <label>
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            style={{ marginRight: "0.5rem" }}
           />
           Collapse consecutive empty bars into a multi-bar rest
         </label>

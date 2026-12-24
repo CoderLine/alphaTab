@@ -10,6 +10,7 @@ import {
 } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
+import clsx from 'clsx';
 import styles from './styles.module.scss';
 
 interface TrackState {
@@ -91,7 +92,7 @@ const TrackMixer: React.FC = () => {
   };
 
   return (
-    <div className={styles.extras} style={{ display: 'block' }}>
+    <div className={clsx('demo-controls', styles.block)}>
       {tracks.map((track) => {
         const s = state.get(track.index) ?? DEFAULT_STATE;
         return (
@@ -139,14 +140,14 @@ const TrackMixer: React.FC = () => {
               </select>
             </label>
             <button
-              className={`${styles.mixerBtn} ${s.solo ? styles.active : ''}`}
+              className="button button--secondary"
               onClick={() => update(track.index, { solo: !s.solo })}
               aria-pressed={s.solo}
             >
               Solo
             </button>
             <button
-              className={`${styles.mixerBtn} ${s.mute ? styles.active : ''}`}
+              className="button button--secondary"
               onClick={() => update(track.index, { mute: !s.mute })}
               aria-pressed={s.mute}
             >
@@ -154,19 +155,19 @@ const TrackMixer: React.FC = () => {
             </button>
             <div className={styles.field}>
               Transpose
-              <span className={styles.transposeGroup}>
+              <span className={styles.transpose}>
                 <button
-                  className={styles.mixerBtn}
+                  className="button button--secondary"
                   onClick={() => update(track.index, { transpose: s.transpose - 1 })}
                   aria-label="Transpose down"
                 >
                   −
                 </button>
-                <span className={styles.value} style={{ minWidth: '2.5rem', textAlign: 'center' }}>
+                <span className="demo-value">
                   {s.transpose > 0 ? `+${s.transpose}` : s.transpose}
                 </span>
                 <button
-                  className={styles.mixerBtn}
+                  className="button button--secondary"
                   onClick={() => update(track.index, { transpose: s.transpose + 1 })}
                   aria-label="Transpose up"
                 >
@@ -178,7 +179,7 @@ const TrackMixer: React.FC = () => {
         );
       })}
       <button
-        className={styles.mixerBtn}
+        className="button button--secondary"
         onClick={() => {
           for (const track of tracks) { update(track.index, DEFAULT_STATE); }
         }}
@@ -197,7 +198,7 @@ export const TrackMixerDemo: React.FC<TrackMixerDemoProps> = ({
 }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

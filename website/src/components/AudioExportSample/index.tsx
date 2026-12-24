@@ -4,7 +4,6 @@ import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { createWavSampleUrl } from './wav';
-import './styles.module.scss';
 
 const AudioExportControls: React.FC = () => {
     const api = useAlphaTabApi();
@@ -62,7 +61,7 @@ const AudioExportControls: React.FC = () => {
     }
 
     return (
-        <>
+        <div className="demo-controls">
             <button
                 className="button button--primary"
                 onClick={() => downloadFile()}
@@ -72,7 +71,7 @@ const AudioExportControls: React.FC = () => {
                 Generate WAV
             </button>
             {wavUrl && <audio src={wavUrl} controls={true} autoPlay={false} />}
-        </>
+        </div>
     );
 };
 

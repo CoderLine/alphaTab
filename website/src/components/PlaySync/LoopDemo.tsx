@@ -5,7 +5,6 @@ import type * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface LoopDemoProps {
   file?: string;
@@ -90,10 +89,10 @@ const LoopControls: React.FC = () => {
   const barOptions = Array.from({ length: barCount }, (_, i) => i);
 
   return (
-    <div className={styles.extras}>
-      <div className={styles.fieldRow}>
+    <div className="demo-controls">
+      <div>
         <label>
-          Start bar:{' '}
+          Start bar
           <select
             value={startBar}
             onChange={(e) => setStartBar(parseInt(e.target.value, 10))}
@@ -106,7 +105,7 @@ const LoopControls: React.FC = () => {
           </select>
         </label>
         <label>
-          End bar:{' '}
+          End bar
           <select
             value={endBar}
             onChange={(e) => setEndBar(parseInt(e.target.value, 10))}
@@ -118,7 +117,7 @@ const LoopControls: React.FC = () => {
             ))}
           </select>
         </label>
-        <label className={styles.fieldRow}>
+        <label>
           <input
             type="checkbox"
             checked={isLooping}
@@ -128,7 +127,7 @@ const LoopControls: React.FC = () => {
         </label>
       </div>
       {range && (
-        <span className={styles.badge}>
+        <span className="demo-value">
           playbackRange: bars {range.startBarLabel ?? startBar + 1}–
           {range.endBarLabel ?? endBar + 1} (ticks {range.startTick}–{range.endTick})
           {range.source === 'drag' && ' — from drag'}
@@ -142,7 +141,7 @@ const LoopControls: React.FC = () => {
 export const LoopDemo: React.FC<LoopDemoProps> = ({ file, tex, showCode = true }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}
