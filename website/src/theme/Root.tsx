@@ -8,6 +8,7 @@ import {
     type UiTheme,
 } from '@coderline/alphatab-ui';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import { applySiteColors } from '@site/src/alphatab-settings';
 import { SITE_SOUNDFONTS } from '@site/src/soundfonts';
 import { PlatformSync } from '@site/src/components/Platform/usePlatform';
 
@@ -29,6 +30,11 @@ function applyUrlOptions(settings: Settings): void {
     }
 }
 
+function applySiteSettings(settings: Settings): void {
+    applySiteColors(settings);
+    applyUrlOptions(settings);
+}
+
 // One environment per base URL for the lifetime of the page, so SoundFont bytes and preferences
 // survive client-side navigation.
 const environments = new Map<string, UiEnvironment>();
@@ -40,7 +46,7 @@ function siteEnvironment(siteRoot: string): UiEnvironment {
             soundFonts: new SoundFontLibrary({
                 entries: SITE_SOUNDFONTS.map((entry) => ({ ...entry, url: siteRoot + entry.url })),
             }),
-            settingsLayer: applyUrlOptions,
+            settingsLayer: applySiteSettings,
         });
         environments.set(siteRoot, environment);
     }

@@ -17,14 +17,23 @@ export interface SiteAlphaTabSettings {
 
 type JsonObject = Record<string, unknown>;
 
+/**
+ * The colors every score on the site shares. `--at-accent` follows the color mode; a printed score,
+ * which does not know the variable, gets the light value.
+ */
+export function applySiteColors(settings: alphaTab.Settings): void {
+    settings.fillFromJson({ display: { resources: { barNumberColor: 'var(--at-accent, #3b6db8)' } } });
+}
+
 let themePatches: Record<UiTheme, alphaTab.json.SettingsJson> | null = null;
 
-// Every color applyThemeColors sets differently per theme, so a theme switch overwrites all of them.
+// Every color that differs per theme, so a theme switch overwrites all of them.
 function themePatch(theme: UiTheme): alphaTab.json.SettingsJson {
     if (!themePatches) {
         const resources = (t: UiTheme) => {
             const settings = new alphaTab.Settings();
             applyThemeColors(settings, t);
+            applySiteColors(settings);
             return settings.display.resources as unknown as JsonObject;
         };
         const light = resources('light');
