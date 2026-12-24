@@ -44,7 +44,10 @@ function siteEnvironment(siteRoot: string): UiEnvironment {
         environment = createUiEnvironment({
             fontDirectory: `${siteRoot}font/`,
             soundFonts: new SoundFontLibrary({
-                entries: SITE_SOUNDFONTS.map((entry) => ({ ...entry, url: siteRoot + entry.url })),
+                entries: SITE_SOUNDFONTS.map((entry) => ({
+                    ...entry,
+                    url: /^https?:/.test(entry.url) ? entry.url : siteRoot + entry.url,
+                })),
             }),
             settingsLayer: applySiteSettings,
         });
