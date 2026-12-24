@@ -1,6 +1,6 @@
 ---
 title: "Synthesizer with a recording"
-description: "Let the synthesizer play along with the recording or video of a song, and let the user switch between the two."
+description: "Let the synthesizer play the parts that a recording or video does not have, and let the user switch between the two."
 sidebar_custom_props:
   feature_chapter: sync
   feature_order: 25
@@ -10,15 +10,21 @@ keywords:
   - recording
   - backing track
   - video
+  - missing instrument
   - guide track
   - metronome
 ---
 
 import { SynthesizerWithRecordingDemo } from '@site/src/components/SynthesizerWithRecordingDemo';
 
-A student practises with the recording of a band and cannot hear the guitar part. Another one wants a click over a lesson video. Let the synthesizer play the score together with the recording, and give the user a switch for each of them.
+The backing track of a song often comes without the part that the user wants to learn. Let the synthesizer play this part over the recording, so that both together are the full band. Give the user a switch for each of them.
+
+The recording in the demo has the rhythm guitar, the bass and the drums. The synthesizer adds the melody:
 
 <SynthesizerWithRecordingDemo />
+
+- Turn the synthesizer off to play the melody yourself with the band.
+- Turn the recording off to practise a passage. The synthesizer then plays the whole band.
 
 ## Turn it on
 
@@ -38,8 +44,8 @@ You can use these modes for all songs of your app. A song without a recording pl
 ```html
 <button id="play">Play / pause</button>
 <label><input id="recording" type="checkbox" checked> Recording</label>
-<label><input id="synthesizer" type="checkbox" checked> Guide guitar</label>
-<label>Balance <input id="balance" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+<label><input id="synthesizer" type="checkbox" checked> Synthesizer</label>
+<label>Balance <input id="balance" type="range" min="0" max="1" step="0.05" value="0.6"></label>
 <div id="alphaTab"></div>
 ```
 
@@ -54,15 +60,21 @@ const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   },
 });
 
-// The synthesizer plays only the first track.
-api.scoreLoaded.on((score) => {
-  api.changeTrackSolo([score.tracks[0]], true);
-});
+// The parts of the recording. The synthesizer plays the other tracks.
+const recordedTracks = ['Rhythm Guitar', 'Bass', 'Drums'];
+
+function muteRecordedTracks(mute) {
+  const tracks = api.score.tracks.filter((track) => recordedTracks.includes(track.name));
+  api.changeTrackMute(tracks, mute);
+}
+api.scoreLoaded.on(() => muteRecordedTracks(true));
 
 document.querySelector('#play').addEventListener('click', () => api.playPause());
 
 document.querySelector('#recording').addEventListener('change', (e) => {
   api.isMediaEnabled = e.target.checked;
+  // Without the recording, the synthesizer plays all tracks.
+  muteRecordedTracks(e.target.checked);
 });
 document.querySelector('#synthesizer').addEventListener('change', (e) => {
   api.isSynthesizerEnabled = e.target.checked;
@@ -71,11 +83,13 @@ document.querySelector('#synthesizer').addEventListener('change', (e) => {
 const balance = document.querySelector('#balance');
 function applyBalance() {
   api.mediaVolume = 1 - balance.valueAsNumber;
-  api.synthesizerVolume = 2 * balance.valueAsNumber;
+  api.synthesizerVolume = 3 * balance.valueAsNumber;
 }
 balance.addEventListener('input', applyBalance);
 applyBalance();
 ```
+
+The file in this example contains the recording. For other files, [attach the recording](./backing-track-audio#add-a-recording-to-any-score) in `scoreLoaded` too.
 
 ## Switch between recording and synthesizer {#switch}
 
@@ -84,17 +98,17 @@ applyBalance();
 
 Both work during playback, and the song goes on at the same position. Change these two switches and leave the player mode as it is.
 
-Turn the recording off when the user wants to practise a passage: the synthesizer then plays alone, with a count-in and without a gap in loops.
+While the recording is off, let the synthesizer play its parts too: unmute the tracks, as in the example. The user can then practise a passage with the whole band, with a count-in and without a gap in loops.
 
 ## Choose what the synthesizer plays
 
-| The user wants to hear | Call |
-| --- | --- |
-| one part, for example a guide guitar | `api.changeTrackSolo([track], true)` |
-| all parts | nothing, this is the default |
-| only a click | `api.changeTrackMute(api.score.tracks, true)` and `api.metronomeVolume = 1` |
+| Your recording | The synthesizer plays | Call |
+| --- | --- | --- |
+| lacks some parts | the missing parts | `api.changeTrackMute([bass, drums], true)` |
+| has all parts, but one is hard to hear | this part as a guide | `api.changeTrackSolo([guitar], true)` |
+| has all parts | only a click | `api.changeTrackMute(api.score.tracks, true)` and `api.metronomeVolume = 1` |
 
-These calls do not change the recording. See [Per-track mixing](./per-track-mixing) for the other controls of a track.
+`bass`, `drums` and `guitar` stand for tracks of `api.score.tracks`. These calls do not change the recording. See [Per-track mixing](./per-track-mixing) for the other controls of a track.
 
 ## Set the balance
 

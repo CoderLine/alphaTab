@@ -2,37 +2,58 @@
 
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import type * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from '@site/src/components/PlaySync/TransportControls';
+import { SONG } from './song';
 import styles from './styles.module.scss';
 
 const SETTINGS: alphaTab.json.SettingsJson = {
     player: { playerMode: 'EnabledBackingTrackWithSynthesizer' }
 };
 
-type Part = 'guitar' | 'band' | 'click';
-
-const applyPart = (api: alphaTab.AlphaTabApi, part: Part) => {
-    const tracks = api.score?.tracks ?? [];
-    api.changeTrackMute(tracks, part === 'click');
-    api.changeTrackSolo(tracks, false);
-    if (part === 'guitar') {
-        api.changeTrackSolo(tracks.slice(0, 1), true);
-    }
-    api.metronomeVolume = part === 'click' ? 1 : 0;
+const muteRecordedTracks = (api: alphaTab.AlphaTabApi, mute: boolean) => {
+    const tracks = api.score?.tracks.filter(t => SONG.recordedTracks.includes(t.name)) ?? [];
+    api.changeTrackMute(tracks, mute);
 };
 
-const Controls: React.FC = () => {
+interface SourceProps {
+    name: string;
+    isOn: boolean;
+    parts: string[];
+    onChange: (isOn: boolean) => void;
+}
+
+/** A switch for the recording or the synthesizer and the parts it plays at the moment. */
+const Source: React.FC<SourceProps> = ({ name, isOn, parts, onChange }) => (
+    <div className={styles.source}>
+        <label>
+            <input type="checkbox" checked={isOn} onChange={e => onChange(e.target.checked)} />
+            {name}
+        </label>
+        <span className={isOn ? undefined : styles.off}>{isOn ? parts.join(', ') : 'off'}</span>
+    </div>
+);
+
+const Controls: React.FC<{ recording: Uint8Array }> = ({ recording }) => {
     const api = useAlphaTabApi();
     const [isRecordingOn, setIsRecordingOn] = useState(true);
     const [isSynthesizerOn, setIsSynthesizerOn] = useState(true);
-    const [part, setPart] = useState<Part>('guitar');
-    const [balance, setBalance] = useState(0.75);
+    const [balance, setBalance] = useState(SONG.balance);
+
+    useAlphaTabEvent('scoreLoaded', score => {
+        score.backingTrack = new alphaTab.model.BackingTrack();
+        score.backingTrack.rawAudioFile = recording;
+        score.applyFlatSyncPoints(SONG.syncPoints);
+        if (api) { muteRecordedTracks(api, isRecordingOn); }
+    });
 
     useEffect(() => {
-        if (api) { api.isMediaEnabled = isRecordingOn; }
+        if (api) {
+            api.isMediaEnabled = isRecordingOn;
+            muteRecordedTracks(api, isRecordingOn);
+        }
     }, [api, isRecordingOn]);
 
     useEffect(() => {
@@ -46,44 +67,15 @@ const Controls: React.FC = () => {
         }
     }, [api, balance]);
 
-    useEffect(() => {
-        if (api) { applyPart(api, part); }
-    }, [api, part]);
-
-    useAlphaTabEvent('scoreLoaded', () => {
-        if (api) { applyPart(api, part); }
-    });
-
     return (
         <div className={styles.controls}>
-            <label>
-                <input
-                    type="checkbox"
-                    checked={isRecordingOn}
-                    onChange={e => setIsRecordingOn(e.target.checked)}
-                />
-                Recording
-            </label>
-            <label>
-                <input
-                    type="checkbox"
-                    checked={isSynthesizerOn}
-                    onChange={e => setIsSynthesizerOn(e.target.checked)}
-                />
-                Synthesizer
-            </label>
-            <label>
-                plays
-                <select
-                    value={part}
-                    disabled={!isSynthesizerOn}
-                    onChange={e => setPart(e.target.value as Part)}
-                >
-                    <option value="guitar">the lead guitar</option>
-                    <option value="band">the whole band</option>
-                    <option value="click">a click</option>
-                </select>
-            </label>
+            <Source name="Recording" isOn={isRecordingOn} parts={SONG.recordedTracks} onChange={setIsRecordingOn} />
+            <Source
+                name="Synthesizer"
+                isOn={isSynthesizerOn}
+                parts={isRecordingOn ? SONG.synthesizerTracks : [...SONG.synthesizerTracks, ...SONG.recordedTracks]}
+                onChange={setIsSynthesizerOn}
+            />
             <label className={styles.balance}>
                 Recording
                 <input
@@ -101,18 +93,36 @@ const Controls: React.FC = () => {
     );
 };
 
-/** Plays a Guitar Pro file with its recording and the synthesizer, with a switch for each and their balance. */
+/** A recording without the melody and the synthesizer, which plays the missing tracks, with a switch for each. */
 export const SynthesizerWithRecordingDemo: React.FC = () => {
     const site = useSiteAlphaTabSettings({ player: true, settings: SETTINGS });
+    const [recording, setRecording] = useState<Uint8Array | null>(null);
+    const [hasFailed, setHasFailed] = useState(false);
+
+    useEffect(() => {
+        const abort = new AbortController();
+        fetch(SONG.recording, { signal: abort.signal })
+            .then(response => {
+                if (!response.ok) { throw new Error(`${SONG.recording}: ${response.status}`); }
+                return response.arrayBuffer();
+            })
+            .then(buffer => setRecording(new Uint8Array(buffer)))
+            .catch(e => {
+                if (abort.signal.aborted) { return; }
+                console.error(e);
+                setHasFailed(true);
+            });
+        return () => abort.abort();
+    }, []);
+
+    if (!recording) {
+        return <p>{hasFailed ? 'The recording could not be loaded.' : 'Loading the recording…'}</p>;
+    }
     return (
-        <AlphaTabProvider
-            file="/files/iron-waltz-synced.gp"
-            configureSettings={site.configureSettings}
-            settings={site.settings}
-        >
+        <AlphaTabProvider file={SONG.score} configureSettings={site.configureSettings} settings={site.settings}>
             <TransportBar />
-            <Controls />
-            <AlphaTabHost className={styles.score} />
+            <Controls recording={recording} />
+            <AlphaTabHost />
         </AlphaTabProvider>
     );
 };

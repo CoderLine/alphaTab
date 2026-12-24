@@ -1,8 +1,7 @@
 .controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
+  flex-direction: column;
+  gap: 0.4rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--ifm-color-emphasis-300);
   border-radius: 6px;
@@ -17,17 +16,26 @@
   }
 }
 
+.source {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: 0.5rem;
+
+  label {
+    align-self: start;
+    font-weight: 600;
+  }
+}
+
+.off {
+  color: var(--ifm-color-emphasis-600);
+}
+
 .balance {
-  flex: 1 1 16rem;
+  max-width: 26rem;
 
   input {
     flex: 1;
     min-width: 4rem;
   }
-}
-
-.score {
-  max-height: 26rem;
-  overflow: auto;
-  margin-bottom: 1.5rem;
 }
