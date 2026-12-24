@@ -446,7 +446,8 @@ class AlphaTexPrinter {
                 txt = ` ${txt}`;
             }
 
-            if (c.multiLine) {
+            // without formatting everything is on one line, which a single line comment would end
+            if (c.multiLine || this._writer.indentString.length === 0) {
                 if (!txt.endsWith(' ')) {
                     txt += ' ';
                 }
