@@ -1,234 +1,138 @@
---- 
+---
 title: Audio & Video Sync
+description: "Connect a video element, a YouTube video or any other media player with alphaTab."
 since: 1.6.0
+keywords:
+  - alphaTab
+  - video
+  - YouTube
+  - external media
+  - sync
 ---
 
 {/* TODO: migrated to /docs/features/play-sync/backing-track-audio and /docs/features/play-sync/video-sync — review before removing */}
 
 import { SinceBadge } from '@site/src/components/SinceBadge';
+import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
 
 <SinceBadge since="1.6.0" />
 
-alphaTab can be synchronized with an external audio or video backing track. You can either use Guitar Pro 8 files with an audio track or synchronize alphaTab with an external media using the 
-[Media Sync Editor in the Playground](/playground).
+Your page has a video or audio player, and the cursor of alphaTab should follow it. This guide shows the complete code for an `<audio>` or `<video>` element and for YouTube. You can use the same pattern for every other player.
 
-In backing-track and external-media mode only the media is heard. Since 1.10, `PlayerMode.EnabledBackingTrackWithSynthesizer` and `PlayerMode.EnabledExternalMediaWithSynthesizer` let the synthesizer play the score together with the media, see [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer). Using the synchronization information embedded in the data model,
-alphaTab can then place the cursor correctly as an external media is taking over the audio.
+If you only have an audio file and need no player of your own, let alphaTab play it: see [Backing-track audio](/docs/features/play-sync/backing-track-audio).
 
-### Audio Backing Track 
+## Before you start
 
-alphaTab has built-in support for audio backing tracks. To play alphaTab with an audio backing track instead of synthesized audio, following prerequisites have to be fulfilled:
+You need [sync points](/docs/features/play-sync/sync-points-at-runtime), which tell alphaTab at which time of the video a bar starts. Create them with the [Media Sync Editor](./media-sync-editor.mdx).
 
-1. The data model ships the backing track audio file.
-2. The data model ships sync points which aligns the external audio track with the music notation.
-3. You enabled the backing track via `PlayerMode.EnabledAutomatic`, `PlayerMode.EnabledBackingTrack` or `PlayerMode.EnabledBackingTrackWithSynthesizer`.
-4. Your platform (browser, operating system,...) has to support the embedded audio file. OGG Vorbis and MP3s are quite widely supported, and if used, there shouldn't be major problems.
+Then you connect the two in both directions, as [Video sync](/docs/features/play-sync/video-sync#the-two-way-contract) explains:
 
-To tackle 1. and 2. you can use the Media Sync Editor we provide on our [Playground](/playground). Learn more about the editor [here](./media-sync-editor.mdx)
+- You implement [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler). alphaTab uses it to start, stop and move the video.
+- You call `updatePosition` with the time of the video. alphaTab uses it to move the cursor. Between two calls the cursor moves on its own, so a few calls per second are enough.
 
-### Guitar Pro 8 Files
-
-Since Version 8 Guitar Pro provides built-in audio tracks with the possibility to synchronize the backing track with the music sheet. If the audio file is embedded into the GP file, alphaTab can load and use 
-both the audio file and the sync point information. 
-
-In `PlayerMode.EnabledBackingTrack` alphaTab plays only the audio file; `PlayerMode.EnabledBackingTrackWithSynthesizer` plays the synthesized audio together with it. Changes to the audio itself (like adjusting the pitch) are not supported.
-
-Beside that you can load Guitar Pro 8 files and directly benefit from the enhanced sound experience.
-
-### Custom External Media Player
-
-alphaTab can be integrated with any external media system but it requires some implementation on the integrator side. To properly synchronize alphaTab and an external media source (audio or video) the `alphaTab.synth.IExternalMediaHandler` interface has to be implemented and provided to alphaTab.
-Beside that, alphaTab has to be informed about the time updates on the external media (e.g. during playback and seeking). Between two updates alphaTab moves the position by itself, so any update rate works; more frequent updates notice seeks and stalls of the media sooner, less frequent ones save power and battery.
-
-The following example illustrates a full integration with a HTML Media Element like `<audio />` or `<video />`. This should be a good reference on how to implement the related sync with your media player. 
-Most things should be quite obvious like syncing volume, playback speed and providing the time and duration. The times are the media's own times in both directions, not scaled by the playback speed.
-
-The example is TypeScript: in the external media modes `api.player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput), and TypeScript needs the cast to it. JavaScript needs none. The handler is set right after the constructor, or after `updateSettings()` when you change the player mode later; the player exists by then. After a change to another kind of media, read `api.player.output` again and set the handler again.
-
-import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
+## Audio and video elements {#media-element}
 
 <ExternalMediaSample />
 
+The example is TypeScript. In the external media modes, `api.player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput), and typed languages need a cast:
 
-#### YouTube 
+| Language | Output |
+| --- | --- |
+| TypeScript | `api.player!.output as alphaTab.synth.IExternalMediaSynthOutput` |
+| C# | `(IExternalMediaSynthOutput)api.Player!.Output` |
+| Kotlin | `api.player!!.output as IExternalMediaSynthOutput` |
 
-YouTube is a great counterpart to alphaTab to provide audio and video for your music sheet. Until now we decided to NOT ship a direct YouTube integration as there are quite some implications to it.
-Some key reasons behind this is:
+Your app can change the player mode later, for example from the synthesizer to a video. Set the handler again after [`updateSettings()`](/docs/reference/api/updatesettings), because the new player has a new output.
 
-1. alphaTab is a cross-platform toolkit. While integrating a YouTube player in the web is easy, SDKs for Android or Desktop platforms are way more complex. We want to keep this on the integrator side. 
-2. Looking at data protection laws like GDPR, users have to accept the load and integration of such external media. We want to be sure devs take proper care asking users for consent where required.
-3. The integration of the YouTube player requires further considerations in your user interface (sizing, where to place it, how to configure the YouTube player).
+## YouTube
 
-Nevertheless we want to give you some guidance on how to link alphaTab to YouTube. The following steps show how to use the [YouTube Player API Reference for iframe Embeds](https://developers.google.com/youtube/iframe_api_reference) together with alphaTab.
+alphaTab has no built-in YouTube player. The size, the place and the consent of the user (for example for the GDPR) are up to your page. This example uses the [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference):
 
-
-```js
-// assuming a <div id="youtube"></div> somewhere
-
-
-//
-// 1. load the YouTube IFrame API. we use promises to have a bit better control over the initialization sequence
-
-const playerElement = document.getElementById('youtube');
-
-const tag = document.createElement('script');
-tag.src = "https://www.youtube.com/player_api";
-playerElement.parentNode.insertBefore(tag, playerElement);
-
-const youtubeApiReady = Promise.withResolvers();
-window.onYouTubePlayerAPIReady = youtubeApiReady.resolve;
-
-//
-// 2. Already initialize alphaTab
-
-const api = new alphaTab.AlphaTabApi('#alphaTab', {
-    core: {
-        file: 'my-synced-file.gp'
-    },
-    player: {
-        // set the external media mode
-        playerMode: alphaTab.PlayerMode.EnabledExternalMedia
-    }
-});
-
-//
-// 3. Wait for the youtube API to be ready
-await youtubeApiReady.promise;
-
-
-//
-// 4. Setup the youtube player and wait for the video to be ready for playback
-const youtubePlayerReady = Promise.withResolvers();
-let currentTimeInterval  = 0;
-const player = new YT.Player(playerElement, {
-    height: '360',
-    width: '640',
-    videoId: 'your-video-id',
-    playerVars: { 'autoplay': 0 }, // we do not want autoplay
-    events: {
-        'onReady': (e) => {
-            youtubePlayerReady.resolve();
-        },
-
-        // when the player state changes we update alphatab accordingly.
-        'onStateChange': (e) => {
-            // 
-            switch (e.data) {
-                case YT.PlayerState.PLAYING:
-                    window.clearInterval(currentTimeInterval);
-                    currentTimeInterval = window.setInterval(() => {
-                        api.player.output.updatePosition(player.getCurrentTime() * 1000)
-                    }, 50);
-                    api.play();
-                    break;
-                case YT.PlayerState.ENDED:
-                    window.clearInterval(currentTimeInterval);
-                    api.stop();
-                    break;
-                case YT.PlayerState.PAUSED:
-                    window.clearInterval(currentTimeInterval);
-                    api.pause();
-                    break;
-                default:
-                    break;
-            }
-        },
-        'onPlaybackRateChange': (e) => {
-            api.playbackSpeed = e.data;
-        },
-        'onError': (e) => {
-            youtubePlayerReady.reject(e);
-        },
-    }
-});
-
-await youtubePlayerReady.promise;
-
-// 
-// 5. Setup the handler to let alphaTab control the youtube player when needed
-
-// Setup alphaTab with youtube handler
-const alphaTabYoutubeHandler = {
-    get backingTrackDuration() {
-        return player.getDuration() * 1000;
-    },
-    get playbackRate() {
-        return player.getPlaybackRate();
-    },
-    set playbackRate(value) {
-        player.setPlaybackRate(value);
-    },
-    get masterVolume() {
-        return player.getVolume() / 100;
-    },
-    set masterVolume(value) {
-        player.setVolume(value * 100);
-    },
-    seekTo(time) {
-        player.seekTo(time / 1000);
-    },
-    play() {
-        player.playVideo();
-    },
-    pause() {
-        player.pauseVideo();
-    }
-};
-api.player.output.handler = alphaTabYoutubeHandler;
+```html
+<div id="youtube"></div>
+<div id="alphaTab"></div>
 ```
 
-As you can see it is again just a matter of passing the right calls and values back and forth just like with an `<audio />` element. In TypeScript, cast the output as in the example above.
-
-At the end of the score alphaTab stops the video and moves it back to the start. For videos that go on after the last bar see [The end of the score](/docs/features/play-sync/video-sync#end).
-
-> [!WARNING]
-> The YouTube IFrame API has a quite nasty behavior when it comes to seeking: For some strange reason `seekTo` will start the playback of the video
-> depending on the state. The docs say:
->
-> > `player.seekTo(seconds:Number, allowSeekAhead:Boolean):Void`
-> >
-> > Seeks to a specified time in the video. If the player is paused when the function is called, it will remain paused. If the function is called from another state (playing, video cued, etc.), the player will play the video.
->
-> alphaTab might initially do some seeking to the start position. This can cause the video to directly start playing which you might not want. 
-> To workaround this problem you could adjust the handler to check the player state and react accordingly. 
-
 ```js
-let initialSeek = -1;
-const alphaTabYoutubeHandler = {
-    get backingTrackDuration() {
-        return player.getDuration() * 1000;
-    },
-    get playbackRate() {
-        return player.getPlaybackRate();
-    },
-    set playbackRate(value) {
-        player.setPlaybackRate(value);
-    },
-    get masterVolume() {
-        return player.getVolume() / 100;
-    },
-    set masterVolume(value) {
-        player.setVolume(value * 100);
-    },
-    seekTo(time) {
-        if (
-            player.getPlayerState() !== YT.PlayerState.PAUSED &&
-            player.getPlayerState() !== YT.PlayerState.PLAYING
-        ) {
-            initialSeek = time / 1000;
-        } else {
-            player.seekTo(time / 1000);
+import * as alphaTab from '@coderline/alphatab';
+
+// 1. Create alphaTab.
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledExternalMedia },
+});
+
+// 2. Load the YouTube API.
+await new Promise((resolve) => {
+  window.onYouTubeIframeAPIReady = resolve;
+  const script = document.createElement('script');
+  script.src = 'https://www.youtube.com/iframe_api';
+  document.head.append(script);
+});
+
+// 3. Create the YouTube player and tell alphaTab where the video is.
+let timer = 0;
+const player = await new Promise((resolve, reject) => {
+  new YT.Player('youtube', {
+    width: '640',
+    height: '360',
+    videoId: 'your-video-id',
+    events: {
+      onReady: (e) => resolve(e.target),
+      onError: (e) => reject(new Error(`YouTube error ${e.data}`)),
+      onStateChange: (e) => {
+        clearInterval(timer);
+        if (e.data === YT.PlayerState.PLAYING) {
+          api.play();
+          timer = setInterval(() => {
+            api.player.output.updatePosition(e.target.getCurrentTime() * 1000);
+          }, 50);
+        } else if (e.data === YT.PlayerState.PAUSED) {
+          api.pause();
+        } else if (e.data === YT.PlayerState.ENDED) {
+          api.stop();
         }
+      },
+      onPlaybackRateChange: (e) => { api.playbackSpeed = e.data; },
     },
-    play() {
-        player.playVideo();
-        if (initialSeek >= 0) {
-            player.seekTo(initialSeek);
-            initialSeek = -1;
-        }
-    },
-    pause() {
-        player.pauseVideo();
+  });
+});
+
+// 4. Let alphaTab control the video.
+let seekOnPlay = -1;
+api.player.output.handler = {
+  get backingTrackDuration() { return player.getDuration() * 1000; },
+  get playbackRate() { return player.getPlaybackRate(); },
+  set playbackRate(value) { player.setPlaybackRate(value); },
+  get masterVolume() { return player.getVolume() / 100; },
+  set masterVolume(value) { player.setVolume(value * 100); },
+  seekTo(milliseconds) {
+    const state = player.getPlayerState();
+    if (state === YT.PlayerState.PLAYING || state === YT.PlayerState.PAUSED) {
+      player.seekTo(milliseconds / 1000, true);
+    } else {
+      seekOnPlay = milliseconds / 1000;
     }
+  },
+  play() {
+    player.playVideo();
+    if (seekOnPlay >= 0) {
+      player.seekTo(seekOnPlay, true);
+      seekOnPlay = -1;
+    }
+  },
+  pause() { player.pauseVideo(); },
 };
-``` 
+```
+
+YouTube starts a video that has not been played yet as soon as you call `seekTo` on it. The handler therefore keeps the position and applies it in `play()`.
+
+## The end of the score {#end}
+
+At the end of the score alphaTab stops the video and moves it back to the start. For a video that goes on after the last bar, see [The video is longer than the score](/docs/features/play-sync/video-sync#end).
+
+## Where to look next
+
+- [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording) — play a guide track or a click over the video.
+- [Times of bars and beats](./times-of-bars-and-beats.mdx#recording) — build a chapter list for the video.
+- [Media Sync Editor](./media-sync-editor.mdx) — create the sync points.

@@ -1,6 +1,6 @@
 ---
 title: "Video sync"
-description: "Drive the alphaTab cursor from a YouTube iframe or an HTML5 video element via IExternalMediaHandler."
+description: "Connect a video or audio player of your page with alphaTab, so that the cursor follows it."
 sidebar_custom_props:
   feature_chapter: sync
   feature_order: 20
@@ -15,164 +15,117 @@ keywords:
 
 import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
 
-A YouTube guitar lesson synced to a printable score — the video plays and the notation scrolls alongside — has become a standard learning format. Video sync uses the same infrastructure as backing-track audio, with one twist: alphaTab does not own the media element. You implement `IExternalMediaHandler`, alphaTab calls it for play, pause, seek, volume, and playback rate, and you feed the current time back through `player.output.updatePosition`. The same handler shape drives an HTML5 `<video>` tag and the YouTube IFrame Player API alike.
-
-The demo below pairs the Bach BWV 999 score with a matching MP4 whose visualization is generated from the same audio stream — the on-screen waveform *is* the sound you hear, so nothing drifts between what you see and what plays. Press play on the video; the alphaTab cursor tracks the video's clock via the external-media handler shown further down.
+A lesson page shows a video and the score next to it. The video plays, the cursor follows, and a click on the score moves the video. alphaTab works with every player that you can control from code, for example a `<video>` element or YouTube.
 
 <ExternalMediaSample mediaType="video" showCode={false} />
 
-## The two-way contract
+## How the two are connected {#the-two-way-contract}
 
-External-media mode plugs two pieces together:
+1. Set `player.playerMode` to `PlayerMode.EnabledExternalMedia`. The sound comes from the video, so you need no SoundFont.
+2. Give alphaTab control of the video: write an object with the members of [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) and assign it to `api.player.output.handler`. When the user clicks a beat, alphaTab calls `seekTo` of this object.
+3. Tell alphaTab where the video is: call `api.player.output.updatePosition()` while the video plays and after every seek. The cursor moves to this place.
 
-- **`IExternalMediaHandler`** — the object you implement. It exposes `backingTrackDuration`, `playbackRate`, `masterVolume`, `seekTo`, `play`, and `pause`. alphaTab calls into it whenever the score's transport changes. Its `masterVolume` receives `api.masterVolume` multiplied with [`api.mediaVolume`](/docs/reference/api/mediavolume).
-- **`api.player.output.updatePosition(ms)`** — the call you make on every media time update, as often as the media's time changes and after every seek. This is how alphaTab moves the cursor. More frequent updates notice seeks and stalls of the media sooner.
-
-Both sides use the media's own time in milliseconds, for a media element `currentTime * 1000`. Do not divide or multiply it by the playback rate: at half speed the media's time advances half as fast, and alphaTab expects exactly that.
-
-Set `player.playerMode` to `PlayerMode.EnabledExternalMedia` and assign your handler to `api.player.output.handler`, right after the constructor, or after `updateSettings()` when you change the mode later. The player exists by then; there is no need to wait for `playerReady` or to poll for the output. A change to another kind of media creates a new player with a new output: read `api.player.output` again after it and assign the handler again. A change between the two external-media modes keeps both.
-
-In external-media mode, `api.player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput). JavaScript needs no cast. In TypeScript, cast the output: `api.player!.output as alphaTab.synth.IExternalMediaSynthOutput`; in C# `(IExternalMediaSynthOutput)api.Player!.Output`, in Kotlin `api.player!!.output as IExternalMediaSynthOutput`. [`api.actualPlayerMode`](/docs/reference/api/actualplayermode) tells which mode is active.
-
-## YouTube quirk
-
-The YouTube IFrame API resumes playback whenever `seekTo` is called on a non-playing player. alphaTab issues an initial seek to position zero during load, so a naive handler starts the video the moment the page mounts. The workaround is to defer the initial seek until the user actually presses play — check `player.getPlayerState()` inside your `seekTo` and queue the position if the state is `UNSTARTED` or `CUED`.
+Both directions use the time of the video in milliseconds, for a `<video>` element `currentTime * 1000`. The playback speed does not change this time.
 
 ## Show it in code
+
+```html
+<video id="video" src="/videos/lesson.mp4" controls></video>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const video = document.getElementById('video');
+const video = document.querySelector('#video');
 
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-  player: {
-    playerMode: alphaTab.PlayerMode.EnabledExternalMedia,
-    soundFont: '/soundfont/default.sf3',
-  },
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/lesson.gp' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledExternalMedia },
 });
 
-const handler = {
+// alphaTab controls the video.
+api.player.output.handler = {
   get backingTrackDuration() {
-    const d = video.duration;
-    return Number.isFinite(d) ? d * 1000 : 0;
+    return Number.isFinite(video.duration) ? video.duration * 1000 : 0;
   },
   get playbackRate() { return video.playbackRate; },
   set playbackRate(value) { video.playbackRate = value; },
   get masterVolume() { return video.volume; },
   set masterVolume(value) { video.volume = value; },
-  seekTo(timeMs) { video.currentTime = timeMs / 1000; },
+  seekTo(milliseconds) { video.currentTime = milliseconds / 1000; },
   play() { video.play(); },
   pause() { video.pause(); },
 };
 
-api.player.output.handler = handler;
-
-let updateTimer = 0;
-const pushPosition = () => api.player.output.updatePosition(video.currentTime * 1000);
+// The video tells alphaTab where it is.
+const updatePosition = () => api.player.output.updatePosition(video.currentTime * 1000);
+let timer = 0;
 
 video.addEventListener('play', () => {
   api.play();
-  updateTimer = window.setInterval(pushPosition, 50);
+  clearInterval(timer);
+  timer = setInterval(updatePosition, 50);
 });
-video.addEventListener('pause', () => { api.pause(); clearInterval(updateTimer); });
-video.addEventListener('seeked', pushPosition);
+video.addEventListener('pause', () => {
+  api.pause();
+  clearInterval(timer);
+});
+video.addEventListener('seeked', updatePosition);
+video.addEventListener('ratechange', () => {
+  api.playbackSpeed = video.playbackRate;
+});
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+The user can start either of the two: the controls of the video and `api.play()` both start video and cursor together.
 
-## The end of the score {#end}
+For YouTube, TypeScript, .NET and Android, see the guide [Audio and video sync](/docs/guides/audio-video-sync).
 
-At the end of the last bar, or of the [playback range](/docs/reference/api/playbackrange), alphaTab fires [`playerFinished`](/docs/reference/api/playerfinished), calls `pause` of your handler and sends the video back to the start with `seekTo`. With [`isLooping`](/docs/reference/api/islooping), it only sends the video back to the start and goes on. A video that is longer than the score is therefore stopped at the last bar, and its remainder is not played. There are two ways to go on.
+## Align the video with the score
 
-The first way is to extend the score. Add bars of rests at the end of the score until it covers the video, and set sync points for them, the last one at the end of the last bar (`barPosition: 1`). The cursor moves through these bars, and in the mode with the synthesizer its metronome plays on. This is the better way when the video contains music after the notated part.
+Without more information, bar 1 starts at 0:00 of the video and the score runs at its written tempo. Set [sync points](./sync-points-at-runtime) to tell alphaTab at which time of the video a bar starts. The [Media Sync Editor](/docs/guides/media-sync-editor) creates them for YouTube videos and audio files.
 
-The second way is to ignore the stop in your handler. `playerFinished` fires before alphaTab calls the handler, all within one step, so the handler can skip these calls:
+When only the start is different, for example because the teacher speaks first, [shift the sync points](./sync-points-at-runtime#shift).
+
+## The video is longer than the score {#end}
+
+At the end of the last bar, alphaTab stops the video and moves it back to the start. If the video goes on after the music, hold the cursor on the last beat until the video ends. Two sync points at the end of the last bar do this. Add this to the code above:
 
 ```js
-let isEnding = false;
-api.playerFinished.on(() => {
-  // a loop and the end of a playback range move the video as usual
-  if (!api.isLooping && !api.playbackRange) {
-    isEnding = true;
-    queueMicrotask(() => { isEnding = false; });
+function holdLastBeat() {
+  const videoEnd = video.duration * 1000;
+  const bars = api.tickCache?.masterBars ?? []; // all bars in the order they are played
+  const last = bars[bars.length - 1];
+  if (!last || !(videoEnd > last.endSyncTime)) {
+    return;
   }
-});
 
-const handler = {
-  // ... the other members as above
-  seekTo(timeMs) { if (!isEnding) { video.currentTime = timeMs / 1000; } },
-  pause() { if (!isEnding) { video.pause(); } },
-};
+  const barIndex = last.masterBar.index;
+  const barOccurence = bars.filter((bar) => bar.masterBar === last.masterBar).length - 1;
+  const isEnd = (p) =>
+    p.barIndex === barIndex && p.barOccurence === barOccurence && p.barPosition >= 0.99;
 
-// alphaTab has stopped while the video plays on: join again after a seek
-video.addEventListener('seeked', () => {
-  pushPosition();
-  if (!video.paused) { api.play(); }
-});
-```
-
-alphaTab itself has stopped then: `playerState` is `Paused` and the cursor stands at the start of the score until the user seeks the video back into the song. The times you report past the end of the score are accepted; `timePosition` does not go beyond `endTime`.
-
-## With the synthesizer {#with-the-synthesizer}
-
-`PlayerMode.EnabledExternalMediaWithSynthesizer` (since 1.10) works like `EnabledExternalMedia`, with the same handler and the same `updatePosition` calls, and the synthesizer plays the score together with the video, for example a backing part to a lesson video. The video defines the time axis; the synthesizer follows the times you report and the sync points, and it compensates the latency of its own audio output.
-
-- The synthesizer needs a SoundFont. alphaTab loads [`player.soundFont`](/docs/reference/settings/player/soundfont) when the player is ready (on .NET and Android the embedded default SoundFont); until it is loaded, only the video is heard.
-- The master volume reaches your handler's `masterVolume` and the synthesizer; track volume, mute and solo apply to the synthesizer. The metronome can be heard; while the video drives the time, the count-in is skipped.
-- The external media offers no output devices: the synthesizer plays on the default device unless you set one with [`setOutputDevice`](/docs/reference/api/setoutputdevice).
-- A loop is not seamless while the video plays: when the range starts over, alphaTab seeks the video through your handler, and the synthesizer waits until the reported time moves on from the loop start.
-- While no handler is attached, the synthesizer plays the song on its own, in the timing the sync points describe, and the cursor, the positions and the events follow it. When you attach a handler, the video takes over at the current position: alphaTab calls its `seekTo` with that position and, during playback, its `play`; the handler also receives the media volume and the playback rate set before. A video that is paused or buffering holds the synthesizer.
-- After each play or seek, the synthesizer joins once the reported times show the video moving, so it joins sooner when your handler reports often. In Chromium, with a handler reporting every 50 ms and right after a seek, it was heard about 140–200 ms after the play or seek, most of it the latency of its audio output. Notes that start before it joins are heard from their middle or, when short, not at all.
-
-```js
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/song.gp' },
-  player: {
-    playerMode: alphaTab.PlayerMode.EnabledExternalMediaWithSynthesizer,
-    soundFont: '/soundfont/default.sf3',
-  },
-});
-```
-
-Report the video's time as before. The synthesizer starts anew after a seek or a speed change and corrects small differences between the video and its own audio gradually.
-
-### Switching during playback {#switching}
-
-[`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) and [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) switch the synthesizer and the video on and off at any time; the position and the play state stay. Switching `playerMode` between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer` sets the two switches on the existing player, without new ready events. With `isMediaEnabled = false` alphaTab pauses the video, sends it no play, rate or seek and ignores the times you report; the synthesizer, when on, plays the song on its own in the timing of the sync points, with the count-in and seamless loops. Set it to `true` again and alphaTab seeks the video to the current position and, during playback, plays it.
-
-```js
-// Hear the synthesizer instead of the video.
-api.isSynthesizerEnabled = true;
-api.isMediaEnabled = false;
-```
-
-### Two time axes {#time-axes}
-
-`seekTo`, `backingTrackDuration` and `updatePosition` use the time of the video in milliseconds. [`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` report the song's own time, at the score tempo and the playback speed, and [`api.tickPosition`](/docs/reference/api/tickposition) the song tick. alphaTab maps between the video time and the song through the sync points; without sync points the video time equals the song time.
-
-The tick cache converts in the same way when you pass `respectSyncPoints` as `true`, for example to place bar markers on the video's timeline: `api.tickCache.getBeatStartTime(beat, true)` is the video time at which the beat is first played, and `api.tickCache.timeToTick(videoTimeMs, true)` the tick at a video time. See [Times of bars and beats](seeking-by-tick-and-time#times-of-bars-and-beats).
-
-## A constant offset between video and score
-
-alphaTab has no offset setting. When the video is shifted against the score as a whole, for example by an intro before the first bar, or because the player reports its time ahead of the sound you hear, shift the sync points: add the offset in milliseconds to the `millisecondOffset` of every sync point and call [`api.updateSyncPoints()`](/docs/reference/api/updatesyncpoints). A positive offset makes the score happen later in the video. Keep reporting the video's own time to `updatePosition`; the sync points carry the offset.
-
-```js
-const points = api.score.exportFlatSyncPoints();
-for (const p of points) {
-  p.millisecondOffset += offsetMs;
+  api.score.applyFlatSyncPoints([
+    ...api.score.exportFlatSyncPoints().filter((p) => !isEnd(p)),
+    { barIndex, barOccurence, barPosition: 0.99, millisecondOffset: last.endSyncTime },
+    { barIndex, barOccurence, barPosition: 1, millisecondOffset: videoEnd },
+  ]);
+  api.updateSyncPoints();
 }
-api.score.applyFlatSyncPoints(points);
-api.updateSyncPoints();
+
+api.midiLoaded.on(holdLastBeat);
+video.addEventListener('loadedmetadata', holdLastBeat);
 ```
 
-After the last sync point the song goes on at the media tempo between the last two sync points, or at the score's tempo if there is only one; the length of the video plays no role. If the tempo of the recording changes there, set sync points up to the end of the song. The synthesizer's own output latency needs no offset; alphaTab compensates it.
+A pause after the last beat moves the video back to this beat. If the video goes on for a long time, or if the band plays on, add bars with rests and their sync points to the score instead. Then the cursor keeps moving.
+
+## Hear the synthesizer with the video {#with-the-synthesizer}
+
+The synthesizer can play a guide track or a click over the video. Use `PlayerMode.EnabledExternalMediaWithSynthesizer` with the same handler, see [Synthesizer with a recording](./synthesizer-with-a-recording).
 
 ## Where to look next
 
-- [Backing-track audio](backing-track-audio) — when the audio lives inside the score file or you can control the audio element directly.
-- [Sync points at runtime](sync-points-at-runtime) — aligning the video's time axis with the score's bars.
-- [Seeking by tick and time](seeking-by-tick-and-time) — the song's `tickPosition` and `timePosition`, which alphaTab maps to the video time your handler reports through `updatePosition`.
-- [`player.playerMode`](/docs/reference/settings/player/playermode), [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler), and [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput) in the reference.
+- [Audio and video sync](/docs/guides/audio-video-sync) — the complete YouTube example.
+- [Backing-track audio](./backing-track-audio) — alphaTab plays the recording itself, without a player on your page.
+- [Times of bars and beats](/docs/guides/times-of-bars-and-beats#recording) — build a chapter list for the video.
+- [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) and [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput) in the reference.
