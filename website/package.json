@@ -36,8 +36,8 @@
     "prism-react-renderer": "^2.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-tooltip": "^6.0.13",
-    "webpack": "^5.113.0"
+    "react-tooltip": "^6.0.14",
+    "webpack": "^5.114.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
