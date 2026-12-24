@@ -1,16 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import CodeBlock from "@theme/CodeBlock";
 import type * as alphaTab from "@coderline/alphatab";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from "@coderline/alphatab-react";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
-import styles from "./styles.module.scss";
 
-export interface ImporterKnobsDemoProps {
-  showCode?: boolean;
-}
-
-const SOURCE_URL = "/files/features/Text.gp5";
-const ENCODINGS = ["utf-8", "windows-1252"] as const;
+const SOURCE_URL = "/files/features/ode-to-joy.gp5";
+const ENCODINGS = ["windows-1252", "utf-8"] as const;
 type Encoding = (typeof ENCODINGS)[number];
 
 const IMPORTER_SETTINGS: alphaTab.json.SettingsJson = { importer: { beatTextAsLyrics: false } };
@@ -90,7 +84,7 @@ const Inner: React.FC<InnerProps> = ({
         </label>
 
         <label>
-          Encoding (GP3-5)
+          Encoding
           <select value={encoding} onChange={onEncodingChange}>
             {ENCODINGS.map((e) => (
               <option key={e} value={e}>
@@ -99,56 +93,28 @@ const Inner: React.FC<InnerProps> = ({
             ))}
           </select>
         </label>
-
-        <div className={styles.readonly}>
-          <span className={styles.readonlyLabel}>Max decoding buffer</span>
-          <span className={styles.readonlyValue}>128 MB (default)</span>
-        </div>
-
-        <div className={styles.readonly}>
-          <span className={styles.readonlyLabel}>Part-group merging</span>
-          <span className={styles.readonlyValue}>
-            MusicXML-only —
-            <a href="./musicxml"> see MusicXML</a>
-          </span>
-        </div>
       </div>
       <AlphaTabHost />
     </>
   );
 };
 
-export const ImporterKnobsDemo: React.FC<ImporterKnobsDemoProps> = ({
-  showCode = true,
-}) => {
+export const ImporterKnobsDemo: React.FC = () => {
   const [beatTextAsLyrics, setBeatTextAsLyrics] = useState(false);
   const [encoding, setEncoding] = useState<Encoding>("windows-1252");
   const site = useSiteAlphaTabSettings({ settings: IMPORTER_SETTINGS });
 
-  const code = `const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/oldfile.gp5' },
-  importer: {
-    beatTextAsLyrics: true,      // reinterpret beat text as lyric syllables
-    gp3To5encoding: 'windows-1252', // legacy GP3-5 code page
-    mergePartGroupsInMusicXml: true, // MusicXML-only
-    maxDecodingBufferSize: 128_000_000, // safety cap in bytes
-  },
-});`;
-
   return (
-    <div>
-      <AlphaTabProvider
-        configureSettings={site.configureSettings}
-        settings={site.settings}
-      >
-        <Inner
-          beatTextAsLyrics={beatTextAsLyrics}
-          setBeatTextAsLyrics={setBeatTextAsLyrics}
-          encoding={encoding}
-          setEncoding={setEncoding}
-        />
-      </AlphaTabProvider>
-      {showCode ? <CodeBlock language="js">{code}</CodeBlock> : null}
-    </div>
+    <AlphaTabProvider
+      configureSettings={site.configureSettings}
+      settings={site.settings}
+    >
+      <Inner
+        beatTextAsLyrics={beatTextAsLyrics}
+        setBeatTextAsLyrics={setBeatTextAsLyrics}
+        encoding={encoding}
+        setEncoding={setEncoding}
+      />
+    </AlphaTabProvider>
   );
 };
