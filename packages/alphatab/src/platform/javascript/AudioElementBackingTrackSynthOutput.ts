@@ -73,7 +73,8 @@ export class AudioElementBackingTrackSynthOutput implements IAudioElementBacking
     }
 
     public set masterVolume(value: number) {
-        this.audioElement.volume = value;
+        // audio elements throw for volumes above 1
+        this.audioElement.volume = Math.min(value, 1);
     }
 
     public seekTo(time: number): void {
