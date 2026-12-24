@@ -324,6 +324,8 @@ export class Bar {
      * within a single line (system). The sum of all scales in one line make the total width,
      * and then this individual scale gives the relative size.
      *
+     * Clefs, key signatures and time signatures keep their natural width, the scales distribute the rest of the line.
+     *
      * When the scales of a line sum up to less than 1 and the line is not stretched to the full width
      * (usually the last line), the sum is the share of the available width the bars of the line take.
      */

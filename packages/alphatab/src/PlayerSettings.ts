@@ -408,6 +408,8 @@ export class PlayerSettings {
      * @since 1.9.0
      * @defaultValue `true`
      * @category Player
+     * @remarks
+     * Selecting needs an enabled player ({@link playerMode}) and the cursor ({@link enableCursor}).
      */
     public enablePlaybackRangeSelection: boolean = true;
 

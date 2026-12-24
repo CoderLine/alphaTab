@@ -57,7 +57,8 @@ export class InstrumentArticulation {
      * @remarks
      * This value is a bit special and its semantics are adopted from Guitar Pro:
      * Staff lines are actually "steps" including lines and spaces on the staff.
-     * 1 means the note is on the top line of the staff and from there its counting downwards.
+     * 0 means the note is on the top line of the staff, 1 is the space below it, and from there its counting downwards.
+     * Negative values are above the staff.
      */
     public staffLine: number;
     /**

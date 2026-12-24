@@ -178,6 +178,8 @@ export interface PlayerSettingsJson {
      * @since 1.9.0
      * @defaultValue `true`
      * @category Player
+     * @remarks
+     * Selecting needs an enabled player ({@link playerMode}) and the cursor ({@link enableCursor}).
      */
     enablePlaybackRangeSelection?: boolean;
     /**

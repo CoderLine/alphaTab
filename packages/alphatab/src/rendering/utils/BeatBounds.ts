@@ -15,7 +15,9 @@ export class BeatBounds {
     public barBounds!: BarBounds;
 
     /**
-     * Gets or sets the bounds covering all visually visible elements spanning this beat.
+     * Gets or sets the drawn area of this beat: from its first element, like an accidental, to the end of its notes.
+     * @remarks
+     * The top and bottom are those of the {@link barBounds}: notes above or below the staff reach out of them.
      */
     public visualBounds!: Bounds;
 
@@ -26,7 +28,9 @@ export class BeatBounds {
     public onNotesX: number = 0;
 
     /**
-     * Gets or sets the actual bounds of the elements in this beat including whitespace areas.
+     * Gets or sets the whole area of this beat, including the space up to the next beat.
+     * @remarks
+     * The top and bottom are those of the {@link barBounds}.
      */
     public realBounds!: Bounds;
 

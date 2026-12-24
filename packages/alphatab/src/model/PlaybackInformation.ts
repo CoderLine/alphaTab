@@ -10,11 +10,15 @@ import type { AutomationType } from '@coderline/alphatab/model/Automation';
 export class PlaybackInformation {
     /**
      * Gets or sets the volume (0-16)
+     * @remarks
+     * Files of Guitar Pro 6 and newer can have fractions.
      */
     public volume: number = 15;
 
     /**
      * Gets or sets the balance (0-16; 8=center)
+     * @remarks
+     * Files of Guitar Pro 6 and newer can have fractions.
      */
     public balance: number = 8;
 
@@ -28,7 +32,8 @@ export class PlaybackInformation {
      * @remarks
      * Instrument automations on the beats of any staff and voice of the track change the program from their
      * position on ({@link AutomationType.Instrument}). The starting program is sent at the start of playback and
-     * again whenever playback passes the start of the first bar, e.g. on a repeat or a da capo jump back to it.
+     * again whenever playback passes the start of the first bar, e.g. on a repeat or a da capo jump back to it. After a
+     * jump to any other bar, the program playing before the jump goes on until the next change.
      *
      * On percussion tracks the program selects the drum kit (General MIDI 2 / GS kit numbers, 0 = standard kit).
      */

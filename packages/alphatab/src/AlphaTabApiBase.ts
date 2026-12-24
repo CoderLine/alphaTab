@@ -1709,6 +1709,7 @@ export class AlphaTabApiBase<TSettings> {
      * The metronome volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the volume of the metronome. By default the metronome is disabled but can be enabled by setting the volume different.
+     * The synthesizer plays the metronome: it is not heard while {@link isSynthesizerEnabled} is `false`.
      * @category Properties - Player
      * @defaultValue `0`
      * @since 0.9.4
@@ -1745,6 +1746,8 @@ export class AlphaTabApiBase<TSettings> {
      * The volume of the count-in metronome ticks.
      * @remarks
      * Gets or sets the volume of the metronome during the count-in of the song. By default the count-in is disabled but can be enabled by setting the volume different.
+     * The count-in has the tempo and time signature of the place where the playback starts. There is no count-in while a
+     * backing track or external media drives the time.
      * @category Properties - Player
      * @since 1.1.0
      * @defaultValue `0`
@@ -2167,7 +2170,8 @@ export class AlphaTabApiBase<TSettings> {
      * time; an enabled synthesizer plays the song on its own along the same time axis (the sync points).
      * When set to `true` again, the media is sought to the media time of the current position and
      * started when playing; the position does not jump. Changing it during playback keeps the position and
-     * the play state. Without a media (`EnabledSynthesizer`) it has no effect.
+     * the play state. Without a media (`EnabledSynthesizer`) it has no effect. When {@link isSynthesizerEnabled} is `false`
+     * too, the song plays on without sound.
      *
      * Each change of {@link PlayerSettings.playerMode} sets it to `true`.
      *
@@ -2608,9 +2612,10 @@ export class AlphaTabApiBase<TSettings> {
      * the instruments of the song again.
      *
      * @remarks
-     * The program replaces every instrument and bank the tracks have in the song, from the next note on. The data model
-     * does not change: files exported from the score keep the instruments of the song, and {@link exportAudio} uses only
-     * {@link AudioExportOptions.trackProgram}. {@link playBeat} and {@link playNote} play with the program.
+     * The program replaces every instrument and bank the tracks have in the song, from the next note on. Tracks without
+     * percussion play it from bank 0 of the SoundFont. The data model does not change: files exported from the score keep
+     * the instruments of the song, and {@link exportAudio} uses only {@link AudioExportOptions.trackProgram}.
+     * {@link playBeat} and {@link playNote} play with the program.
      *
      * With a SoundFont of compressed samples (SF3), notes of a new instrument stay silent until its samples are decoded.
      *
@@ -2793,6 +2798,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * These pitches are additional to the ones applied to the song via the settings and data model and allows a more live-update via a UI.
+     * Percussion tracks are not transposed.
      * @category Methods - Player
      * @since 1.4.0
      *
@@ -2965,11 +2971,11 @@ export class AlphaTabApiBase<TSettings> {
      * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
      * song while the beat plays.
      *
-     * The beat sounds as in the song: with the master volume, the track volume, the track transposition and the
-     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
-     * replaces a beat that is still sounding. The beat plays in every player mode once a sound font is loaded; in
-     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
-     * warning is logged.
+     * The beat sounds as in the song: with the latest instrument change up to the beat in its staff and voice, the master
+     * volume, the track volume, the track transposition and the playback speed. Track mute and solo, the metronome and
+     * the count-in do not apply. A new `playBeat`/`playNote` replaces a beat that is still sounding. The beat plays in
+     * every player mode once a sound font is loaded; in backing-track and external-media mode load one with
+     * `loadSoundFont`. Without a sound font nothing plays and a warning is logged.
      *
      * alphaTab keeps the resources for these sounds between calls and releases them
      * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
@@ -3571,6 +3577,11 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the played beat changed.
      *
+     * @remarks
+     * It fires together with the update of the cursor: not for bars which are not displayed (see
+     * {@link DisplaySettings.startBar}), and in a hidden browser tab not before the tab is visible again.
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} fire in both cases.
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -3618,6 +3629,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * Unlike the {@link playedBeatChanged} event this event contains the beats of all tracks and voices independent of them being rendered.
+     * It fires together with {@link playedBeatChanged}, so not for bars which are not displayed.
      *
      * @eventProperty
      * @category Events - Player
@@ -5109,6 +5121,12 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the playback state changed.
      *
+     * @remarks
+     * It fires before the call of {@link play}, {@link pause}, {@link playPause} or {@link stop} which changes the state
+     * returns. Calls of these methods inside a handler run after the handler.
+     *
+     * With a count-in it fires twice with `PlayerState.Playing`: when the count-in starts and when the song starts.
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -5171,6 +5189,10 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * This event is fired when the current playback position of the song changed.
      *
+     * @remarks
+     * It fires several times per second during playback, and for every seek before the call which seeks returns
+     * ({@link PositionChangedEventArgs.isSeek} is `true` then).
+     *
      * @eventProperty
      * @category Events - Player
      * @since 0.9.4
@@ -5227,6 +5249,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when the synthesizer played certain midi events. This allows reacing on various low level
      * audio playback elements like notes/rests played or metronome ticks.
+     *
+     * It fires in every player mode when the user hears the events, also when only a backing track or external media is
+     * heard. Only the types in {@link midiEventsPlayedFilter} are reported.
      *
      * Refer to the [related guide](https://www.alphatab.net/docs/guides/handling-midi-events) to learn more about this feature.
      *
