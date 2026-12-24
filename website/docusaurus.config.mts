@@ -74,8 +74,7 @@ async function fetchInitialGithubStars(
 }
 const githubRepo = "CoderLine/alphaTab";
 
-// Discover the latest release-notes page so the landing banner's "Release
-// notes" link always points to the newest release without manual edits.
+// A page for the next minor version can already exist while the banner still advertises the current one.
 function findLatestReleaseNotesPath(): string {
   const dir = path.join(siteDir, "docs", "releases");
   const files = fs.readdirSync(dir);
@@ -92,8 +91,9 @@ function findLatestReleaseNotesPath(): string {
     })
     .filter((x): x is { major: number; minor: number; base: string } => x !== null)
     .sort((a, b) => b.major - a.major || b.minor - a.minor);
-  const latest = ranked[0]?.base ?? "release1_0";
-  return `/docs/releases/${latest}`;
+  const [major, minor] = alphaTabVersionFull.split(".").map(Number);
+  const latest = ranked.find((r) => r.major < major || (r.major === major && r.minor <= minor));
+  return `/docs/releases/${latest?.base ?? "release1_0"}`;
 }
 const latestReleaseNotesPath = findLatestReleaseNotesPath();
 const isPreRelease = alphaTabVersionFull.indexOf("-") >= 0;

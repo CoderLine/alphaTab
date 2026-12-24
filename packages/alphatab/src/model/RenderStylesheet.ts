@@ -355,4 +355,13 @@ export class RenderStylesheet {
         barNumber: BarNumberDisplay.FirstOfSystem,
         notes: NumberedNoteMode.AllNotes
     };
+
+    /**
+     * Whether to show the first track's lyrics when that track is not displayed.
+     * @remarks
+     * The first displayed part shows the lyrics once, alongside its own verses. The syllables follow the
+     * musical time of the original beats. This changes only the layout and is not saved in Guitar Pro files.
+     * @since 1.11.0
+     */
+    public showFirstTrackLyrics: boolean = false;
 }

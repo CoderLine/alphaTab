@@ -706,7 +706,11 @@ export class BarRendererBase {
             if (policy === undefined) {
                 continue;
             }
-            const bandKey = band.info.notationElement * rowCount + row;
+            let bandKey = band.info.notationElement * rowCount + row;
+            if (band.voice.bar !== this.bar) {
+                const masterBar = this.bar.masterBar;
+                bandKey = info.registerProjectedBand(band.voice.index, masterBar.start + masterBar.calculateDuration());
+            }
             const glyphs = band.glyphs;
             for (let j = 0; j < glyphs.length; j++) {
                 const glyph = glyphs[j];
@@ -1299,6 +1303,14 @@ export class BarRendererBase {
             }
         }
         return group.x + right;
+    }
+
+    /** Renderer-local position at a musical time, including times without a beat on the displayed staff. */
+    public getTimeX(time: number): number {
+        return (
+            this.beatGlyphsStart +
+            this.layoutingInfo.getTimeX(time, this.voiceContainer.width, this.voiceContainer.force)
+        );
     }
 
     public get beatGlyphsStart(): number {

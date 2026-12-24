@@ -234,6 +234,36 @@ describe('EffectPlacementTests', () => {
         expect(checked).toBe(3);
     });
 
+    it('keeps shared verses clear of each other and of the part’s own lyrics', async () => {
+        const renderer = await render(
+            `
+            \\track "Voice" \\staff {score}
+            \\lyrics "Sing the mel-o-dy hold_ _ on"
+            \\lyrics "One and two and three and four and"
+            :8 C4 D4 E4 F4 G4 F4 E4 D4
+            \\track "Drums" \\staff {score} \\instrument percussion
+            \\lyrics "RH+RF LH RH LH"
+            :4 (42 36) 38 42 38
+            \\track "Guitar" \\staff {score tabs}
+            :2 0.1 1.1
+            `,
+            (_, score) => {
+                score.stylesheet.showFirstTrackLyrics = true;
+            },
+            [1, 2]
+        );
+        const bar = firstStaff(renderer).barRenderers[0];
+        const shared = band(bar, 'SharedLyrics', false)!;
+        const local = band(bar, 'EffectLyrics', false)!;
+        expect(shared.height).toBeGreaterThan(local.height);
+        expect(local.placedMagnitude).toBeGreaterThanOrEqual(shared.placedMagnitude + shared.height);
+        expect(shared.glyphs.length).toBe(8);
+        for (let i = 1; i < shared.glyphs.length; i++) {
+            expect(shared.glyphs[i].getBoundingBoxLeft()).toBeGreaterThan(shared.glyphs[i - 1].getBoundingBoxRight());
+        }
+        renderer.destroy();
+    });
+
     describe('lyrics-verse-rows', () => {
         // low and high notes, verses with different letters in every bar
         const verses = `

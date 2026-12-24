@@ -303,7 +303,8 @@ export abstract class ScoreLayout {
             this.renderer.tracks,
             this.firstBarIndex,
             this.lastBarIndex,
-            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment,
+            this.renderer.settings.notation.isNotationElementVisible(NotationElement.EffectLyrics)
         );
 
         // bars laid out against another reference would be spaced inconsistently

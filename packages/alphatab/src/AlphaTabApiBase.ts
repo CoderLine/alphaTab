@@ -50,6 +50,7 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
@@ -2530,7 +2531,8 @@ export class AlphaTabApiBase<TSettings> {
             this.tracks,
             startIndex,
             endIndex,
-            this.settings.display.layoutMode === LayoutMode.Parchment
+            this.settings.display.layoutMode === LayoutMode.Parchment,
+            this.settings.notation.isNotationElementVisible(NotationElement.EffectLyrics)
         );
     }
 

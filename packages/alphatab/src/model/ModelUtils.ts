@@ -8,6 +8,7 @@ import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { HeaderFooterStyle, type Score, ScoreStyle, type ScoreSubElement } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
@@ -470,6 +471,50 @@ export class ModelUtils {
         return true;
     }
 
+    /** The staff whose lyrics accompany a selection that omits the first track. */
+    public static getSharedLyricsSource(tracks: Track[]): Staff | null {
+        if (tracks.length === 0) {
+            return null;
+        }
+        const score = tracks[0].score;
+        const style = score.stylesheet;
+        const first = score.tracks[0];
+        if (!style.showFirstTrackLyrics || style.lyricsPlacement === LyricsPlacement.Hidden || tracks.includes(first)) {
+            return null;
+        }
+        for (const staff of first.staves) {
+            if (staff.lyrics && staff.lyrics.length > 0) {
+                return staff;
+            }
+        }
+        return null;
+    }
+
+    /** Includes empty syllables inside a hyphen or melisma. */
+    public static hasLyricsAtBeat(beat: Beat): boolean {
+        const verses = beat.voice.bar.staff.lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                const index = verse.getSyllableIndex(beat);
+                if (index >= 0 && (verse.getSyllable(index).length > 0 || verse.getRunStart(index) >= 0)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static hasLyricsInBar(bar: Bar): boolean {
+        for (const voice of bar.voices) {
+            for (const beat of voice.beats) {
+                if (ModelUtils.hasLyricsAtBeat(beat)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Groups the bars of the given range into multi-bar rests, if the stylesheet enables them for the tracks.
      * @param splitAtLineBreaks Whether a group ends before a forced line break of the tracks
@@ -481,7 +526,8 @@ export class ModelUtils {
         tracks: Track[] | null,
         startIndex: number,
         endIndexInclusive: number,
-        splitAtLineBreaks: boolean
+        splitAtLineBreaks: boolean,
+        lyricsVisible: boolean = true
     ): Map<number, number[]> | null {
         if (!tracks) {
             return null;
@@ -499,6 +545,7 @@ export class ModelUtils {
 
         const score = tracks[0].score;
 
+        const source = lyricsVisible ? ModelUtils.getSharedLyricsSource(tracks) : null;
         let currentIndex = startIndex;
         let tempo = score.tempo;
         while (currentIndex <= endIndexInclusive) {
@@ -518,6 +565,9 @@ export class ModelUtils {
 
                 // check if masterbar breaks multibar rests, it must be fully empty with no annotations
                 if (
+                    (source !== null &&
+                        currentIndex < source.bars.length &&
+                        ModelUtils.hasLyricsInBar(source.bars[currentIndex])) ||
                     masterBar.alternateEndings ||
                     (masterBar.isRepeatStart && masterBar.index !== currentGroupStartIndex) ||
                     masterBar.isFreeTime ||

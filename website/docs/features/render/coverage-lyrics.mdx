@@ -106,6 +106,27 @@ Lyrics stand below the standard notation staff, or below the tablature when ther
 
 The placement belongs to the score. Guitar Pro files bring it along, MusicXML files too when all their lyrics are above the staff. To hide the lyrics of every score in your app, turn off the [notation element](./coverage-toggle-elements) `EffectLyrics`.
 
+## Follow the first track on another part {#first-track}
+
+If the first track carries the melody, you can follow its words while reading the guitar or drum part.
+In the player, open **Settings > Lyrics** and turn on **Show first track’s lyrics**.
+The option starts off for each score.
+
+To enable it through the API, change the [score stylesheet](/docs/reference/types/model/renderstylesheet/#showfirsttracklyrics) after loading the score and render again.
+
+```js
+api.score.stylesheet.showFirstTrackLyrics = true;
+api.render();
+```
+
+When the first track is out of view, its lyrics appear once on the first displayed part.
+That part keeps its own verses on separate rows. If you display the first track, its lyrics stay there.
+The [placement setting](#placement) applies to both sets of rows.
+
+Each syllable keeps its time in the bar. For example, an eighth-note syllable halfway between
+two quarter notes appears halfway between them. After the last beat, the barline marks the end of the interval.
+The option leaves the verses, playback and Guitar Pro export unchanged.
+
 ## Rendering fonts {#fonts}
 
 Choose family, size and weight of the lyrics, for example large letters for a song book:
