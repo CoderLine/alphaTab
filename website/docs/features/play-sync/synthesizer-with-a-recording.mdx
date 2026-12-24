@@ -1,0 +1,130 @@
+---
+title: "Synthesizer with a recording"
+description: "Let the synthesizer play along with the recording or video of a song, and let the user switch between the two."
+sidebar_custom_props:
+  feature_chapter: sync
+  feature_order: 25
+keywords:
+  - alphaTab
+  - synthesizer
+  - recording
+  - backing track
+  - video
+  - guide track
+  - metronome
+---
+
+import { SynthesizerWithRecordingDemo } from '@site/src/components/SynthesizerWithRecordingDemo';
+
+A student practises with the recording of a band and cannot hear the guitar part. Another one wants a click over a lesson video. Let the synthesizer play the score together with the recording, and give the user a switch for each of them.
+
+<SynthesizerWithRecordingDemo />
+
+## Turn it on
+
+Pick the player mode that fits your recording:
+
+| Your recording | Player mode |
+| --- | --- |
+| [is the backing track of the score](./backing-track-audio) | `EnabledBackingTrackWithSynthesizer` |
+| [plays in your own video or audio player](./video-sync) | `EnabledExternalMediaWithSynthesizer` |
+
+The score needs [sync points](./sync-points-at-runtime), so that both play the same bar at the same time. The synthesizer needs a SoundFont: set `player.soundFont` on the web. The .NET and Android controls bring one.
+
+You can use these modes for all songs of your app. A song without a recording plays with the synthesizer alone.
+
+## Show it in code
+
+```html
+<button id="play">Play / pause</button>
+<label><input id="recording" type="checkbox" checked> Recording</label>
+<label><input id="synthesizer" type="checkbox" checked> Guide guitar</label>
+<label>Balance <input id="balance" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song-with-recording.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledBackingTrackWithSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+// The synthesizer plays only the first track.
+api.scoreLoaded.on((score) => {
+  api.changeTrackSolo([score.tracks[0]], true);
+});
+
+document.querySelector('#play').addEventListener('click', () => api.playPause());
+
+document.querySelector('#recording').addEventListener('change', (e) => {
+  api.isMediaEnabled = e.target.checked;
+});
+document.querySelector('#synthesizer').addEventListener('change', (e) => {
+  api.isSynthesizerEnabled = e.target.checked;
+});
+
+const balance = document.querySelector('#balance');
+function applyBalance() {
+  api.mediaVolume = 1 - balance.valueAsNumber;
+  api.synthesizerVolume = 2 * balance.valueAsNumber;
+}
+balance.addEventListener('input', applyBalance);
+applyBalance();
+```
+
+## Switch between recording and synthesizer {#switch}
+
+- **[`isMediaEnabled`](/docs/reference/api/ismediaenabled)** switches the recording or video on and off.
+- **[`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)** switches the synthesizer on and off.
+
+Both work during playback, and the song goes on at the same position. Change these two switches and leave the player mode as it is.
+
+Turn the recording off when the user wants to practise a passage: the synthesizer then plays alone, with a count-in and without a gap in loops.
+
+## Choose what the synthesizer plays
+
+| The user wants to hear | Call |
+| --- | --- |
+| one part, for example a guide guitar | `api.changeTrackSolo([track], true)` |
+| all parts | nothing, this is the default |
+| only a click | `api.changeTrackMute(api.score.tracks, true)` and `api.metronomeVolume = 1` |
+
+These calls do not change the recording. See [Per-track mixing](./per-track-mixing) for the other controls of a track.
+
+## Set the balance
+
+A produced recording is usually much louder than a single track of the synthesizer. Lower [`mediaVolume`](/docs/reference/api/mediavolume) first, it takes values from `0` to `1`. Then raise [`synthesizerVolume`](/docs/reference/api/synthesizervolume), which can go above `1`. [`masterVolume`](/docs/reference/api/mastervolume) changes both together.
+
+## Count-in, metronome and loops {#count-in-metronome-loops}
+
+| | Recording on | Recording off |
+| --- | --- | --- |
+| [Count-in](./count-in-and-metronome) | is skipped | plays |
+| [Metronome](./count-in-and-metronome) | plays while the synthesizer is on | plays |
+| [Loop](./looping-a-section) | has a short gap while the recording jumps back | has no gap |
+
+After a start or a jump, the synthesizer joins a moment after the recording.
+
+## Play at the tempo of the score
+
+A recording is rarely exactly in time. The synthesizer follows the sync points and speeds up and slows down with the band, also while the recording is off. To play at the written tempo instead, turn the sync points off together with the recording:
+
+```js
+api.isMediaEnabled = false;
+api.useSyncPoints = false;
+```
+
+Set [`useSyncPoints`](/docs/reference/api/usesyncpoints) to `true` again before you turn the recording on.
+
+## Where to look next
+
+- [Backing-track audio](./backing-track-audio) — play a score with the recording in the file.
+- [Video sync](./video-sync) — connect a video of your page.
+- [Sync points at runtime](./sync-points-at-runtime) — align the recording with the bars.
+- [Selecting an output device](./selecting-an-output-device) — send the sound to headphones or an audio interface.
+- [`PlayerMode`](/docs/reference/types/playermode) in the reference — all details of the modes.
