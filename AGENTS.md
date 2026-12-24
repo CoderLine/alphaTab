@@ -78,6 +78,12 @@ visible behavior is the result of many tightly coupled layers cooperating:
 - Platform ports: TypeScript is the source of truth; the .NET and Kotlin packages
   are transpiled from it. Behavior must be consistent across all three.
 
+Two areas have a document with their intended behaviour and a map of the code. Read
+it before you change them or judge a result as wrong: ties and slurs in
+[packages/alphatab/docs/ties-and-slurs.md](./packages/alphatab/docs/ties-and-slurs.md),
+the synthesizer in
+[packages/alphasynth/docs/ARCHITECTURE.md](./packages/alphasynth/docs/ARCHITECTURE.md).
+
 A symptom you observe in one layer is very often a **correct consequence** of
 behavior in another layer — driven by music-notation rules, file-format spec
 compliance, layout constraints, or audio-timing invariants that are not visible in
