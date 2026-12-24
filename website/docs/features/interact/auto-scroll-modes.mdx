@@ -1,6 +1,6 @@
 ---
 title: "Auto-scroll modes"
-description: "Pick how alphaTab keeps the played bar on screen — Continuous, OffScreen, Smooth, or Off — and force a scroll on demand."
+description: "Pick how the score scrolls while the song plays, and add a button that goes back to the played bar."
 sidebar_custom_props:
   feature_chapter: scroll
   feature_order: 10
@@ -10,85 +10,43 @@ keywords:
   - auto-scroll
   - ScrollMode
   - scrollToCursor
-  - scrollToBeat
 ---
 
 import { ScrollModeSwitch } from '@site/src/components/ScrollModeSwitch';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-The scroll style that fits a follow-along viewer is different from what fits a practice page or a karaoke-style teleprompter. `player.scrollMode` picks between four strategies for keeping the played bar on screen — continuous flow, only-when-off-screen, smooth glide, or off entirely. Pick a pill in the demo below to see the mode change while the score plays inside a bounded scroll pane.
+Both hands are on the instrument, so the score has to scroll on its own. How it should scroll depends on the page: a player follows along, a student reads ahead, a stage display moves steadily. Press play and try the modes.
 
 <ScrollModeSwitch showCode={false} tex={Riffs.BACH_PRELUDE_C_LONG} />
 
-## The four modes
+## Pick a mode {#modes}
 
-`ScrollMode` values, ordered by how aggressively they scroll:
+Set [`player.scrollMode`](/docs/reference/settings/player/scrollmode):
 
-- **`Continuous`** — scroll to the played bar every time the bar changes. The playhead stays anchored, the score flows past. Default.
-- **`OffScreen`** — scroll only when the played bar leaves the viewport. The score sits still until the reader falls off the page, then jumps to catch up. Good for practice UIs where the reader wants to read ahead.
-- **`Smooth`** — the viewport glides across each system at the tempo of the music. alphaTab bypasses native smooth scroll and drives the animation itself so the motion matches the beat. Available for both vertical and horizontal layouts.
-- **`Off`** — no automatic scrolling. Wire your own scroll UI, or let the user pan freely.
+- **`Continuous`** — the played row moves to the top as soon as it starts. The reader sees the most music ahead. This is the default and fits most players.
+- **`OffScreen`** — the score stands still until the played bar leaves the visible area. Use it when the score fits almost on the screen, or when readers lose their place if the page moves often.
+- **`Smooth`** — the score moves all the time, at the speed of the music. Use it for a teleprompter, best with the [horizontal layout](/docs/features/render/horizontal-layout).
+- **`Off`** — the score never scrolls on its own. Use it when the whole score is visible, or when the user turns the pages.
 
-The right mode depends on the surface. Continuous suits a follow-along viewer. OffScreen suits practice pages with hand-controlled scrolling. Smooth suits karaoke-style single-line scrolling.
+In the horizontal layout, `Continuous` moves to the next bar instead of the next row.
 
-The modes follow the playing cursor. Loading a song, placing the cursor and re-layouts after a resize or a settings change keep the scroll position while the song does not play, so a freshly loaded song shows its beginning with the title.
+## Go back to the played bar {#back-to-playhead}
 
-## Scroll back to the cursor
+A user who scrolls away wants to find the played bar again. Call [`api.scrollToCursor()`](/docs/reference/api/scrolltocursor) from a button. It also works while the song is paused.
 
-`api.scrollToCursor()` scrolls to the cursor, also while the song does not play. Use it for a "back to playhead" button. It scrolls like the current mode: `OffScreen` scrolls only if the bar of the cursor is not fully visible, and `Off` does nothing.
-
-## Scroll to a bar or beat
-
-`api.scrollToBeat(beat)` scrolls to any beat of the score. It needs no cursor and no player, and it works at once. After a seek, the cursor moves a moment later, so `scrollToCursor()` right after setting `tickPosition` still scrolls to the old place. `scrollToBeat` does not have to wait.
-
-```js
-// the first beat of a bar, 0 is the first bar; api.tracks are the displayed tracks
-const firstBeat = barIndex => api.tracks[0].staves[0].bars[barIndex].voices[0].beats[0];
-
-// bar 17
-api.scrollToBeat(firstBeat(16));
-
-// a section by its name
-const chorus = api.score.masterBars.find(bar => bar.section?.text === 'Chorus');
-if (chorus) {
-  api.scrollToBeat(firstBeat(chorus.index));
-}
-
-// seek to a tick and show it
-api.tickPosition = tick;
-const found = api.tickCache?.findBeat(new Set(api.tracks.map(track => track.index)), tick);
-if (found) {
-  api.scrollToBeat(found.beat);
-}
-
-// the start of a selection
-api.highlightPlaybackRange(startBeat, endBeat);
-api.scrollToBeat(startBeat);
-
-// a link to a bar: once, after the first render
-const unsubscribe = api.postRenderFinished.on(() => {
-  unsubscribe();
-  api.scrollToBeat(firstBeat(16));
-});
+```html
+<button id="back-to-playhead">Back to the played bar</button>
+<div id="alphaTab"></div>
 ```
-
-- The beat goes to the place where the mode puts the played beat, with `scrollOffsetX` and `scrollOffsetY`. `OffScreen` scrolls only if the bar is not fully visible. `Off` scrolls like `Continuous`.
-- The method returns `false` if there is nothing to scroll to: the score is not rendered yet, or `display.startBar` and `display.barCount` leave the bar out. Call it in `postRenderFinished` after you load a score or change what is displayed.
-- A beat of a track that is not displayed, or in a multi-bar rest, scrolls to its bar.
-- While the song plays, the next played beat scrolls back to the cursor, unless the mode is `Off`.
-- A seek alone does not scroll while the song does not play.
-
-## Show it in code
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
     scrollMode: alphaTab.ScrollMode.OffScreen,
   },
 });
@@ -98,13 +56,14 @@ document.getElementById('back-to-playhead').addEventListener('click', () => {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target. Every other line runs unchanged on all three
-runtimes.
+With the mode `Off`, `scrollToCursor()` does nothing. Remember the beat of the [`playedBeatChanged`](/docs/reference/api/playedbeatchanged) event and pass it to `api.scrollToBeat()` instead.
+
+## Scroll to another bar {#scroll-to-a-bar-or-beat}
+
+For a list of sections, a "go to bar" field or a link to a bar, see [Scroll to a bar](./scroll-to-a-bar).
 
 ## Where to look next
 
-- [Scroll target and offsets](./scroll-target-and-offsets) — choose the element that scrolls and tune the offsets.
-- [A custom scroll handler](./custom-scroll-handler) — replace the scroll strategy entirely.
-- [Lazy loading](./lazy-loading) — how off-screen chunks stay out of the DOM until the scroll approaches them.
-- [`scrollMode`](/docs/reference/settings/player/scrollmode), [`scrollToBeat()`](/docs/reference/api/scrolltobeat) and [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in the reference, plus the [`ScrollMode`](/docs/reference/types/scrollmode) enum.
+- [Scroll target and offsets](./scroll-target-and-offsets) — scroll inside a panel, and keep space for a toolbar.
+- [Scroll to a bar](./scroll-to-a-bar) — jump to a section or a bar number.
+- [A custom scroll handler](./custom-scroll-handler) — keep the played bar in the center, or scroll in your own way.
