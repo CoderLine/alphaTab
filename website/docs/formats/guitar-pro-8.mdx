@@ -1,25 +1,15 @@
 ---
 title: Guitar Pro 8 (.gp)
-description: The proprietary file format of the current Arobas Guitar Pro version 8.
+description: What alphaTab reads, shows and plays from Guitar Pro 8 files (.gp).
 ---
 
 ## Introduction
 
-> Guitar Pro is a software program available on Windows and Mac OS that allows all musicians to read, write and share their tablatures. The world leader in tablature editing, Guitar Pro has been downloaded over 15 million times worldwide since 1997.
-> https://www.guitar-pro.com/
+Guitar Pro 8 uses the same `.gp` archive as [Guitar Pro 7](./guitar-pro-7). It adds features to `Content/score.gpif`, and the archive can contain the audio file of a backing track.
 
-The general file format of Guitar Pro 8 is the same as Guitar Pro 7 but with potentially additional files in the zip (e.g. for audio tracks) and with an extended `score.gpif` for new features.
+**Compatibility Level:** Mature and well tested
 
-Guitar Pro 8 keeps whether its audio track panel is shown in `Content/Preferences.json` (`view.backingTrackVisible`). alphaTab does not read this file. Since 1.10.0 the exporter writes it for files with an embedded backing track, with only the panel visibility, see [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel).
-
-**Compatibility Level:** Mature and well tested (through GP7)
-
-
-Guitar Pro stores one offset that moves both the attack and release of a note. When you export independent release offsets from alphaTab, the exporter folds their difference into the duration ratio. Timing can differ for notes whose sound is shortened by an articulation. Guitar Pro has no custom duration for let ring notes, so the exporter writes only the let ring for them. Guitar Pro stores the relative velocity in whole decibels, fractional values change when Guitar Pro saves the file. When Guitar Pro saves a file, notes that differ only in their explicit velocity all get the velocity of the first of them. A silent note, with a velocity of 0, keeps its velocity when alphaTab exports and imports the file again. Guitar Pro removes a velocity of 0 when it saves the file and does not use the velocity for its own playback. The exporter does not write the beat size and the staff role.
-
-Guitar Pro stores the volume and balance changes of a track with the values of its mixer. alphaTab reads them since 1.10.0 and adds them to the beats at their positions; a change between two beats belongs to the next one. Like Guitar Pro, it ignores a single change and otherwise starts the track with the value at the start of bar 1. When exporting, it writes the changes of all staves and voices with the starting value in front, and nothing when the volume or balance does not change. A change marked as a glide (`Automation.isLinear`) keeps the mark in both directions, alphaTab plays it as a step.
-
-Guitar Pro files have no direction for ties, slurs and legato slurs, and Guitar Pro 8 offers no way to flip one. alphaTab places the curves of a Guitar Pro file automatically, see [Ties and slurs](/docs/features/render/ties-and-slurs). The exporter does not write a direction that comes from alphaTex or MusicXML; the curves of the exported file take Guitar Pro's automatic direction.
+To write `.gp` files, see [Export to Guitar Pro 7](/docs/features/export/export-to-guitar-pro-7). Guitar Pro 8 opens them too. The [playback limits of the export](./guitar-pro-7#playback-limits) are the same for both versions. Hover over a marked cell in the table to read its note.
 
 ## Feature Table
 
@@ -36,7 +26,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Lyrics (with special syntax)" 
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported, "1.10.0", "Per track: the track text is kept, comments included, when it produces the syllables of the beats; otherwise the syllables of the beats are used and the text is rebuilt. A backslash or tilde in the text stays a literal character. The exporter writes the verses of the first staff and voice as text without escapes and as syllables per beat; elisions are written as ‿, and literal -, _ and + inside syllables cannot be expressed."]}
+                              reading={[FeatureStatus.Supported, "1.10.0", "Comments in the text of a track are kept. If the text does not match the syllables of the beats, the syllables are used."]}
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
@@ -72,11 +62,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                     audio={[FeatureStatus.Ignored]}
                                     tex={[FeatureStatus.Supported, "", "Chords are staff specific and element visibility is configurable"]} />
         <FileFormatFeatureRow feature="Stylesheet > Page & Score format > Chord Diagrams > In Score > Visible"
-                                    model={[FeatureStatus.NotSupported]}
-                                    reading={[FeatureStatus.NotSupported]}
-                                    render={[FeatureStatus.NotSupported]}
+                                    model={[FeatureStatus.Supported]}
+                                    reading={[FeatureStatus.Supported]}
+                                    render={[FeatureStatus.Supported]}
                                     audio={[FeatureStatus.Ignored]}
-                                    tex={[FeatureStatus.NotSupported]} />
+                                    tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Stylesheet > Page & Score format > Chord Diagrams (sizing)"
                                     model={[FeatureStatus.Ignored]}
                                     reading={[FeatureStatus.Ignored]}
@@ -125,11 +115,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                     tex={[FeatureStatus.Ignored]} />                              
 
         <FileFormatFeatureRow feature="Audio File" isNewFeature="true"
-                                    model={[FeatureStatus.NotSupported]}
-                                    reading={[FeatureStatus.NotSupported]}
-                                    render={[FeatureStatus.NotSupported]}
-                                    audio={[FeatureStatus.NotSupported]}
-                                    tex={[FeatureStatus.NotSupported]} />                              
+                                    model={[FeatureStatus.Supported, "1.6.0", "As backing track of the score"]}
+                                    reading={[FeatureStatus.Supported, "1.6.0", "Audio embedded in the file, with its sync points. Audio that is only linked is not part of the file."]}
+                                    render={[FeatureStatus.Ignored]}
+                                    audio={[FeatureStatus.Supported, "1.6.0"]}
+                                    tex={[FeatureStatus.Partial, "", "Sync points only, no audio"]} />                              
 
         <FileFormatFeatureRow feature="Password Locked Files" isNewFeature="true" 
                                     model={[FeatureStatus.NotSupported]}
@@ -225,11 +215,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                     tex={[FeatureStatus.Ignored]} />
 
         <FileFormatFeatureRow feature="Sounds > Midi > Sound" 
-                                    model={[FeatureStatus.Ignored]}
-                                    reading={[FeatureStatus.Ignored]}
+                                    model={[FeatureStatus.Supported]}
+                                    reading={[FeatureStatus.Supported, "", "The MIDI program and bank. The name and the preset of a sound are not used. Drum tracks get the standard kit."]}
                                     render={[FeatureStatus.Ignored]}
-                                    audio={[FeatureStatus.Ignored]}
-                                    tex={[FeatureStatus.Ignored]} />
+                                    audio={[FeatureStatus.Supported]}
+                                    tex={[FeatureStatus.Supported]} />
 
         <FileFormatFeatureRow feature="Interpretation" 
                                     model={[FeatureStatus.Ignored]}
@@ -333,19 +323,19 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Volume Automations"   
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported]}
+                                        reading={[FeatureStatus.Supported, "1.10.0", "A change between two beats belongs to the next beat. A single change is ignored, as in Guitar Pro."]}
                                         render={[FeatureStatus.Supported]}
-                                        audio={[FeatureStatus.Supported]}
+                                        audio={[FeatureStatus.Supported, "", "A gradual change is played as a step"]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Pan Automations"   
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported]}
+                                        reading={[FeatureStatus.Supported, "1.10.0", "A change between two beats belongs to the next beat. A single change is ignored, as in Guitar Pro."]}
                                         render={[FeatureStatus.Supported]}
-                                        audio={[FeatureStatus.Supported]}
+                                        audio={[FeatureStatus.Supported, "", "A gradual change is played as a step"]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Sound Automations"
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported]}
+                                        reading={[FeatureStatus.Supported, "", "The sound at the start of bar 1 is the instrument of the track. Later ones are instrument changes on the beats."]}
                                         render={[FeatureStatus.Supported]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
@@ -563,7 +553,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}
                                         render={[FeatureStatus.Supported]}
-                                        audio={[FeatureStatus.NotSupported]}
+                                        audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
     </FileFormatFeatureGroup>
     <FileFormatFeatureGroup title="Note Level">
@@ -588,14 +578,14 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
         <FileFormatFeatureRow feature="Tied Notes" 
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}
-                                        render={[FeatureStatus.Supported]}
+                                        render={[FeatureStatus.Supported, "", "The files store no direction. alphaTab places the curves."]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Audio Note Settings"
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported, "1.10.0", "Reads duration, offset, relative gain and explicit velocity. These settings also survive Guitar Pro export."]}
+                                        reading={[FeatureStatus.Supported, "1.10.0", "Duration, offset, relative gain and explicit velocity"]}
                                         render={[FeatureStatus.Ignored]}
-                                        audio={[FeatureStatus.Supported, "1.10.0", "MIDI export applies relative gain by adjusting the note velocity."]}
+                                        audio={[FeatureStatus.Supported, "1.10.0", "Relative gain changes the velocity of the note"]}
                                         tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="Rests" 
                                         model={[FeatureStatus.Supported]}
@@ -647,13 +637,13 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Hammer-On / Pull-Off" 
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported, "", "Linked to the note on the same string on the next beat, as in Guitar Pro. Without such a note the hammer-on stays and is drawn as a short arc. In the SongBook notation mode it links to the next note on the same string, also over other beats, and is drawn without arc when there is none"]}
+                                        reading={[FeatureStatus.Supported, "", "Leads to the note on the same string on the next beat. Without one, a short arc is drawn. In the SongBook notation mode it leads to the next note on the string, also over other beats."]}
                                         render={[FeatureStatus.Supported]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Slides" 
                                         model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported, "", "Legato and shift slides lead into the note on the same string on the next beat, as in Guitar Pro. Without such a note the slide stays and is drawn and played as a slide out downwards"]}
+                                        reading={[FeatureStatus.Supported, "", "Legato and shift slides lead to the note on the same string on the next beat. Without one, the slide goes out downwards."]}
                                         render={[FeatureStatus.Supported]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
@@ -682,15 +672,15 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Staccato, Staccatissimo, Tenuto" 
-                                        model={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is part of the model."]}
-                                        reading={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is read and written. Earlier versions dropped it."]}
-                                        render={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is rendered. Without standard notation, the marks are shown above the tablature, slash or numbered staff."]}
+                                        model={[FeatureStatus.Supported, "1.10.0"]}
+                                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                                        render={[FeatureStatus.Supported, "1.10.0", "Without standard notation, the marks are shown above the staff"]}
                                         audio={[FeatureStatus.Supported, "1.10.0", "Staccato plays half, staccatissimo a third of the note duration. Tenuto does not change playback."]}
                                         tex={[FeatureStatus.Supported, "1.10.0", "Written as st, sti and ten."]} />
         <FileFormatFeatureRow feature="Legato"  
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}
-                                        render={[FeatureStatus.Supported]}
+                                        render={[FeatureStatus.Supported, "", "The files store no direction. alphaTab places the curves."]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Left Hand Tapping"   
