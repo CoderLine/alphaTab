@@ -53,7 +53,9 @@ export class WebScrollPort implements IScrollPort {
         if (current !== null && this._scrollElement === scrollElement) {
             return current;
         }
-        const element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, scrollElement);
+        const root = this._root.getRootNode() as Document;
+        const own = typeof scrollElement === 'string' ? root.querySelector<HTMLElement>(scrollElement) : null;
+        const element = WebScrollPort.resolveScrollElement(this._root.ownerDocument, own ?? scrollElement);
         this._element = element;
         this._scrollElement = scrollElement;
         if (current !== null) {

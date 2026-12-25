@@ -14,7 +14,7 @@ import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebS
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { describe, expect, it } from 'vitest';
-import { describeDom, type FakeElement, type FakePointerEvent, FakeWindow } from './FakeDom';
+import { describeDom, type FakeElement, type FakePointerEvent, FakeShadowRoot, FakeWindow } from './FakeDom';
 
 const partialWidth = 1000;
 const partialHeight = 250;
@@ -690,6 +690,21 @@ describe('WebScrollPort', () => {
         );
         expect(port.element).toBe(document.body);
         expect(port.contentTop).toBe(80);
+    });
+
+    it('searches-the-selector-in-the-shadow-root-first', () => {
+        const f = new HostFixture();
+        const document = f.window.document;
+        const shadowRoot = new FakeShadowRoot(document);
+        shadowRoot.appendChild(f.root);
+        const scroller = document.createElement('div');
+        shadowRoot.selectors.set('#scroller', scroller);
+        document.selectors.set('#scroller', document.createElement('div'));
+
+        f.player.scrollElement = '#scroller';
+        expect(f.host.port.element).toBe(scroller);
+        f.player.scrollElement = 'html,body';
+        expect(f.host.port.element).toBe(document.scrollingElement);
     });
 
     it('measures-the-content-offset-on-every-read', () => {
