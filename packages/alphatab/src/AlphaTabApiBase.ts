@@ -581,9 +581,6 @@ export class AlphaTabApiBase<TSettings> {
         // rendering was possibly delayed due to invisible element
         // in this case we need the correct width for autosize
         this._renderer.width = this.surface.rootWidth;
-        if (this.surface.rootWidth === 0) {
-            Logger.warning('Rendering', 'The container has no width, the score is not shown until it gets one');
-        }
         this._renderer.updateSettings(this.settings);
         const initial = this.platform.initialSource();
         if (initial) {

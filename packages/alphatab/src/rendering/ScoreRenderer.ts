@@ -208,7 +208,7 @@ export class ScoreRenderer implements IScoreRenderer {
 
     private _render(renderHints?: RenderHints): boolean {
         if (this.width === 0) {
-            Logger.debug('Rendering', 'AlphaTab skipped rendering because of width=0 (element invisible)');
+            Logger.debug('Rendering', 'AlphaTab skipped rendering because of width=0 (hidden element or no width)');
             return false;
         }
         // For partial renders we preserve the existing bounds so bars outside the re-layouted
