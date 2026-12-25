@@ -112,17 +112,6 @@ export class Voice {
      */
     public preferredBeamDirection: BeamDirection | null = null;
 
-    /**
-     * Whether this voice is an upper part of its bar: the first voice, and the third one unless it is the second
-     * voice in use.
-     * @internal
-     * @json_ignore
-     */
-    public get isUpper(): boolean {
-        const voices = this.bar.voices;
-        return this.index === 0 || (this.index === 2 && voices[0].isEmpty === voices[1].isEmpty);
-    }
-
     public insertBeat(after: Beat, newBeat: Beat): void {
         newBeat.nextBeat = after.nextBeat;
         if (newBeat.nextBeat) {
