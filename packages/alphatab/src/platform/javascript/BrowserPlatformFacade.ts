@@ -153,6 +153,13 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             element.textContent = '';
         }
         this._createStyleElements(settings);
+        // the rules of the document do not reach into a shadow root, a @font-face inside of one is ignored
+        if (element.getRootNode().nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+            const ids = `#alphaTabStyleShared,#alphaTabStyle${this._webFont.fontSuffix}`;
+            for (const style of element.ownerDocument.querySelectorAll(ids)) {
+                element.appendChild(style.cloneNode(true));
+            }
+        }
         settings.display.resources.smuflFontFamilyName = this._webFont.familyName;
         this._file = settings.core.file;
         if (this._isWorkerTextMeasurement(settings)) {
