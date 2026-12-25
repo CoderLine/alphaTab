@@ -1065,6 +1065,33 @@ describe('MusicXmlImporterTests', () => {
             ]);
             expect(score.masterBars[2].tempoAutomations.map(a => a.ratioPosition)).toEqual([0.25]);
         });
+
+        it('hidden', () => {
+            const visibility = (score: Score) =>
+                score.tracks[0].staves.map(s => s.bars[0].scoreDisplay?.timeSignature?.isVisible);
+
+            // the second staff is declared after the time signature
+            const wholeTrack = load([[measure(1, note(3), `${time(3, 4, ' print-object="no"')}<staves>2</staves>`)]]);
+            expect(signatures(wholeTrack)).toEqual(['3/4']);
+            expect(visibility(wholeTrack)).toEqual([false, false]);
+            expect(wholeTrack.tracks[0].staves.map(s => s.bars[0].tabDisplay?.timeSignature?.isVisible)).toEqual([
+                false,
+                false
+            ]);
+
+            // apps can show the staves separately, so the sign of one staff does not replace the one of another
+            const oneStaff = load([
+                [
+                    measure(
+                        1,
+                        note(3),
+                        `${time(3, 4, ' number="1" print-object="no"')}${time(3, 4, ' number="2"')}<staves>2</staves>`
+                    )
+                ]
+            ]);
+            expect(signatures(oneStaff)).toEqual(['3/4']);
+            expect(visibility(oneStaff)).toEqual([undefined, undefined]);
+        });
     });
 
     describe('metronome-tempo', () => {

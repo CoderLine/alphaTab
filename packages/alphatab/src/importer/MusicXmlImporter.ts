@@ -2352,6 +2352,17 @@ export class MusicXmlImporter extends ScoreImporter {
                         break;
                 }
             }
+            // a sign hidden for one staff only stands on another staff, apps can show the staves separately
+            const time = element.findChildElement('time');
+            if (time?.getAttribute('print-object') === 'no' && !time!.attributes.has('number')) {
+                for (const s of track.staves) {
+                    bar = this._getOrCreateBar(s, masterBar);
+                    bar.scoreDisplay ??= {};
+                    bar.scoreDisplay!.timeSignature = { isVisible: false };
+                    bar.tabDisplay ??= {};
+                    bar.tabDisplay!.timeSignature = { isVisible: false };
+                }
+            }
         } else {
             // attribute changes during bar
             for (const c of element.childElements()) {

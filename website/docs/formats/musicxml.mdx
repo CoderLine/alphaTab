@@ -3540,6 +3540,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
+        <FileFormatFeatureRow feature="@print-object" 
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "A time signature hidden for all staves of a part is not drawn. One hidden for a single staff (@number) is drawn."]}
+                        render={[FeatureStatus.Supported]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@number" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
