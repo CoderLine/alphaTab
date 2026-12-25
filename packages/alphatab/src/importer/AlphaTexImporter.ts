@@ -387,7 +387,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         this._state.score.addTrack(this._state.currentTrack);
         this._state.lyrics.set(this._state.currentTrack.index, []);
-        this._state.currentDynamics = DynamicValue.F;
         this._state.currentTupletDenominator = -1;
         this._state.currentTupletNumerator = -1;
     }
@@ -556,6 +555,9 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         }
         const voice: Voice = bar.voices[this._state.voiceIndex];
         this._state.voiceNodes?.set(voice, node);
+        this._state.currentDynamics = this._state.writtenDynamics.has(this._state.voiceIndex)
+            ? this._state.writtenDynamics.get(this._state.voiceIndex)!
+            : DynamicValue.F;
 
         for (const b of node.beats) {
             this._beat(voice, b);
@@ -1318,8 +1320,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             if (previousWasPercussion) {
                 this.applyPercussionStaff(this._state.currentStaff!);
             }
-
-            this._state.currentDynamics = DynamicValue.F;
         } else {
             this._state.ignoredInitialStaff = true;
         }

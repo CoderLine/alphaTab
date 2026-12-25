@@ -4282,13 +4282,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         const previousWrittenBeat = AlphaTex1LanguageHandler._previousWrittenBeat(beat);
         if (
             beat.dynamics !== (previousWrittenBeat?.dynamics ?? DynamicValue.F) ||
-            (previousWrittenBeat === null
-                ? beat.showDynamics !== false ||
-                  // a voice inherits the last dynamics of the voices written before it
-                  beat.voice.bar.staff.bars.some(b =>
-                      b.voices.some(v => v.index < beat.voice.index && v.beats.some(o => o.dynamics !== DynamicValue.F))
-                  )
-                : beat.showDynamics === true)
+            (previousWrittenBeat === null ? beat.showDynamics !== false : beat.showDynamics === true)
         ) {
             Atnf.prop(
                 properties,

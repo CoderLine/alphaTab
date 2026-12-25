@@ -152,9 +152,8 @@ describe('DynamicsTests', () => {
         const score = ScoreLoader.loadAlphaTex('\\voice C5 D5 | C5{dy p} D5{dy f} \\voice C4 D4 | C4{dy p} D4{dy f}');
         expect(await drawn(score)).toEqual(['1.1.1 2.1 P', '1.1.1 2.2 F']);
 
-        // alphaTex has no dynamics without a marking: the second voice needs one to start with its own volume
         const exported = exportAlphaTex(score);
-        expect(await drawn(exported)).toEqual(['1.1.1 2.1 P', '1.1.1 2.2 F', '1.1.2 1.1 F']);
+        expect(await drawn(exported)).toEqual(['1.1.1 2.1 P', '1.1.1 2.2 F']);
         expect(volumes(exported)).toEqual(volumes(score));
     });
 
@@ -166,7 +165,7 @@ describe('DynamicsTests', () => {
     });
 
     it('alphatex-voices-bar-wise', () => {
-        // the last written voice hands its dynamics on to the next one, the volumes must stay the same
+        // every voice keeps its own dynamics from bar to bar
         const score = ScoreLoader.loadAlphaTex(
             '\\voiceMode barWise \\voice C5 D5 E5 F5 \\voice C4 D4 E4 F4 | \\voice C5{dy p} D5 E5 F5 \\voice C4 D4 E4 F4'
         );
