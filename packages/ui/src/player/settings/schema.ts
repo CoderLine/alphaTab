@@ -306,6 +306,16 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             ],
         },
         {
+            id: 'lyrics',
+            title: 'Lyrics',
+            description: 'When the first track is hidden, show its lyrics once beside the selected parts. Each part keeps its own verses.',
+            perScore: true,
+            entries: [
+                stylesheet('showFirstTrackLyrics', 'Show first track’s lyrics', { type: 'toggle' }),
+                stylesheet('lyricsPlacement', 'Lyrics placement', { type: 'enum', options: enumOptions(m.LyricsPlacement as unknown as EnumObject, { Below: 'Below the staff', Above: 'Above the staff', Hidden: 'Hidden' }) }),
+            ],
+        },
+        {
             id: 'elements',
             title: 'Notation elements',
             description: 'Show or hide individual parts of the notation.',
@@ -522,7 +532,6 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
                 stylesheet('useSystemSignSeparator', 'System sign separator', { type: 'toggle' }),
                 stylesheet('globalDisplayTuning', 'Show guitar tuning', { type: 'toggle' }),
                 stylesheet('tuningDisplayMode', 'Tuning placement', { type: 'enum', options: enumOptions(m.TuningDisplayMode as unknown as EnumObject, { Score: 'Above the score', Staff: 'At the staff' }) }),
-                stylesheet('lyricsPlacement', 'Lyrics placement', { type: 'enum', options: enumOptions(m.LyricsPlacement as unknown as EnumObject, { Below: 'Below the staff', Above: 'Above the staff', Hidden: 'Hidden' }) }),
                 stylesheet('fullBarCenteringMode', 'Full-bar centering', { type: 'enum', options: enumOptions(m.FullBarCenteringMode as unknown as EnumObject, { None: 'Off', Rests: 'Rests', NotesAndRests: 'Notes and rests' }) }),
                 stylesheet('globalDisplayChordDiagramsOnTop', 'Chord diagrams on top', { type: 'toggle' }),
                 stylesheet('globalDisplayChordDiagramsInScore', 'Chord diagrams in the score', { type: 'toggle' }),

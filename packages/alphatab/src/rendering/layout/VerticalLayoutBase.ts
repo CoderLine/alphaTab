@@ -3,6 +3,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import { type ICanvas, TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import type { TextGlyph } from '@coderline/alphatab/rendering/glyphs/TextGlyph';
@@ -755,7 +756,13 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
             return;
         }
 
-        const multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.renderer.tracks, 0, this.lastBarIndex, true);
+        const multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
+            this.renderer.tracks,
+            0,
+            this.lastBarIndex,
+            true,
+            this.renderer.settings.notation.isNotationElementVisible(NotationElement.EffectLyrics)
+        );
         let systemIndex = 0;
         let units = 0;
         let barIndex = 0;

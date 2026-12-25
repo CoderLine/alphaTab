@@ -1590,6 +1590,7 @@ export class SerializerFill {
             SerializerFill.fillNumberedStaffConfig(v0, depth + 1);
             obj.numberedConfig = v0;
         }
+        obj.showFirstTrackLyrics = !obj.showFirstTrackLyrics;
     }
     public static fillHeaderFooterStyle(obj: HeaderFooterStyle, depth: number = 0): void {
         if (depth > 8) {

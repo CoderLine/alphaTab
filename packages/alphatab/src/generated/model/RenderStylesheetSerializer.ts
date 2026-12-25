@@ -52,7 +52,8 @@ export class RenderStylesheetSerializer {
         'scoreconfig',
         'tabconfig',
         'slashconfig',
-        'numberedconfig'
+        'numberedconfig',
+        'showfirsttracklyrics'
     ]);
     public static read(obj: RenderStylesheet, reader: IObjectReader): void {
         reader.readRecord(RenderStylesheetSerializer._fields, (id, k, r) => {
@@ -156,6 +157,9 @@ export class RenderStylesheetSerializer {
                 case 27:
                     NumberedStaffConfigSerializer.readFlexible(obj.numberedConfig, r);
                     return true;
+                case 28:
+                    obj.showFirstTrackLyrics = r.readBoolean();
+                    return true;
             }
             return false;
         });
@@ -232,6 +236,7 @@ export class RenderStylesheetSerializer {
         SlashStaffConfigSerializer.write(obj.slashConfig, w);
         w.field(27);
         NumberedStaffConfigSerializer.write(obj.numberedConfig, w);
+        w.booleanField(28, obj.showFirstTrackLyrics);
         w.endObject();
     }
 }

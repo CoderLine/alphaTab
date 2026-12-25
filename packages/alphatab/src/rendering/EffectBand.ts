@@ -521,6 +521,11 @@ export class EffectBand extends Glyph {
                 return;
         }
 
+        if (beat.voice.bar !== this.renderer.bar) {
+            g.x = this.renderer.getTimeX(beat.absoluteDisplayStart);
+            return;
+        }
+
         const container = this.renderer.getBeatContainer(beat)!;
         switch (sizing) {
             case EffectBarGlyphSizing.SinglePreBeat:

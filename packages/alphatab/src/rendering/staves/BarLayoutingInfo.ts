@@ -607,8 +607,12 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         // TODO(overlay-rods, cross-bar): bar-local only. A system-level accumulator
         // could pair bar N's last rod with bar N+1's first rod across the boundary.
         const overlayPadding = BarLayoutingInfo._overlayMinPadding;
-        for (const rods of this._timeSortedOverlayRodsByBand.values()) {
-            this._applyOverlayRodConstraints(rods, sortedSprings, overlayPadding);
+        for (const [key, rods] of this._timeSortedOverlayRodsByBand) {
+            if (key < 0) {
+                this._applyProjectedRodConstraints(rods, sortedSprings, overlayPadding);
+            } else {
+                this._applyOverlayRodConstraints(rods, sortedSprings, overlayPadding);
+            }
         }
 
         const spanRods = this._spanRods;
@@ -653,6 +657,64 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             byForce[i] = spring;
         }
         this._totalMinWidth = totalMinWidth;
+    }
+
+    private _projectedBarEnd: number = 0;
+
+    /**
+     * Only one part per system can show the first track's lyrics. Give each source voice a separate
+     * row below zero so its spacing constraints never merge with the displayed part's own rows.
+     */
+    public registerProjectedBand(voiceIndex: number, barEnd: number): number {
+        this._projectedBarEnd = barEnd;
+        return -1 - voiceIndex;
+    }
+
+    /** A fractional spring index interpolates both the painted position and the spacing required by the text. */
+    private _springPosition(time: number): number {
+        const exact = this.springs.get(time);
+        if (exact !== undefined) {
+            return exact.index;
+        }
+        const springs = this._timeSortedSprings;
+        for (let i = springs.length - 1; i >= 0; i--) {
+            const start = springs[i].timePosition;
+            if (start < time) {
+                const end = i + 1 < springs.length ? springs[i + 1].timePosition : this._projectedBarEnd;
+                return end > start ? i + Math.min(1, (time - start) / (end - start)) : i;
+            }
+        }
+        return 0;
+    }
+
+    public getTimeX(time: number, width: number, force: number): number {
+        const position = this._springPosition(time);
+        const i = Math.floor(position);
+        const positions = this.buildOnTimePositions(force);
+        if (i >= positions.length) {
+            return width;
+        }
+        const right = i + 1 < positions.length ? positions[i + 1] : width;
+        return positions[i] + (right - positions[i]) * (position - i);
+    }
+
+    private _applyProjectedRodConstraints(rods: OverlayRod[], springs: Spring[], padding: number): void {
+        // A syllable halfway between beats uses half of that spring's stretch on each side.
+        // The final interval runs to the barline. No invisible beats are inserted into the rhythm.
+        let start = this._springPosition(rods[0].timePosition);
+        for (let r = 0; r < rods.length; r++) {
+            const next = r + 1 < rods.length ? rods[r + 1] : null;
+            const end = next ? this._springPosition(next.timePosition) : springs.length;
+            let inverse = 0;
+            for (let i = Math.floor(start); i < end; i++) {
+                inverse += (Math.min(i + 1, end) - Math.max(i, start)) / springs[i].springConstant;
+            }
+            if (inverse > 0) {
+                const gap = rods[r].rightExtent + (next ? next.leftExtent : 0) + padding;
+                this._updateMinStretchForce(gap / inverse);
+            }
+            start = end;
+        }
     }
 
     /**

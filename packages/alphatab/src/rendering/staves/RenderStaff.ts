@@ -1,6 +1,9 @@
 import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 import type { Bar } from '@coderline/alphatab/model/Bar';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
@@ -12,6 +15,10 @@ import {
 import type { Bow } from '@coderline/alphatab/rendering/bows/Bow';
 import { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
 import type { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
+import {
+    sharedLyricsAboveEffectInfo,
+    sharedLyricsBelowEffectInfo
+} from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
 import type { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { BarLocalSkyline } from '@coderline/alphatab/rendering/skyline/BarLocalSkyline';
@@ -66,7 +73,7 @@ export class RenderStaff implements IStaffDisplayContext {
     public get activeTopEffects(): ActiveEffectBand[] {
         let active = this._activeTopEffects;
         if (active === null) {
-            active = this._activeEffects(this.topEffectInfos, this.index * 2);
+            active = this._activeEffects(this.topEffectInfos, true);
             this._activeTopEffects = active;
         }
         return active;
@@ -76,13 +83,14 @@ export class RenderStaff implements IStaffDisplayContext {
     public get activeBottomEffects(): ActiveEffectBand[] {
         let active = this._activeBottomEffects;
         if (active === null) {
-            active = this._activeEffects(this.bottomEffectInfos, this.index * 2 + 1);
+            active = this._activeEffects(this.bottomEffectInfos, false);
             this._activeBottomEffects = active;
         }
         return active;
     }
 
-    private _activeEffects(infos: EffectBandInfo[], key: number): ActiveEffectBand[] {
+    private _activeEffects(infos: EffectBandInfo[], top: boolean): ActiveEffectBand[] {
+        const key = this.index * 2 + (top ? 0 : 1);
         const shared = this.system.layout.activeEffects;
         const existing = shared.get(key);
         if (existing !== undefined) {
@@ -98,6 +106,20 @@ export class RenderStaff implements IStaffDisplayContext {
             ) {
                 // fallback order: the declaration index in the staff's infos
                 active.push(new ActiveEffectBand(effect, infos[i].order ?? i));
+            }
+        }
+        if (
+            this.modelStaff.track.score.stylesheet.showFirstTrackLyrics &&
+            this.trackIndex === 0 &&
+            this.modelStaff.index === 0 &&
+            this.isCascadePrimary &&
+            notation.isNotationElementVisible(NotationElement.EffectLyrics)
+        ) {
+            const source = ModelUtils.getSharedLyricsSource(this.system.layout.renderer.tracks!);
+            const above = this.modelStaff.track.score.stylesheet.lyricsPlacement === LyricsPlacement.Above;
+            if (source && above === top) {
+                const effect = above ? sharedLyricsAboveEffectInfo : sharedLyricsBelowEffectInfo;
+                active.push(new ActiveEffectBand(effect, infos.length, source));
             }
         }
         shared.set(key, active);
@@ -273,10 +295,28 @@ export class RenderStaff implements IStaffDisplayContext {
         renderer.reLayout();
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (renderer.bar.isEmpty || renderer.bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
+    }
+
+    private _isEmptyBar(renderer: BarRendererBase): boolean {
+        if (!renderer.bar.isEmpty && !renderer.bar.isRestOnly) {
+            return false;
+        }
+        // An otherwise empty part can carry the vocal line of a hidden track.
+        for (const band of renderer.topEffects.bands) {
+            if (band.voice.bar !== renderer.bar) {
+                return false;
+            }
+        }
+        for (const band of renderer.bottomEffects.bands) {
+            if (band.voice.bar !== renderer.bar) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private _updateVisibility() {
@@ -327,7 +367,7 @@ export class RenderStaff implements IStaffDisplayContext {
 
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (bar.isEmpty || bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
@@ -344,7 +384,7 @@ export class RenderStaff implements IStaffDisplayContext {
             r.afterStaffBarReverted();
         }
 
-        if (lastBar.bar.isEmpty || lastBar.bar.isRestOnly) {
+        if (this._isEmptyBar(lastBar)) {
             this._emptyBarCount--;
         }
         this._updateVisibility();

@@ -100,7 +100,11 @@ export class MultiVoiceContainerGlyph extends Glyph {
         return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].isContainerOf(beat);
     }
 
+    /** The current spacing force, also used to position overlays between the beats. */
+    public force: number = 0;
+
     private _scaleToForce(force: number): void {
+        this.force = force;
         const layoutingInfo = this.renderer.layoutingInfo;
         this.width = layoutingInfo.calculateVoiceWidth(force);
 

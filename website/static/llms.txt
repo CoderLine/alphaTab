@@ -245,4 +245,5 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Song Details Formatting](https://alphatab.net/docs/guides/formatting-templates): Change the text, alignment, colors and fonts of the song details above the score.
 - [Coloring Music Sheet](https://alphatab.net/docs/guides/coloring): Color single notes, beats, bars and other elements of the score with the `style` of the data model.
 - [Handling Midi Events](https://alphatab.net/docs/guides/handling-midi-events): Reacting to MIDI messages generated during playback.
+- [Release notes (v1.11)](https://alphatab.net/docs/releases/release1_11): Follow the first track’s lyrics on another part.
 - [Release notes (v1.10)](https://alphatab.net/docs/releases/release1_10): Changes and additions of the latest release; older versions are listed alongside it.

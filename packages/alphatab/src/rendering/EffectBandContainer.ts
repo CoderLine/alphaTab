@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import type { Staff } from '@coderline/alphatab/model/Staff';
 import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
@@ -19,7 +20,11 @@ export class ActiveEffectBand {
     public readonly order: number;
     public readonly shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat) => boolean;
 
-    public constructor(effect: EffectInfo, order: number) {
+    /** When set, take the beats of this staff at the same bar index as the renderer. */
+    public readonly sourceStaff: Staff | null;
+
+    public constructor(effect: EffectInfo, order: number, sourceStaff: Staff | null = null) {
+        this.sourceStaff = sourceStaff;
         this.effect = effect;
         this.order = order;
         this.shouldCreateGlyph = effect.shouldCreateGlyph;
@@ -107,22 +112,34 @@ export class EffectBandContainer {
     public createVoiceGlyphs(voice: Voice, barStartOnly: boolean) {
         const renderer = this._renderer;
         const infos = this.infos;
-        const beats = voice.beats;
         for (let i = 0, n = infos.length; i < n; i++) {
             const info = infos[i];
             if (barStartOnly && info.effect.sizingMode !== EffectBarGlyphSizing.SingleStartBar) {
                 continue;
             }
-            // bands are created on the first beat with a glyph
-            let band: EffectBand | undefined = undefined;
-            for (let j = 0, m = beats.length; j < m; j++) {
-                const b = beats[j];
-                if (band !== undefined) {
-                    band.createGlyph(b);
-                } else if (info.shouldCreateGlyph(renderer, b)) {
-                    band = this._createBand(voice, info);
-                    band.addBeatGlyph(b);
+            const source = info.sourceStaff;
+            if (source === null) {
+                this._createVoiceBand(voice, info);
+            } else if (voice.index === 0 && renderer.bar.index < source.bars.length) {
+                // Walk the source voices once, regardless of how many voices the displayed bar has.
+                const bar = source.bars[renderer.bar.index];
+                for (const index of bar.filledVoices) {
+                    this._createVoiceBand(bar.voices[index], info);
                 }
+            }
+        }
+    }
+
+    private _createVoiceBand(voice: Voice, info: ActiveEffectBand): void {
+        const beats = voice.beats;
+        let band: EffectBand | undefined = undefined;
+        for (let j = 0, m = beats.length; j < m; j++) {
+            const b = beats[j];
+            if (band !== undefined) {
+                band.createGlyph(b);
+            } else if (info.shouldCreateGlyph(this._renderer, b)) {
+                band = this._createBand(voice, info);
+                band.addBeatGlyph(b);
             }
         }
     }
