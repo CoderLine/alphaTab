@@ -24,7 +24,17 @@ Dynamics tell the reader how loud each passage is and how the volume changes ove
 
 Dynamic markings — `ppp`, `pp`, `p`, `mp`, `mf`, `f`, `ff`, `fff` — are the italic Italian labels a composer uses to fix a passage's loudness. alphaTab renders them in the dynamics font below the staff at the beat where the volume changes.
 
-<AlphaTab file="/files/features/Dynamics.gp5" />
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+:4 3.3 { dy ppp } 5.3 { dy pp } 7.3 { dy p } 8.3 { dy mp } |
+:4 10.3 { dy mf } 12.3 { dy f } 14.3 { dy ff } 15.3 { dy fff }
+`}</AlphaTab>
+
+In alphaTex, Capella and MusicXML files, only written dynamics are drawn. Notes before the first marking play with `f`, but show nothing.
+
+Guitar Pro 3 to 5 files store a volume for every note, not markings. alphaTab hides them, like Guitar Pro 8 does. To show them, set [`score.stylesheet.hideDynamics`](/docs/reference/types/model/renderstylesheet/#hidedynamics) to `false` in a `scoreLoaded` handler.
+
+To change the dynamics of a beat in your code and show the marking, set both [`beat.dynamics`](/docs/reference/types/model/beat/#dynamics) and [`beat.showDynamics`](/docs/reference/types/model/beat/#showdynamics).
 
 ## Crescendo and decrescendo hairpins {#hairpins}
 
@@ -67,7 +77,7 @@ All five marks belong to the notation element [`EffectArticulations`](/docs/refe
 
 ## Show it in code
 
-Dynamics are score-wide visible by default. To hide them — a common request for print layouts — set the stylesheet policy on the score model in a `scoreLoaded` handler:
+Except for Guitar Pro 3 to 5 files, dynamics are visible by default. To hide them — a common request for print layouts — set the stylesheet policy on the score model in a `scoreLoaded` handler:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';

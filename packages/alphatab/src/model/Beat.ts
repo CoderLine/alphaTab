@@ -888,8 +888,10 @@ export class Beat {
      * Whether a dynamics marking with the {@link dynamics} of this beat is shown.
      * @remarks
      * If not set, a marking is shown where the dynamics change.
-     * Formats encoding the written markings (e.g. MusicXML) set it, as the dynamics in effect can differ
-     * from the shown markings: e.g. a single marking on a piano applies to both staves.
+     * Formats encoding the written markings (e.g. MusicXML, alphaTex) set it, as the dynamics in effect can differ
+     * from the shown markings: e.g. a single marking on a piano applies to both staves. It is `false` for a marking
+     * which repeats the previous one in alphaTex. If voices show the same dynamics at the same time, the marking is
+     * drawn once.
      * @since 1.9.0
      */
     public showDynamics?: boolean;

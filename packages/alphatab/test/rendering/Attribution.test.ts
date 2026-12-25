@@ -733,9 +733,9 @@ describe('AttributionPlacementTests', () => {
     });
 
     it('automatic-end-flips-below-high-notes', async () => {
-        // the last bar of the first system reaches high, below it there is room
+        // the last bar of the first system reaches high, below it there is the room of the dynamics
         const run = await render(
-            `:4 C4 D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}`,
+            `:4 C4{dy f} D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}`,
             (s, _score) => {
                 s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
                 s.display.attributionSide = AttributionSide.Automatic;
@@ -907,7 +907,8 @@ describe('AttributionPlacementTests', () => {
     });
 
     it('no-added-height-when-room', async () => {
-        const run = await render(fourBars);
+        // the dynamics reserve height below the staff
+        const run = await render(fourBars.replace('C4', 'C4{dy f}'));
         run.expectSingleMarkBelow();
         expect(run.renderer.layout!.systems[0].attributionHeight).toBe(0);
     });

@@ -292,7 +292,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
         <FileFormatFeatureRow feature="Dynamics" 
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}
-                                        render={[FeatureStatus.Supported]}
+                                        render={[FeatureStatus.Supported, "", "Hidden after loading, like in Guitar Pro 8. Set hideDynamics of the stylesheet to false to show them."]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Beaming Mode (Force, Break, Invert)" 

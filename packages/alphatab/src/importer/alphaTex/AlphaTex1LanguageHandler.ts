@@ -63,6 +63,7 @@ import { Clef } from '@coderline/alphatab/model/Clef';
 import { Color } from '@coderline/alphatab/model/Color';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { type ElementDisplay, StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { FadeType } from '@coderline/alphatab/model/FadeType';
 import { Fermata } from '@coderline/alphatab/model/Fermata';
@@ -2137,6 +2138,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     return ApplyNodeResult.NotAppliedSemanticError;
                 }
                 beat.dynamics = dyn!;
+                beat.showDynamics = true;
                 importer.state.currentDynamics = dyn!;
                 return ApplyNodeResult.Applied;
             case 'cre':
@@ -4278,7 +4280,16 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         const previousWrittenBeat = AlphaTex1LanguageHandler._previousWrittenBeat(beat);
-        if (previousWrittenBeat === null || beat.dynamics !== previousWrittenBeat.dynamics) {
+        if (
+            beat.dynamics !== (previousWrittenBeat?.dynamics ?? DynamicValue.F) ||
+            (previousWrittenBeat === null
+                ? beat.showDynamics !== false ||
+                  // a voice inherits the last dynamics of the voices written before it
+                  beat.voice.bar.staff.bars.some(b =>
+                      b.voices.some(v => v.index < beat.voice.index && v.beats.some(o => o.dynamics !== DynamicValue.F))
+                  )
+                : beat.showDynamics === true)
+        ) {
             Atnf.prop(
                 properties,
                 'dy',

@@ -759,6 +759,7 @@ export class CapellaParser {
     }
 
     private _initFromPreviousBeat(chordBeat: Beat, currentVoice: Voice) {
+        chordBeat.showDynamics = false;
         const previousBeat = this._getLastBeat(currentVoice);
         if (previousBeat) {
             chordBeat.dynamics = previousBeat.dynamics;
@@ -899,8 +900,10 @@ export class CapellaParser {
                                     beat.fermata.type = FermataType.Medium;
                                 } else if (obj.text === 'f') {
                                     beat.dynamics = DynamicValue.F;
+                                    beat.showDynamics = true;
                                 } else if (obj.text === 'j') {
                                     beat.dynamics = DynamicValue.MF;
+                                    beat.showDynamics = true;
                                 }
                             } else if (
                                 this._isFirstSystem &&

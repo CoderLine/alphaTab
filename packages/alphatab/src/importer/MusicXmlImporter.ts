@@ -389,7 +389,6 @@ export class MusicXmlImporter extends ScoreImporter {
         }
         this._score = new Score();
         this._nextBarNumber = 1;
-        this._score.stylesheet.hideDynamics = true;
 
         this._parseDom(dom);
         this._applyPercussionStaves();
@@ -2804,7 +2803,6 @@ export class MusicXmlImporter extends ScoreImporter {
                         const context = this._getStaffContext(staff);
                         context.pendingDynamics = newDynamics;
                         context.pendingDynamicsVoice = voice;
-                        this._score.stylesheet.hideDynamics = false;
                     }
                     break;
                 case 'dashes':
@@ -4497,7 +4495,6 @@ export class MusicXmlImporter extends ScoreImporter {
                     const dynamics = this._parseDynamics(c);
                     if (dynamics !== null) {
                         this._markDynamics(this._getStaffContext(beat.voice.bar.staff), beat, dynamics, true);
-                        this._score.stylesheet.hideDynamics = false;
                     }
                     break;
                 case 'fermata':
@@ -4555,9 +4552,6 @@ export class MusicXmlImporter extends ScoreImporter {
      * of a piano. Of markings at the same position, the one on the own staff wins.
      */
     private _applyDynamics() {
-        if (this._score.stylesheet.hideDynamics) {
-            return;
-        }
         for (const track of this._score.tracks) {
             const markings: Beat[] = [];
             for (const staff of track.staves) {

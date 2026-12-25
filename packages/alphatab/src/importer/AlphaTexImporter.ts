@@ -176,6 +176,12 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public readonly syncPoints: FlatSyncPoint[] = [];
 
     public currentDynamics = DynamicValue.F;
+    /**
+     * The last dynamics written in the voices of the staff. They differ from {@link shownDynamics} until the marking
+     * reaches a note.
+     */
+    public readonly writtenDynamics = new Map<number, DynamicValue>();
+    public readonly shownDynamics = new Map<number, DynamicValue>();
     public accidentalMode = AlphaTexAccidentalMode.Explicit;
     public voiceMode = AlphaTexVoiceMode.StaffWise;
     public currentTupletNumerator = -1;
@@ -398,6 +404,8 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         this._state.slurs.clear();
         this._state.barIndex = 0;
         this._state.voiceIndex = 0;
+        this._state.writtenDynamics.clear();
+        this._state.shownDynamics.clear();
     }
 
     /**
@@ -606,9 +614,24 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         beat.isEmpty = !node.rest && beat.notes.length === 0 && !beat.deadSlapped;
 
+        // a marking written on a rest is the one of the next note, a repeated one is not shown again
+        const voiceIndex = this._state.voiceIndex;
+        if (beat.showDynamics === true) {
+            this._state.writtenDynamics.set(voiceIndex, beat.dynamics);
+        }
+        beat.showDynamics =
+            !beat.isRest &&
+            this._state.writtenDynamics.has(voiceIndex) &&
+            (!this._state.shownDynamics.has(voiceIndex) ||
+                this._state.writtenDynamics.get(voiceIndex)! !== this._state.shownDynamics.get(voiceIndex)!);
+        if (beat.showDynamics === true) {
+            this._state.shownDynamics.set(voiceIndex, this._state.writtenDynamics.get(voiceIndex)!);
+        }
+
         const noteNodes = this._state.noteNodes;
         for (let i = 0; i < beatRepeat - 1; i++) {
             const repeated = BeatCloner.clone(beat);
+            repeated.showDynamics = false;
             voice.addBeat(repeated);
             this._state.beatNodes?.set(repeated, node);
             if (noteNodes) {

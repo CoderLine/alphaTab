@@ -117,6 +117,8 @@ export class Gp3To5Importer extends ScoreImporter {
 
         this._readVersion();
         this._score = new Score();
+        // these files store the volume of the notes, no markings; Guitar Pro 8 hides their dynamics, too
+        this._score.stylesheet.hideDynamics = true;
         // basic song info
         this._readScoreInformation();
         // triplet feel before Gp5

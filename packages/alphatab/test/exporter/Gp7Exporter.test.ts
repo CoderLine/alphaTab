@@ -186,6 +186,9 @@ describe('Gp7ExporterTest', () => {
     // other formats (e.g. MusicXML) have too many differences to the Guitar Pro data model for a full roundtrip
     const roundTripExtensions = ['.gp3', '.gp4', '.gp5', '.gpx', '.gp'];
 
+    // Guitar Pro hides the dynamics of all beats or none: songs without a marking are exported as hidden
+    const songsWithoutDynamics = ['hidedynamics'];
+
     async function testRoundTripFolderEqual(name: string, ignoreKeys: string[] | null = null): Promise<void> {
         const files: string[] = await TestPlatform.listDirectory(`test-data/${name}`);
         for (const file of files) {
@@ -232,7 +235,7 @@ describe('Gp7ExporterTest', () => {
     // Note: we just test all our importer and visual tests to cover all features
 
     it('importer', async () => {
-        await testRoundTripFolderEqual('guitarpro7');
+        await testRoundTripFolderEqual('guitarpro7', songsWithoutDynamics);
     });
 
     it('visual-effects-and-annotations', async () => {
@@ -240,7 +243,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     it('visual-general', async () => {
-        await testRoundTripFolderEqual('visual-tests/general');
+        await testRoundTripFolderEqual('visual-tests/general', songsWithoutDynamics);
     });
 
     it('visual-guitar-tabs', async () => {
@@ -252,7 +255,7 @@ describe('Gp7ExporterTest', () => {
     });
 
     it('visual-music-notation', async () => {
-        await testRoundTripFolderEqual('visual-tests/music-notation');
+        await testRoundTripFolderEqual('visual-tests/music-notation', songsWithoutDynamics);
     });
 
     it('visual-notation-legend', async () => {
@@ -306,7 +309,7 @@ describe('Gp7ExporterTest', () => {
         const expectedJson = JsonConverter.scoreToJsObject(expected);
         const actualJson = JsonConverter.scoreToJsObject(actual);
 
-        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', null);
+        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', ['showdynamics', 'hidedynamics']);
     });
 
     it('score-systems-layout-as-text', () => {
@@ -365,7 +368,7 @@ describe('Gp7ExporterTest', () => {
         const expectedJson = JsonConverter.scoreToJsObject(expected);
         const actualJson = JsonConverter.scoreToJsObject(actual);
 
-        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', null);
+        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', ['showdynamics', 'hidedynamics']);
 
         expect(actual.tracks[0].percussionArticulations.length).toBe(2);
         expect(actual.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].percussionArticulation).toBe(0);
@@ -1569,8 +1572,8 @@ describe('Gp7ExporterTest', () => {
     });
 
     it('merged-scores', () => {
-        const score = ScoreLoader.loadAlphaTex(':4 1.3{h} 2.3 3.3{sl} 4.3 | 5.3 -.3 7.3 8.3');
-        const other = ScoreLoader.loadAlphaTex(':4 11.3 12.3{h} 13.3 14.3 | (15.3 15.4) (-.3 -.4) 17.3{ss} 18.3');
+        const score = ScoreLoader.loadAlphaTex(':4 1.3{h dy f} 2.3 3.3{sl} 4.3 | 5.3 -.3 7.3 8.3');
+        const other = ScoreLoader.loadAlphaTex(':4 11.3{dy f} 12.3{h} 13.3 14.3 | (15.3 15.4) (-.3 -.4) 17.3{ss} 18.3');
         score.addTrack(other.tracks[0]);
         score.finish(new Settings());
 

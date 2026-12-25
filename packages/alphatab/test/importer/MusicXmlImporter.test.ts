@@ -2798,8 +2798,8 @@ describe('MusicXmlImporterTests', () => {
 
             it('not-other-parts', () => {
                 const withoutMarkings = load([[quarters(4)]], 2);
-                expect(withoutMarkings.stylesheet.hideDynamics).toBe(true);
-                expect(beatsOf(withoutMarkings)[0].showDynamics).toBeUndefined();
+                expect(withoutMarkings.stylesheet.hideDynamics).toBe(false);
+                expect(shownOf(beatsOf(withoutMarkings))).toEqual([false, false, false, false]);
 
                 const score = load(
                     [
