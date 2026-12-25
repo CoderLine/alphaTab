@@ -212,6 +212,9 @@ class GpifMixAutomations {
  * @internal
  */
 export class GpifWriter {
+    /** Whether a written beat shows a dynamics marking. */
+    public hasDynamics: boolean = false;
+
     // tests have shown that Guitar Pro seem to always work with 44100hz for the frame offsets,
     // they are NOT using the sample rate of the input file.
     // Downsampling a 44100hz ogg to 8000hz and using it in as audio track resulted in the same frame offset when placing sync points.
@@ -777,6 +780,9 @@ export class GpifWriter {
         beatNode.attributes.set('id', (this._nextBeatId++).toString());
 
         beatNode.addElement('Dynamic').innerText = DynamicValue[beat.dynamics];
+        if (beat.showDynamics !== false && !beat.isRest) {
+            this.hasDynamics = true;
+        }
         if (beat.fade !== FadeType.None) {
             beatNode.addElement('Fadding').innerText = FadeType[beat.fade];
         }

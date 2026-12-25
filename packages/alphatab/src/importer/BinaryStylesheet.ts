@@ -497,17 +497,7 @@ export class BinaryStylesheet {
 
     public static writeForScore(score: Score): Uint8Array {
         const binaryStylesheet = new BinaryStylesheet();
-        // Guitar Pro shows the dynamics of all beats or none: none if no marking is written
-        const hasDynamics = score.tracks.some(t =>
-            t.staves.some(s =>
-                s.bars.some(b => b.voices.some(v => v.beats.some(x => !x.isRest && x.showDynamics !== false)))
-            )
-        );
-        binaryStylesheet.addValue(
-            'StandardNotation/hideDynamics',
-            score.stylesheet.hideDynamics || !hasDynamics,
-            DataType.Boolean
-        );
+        binaryStylesheet.addValue('StandardNotation/hideDynamics', score.stylesheet.hideDynamics, DataType.Boolean);
         binaryStylesheet.addValue(
             'System/bracketExtendMode',
             score.stylesheet.bracketExtendMode as number,
