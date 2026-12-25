@@ -77,13 +77,40 @@ describe('BowNotationsTests', () => {
         }
     });
 
-    it('tab-ties-of-a-second-voice-curve-down', async () => {
-        const renderer = await render('\\staff {tabs} \\voice :2 5.1 5.1{t} \\voice :2 5.6 5.6{t}', -1);
+    /** The directions of the tab ties per voice, `up` or `down`. */
+    async function tabTies(voices: string[]): Promise<string> {
+        const renderer = await render(`\\staff {tabs} \\voice ${voices.join(' \\voice ')}`, -1);
         const bows = bowsOf(firstStaff(renderer, 0));
-        expect(bows.length).toBe(2);
-        const voices = bows.map(b => b.startBeat.voice.index);
-        expect(bows[voices.indexOf(0)].up).toBe(true);
-        expect(bows[voices.indexOf(1)].up).toBe(false);
+        const directions = voices.map(_ => '-');
+        for (const bow of bows) {
+            directions[bow.startBeat.voice.index] = bow.up ? 'up' : 'down';
+        }
+        return directions.join(' ');
+    }
+
+    it('tab-ties-of-several-voices-curve-to-the-outside', async () => {
+        expect(await tabTies([':2 5.1 5.1{t}', ':2 5.6 5.6{t}'])).toBe('up down');
+        // also when the first voice is the lower one
+        expect(await tabTies([':2 5.6 5.6{t}', ':2 5.1 5.1{t}'])).toBe('down up');
+        expect(await tabTies([':1 3.1', ':1 3.6', ':2 5.3 5.3{t}'])).toBe('- - up');
+        // the stems of the notation do not count
+        expect(await tabTies([':2 5.1 {beam down} 5.1{t} {beam down}', ':2 5.6 {beam up} 5.6{t} {beam up}'])).toBe(
+            'up down'
+        );
+    });
+
+    it('tab-ties-turn-away-from-a-number-of-another-voice', async () => {
+        expect(await tabTies([':2 5.1 5.1{t}', ':2 5.2 5.2{t}'])).toBe('up down');
+        expect(await tabTies([':2 5.5 5.5{t}', ':2 5.6 5.6{t}'])).toBe('up down');
+        // a number only at the end of the tie
+        expect(await tabTies([':2 5.4 5.4{t}', ':2 r 5.5'])).toBe('up -');
+        // a number of the same time on a string further away
+        expect(await tabTies([':2 5.4 5.4{t}', ':2 5.6 r'])).toBe('down -');
+    });
+
+    it('tab-ties-of-a-chord-turn-together', async () => {
+        const renderer = await render('\\staff {tabs} \\voice :2 (5.2 5.3) (5.2{t} 5.3{t}) \\voice :2 5.1 r', -1);
+        expect(bowsOf(firstStaff(renderer, 0)).map(b => b.up)).toEqual([false, false]);
     });
 
     it('tab-chord-tie-with-a-fret-number-beyond-runs-beside-the-numbers', async () => {

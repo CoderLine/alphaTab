@@ -787,4 +787,18 @@ describe('MultiVoiceTests', () => {
             'test-data/visual-tests/multivoice/note-heads-of-three-and-four-voices.png'
         );
     });
+
+    it('tab-arcs-of-several-voices', async () => {
+        // both outside, crossed, neighbouring strings, a number at the end of the arc, stems written the other way
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score tabs} \\ts 2 4
+            \\voice
+            3.1{h}.4 5.1.4 | 3.6{h}.4 5.6.4 | 3.1{h}.4 5.1.4 | 2.4{h}.4 4.4.4 | 3.1{h}.4 {beam down} 5.1.4 {beam down}
+            \\voice
+            3.6{h}.4 5.6.4 | 3.1{h}.4 5.1.4 | 3.2{h}.4 5.2.4 | r.4 3.5.4 | 3.6{h}.4 {beam up} 5.6.4 {beam up}
+            `,
+            'test-data/visual-tests/multivoice/tab-arcs-of-several-voices.png'
+        );
+    });
 });
