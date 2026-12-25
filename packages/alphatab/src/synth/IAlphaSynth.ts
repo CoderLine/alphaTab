@@ -109,7 +109,7 @@ export interface IAlphaSynth {
     metronomeVolume: number;
 
     /**
-     * Gets or sets the current playback speed as percentage. (range: 0.125-8.0, default: 1.0)
+     * Gets or sets the current playback speed as percentage. (range: 0.1-8.0, default: 1.0)
      */
     playbackSpeed: number;
 

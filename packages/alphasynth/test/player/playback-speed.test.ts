@@ -489,7 +489,7 @@ describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
 
 describe('SynthPlayer — playbackSpeed getter/setter', () => {
     it('exports MinPlaybackSpeed/MaxPlaybackSpeed in SynthConstants', () => {
-        expect(SynthConstants.MinPlaybackSpeed).toBe(0.125);
+        expect(SynthConstants.MinPlaybackSpeed).toBe(0.1);
         expect(SynthConstants.MaxPlaybackSpeed).toBe(8.0);
     });
 });
