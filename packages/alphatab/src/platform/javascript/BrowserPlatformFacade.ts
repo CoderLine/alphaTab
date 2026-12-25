@@ -233,20 +233,27 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         }
     }
 
+    /**
+     * Whether the value is an `ArrayBuffer`, also one created in another window or frame.
+     */
+    private static _isArrayBuffer(v: unknown): v is ArrayBuffer {
+        // every window has its own ArrayBuffer constructor, instanceof only knows the one of this window
+        return Object.prototype.toString.call(v) === '[object ArrayBuffer]';
+    }
+
     public load(data: unknown, success: (score: Score) => void, error: (error: Error) => void): boolean {
         if (data instanceof Score) {
             success(data);
             return true;
         }
-        // byte arrays of another window are no instances of Uint8Array
-        const type = Object.prototype.toString.call(data);
-        if (type === '[object ArrayBuffer]') {
-            const byteArray: Uint8Array = new Uint8Array(data as ArrayBuffer);
+        if (BrowserPlatformFacade._isArrayBuffer(data)) {
+            const byteArray: Uint8Array = new Uint8Array(data);
             success(ScoreLoader.loadScoreFromBytes(byteArray, this._api.settings));
             return true;
         }
-        if (type === '[object Uint8Array]') {
-            success(ScoreLoader.loadScoreFromBytes(data as Uint8Array, this._api.settings));
+        if (ArrayBuffer.isView(data)) {
+            const byteArray: Uint8Array = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+            success(ScoreLoader.loadScoreFromBytes(byteArray, this._api.settings));
             return true;
         }
         if (typeof data === 'string') {
@@ -266,13 +273,12 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             return false;
         }
 
-        const type = Object.prototype.toString.call(data);
-        if (type === '[object ArrayBuffer]') {
-            player.loadSoundFont(new Uint8Array(data as ArrayBuffer), append);
+        if (BrowserPlatformFacade._isArrayBuffer(data)) {
+            player.loadSoundFont(new Uint8Array(data), append);
             return true;
         }
-        if (type === '[object Uint8Array]') {
-            player.loadSoundFont(data as Uint8Array, append);
+        if (ArrayBuffer.isView(data)) {
+            player.loadSoundFont(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), append);
             return true;
         }
         if (typeof data === 'string') {

@@ -37,13 +37,21 @@ export class JsonHelper {
     }
 
     /**
+     * Whether the value is a `Map`, also one created in another window or frame.
+     * @target web
+     */
+    public static isMap(v: unknown): v is Map<string, unknown> {
+        // every window has its own Map constructor, instanceof only knows the one of this window
+        return Object.prototype.toString.call(v) === '[object Map]';
+    }
+
+    /**
      * @target web
      * @partial
      */
     public static forEach(s: unknown, func: (v: unknown, k: string) => void): void {
-        // maps of another window are no instances of Map
-        if (Object.prototype.toString.call(s) === '[object Map]') {
-            (s as Map<string, unknown>).forEach(func);
+        if (JsonHelper.isMap(s)) {
+            s.forEach(func);
         } else if (typeof s === 'object') {
             for (const k in s) {
                 func((s as any)[k], k);
@@ -57,8 +65,8 @@ export class JsonHelper {
      * @partial
      */
     public static getValue(s: unknown, key: string): unknown {
-        if (s instanceof Map) {
-            return (s as Map<string, unknown>).get(key);
+        if (JsonHelper.isMap(s)) {
+            return s.get(key);
         }
 
         if (typeof s === 'object') {
