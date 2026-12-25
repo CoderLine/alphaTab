@@ -332,6 +332,7 @@ export class MusicXmlImporter extends ScoreImporter {
      * Used to only store custom bar numbers where the measure number differs from it.
      */
     private _nextBarNumber: number = 1;
+    private _beatsWithDynamics: Set<Beat> = new Set<Beat>();
     private _lyricsCount: number = 0;
     private _lyricsAboveCount: number = 0;
     private _lyrics: MusicXmlLyric[] = [];
@@ -4217,6 +4218,7 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _insertBeatToVoice(newBeat: Beat, voice: Voice) {
+        newBeat.showDynamics = false;
         // for handling the correct musical position we already need to do some basic beat linking
         // and assignments of start/durations as we progress.
 
@@ -4562,6 +4564,7 @@ export class MusicXmlImporter extends ScoreImporter {
         beat.dynamics = value;
         beat.showDynamics = !isNoteAttached || context.lastDynamics !== value;
         context.lastDynamics = value;
+        this._beatsWithDynamics.add(beat);
     }
 
     /**
@@ -4569,13 +4572,16 @@ export class MusicXmlImporter extends ScoreImporter {
      * of a piano. Of markings at the same position, the one on the own staff wins.
      */
     private _applyDynamics() {
+        if (this._beatsWithDynamics.size === 0) {
+            return;
+        }
         for (const track of this._score.tracks) {
             const markings: Beat[] = [];
             for (const staff of track.staves) {
                 for (const bar of staff.bars) {
                     for (const voice of bar.voices) {
                         for (const beat of voice.beats) {
-                            if (beat.showDynamics !== undefined) {
+                            if (this._beatsWithDynamics.has(beat)) {
                                 markings.push(beat);
                             }
                         }
@@ -4612,9 +4618,8 @@ export class MusicXmlImporter extends ScoreImporter {
                                 next++;
                             }
                             nextMarking[voice.index] = next;
-                            if (beat.showDynamics === undefined) {
+                            if (!this._beatsWithDynamics.has(beat)) {
                                 beat.dynamics = current[voice.index];
-                                beat.showDynamics = false;
                             }
                         }
                     }

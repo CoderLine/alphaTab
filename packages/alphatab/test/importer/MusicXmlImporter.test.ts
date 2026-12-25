@@ -2899,6 +2899,27 @@ describe('MusicXmlImporterTests', () => {
                 expect(shownOf(beatsOf(score, 0, 1))).toEqual([false, true, false, false]);
             });
 
+            it('second-voice-written-first', () => {
+                // at the same position, the marking of the last voice applies from there on
+                const marked = (voice: number, value: string) =>
+                    note('C5', voice, 0, `<dynamics><${value}/></dynamics>`) + quarters(3, 'C5', voice);
+                const score = load(
+                    [
+                        [
+                            quarters(4, 'C5', 1) + backup + quarters(4, 'C5', 2),
+                            marked(2, 'pp') + backup + marked(1, 'ff'),
+                            quarters(4, 'C5', 1)
+                        ]
+                    ],
+                    1
+                );
+                const ff = DynamicValue.FF;
+                const pp = DynamicValue.PP;
+                expect(dynamicsOf(beatsOf(score, 1, 0, 0))).toEqual([ff, pp, pp, pp]);
+                expect(dynamicsOf(beatsOf(score, 1, 0, 1))).toEqual([pp, pp, pp, pp]);
+                expect(dynamicsOf(beatsOf(score, 2, 0, 0))).toEqual([pp, pp, pp, pp]);
+            });
+
             it('repeated-on-staff', () => {
                 // Guitar Pro writes the dynamics on every note, the marking of the other staff is not repeated
                 const score = load(
