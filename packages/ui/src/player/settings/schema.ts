@@ -416,6 +416,7 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
                 plain('display.notationStaffPaddingTop', 'Notation staff top', NUMBER_MIN_0),
                 plain('display.notationStaffPaddingBottom', 'Notation staff bottom', NUMBER_MIN_0),
                 plain('display.trackStaffPaddingBetween', 'Between staves of a track', NUMBER_MIN_0),
+                plain('display.minStaffDistance', 'Minimum staff distance', NUMBER_MIN_0),
                 plain('display.effectStaffPaddingTop', 'Effect staff top', NUMBER_MIN_0),
                 plain('display.effectStaffPaddingBottom', 'Effect staff bottom', NUMBER_MIN_0),
                 plain('display.effectBandPaddingBottom', 'Effect band bottom', NUMBER_MIN_0),

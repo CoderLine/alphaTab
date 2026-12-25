@@ -1413,14 +1413,16 @@ export class StaffSystem {
                 staff.y = currentY;
 
                 if (staff.isVisible) {
-                    // ensure the content of adjacent staves keeps a minimum padding
-                    // (only adds space where the content actually comes too close)
+                    // ensure adjacent staves keep the minimum distance and their content a minimum padding
                     if (previousStaff !== undefined && !onlyFirstGroup) {
-                        const extra = StaffSystem._requiredStaffContentPadding(
-                            previousStaff,
-                            staff,
-                            smufl.staffContentPadding,
-                            smufl.beatContentPadding
+                        const extra = Math.max(
+                            StaffSystem._requiredStaffContentPadding(
+                                previousStaff,
+                                staff,
+                                smufl.staffContentPadding,
+                                smufl.beatContentPadding
+                            ),
+                            settings.display.minStaffDistance - (staff.contentTop - previousStaff.contentBottom)
                         );
                         if (extra > 0) {
                             staff.y += extra;

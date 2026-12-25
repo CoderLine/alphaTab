@@ -388,6 +388,15 @@ export interface DisplaySettingsJson {
      */
     trackStaffPaddingBetween?: number;
     /**
+     * The minimum distance between two staves of a system, from the bottom line of a staff to the top line of the next,
+     * in pixels at a scale of 1. The staff paddings count towards this distance, they are not added to it. Staves with
+     * fewer than five lines count with the height of their bar lines.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `0`
+     */
+    minStaffDistance?: number;
+    /**
      * The additional padding to apply between multiple lyric lines.
      * @since 1.8.0
      * @category Display
