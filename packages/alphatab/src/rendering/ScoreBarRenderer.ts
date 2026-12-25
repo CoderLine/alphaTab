@@ -389,14 +389,13 @@ export class ScoreBarRenderer extends LineBarRenderer {
 
     /**
      * The note head info shared by the chords of all voices starting at the given display start in this bar,
-     * created with the given main voice direction on the first request. Only available while the beat glyphs
-     * are created.
+     * created on the first request. Only available while the beat glyphs are created.
      */
-    public getChordNoteHeadInfo(displayStart: number, mainVoiceDirection: BeamDirection): ScoreChordNoteHeadInfo {
+    public getChordNoteHeadInfo(displayStart: number): ScoreChordNoteHeadInfo {
         const starts = this._chordNoteHeadInfoStarts;
         const infos = this._chordNoteHeadInfos;
         if (starts === null || infos === null) {
-            const first = new ScoreChordNoteHeadInfo(mainVoiceDirection);
+            const first = new ScoreChordNoteHeadInfo();
             this._chordNoteHeadInfoStarts = [displayStart];
             this._chordNoteHeadInfos = [first];
             return first;
@@ -406,7 +405,7 @@ export class ScoreBarRenderer extends LineBarRenderer {
                 return infos[i];
             }
         }
-        const info = new ScoreChordNoteHeadInfo(mainVoiceDirection);
+        const info = new ScoreChordNoteHeadInfo();
         starts.push(displayStart);
         infos.push(info);
         return info;

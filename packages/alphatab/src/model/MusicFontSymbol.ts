@@ -361,22 +361,14 @@ export enum MusicFontSymbol {
  */
 export class MusicFontSymbolLookup {
     private static _allMusicFontSymbols: MusicFontSymbol[] = [];
-    private static _blackNoteHeadGlyphs = new Set<MusicFontSymbol>();
 
     private static _initialize() {
         if (MusicFontSymbolLookup._allMusicFontSymbols.length === 0) {
             const all: MusicFontSymbol[] = [];
-            const blackNoteHeads = new Set<MusicFontSymbol>();
             for (const v of Object.values(MusicFontSymbol).filter<any>((k: any) => typeof k === 'number')) {
-                const symbol = v as number as MusicFontSymbol;
-                all.push(symbol);
-                const name = MusicFontSymbol[symbol].toLowerCase();
-                if (name.endsWith('black')) {
-                    blackNoteHeads.add(symbol);
-                }
+                all.push(v as number as MusicFontSymbol);
             }
-            // other threads can read while this one fills the lists: the checked list is assigned last
-            MusicFontSymbolLookup._blackNoteHeadGlyphs = blackNoteHeads;
+            // other threads can read while this one fills the list: it is assigned last
             MusicFontSymbolLookup._allMusicFontSymbols = all;
         }
     }
@@ -387,10 +379,5 @@ export class MusicFontSymbolLookup {
     public static getAllMusicFontSymbols(): MusicFontSymbol[] {
         MusicFontSymbolLookup._initialize();
         return MusicFontSymbolLookup._allMusicFontSymbols;
-    }
-
-    public static isBlackNoteHead(glph: MusicFontSymbol): boolean {
-        MusicFontSymbolLookup._initialize();
-        return MusicFontSymbolLookup._blackNoteHeadGlyphs.has(glph);
     }
 }

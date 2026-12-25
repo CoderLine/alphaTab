@@ -769,4 +769,22 @@ describe('MultiVoiceTests', () => {
             'test-data/visual-tests/multivoice/stems-of-three-voices.png'
         );
     });
+
+    it('note-heads-of-three-and-four-voices', async () => {
+        // unisons, seconds, crossing parts, dots, hollow heads, four voices
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score} \\ts 2 4
+            \\voice
+            C5.4 E5.4 | E5.4 E5.4 | E5.4 {d} r.8 | E5.2 | E5.4 G5.4
+            \\voice
+            B4.4 C5.4 | D5.4 E5.4 | D5.4 r.4 | C5.2 | C5.4 C5.4
+            \\voice
+            C5.4 D5.4 | A4.4 C5.4 | A4.4 r.4 | C5.2 | D5.4 F4.4
+            \\voice
+            | | | | B4.4 A4.4
+            `,
+            'test-data/visual-tests/multivoice/note-heads-of-three-and-four-voices.png'
+        );
+    });
 });
