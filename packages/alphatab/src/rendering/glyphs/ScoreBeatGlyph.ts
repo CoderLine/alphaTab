@@ -205,6 +205,13 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             top = this.getNotesBoundingBoxTop();
             bottom = this.getNotesBoundingBoxBottom();
         }
+        const beamed = sr.helpers.getBeamingHelperForBeat(beat)!.beats;
+        if (this.noteHeads && beamed[beamed.length - 1] !== beat) {
+            // the edge at the stems, the inner lines of a beam of 16ths or shorter notes do not count
+            const thickness = sr.getScoreHeight(1);
+            const beam = stemUp ? top : bottom - thickness;
+            sr.collisionHelper.beams.push(beat.displayStart, beat.displayEnd, beam, beam + thickness);
+        }
         if (beat.hasTuplet) {
             const tuplet = sr.tupletOffset + sr.tupletSize;
             // over a rest, the tuplet is outside the staff
@@ -215,7 +222,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                 bottom = (this.restGlyph ? Math.max(bottom, lastLine) : bottom) + tuplet;
             }
         }
-        this.renderer.collisionHelper.reserveBeatSlot(beat, top, bottom, stemUp ? -1 : 1);
+        this.renderer.collisionHelper.reserveBeatSlot(beat, top, bottom);
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {

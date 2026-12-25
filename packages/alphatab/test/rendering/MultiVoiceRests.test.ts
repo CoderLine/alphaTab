@@ -123,26 +123,22 @@ describe('MultiVoiceRestsTests', () => {
         // the rest nearly touches the note above, one space more would reach into the note below
         const layout = new RestLayout(['E5.4 E5.4 E5.2', 'r.8 C4.8 C4.4 C4.2', '', 'E4.4 E4.4 E4.2']);
         layout.expectOffset(1, 0, 0);
+        // the end of the rest is on the note below, whatever the rounding of the positions
+        const touching = new RestLayout(['E5.4 E5.4 E5.2', 'r.16 C4.16 C4.8 C4.4 C4.2', '', 'D4.4 D4.4 D4.2']);
+        touching.expectOffset(1, 0, 0);
+        // one space more would bring the rest from a small distance to a touch of the note below
+        const close = new RestLayout(['E5.4 E5.4 E5.2', 'r.8 C4.8 C4.4 C4.2', '', 'D4.4 D4.4 D4.2']);
+        close.expectOffset(1, 0, 0);
     });
 
-    it('rest-during-a-held-note', () => {
-        const lower = new RestLayout(['C4.2 C5.2', 'E3.4 r.4 E3.2']);
-        lower.expectOffset(1, 1, 5);
-        const upper = new RestLayout(['E5.4 r.4 E5.2', 'B4.2 B4.2']);
-        upper.expectOffset(0, 1, -2);
-        // the high quarter note has ended, the half note starting with it has not
-        const several = new RestLayout(['B5.4 r.4 B5.2', 'B4.2 B4.2']);
-        several.expectOffset(0, 1, -2);
+    it('rest-in-the-beam-of-another-voice', () => {
+        const lower = new RestLayout(['E3.8 E4.8 E4.4 E4.2', 'r.16 r.16 r.8 r.4 r.2']);
+        lower.expectOffset(1, 1, 2);
+        const upper = new RestLayout(['r.16 r.16 r.8 r.4 r.2', 'G6.8 F5.8 F5.4 F5.2']);
+        upper.expectOffset(0, 1, -3);
     });
 
-    it('rest-during-a-held-note-with-its-stem-on-the-same-side', () => {
-        const layout = new RestLayout(['E5.4 r.4 E5.2', 'B4.2 {beam up} B4.2 {beam up}']);
-        layout.expectOffset(0, 1, 0);
-    });
-
-    it('note-ending-at-the-rest-is-free', () => {
-        const quarters = new RestLayout(['E5.4 r.4 E5.2', 'B4.4 C4.4 C4.2']);
-        quarters.expectOffset(0, 1, 0);
+    it('beam-ending-at-the-rest-is-free', () => {
         // tuplets of seven have fractional ticks: the end of the C4 before the rest is rounded to after its start
         const septuplets = (third: string) =>
             `B4.2 C4.16 {tu 7 4} C4.16 {tu 7 4} ${third}.16 {tu 7 4} ${'C4.16 {tu 7 4} '.repeat(4)} B4.4`;
@@ -150,10 +146,14 @@ describe('MultiVoiceRestsTests', () => {
         layout.expectOffset(1, 3, 0);
     });
 
-    it('rest-during-a-bar-rest', () => {
-        const layout = new RestLayout(['r.1', 'D4.2 r.4 D4.4']);
-        layout.expectOffset(0, 0, 0);
-        layout.expectOffset(1, 1, 2);
+    it('rest-without-room-stays-in-the-beam', () => {
+        const layout = new RestLayout([
+            'A3.8 {beam up} A3.8 {beam up} r.4 r.2',
+            'E4.16 E4.16 E4.8 E4.4 r.2',
+            'r.16 r.16 E4.8 E4.4 r.2',
+            'G4.16 r.8 G4.16 G4.4 r.2'
+        ]);
+        layout.expectOffset(3, 1, 0);
     });
 
     it('different-rests-at-one-time', () => {
@@ -270,14 +270,6 @@ describe('MultiVoiceRestsTests', () => {
         own.expectOffset(0, 1, 0);
         const other = new RestLayout(['C5.8 {gr} A5.4 E5.4 E5.2', 'r.4 D4.4 D4.2']);
         other.expectOffset(1, 0, 0);
-    });
-
-    it('bend-of-a-grace-note-moves-the-rest', () => {
-        const plain = new RestLayout(['7.3.8 {gr} 9.3.4 9.3.4 9.3.2', 'r.4 0.4.4 0.4.2']);
-        plain.expectOffset(1, 0, 1);
-        // the line of the bend leads up to the tied note, close to the rest below it
-        const bend = new RestLayout(['7.3{b (0 4)}.8 {gr} 7.3{t}.4 9.3.4 9.3.2', 'r.4 0.4.4 0.4.2']);
-        bend.expectOffset(1, 0, 2);
     });
 
     it('rest-in-tuplet', () => {

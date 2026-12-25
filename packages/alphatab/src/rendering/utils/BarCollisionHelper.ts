@@ -15,10 +15,6 @@ export class ReservedLayoutArea {
      * The reserved slots in insertion order as interleaved pairs: `[top0, bottom0, top1, bottom1, ...]`.
      */
     public slots: number[] = [];
-    /** Per slot, the end time of its beat. */
-    private _slotEnds: number[] = [];
-    /** Per slot, the side of its stem: negative is up, positive down, 0 for slots which only count at their time. */
-    private _slotSides: number[] = [];
     /** The rests drawn at the time of this area. */
     public rests: ScoreRestGlyph[] | null = null;
 
@@ -48,40 +44,28 @@ export class ReservedLayoutArea {
     }
 
     /** The first offset from `startOffset` on, in multiples of `step`, at which the range is free of the slots. */
-    public moveClear(rest: Beat, topY: number, bottomY: number, startOffset: number, step: number): number {
+    public moveClear(topY: number, bottomY: number, startOffset: number, step: number): number {
         let offset = startOffset;
-        while (this.isInTheWay(rest, topY + offset, bottomY + offset, step)) {
+        while (this._overlapsSlot(topY + offset, bottomY + offset)) {
             offset += step;
         }
         return offset;
     }
 
-    /**
-     * Whether the range of a rest moving in the direction of `step` reaches into a slot. Of the notes and rests still
-     * held from an earlier time, those with their stem on the other side count, and the rest has to be past them.
-     */
-    public isInTheWay(rest: Beat, topY: number, bottomY: number, step: number): boolean {
-        const isHeld = this.beat.displayStart !== rest.displayStart && !rest.isFullBarRest;
-        // tuplets can have fractional ticks
-        const time = rest.displayStart + 1;
-        if (isHeld && this.beat.displayStart > time) {
-            return false;
-        }
-        const top = isHeld && step < 0 ? Number.NEGATIVE_INFINITY : topY + ReservedLayoutArea._touchTolerance;
-        const bottom = isHeld && step > 0 ? Number.POSITIVE_INFINITY : bottomY - ReservedLayoutArea._touchTolerance;
+    /** Whether the range reaches into a reserved slot. A range that only touches a slot does not. */
+    private _overlapsSlot(topY: number, bottomY: number): boolean {
+        const top = topY + ReservedLayoutArea._touchTolerance;
+        const bottom = bottomY - ReservedLayoutArea._touchTolerance;
         const slots = this.slots;
         for (let i = 0; i < slots.length; i += 2) {
-            const counts = !isHeld || (this._slotEnds[i / 2] > time && this._slotSides[i / 2] * step < 0);
-            if (counts && top < slots[i + 1] && bottom > slots[i]) {
+            if (top < slots[i + 1] && bottom > slots[i]) {
                 return true;
             }
         }
         return false;
     }
 
-    public addSlot(topY: number, bottomY: number, endTime: number, side: number) {
-        this._slotEnds.push(endTime);
-        this._slotSides.push(side);
+    public addSlot(topY: number, bottomY: number) {
         if (this.slots.length === 0) {
             this.slots = [topY, bottomY];
         } else {
@@ -109,6 +93,8 @@ export class ReservedLayoutArea {
  */
 export class BarCollisionHelper {
     public reservedLayoutAreasByDisplayTime: Map<number, ReservedLayoutArea> | null = null;
+    /** The beams from one note to the next: groups of start time, end time, top and bottom. */
+    public beams: number[] = [];
 
     public getBeatMinMaxY(): number[] {
         let minY = -1000;
@@ -136,11 +122,11 @@ export class BarCollisionHelper {
         return [minY, maxY];
     }
 
-    public reserveBeatSlot(beat: Beat, topY: number, bottomY: number, side: number = 0): void {
+    public reserveBeatSlot(beat: Beat, topY: number, bottomY: number): void {
         if (topY === bottomY) {
             return;
         }
-        this._areaOf(beat).addSlot(topY, bottomY, beat.displayEnd, side);
+        this._areaOf(beat).addSlot(topY, bottomY);
     }
 
     private _areaOf(beat: Beat): ReservedLayoutArea {
@@ -180,27 +166,37 @@ export class BarCollisionHelper {
     }
 
     /**
-     * The smallest multiple of `step` by which the rest has to move to be free of what is at its time and past what is
-     * still held on the other side. A bar rest is centered in its bar and has to be free of the slots of the whole bar.
+     * The smallest multiple of `step` by which the rest has to move so that its range is free of the slots reserved
+     * at its time. A bar rest is centered in its bar and has to be free of the slots of the whole bar. Other beats
+     * never share their horizontal space with beats at other times, only with their beams.
      */
     public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
+        if (!rest.isFullBarRest) {
+            const area = this._areaOf(rest);
+            const free = area.moveClear(topY, bottomY, 0, step);
+            // 0.35 spaces from what starts with the rest and out of beams over it, if three more spaces are enough
+            const surrounding = new ReservedLayoutArea(rest);
+            surrounding.slots = area.slots.slice();
+            const beams = this.beams;
+            for (let i = 0; i < beams.length; i += 4) {
+                // tuplets can have fractional ticks
+                if (beams[i] < rest.displayStart && beams[i + 1] > rest.displayStart + 1) {
+                    surrounding.addSlot(beams[i + 2], beams[i + 3]);
+                }
+            }
+            const distance = 0.35 * Math.abs(step);
+            const distant = surrounding.moveClear(topY - distance, bottomY + distance, free, step);
+            return Math.abs(distant - free) > 3.5 * Math.abs(step) ? free : distant;
+        }
         let offset = 0;
         let previousOffset: number;
         do {
             previousOffset = offset;
             for (const area of this.reservedLayoutAreasByDisplayTime!.values()) {
-                offset = area.moveClear(rest, topY, bottomY, offset, step);
+                offset = area.moveClear(topY, bottomY, offset, step);
             }
             // a move can reach into the slots of an earlier time
         } while (offset !== previousOffset);
-        // a distance of 0.35 spaces to what starts with the rest, if one more space is enough for it
-        const own = this._areaOf(rest);
-        const closer = offset - 0.35 * step;
-        const next = offset + step;
-        return !rest.isFullBarRest &&
-            own.isInTheWay(rest, topY + closer, bottomY + closer, step) &&
-            !own.isInTheWay(rest, topY + next, bottomY + next, step)
-            ? next
-            : offset;
+        return offset;
     }
 }
