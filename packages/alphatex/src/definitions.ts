@@ -169,6 +169,7 @@ import { instrumentMeta } from '@coderline/alphatab-alphatex/metadata/staff/inst
 import type { AlphaTexExample, WithDescription, WithSignatures } from '@coderline/alphatab-alphatex/types';
 import { barNumberDisplay } from '@coderline/alphatab-alphatex/metadata/bar/barnumberdisplay';
 import { beaming } from '@coderline/alphatab-alphatex/metadata/bar/beamingRule';
+import { displayDuration } from '@coderline/alphatab-alphatex/properties/beat/displayDuration';
 import { restDisplayPitch } from '@coderline/alphatab-alphatex/properties/beat/restDisplayPitch';
 import { barNumber } from '@coderline/alphatab-alphatex/metadata/bar/barNumber';
 import { defaultStaffDisplay } from '@coderline/alphatab-alphatex/metadata/score/defaultStaffDisplay';
@@ -321,7 +322,8 @@ export const beatProperties = properties(
     bank,
     fermata,
     beam,
-    restDisplayPitch
+    restDisplayPitch,
+    displayDuration
 );
 
 export const noteProperties = properties(

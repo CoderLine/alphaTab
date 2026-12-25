@@ -383,7 +383,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             this.springs.set(start, spring);
             const timeSorted: Spring[] = this._timeSortedSprings;
             let insertPos: number = timeSorted.length - 1;
-            while (insertPos > 0 && timeSorted[insertPos].timePosition > start) {
+            while (insertPos >= 0 && timeSorted[insertPos].timePosition > start) {
                 insertPos--;
             }
             timeSorted.splice(insertPos + 1, 0, spring);
@@ -478,7 +478,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             bandMap.set(timePosition, newRod);
             const timeSorted: OverlayRod[] = bandSorted!;
             let insertPos: number = timeSorted.length - 1;
-            while (insertPos > 0 && timeSorted[insertPos].timePosition > timePosition) {
+            while (insertPos >= 0 && timeSorted[insertPos].timePosition > timePosition) {
                 insertPos--;
             }
             timeSorted.splice(insertPos + 1, 0, newRod);

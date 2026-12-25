@@ -938,7 +938,8 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['beam', [[[[100, 107], 0, ['invert', 'up', 'down', 'auto', 'split', 'merge', 'splitsecondary']]]]],
-        ['restdisplaypitch', [[[[100], 0]]]]
+        ['restdisplaypitch', [[[[100], 0]]]],
+        ['displayduration', [[[[106], 2]]]]
     ]);
     public static readonly noteProperties = AlphaTex1LanguageDefinitions._props([
         ['nh', null],

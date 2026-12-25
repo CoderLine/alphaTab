@@ -3160,6 +3160,7 @@ export class MusicXmlImporter extends ScoreImporter {
         // the stem direction relates to the written pitch, hence remember it before the staff transposition is applied
         const writtenNoteValue = note !== null ? this._calculatePitchedNoteValue(note) : 0;
 
+        const isPrinted = element.getAttribute('print-object', 'yes') !== 'no';
         const staff = this._getOrCreateStaff(track, staffIndex);
         let beat: Beat;
         if (isChord) {
@@ -3169,7 +3170,7 @@ export class MusicXmlImporter extends ScoreImporter {
             note!.staccato = beat.notes[0].staccato;
             note!.accentuated = beat.notes[0].accentuated;
         } else {
-            beat = this._createBeat(staff, masterBar, voiceRaw, note);
+            beat = this._createBeat(staff, masterBar, voiceRaw, note, note === null && !isPrinted);
             const context = this._getStaffContext(staff);
             if (
                 note !== null &&
@@ -3182,7 +3183,7 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         if (note !== null) {
-            note.isVisible = element.getAttribute('print-object', 'yes') !== 'no';
+            note.isVisible = isPrinted;
             const dynamics = Number.parseFloat(element.getAttribute('dynamics'));
             if (isCue || dynamics === 0) {
                 note.playbackVelocity = 0;
@@ -3264,7 +3265,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     isMeasureRest = c.getAttribute('measure', 'no') === 'yes';
                     // the position of a hidden rest is not made for being seen
-                    if (element.getAttribute('print-object', 'yes') !== 'no') {
+                    if (isPrinted) {
                         const displayStep = c.findChildElement('display-step')?.innerText ?? '';
                         const displayOctave = c.findChildElement('display-octave')?.innerText ?? '';
                         restPosition = ModelUtils.parsePitch(displayStep + displayOctave);
@@ -3569,7 +3570,13 @@ export class MusicXmlImporter extends ScoreImporter {
      * Creates a new beat for the note on the given staff and inserts it into the voice at the current musical position.
      * The beat level information of the note (beaming, duration, tuplets etc.) is applied after the note was fully parsed.
      */
-    private _createBeat(staff: Staff, masterBar: MasterBar, voiceRaw: string, note: Note | null): Beat {
+    private _createBeat(
+        staff: Staff,
+        masterBar: MasterBar,
+        voiceRaw: string,
+        note: Note | null,
+        isEmpty: boolean
+    ): Beat {
         const bar = this._getOrCreateBar(staff, masterBar);
         const voice = this._resolveAndPlaceVoice(staff, voiceRaw, bar);
 
@@ -3606,8 +3613,8 @@ export class MusicXmlImporter extends ScoreImporter {
                 }
             }
 
-            // need an empty placeholder beat for the gap
-            if (gap > 0) {
+            // need an empty placeholder beat for the gap, less than a tick is a rounding error of the positions
+            if (gap >= 1) {
                 const placeholder = new Beat();
                 placeholder.isEmpty = true;
                 placeholder.duration = Duration.TwoHundredFiftySixth; // smallest we have
@@ -3625,14 +3632,15 @@ export class MusicXmlImporter extends ScoreImporter {
         const newBeat = new Beat();
         this._beats.push(newBeat);
         this._harmonicGroups.clear();
-        newBeat.isEmpty = false;
+        newBeat.isEmpty = isEmpty;
 
         const info = this._indexToTrackInfo.get(staff.track.index)!;
         const automations = info.pendingSoundChanges;
-        if (automations.length > 0) {
+        // a sound on the first beat of a part is the sound the part starts with
+        const isPartStart = voice.bar.index === 0 && voice.beats.length === 0;
+        // the voice of a hidden rest might be unused, the change waits for the next beat which is played
+        if (automations.length > 0 && (!isEmpty || isPartStart)) {
             info.pendingSoundChanges = [];
-            // a sound on the first beat of a part is the sound the part starts with
-            const isPartStart = voice.bar.index === 0 && voice.beats.length === 0;
             const playbackInfo = voice.bar.staff.track.playbackInfo;
             for (const automation of automations) {
                 if (isPartStart && automation.type === AutomationType.Instrument) {

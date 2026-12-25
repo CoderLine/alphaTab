@@ -162,7 +162,7 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
         //
         // Note dots
         //
-        if (this.container.beat.dots > 0) {
+        if (this.container.beat.dots > 0 && !this.container.beat.isEmpty) {
             for (let i = 0; i < this.container.beat.dots; i++) {
                 this.addEffect(new AugmentationDotGlyph(0, glyphY - sr.getLineHeight(0.5), this.container.scale));
             }

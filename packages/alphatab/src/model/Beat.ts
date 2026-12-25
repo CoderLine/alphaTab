@@ -1117,6 +1117,14 @@ export class Beat {
         if (this.overrideDisplayDuration !== undefined) {
             return this.overrideDisplayDuration! * resolution;
         }
+        return this.calculateWrittenDuration(resolution);
+    }
+
+    /**
+     * Calculates the duration like {@link calculateDuration}, but always from the note value.
+     * @internal
+     */
+    public calculateWrittenDuration(resolution: number): number {
         if (this.isFullBarRest) {
             return this.voice.bar.masterBar.calculateDuration() * resolution;
         }

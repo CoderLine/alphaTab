@@ -15,7 +15,7 @@ export class ComparisonHelpers {
                 // check which voices are filled somewhere
                 for (const bar of staff.bars) {
                     for (const v of bar.voices) {
-                        if (!v.isEmpty) {
+                        if (!v.isEmpty || ModelUtils.hasAnnotations(v)) {
                             if (v.index > biggestNonEmptyVoice) {
                                 biggestNonEmptyVoice = v.index;
                             }

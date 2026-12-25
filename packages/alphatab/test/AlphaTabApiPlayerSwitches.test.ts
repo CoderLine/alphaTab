@@ -662,7 +662,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         f.api.destroy();
     });
 
-    it('pausing-in-a-multi-bar-rest-of-the-second-pass-goes-to-the-displayed-beat-before-it', async () => {
+    it('pausing-in-a-multi-bar-rest-of-the-second-pass-goes-to-its-start', async () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledExternalMedia;
@@ -684,9 +684,8 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const f = new PlayerSwitchesTestFixture(api, facade);
         f.attachHandler();
         f.handler.backingTrackDuration = 20000;
-        // the second pass starts at 10000 ms, its rest at 12000 ms; 15000 ms is in the second rest bar.
-        // a multi-bar rest displays no beat, the cursor stays on the last one before it
-        expect(await playAndPauseAt(f, 15000)).toBe(5 * 3840 + 3 * 960);
+        // the second pass starts at 10000 ms, its rest at 12000 ms; 15000 ms is in the second rest bar
+        expect(await playAndPauseAt(f, 15000)).toBe(6 * 3840);
         api.destroy();
     });
 

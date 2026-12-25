@@ -6,7 +6,7 @@ import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
-import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
+import { type Bar, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -1771,7 +1771,124 @@ describe('MusicXmlImporterTests', () => {
   </part>
 </score-partwise>`;
             const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
-            expect(Number.isNaN(score.tracks[0].staves[0].bars[0].voices[0].beats[0].restDisplayTone)).toBe(true);
+            const bar = score.tracks[0].staves[0].bars[0];
+            const beat = bar.voices[0].beats[0];
+            expect(Number.isNaN(beat.restDisplayTone)).toBe(true);
+            expect(beat.isEmpty).toBe(true);
+            expect(beat.displayDuration).toBe(3840);
+            expect(bar.isEmpty).toBe(true);
+        });
+
+        it('sound-change-at-a-hidden-rest', () => {
+            const note = (voice: number) =>
+                `<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>${voice}</voice><type>whole</type></note>`;
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${note(1)}
+    </measure>
+    <measure number="2">
+      <sound><midi-instrument id="P1-I1"><midi-program>74</midi-program></midi-instrument></sound>
+      <note print-object="no"><rest/><duration>4</duration><voice>1</voice><type>whole</type></note>
+      <backup><duration>4</duration></backup>
+      ${note(2)}
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            const voices = score.tracks[0].staves[0].bars[1].voices;
+            expect(voices[0].beats[0].automations.length).toBe(0);
+            expect(voices[1].beats[0].automations.map(a => a.value)).toEqual([73]);
+        });
+
+        it('full-bar-rest-before-a-grace-note', () => {
+            const pitch = '<pitch><step>E</step><octave>4</octave></pitch>';
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>
+      <note><rest measure="yes"/><duration>3</duration><voice>1</voice><type>whole</type></note>
+      <note><grace/>${pitch}<voice>1</voice><type>eighth</type></note>
+    </measure>
+    <measure number="2">
+      <note>${pitch}<duration>3</duration><voice>1</voice><type>half</type><dot/></note>
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            expect(beats.map(b => b.displayStart)).toEqual([0, 2880]);
+            expect(beats[0].displayDuration).toBe(2880);
+        });
+
+        describe('hidden-rests-in-second-voice', () => {
+            const words =
+                '<direction><direction-type><words>dolce</words></direction-type><voice>2</voice></direction>';
+            const wedge = (type: string) =>
+                `<direction><direction-type><wedge type="${type}"/></direction-type><voice>2</voice></direction>`;
+            const hiddenRest = (duration: number, type: string) =>
+                `<note print-object="no"><rest/><duration>${duration}</duration><voice>2</voice>${type}</note>`;
+            const note = (duration: number, voice: number, type: string) =>
+                `<note><pitch><step>E</step><octave>4</octave></pitch><duration>${duration}</duration><voice>${voice}</voice>${type}</note>`;
+
+            function loadBar(voice2: string): Bar {
+                const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>3</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${note(12, 1, '<type>whole</type>')}
+      <backup><duration>12</duration></backup>
+      ${voice2}
+    </measure>
+  </part>
+</score-partwise>`;
+                return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore()
+                    .tracks[0].staves[0].bars[0];
+            }
+
+            it('before-a-note', () => {
+                const bar = loadBar(hiddenRest(6, '<type>half</type>') + note(6, 2, '<type>half</type>'));
+                expect(bar.isMultiVoice).toBe(true);
+                expect(bar.voices[1].beats.map(b => b.isEmpty)).toEqual([true, false]);
+                expect(bar.voices[1].beats.map(b => b.playbackStart)).toEqual([0, 1920]);
+            });
+
+            it('only', () => {
+                const bar = loadBar(hiddenRest(12, '<type>whole</type>'));
+                expect(bar.isMultiVoice).toBe(false);
+                expect(bar.voices.length).toBe(1);
+            });
+
+            it('with-text', () => {
+                const bar = loadBar(words + hiddenRest(12, '<type>whole</type>'));
+                expect(bar.isMultiVoice).toBe(true);
+                expect(bar.voices[1].beats[0].isEmpty).toBe(true);
+                expect(bar.voices[1].beats[0].text).toBe('dolce');
+            });
+
+            it('with-hairpin', () => {
+                const half = '<type>half</type>';
+                const bar = loadBar(wedge('crescendo') + hiddenRest(6, half) + hiddenRest(6, half) + wedge('stop'));
+                expect(bar.isMultiVoice).toBe(true);
+                expect(bar.voices[1].beats[0].crescendo).toBe(CrescendoType.Crescendo);
+            });
+
+            it('in-a-tuplet', () => {
+                const triplet =
+                    '<type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+                const bar = loadBar(note(1, 2, triplet) + hiddenRest(1, triplet) + note(1, 2, triplet));
+                const beats = bar.voices[1].beats;
+                expect(beats.map(b => b.isEmpty)).toEqual([false, true, false]);
+                expect(beats.map(b => b.displayStart)).toEqual([0, 320, 640]);
+                expect(beats[1].tupletGroup!.beats.length).toBe(3);
+            });
         });
 
         it('transposing-part', () => {

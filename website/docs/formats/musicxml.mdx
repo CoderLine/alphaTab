@@ -685,7 +685,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="direction" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -836,7 +836,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="direction" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -911,6 +911,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 reading={[FeatureStatus.Supported, "1.10.0", "Offsets the end of playback, independent of the attack."]}
                 render={[FeatureStatus.Ignored]}
                 audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@print-object"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Hidden notes and rests keep their time. The beat of a hidden rest has isEmpty set."]}
+                render={[FeatureStatus.Supported, "1.10.0"]}
+                audio={[FeatureStatus.Partial, "", "A beat with only hidden notes is silent"]}
                 tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="grace" 
                 model={[FeatureStatus.Supported]}
@@ -2758,7 +2764,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Ignored]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.Ignored]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="voice" 
                         model={[FeatureStatus.Ignored]}
                         reading={[FeatureStatus.NotSupported, "", "The spec is very vague on how to handle this"]}

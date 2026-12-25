@@ -58,7 +58,9 @@ export class TuningGlyph extends GlyphGroup {
             );
             trackName.renderer = this.renderer;
             trackName.doLayout();
-            this.height += trackName.height;
+            this.height +=
+                Math.max(trackName.height, trackName.font.size) +
+                this.renderer.smuflMetrics.tuningGlyphStringRowPadding;
             this.addGlyph(trackName);
         }
 

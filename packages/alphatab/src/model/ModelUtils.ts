@@ -3,6 +3,7 @@ import { Automation, AutomationType } from '@coderline/alphatab/model/Automation
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
@@ -661,13 +662,32 @@ export class ModelUtils {
     }
 
     /**
+     * Whether beats of the voice carry a text, chord, hairpin or timer, which are also drawn at empty beats.
+     */
+    public static hasAnnotations(voice: Voice): boolean {
+        return voice.beats.some(b => !!b.text || b.hasChord || b.crescendo !== CrescendoType.None || b.showTimer);
+    }
+
+    /**
+     * Whether the time set with {@link Beat.overrideDisplayDuration} differs from the note value of the beat.
+     */
+    public static hasCustomDuration(beat: Beat): boolean {
+        if (beat.overrideDisplayDuration === undefined) {
+            return false;
+        }
+        const resolution = Math.max(1, beat.tupletNumerator);
+        const written = beat.calculateWrittenDuration(resolution) / resolution;
+        return Math.abs(beat.overrideDisplayDuration! - written) >= 0.1;
+    }
+
+    /**
      * Removes the voices after the last one with content. An unused voice before it only loses its beats, so the
      * later voices keep their index.
      */
     private static _removeUnusedVoices(bar: Bar): void {
         for (let i = bar.voices.length - 1; i > 0; i--) {
             const voice = bar.voices[i];
-            if (!voice.beats.some(b => !b.isEmpty || b.notes.length > 0)) {
+            if (!voice.beats.some(b => !b.isEmpty || b.notes.length > 0) && !ModelUtils.hasAnnotations(voice)) {
                 if (i === bar.voices.length - 1) {
                     bar.voices.pop();
                 } else {
@@ -764,11 +784,10 @@ export class ModelUtils {
     }
 
     /**
-     * Trims any empty bars at the end of the song.
-     * @param score
+     * Trims any empty bars at the end of the song, but keeps the given number of bars at the start.
      */
-    public static trimEmptyBarsAtEnd(score: Score) {
-        while (score.masterBars.length > 1) {
+    public static trimEmptyBarsAtEnd(score: Score, minimumBarCount: number = 1) {
+        while (score.masterBars.length > minimumBarCount) {
             const barIndex = score.masterBars.length - 1;
             const masterBar = score.masterBars[barIndex];
 

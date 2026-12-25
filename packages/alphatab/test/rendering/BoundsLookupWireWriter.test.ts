@@ -188,7 +188,7 @@ describe('BoundsLookupWireWriter', () => {
                         }
                     }
                     w.endBar();
-                    // a bar without beats, like a multi-bar rest
+                    // a bar without beats
                     w.addBar(pianoBar, 'score', 0, 100, 400, 40, 102, 9);
                     w.endBar();
                     w.endStaffSystem();

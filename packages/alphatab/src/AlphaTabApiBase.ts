@@ -4229,6 +4229,10 @@ export class AlphaTabApiBase<TSettings> {
         const range = new PlaybackRange();
         range.startTick = this._getBeatStart(tickCache, beats.startBeat);
         range.endTick = tickCache.getMasterBarStart(endBeat.voice.bar.masterBar) + endBeatEnd - 50;
+        const restBars = tickCache.multiBarRestInfo?.get(endBeat.voice.bar.index);
+        if (restBars) {
+            range.endTick = tickCache.getMasterBar(this.score!.masterBars[restBars[restBars.length - 1]]).end - 50;
+        }
         this._setPlaybackRange(range, beats);
         this._seekToBeat(beats.startBeat);
     }

@@ -331,3 +331,50 @@ describe('BarLayoutingInfoMinimumWidths', () => {
         expect(g[0]).toBeCloseTo(force / k0, 8);
     });
 });
+
+describe('BarLayoutingInfoInsertionOrder', () => {
+    /** Eight eighth notes of which the ones in `overlays` carry an overlay as wide as three of them, in this order. */
+    function overlayBar(overlays: number[]): BarLayoutingInfo {
+        const info = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 8; i++) {
+            info.addSpring(i * 480, 480, 0, 0, 10);
+        }
+        for (const i of overlays) {
+            info.addOverlayRod(0, i * 480, 30, 30);
+        }
+        info.finish();
+        return info;
+    }
+
+    it('overlay rods added out of order keep their room and the equal spacing', () => {
+        const ordered = overlayBar([0, 1, 2, 3, 4, 5, 6, 7]);
+        const unordered = overlayBar([2, 3, 4, 5, 6, 7, 0, 1]);
+        expect(ordered.minStretchForce).toBeGreaterThan(overlayBar([]).minStretchForce);
+        expect(unordered.minStretchForce).toBeCloseTo(ordered.minStretchForce, 8);
+
+        const positions = unordered.buildOnTimePositions(unordered.minStretchForce);
+        const gap = positions[1] - positions[0];
+        expect(gap).toBeGreaterThanOrEqual(60);
+        for (let i = 2; i < 8; i++) {
+            expect(positions[i] - positions[i - 1]).toBeCloseTo(gap, 8);
+        }
+    });
+
+    it('springs added out of order are spaced like ordered ones', () => {
+        const ordered = new BarLayoutingInfo(Math.SQRT2);
+        const unordered = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 4; i++) {
+            ordered.addSpring(i * 480, 480, 0, 0, 10);
+            unordered.addSpring(((i + 1) % 4) * 480, 480, 0, 0, 10);
+        }
+        ordered.finish();
+        unordered.finish();
+        expect(unordered.minStretchForce).toBeCloseTo(ordered.minStretchForce, 8);
+        const expected = ordered.buildOnTimePositions(1);
+        const actual = unordered.buildOnTimePositions(1);
+        for (let i = 0; i < 4; i++) {
+            expect(unordered.springs.get(i * 480)!.index).toBe(i);
+            expect(actual[i]).toBeCloseTo(expected[i], 8);
+        }
+    });
+});

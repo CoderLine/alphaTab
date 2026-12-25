@@ -1,5 +1,6 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -18,7 +19,17 @@ describe('UsedVoicesTests', () => {
                     }
                     for (let v = 1; v < bar.voices.length; v++) {
                         const beats = bar.voices[v].beats;
-                        if (beats.some(b => !b.isEmpty || b.notes.length > 0)) {
+                        if (
+                            beats.some(
+                                b =>
+                                    !b.isEmpty ||
+                                    b.notes.length > 0 ||
+                                    !!b.text ||
+                                    b.hasChord ||
+                                    b.crescendo !== CrescendoType.None ||
+                                    b.showTimer
+                            )
+                        ) {
                             continue;
                         }
                         if (v === bar.voices.length - 1) {

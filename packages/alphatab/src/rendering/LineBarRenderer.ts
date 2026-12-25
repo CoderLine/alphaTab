@@ -446,8 +446,10 @@ export abstract class LineBarRenderer extends BarRendererBase {
     ): BeamDirection {
         let first: Beat | null = null;
         let last: Beat | null = null;
+        let isEmpty = true;
         for (let i = from; i <= to; i++) {
             const beat = h.beats[i];
+            isEmpty = isEmpty && beat.isEmpty;
             if (!beat.isRest) {
                 first = first ?? beat;
                 last = beat;
@@ -458,7 +460,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         const lastBeat = last ?? h.beats[to];
         const firstHelper = this.helpers.getBeamingHelperForBeat(firstBeat);
         const lastHelper = this.helpers.getBeamingHelperForBeat(lastBeat);
-        if (!firstHelper || !lastHelper) {
+        if (isEmpty || !firstHelper || !lastHelper) {
             out[0] = Number.NaN;
             return BeamDirection.Up;
         }
@@ -800,7 +802,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         const isStart = this.isFirstOfStaff;
         const previous = this.previousRenderer;
         const previousRight =
-            previous && previous.staff === staff ? (previous.bar.getActualBarLineRight() as number) : -1;
+            previous && previous.staff === staff ? (previous.lastBar.getActualBarLineRight() as number) : -1;
         // the lane (staff kind, track and staff) determines the vertical geometry
         key.addHigh(kinds.get(staff.staffId)!, 4);
         key.addHigh(staff.trackIndex, 8);
@@ -903,7 +905,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             lastBar.masterBar.repeatCount > 2 &&
             this.settings.notation.isNotationElementVisible(NotationElement.RepeatCount)
         ) {
-            this.addPostBeatGlyph(new RepeatCountGlyph(0, this.getLineHeight(-0.5), this.bar.masterBar.repeatCount));
+            this.addPostBeatGlyph(new RepeatCountGlyph(0, this.getLineHeight(-0.5), lastBar.masterBar.repeatCount));
         }
     }
 

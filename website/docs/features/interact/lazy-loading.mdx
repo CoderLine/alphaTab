@@ -15,7 +15,7 @@ keywords:
 import { LazyLoadingDemo } from '@site/src/components/LazyLoadingDemo';
 import * as Riffs from '@site/src/tex-riffs';
 
-A long score opens fast because alphaTab draws only the rows the reader sees, and the others when they scroll into view. This is on by default. Leave it on for reading and playing. Scroll the score below and watch the number of drawn parts, then turn lazy loading off.
+A long score opens fast because alphaTab draws only the rows the reader sees and those close to them. The others are drawn shortly before they scroll into view. This is on by default. Leave it on for reading and playing. Scroll the score below and watch the number of drawn parts, then turn lazy loading off.
 
 <LazyLoadingDemo showCode={false} tex={Riffs.BACH_PRELUDE_C_LONG} />
 

@@ -636,4 +636,37 @@ describe('VoiceTests', () => {
             expect(notes.join(' ')).toBe('0+1920 1920+1680 3600+120 3840+1920 5760+1680 7440+120 7560+120 7680+3840');
         });
     });
+
+    describe('filled-voices', () => {
+        /** Two bars with two voices, the second bar has one beat per voice. */
+        function expectMultiVoice(first: Beat, second: Beat, expected: boolean) {
+            const settings = new Settings();
+            const score = ScoreLoader.loadAlphaTex('\\voice 3.3.1 | 3.3.1 \\voice 3.3.1 | 3.3.1');
+            const bar = score.tracks[0].staves[0].bars[1];
+            bar.voices[0].beats = [];
+            bar.voices[0].addBeat(first);
+            bar.voices[1].beats = [];
+            bar.voices[1].addBeat(second);
+            score.finish(settings);
+            expect(bar.isMultiVoice).toBe(expected);
+            // the transfer to a worker finishes the score a second time
+            const transferred = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            expect(transferred.tracks[0].staves[0].bars[1].isMultiVoice).toBe(expected);
+        }
+
+        function emptyBeat(text: string | null): Beat {
+            const beat = new Beat();
+            beat.isEmpty = true;
+            beat.text = text;
+            return beat;
+        }
+
+        it('empty-beat', () => {
+            expectMultiVoice(new Beat(), emptyBeat(null), false);
+        });
+
+        it('empty-beat-with-text', () => {
+            expectMultiVoice(new Beat(), emptyBeat('A'), true);
+        });
+    });
 });

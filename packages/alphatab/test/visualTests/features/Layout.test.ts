@@ -66,12 +66,13 @@ describe('LayoutTests', () => {
         );
     });
 
-    function horizontalPartials(tex: string, startBar: number): string[] {
+    function horizontalPartials(tex: string, startBar: number, barCount: number = -1): string[] {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.display.layoutMode = LayoutMode.Horizontal;
         settings.display.barCountPerPartial = 2;
         settings.display.startBar = startBar;
+        settings.display.barCount = barCount;
         const renderer = new ScoreRenderer(settings);
         renderer.width = 1300;
         const partials: string[] = [];
@@ -91,6 +92,24 @@ describe('LayoutTests', () => {
         expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 1)).toEqual(['0-3', '4-5']);
         // the slur starts before the rendered bars and hangs from the first one
         expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 2)).toEqual(['1-3', '4-5']);
+    });
+
+    it('horizontal-layout-partials-multi-bar-rest', () => {
+        const tex = '\\track {multiBarRest} :1 C4 | r | r | r | r | C4 | C4 | r | r | r';
+        // a multi-bar rest counts as one bar and reports all its bars
+        expect(horizontalPartials(tex, 1)).toEqual(['0-4', '5-6', '7-9']);
+        expect(horizontalPartials(tex, 3, 5)).toEqual(['2-5', '6-6']);
+    });
+
+    it('horizontal-layout-multi-bar-rest', async () => {
+        const settings: Settings = new Settings();
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        settings.display.barCountPerPartial = 2;
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} \\staff {score tabs} 3.3.4*4 | r.1 | r.1 | r.1 | r.1 | 3.3.4*4 | r.1 | 3.3.4*4 | r.1 | r.1',
+            'test-data/visual-tests/layout/horizontal-layout-multi-bar-rest.png',
+            settings
+        );
     });
 
     it('horizontal-layout-bar5to8', async () => {
@@ -330,6 +349,13 @@ describe('LayoutTests', () => {
             o.tracks = [0, 1, 2];
             o.runs[0].referenceFileName = 'test-data/visual-tests/layout/multibar-rest-all-tracks.png';
         });
+    });
+
+    it('multibar-rests-bar-lines', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} C4.1 | \\ro r.1 | r.1 | \\rc 3 r.1 | C4.1 | r.1 | \\db r.1 | C4.1 | r.1 | r.1',
+            'test-data/visual-tests/layout/multibar-rests-bar-lines.png'
+        );
     });
 
     it('extended-barlines', async () => {

@@ -31,4 +31,54 @@ describe('ScoreInfoVisibilityTests', () => {
             }
         }
     });
+
+    /**
+     * Renders the first partial with the elements above the score.
+     */
+    function renderHeader(tex: string, tracks: number[], settings: Settings): string {
+        settings.core.engine = 'svg';
+        settings.core.enableLazyLoading = false;
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 970;
+        const parts: string[] = [];
+        renderer.partialRenderFinished.on(r => {
+            parts.push(r.renderResult as string);
+        });
+        renderer.renderScore(ScoreLoader.loadAlphaTex(tex, settings), tracks);
+        return parts[0];
+    }
+
+    function textY(svg: string, text: string): number {
+        for (const chunk of svg.split('<text ')) {
+            if (chunk.indexOf(`>${text}</text>`) >= 0) {
+                const start = chunk.indexOf(' y="') + 4;
+                return Number.parseFloat(chunk.substring(start, chunk.indexOf('"', start)));
+            }
+        }
+        return -1;
+    }
+
+    it('tunings-of-several-tracks-keep-a-line-for-the-track-name', () => {
+        const settings = new Settings();
+        const svg = renderHeader(
+            '\\track "mono" \\tuning e4 b3 g3 d3 a2 e2 3.3.1 \\track "Guitar" \\tuning g2 d2 a1 e1 3.3.1',
+            [0, 1],
+            settings
+        );
+        const resources = settings.display.resources;
+        const line =
+            resources.elementFonts.get(NotationElement.GuitarTuning)!.size +
+            resources.engravingSettings.tuningGlyphStringRowPadding;
+
+        expect(textY(svg, 'mono')).toBe(0);
+        expect(textY(svg, 'Guitar')).toBe(0);
+        expect(textY(svg, 'Guitar Standard Tuning')).toBeGreaterThanOrEqual(line);
+        expect(textY(svg, 'Bass Standard Tuning')).toBe(textY(svg, 'Guitar Standard Tuning'));
+    });
+
+    it('tuning-of-a-single-track-is-shown-without-track-name', () => {
+        const svg = renderHeader('\\track "mono" \\tuning e4 b3 g3 d3 a2 e2 3.3.1', [0], new Settings());
+        expect(textY(svg, 'mono')).toBe(-1);
+        expect(textY(svg, 'Guitar Standard Tuning')).toBe(0);
+    });
 });

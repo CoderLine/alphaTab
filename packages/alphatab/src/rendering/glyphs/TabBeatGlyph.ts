@@ -206,20 +206,15 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
         } else {
             const line = Math.floor((this.renderer.bar.staff.tuning.length - 1) / 2);
             const y: number = tabRenderer.getLineY(line);
-            const restGlyph = new TabRestGlyph(
-                0,
-                y,
-                tabRenderer.showRests,
-                this.container.beat.duration,
-                this.container.scale
-            );
+            const showRest = tabRenderer.showRests && !this.container.beat.isEmpty;
+            const restGlyph = new TabRestGlyph(0, y, showRest, this.container.beat.duration, this.container.scale);
             this.restGlyph = restGlyph;
             restGlyph.beat = this.container.beat;
             restGlyph.renderer = this.renderer;
             //
             // Note dots
             //
-            if (this.container.beat.dots > 0 && tabRenderer.showRests) {
+            if (this.container.beat.dots > 0 && showRest) {
                 for (let i = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y, this.container.scale));
                 }

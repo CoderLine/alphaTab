@@ -755,9 +755,9 @@ export class NumberedBarRenderer extends LineBarRenderer {
             // create dashes and filler glyphs
             // we want a glyph on every quarter tick
 
-            if (b.duration < Duration.Quarter) {
+            if (b.duration < Duration.Quarter && !b.isEmpty) {
                 // numbered notation never extends a rest with dashes: every further quarter repeats the 0
-                const repeatRest = b.isRest && !b.isEmpty;
+                const repeatRest = b.isRest;
                 const endTick = b.displayStart + b.displayDuration;
                 let dashTick = b.displayStart + MidiUtils.QuarterTime;
                 while (dashTick < endTick) {

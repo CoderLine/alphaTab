@@ -19,6 +19,7 @@ import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendType } from '@coderline/alphatab/model/BendType';
 import { Color } from '@coderline/alphatab/model/Color';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { InstrumentArticulation, TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -1254,7 +1255,7 @@ describe('Gp7ExporterTest', () => {
                     const grace = beat.graceType === GraceType.None ? '' : 'grace ';
                     const tuplet = beat.hasTuplet ? `/${beat.tupletNumerator}` : '';
                     beats.push(
-                        `${grace}${beat.isRest ? 'r' : 'n'} ${beat.displayStart} ${beat.duration as number}${'.'.repeat(beat.dots)}${tuplet}`
+                        `${grace}${beat.isRest ? 'r' : 'n'} ${beat.displayStart} ${beat.duration as number}${'.'.repeat(beat.dots)}${tuplet}${beat.text ? ` ${beat.text}` : ''}`
                     );
                 }
             }
@@ -1340,6 +1341,43 @@ describe('Gp7ExporterTest', () => {
             'r 1920 4',
             'n 2880 4'
         ]);
+    });
+
+    it('hidden-rests-keep-their-rhythm', () => {
+        const triplet = timeModification(3, 2);
+        const hiddenRest = voice2Note(280, 'eighth', triplet)
+            .replace('<note>', '<note print-object="no">')
+            .replace('<pitch><step>E</step><octave>4</octave></pitch>', '<rest/>');
+        const note = voice2Note(280, 'eighth', triplet);
+        expect(exportSecondVoice(hiddenRest + note + hiddenRest + note)).toEqual([
+            'r 0 8/3',
+            'n 320 8/3',
+            'r 640 8/3',
+            'n 960 8/3'
+        ]);
+        // a voice without anything visible is written for its texts
+        const text = '<direction><direction-type><words>dolce</words></direction-type><voice>2</voice></direction>';
+        expect(exportSecondVoice(hiddenRest + hiddenRest + hiddenRest).length).toBe(0);
+        expect(exportSecondVoice(hiddenRest + text + hiddenRest + hiddenRest)).toEqual([
+            'r 0 8/3',
+            'r 320 8/3 dolce',
+            'r 640 8/3'
+        ]);
+    });
+
+    it('unused-bar-with-text', () => {
+        const score = ScoreLoader.loadAlphaTex('3.3.1 | r.4 | 3.3.1');
+        const beat = score.tracks[0].staves[0].bars[1].voices[0].beats[0];
+        beat.isEmpty = true;
+        beat.text = 'A';
+        score.finish(new Settings());
+        const bar = ScoreLoader.loadScoreFromBytes(exportGp7(score)).tracks[0].staves[0].bars[1];
+        expect(bar.isEmpty).toBe(true);
+
+        beat.duration = Duration.Whole;
+        const rest = ScoreLoader.loadScoreFromBytes(exportGp7(score)).tracks[0].staves[0].bars[1].voices[0].beats[0];
+        expect(rest.isFullBarRest).toBe(true);
+        expect(rest.text).toBe('A');
     });
 
     it('voice-of-gaps-only-is-unused', () => {
