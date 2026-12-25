@@ -18,7 +18,7 @@ export const letRingEffectInfo: EffectInfo = {
         return beat.isLetRing;
     },
     createNewGlyph: (_renderer: BarRendererBase, _beat: Beat): EffectGlyph => {
-        return new LineRangedGlyph('LetRing', NotationElement.EffectLetRing);
+        return new LineRangedGlyph('let ring', NotationElement.EffectLetRing);
     },
     canExpand: (_from: Beat, _to: Beat): boolean => true,
     placementCategory: EffectBandPlacementCategory.Span
