@@ -112,7 +112,7 @@ horizontal layout ends no partial inside a curve (`curveReach`).
 | Ties | every note | every note, on the primary staff only | one per beat, first voice | every digit |
 | Note slurs, legato | yes | no | no | yes, one per pair of beats |
 | Effect slurs | one per chord | one per side of the strings | no | one per target beat |
-| Automatic side | rules above | upper half of the strings up, lower half down; the other side where a number of another voice is in the way | below | above |
+| Automatic side | rules above | upper half of the strings up, lower half down; several voices: first up, others down | below | above |
 | Staff lines | ends and middle keep off | middle keeps off | ignored | both ends at one height |
 | Slurs clear | content and curves | curves | – | content and curves |
 

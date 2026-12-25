@@ -172,7 +172,7 @@ describe('MultiVoiceRestsTests', () => {
 
     it('equal-rests-above-the-note-of-another-voice', () => {
         const layout = new RestLayout(['r.4 E5.4 E5.2', 'r.4 D4.4 D4.2', 'B4.4 A3.4 A3.2']);
-        layout.expectOffset(0, 0, -6);
+        layout.expectOffset(0, 0, -3);
         expect(layout.countSymbol(restQuarter)).toBe(1);
     });
 
@@ -182,26 +182,6 @@ describe('MultiVoiceRestsTests', () => {
         layout.expectOffset(2, 0, 6);
         layout.expectAbove(0, 1);
         layout.expectAbove(1, 2);
-    });
-
-    it('third-voice-rest-stays-below-the-first-voice', () => {
-        const layout = new RestLayout(['C5.4 C5.4 C5.2', 'C4.4 C4.4 C4.2', 'r.4 E4.4 E4.2']);
-        layout.expectOffset(2, 0, 9);
-        layout.expectAbove(0, 2);
-        // also as the first beat of a beam
-        const beamed = new RestLayout(['C5.4 C5.4 C5.2', 'C4.4 C4.4 C4.2', 'r.16 G4.16 G4.16 G4.16 G4.4 G4.2']);
-        beamed.expectAbove(0, 2);
-    });
-
-    it('third-voice-rest-stands-above-the-fourth-voice', () => {
-        const layout = new RestLayout(['', '', 'r.4 E5.4 E5.2', 'B4.4 B4.4 B4.2']);
-        layout.expectOffset(2, 0, -3);
-        layout.expectAbove(2, 3);
-    });
-
-    it('third-voice-rest-follows-a-written-direction', () => {
-        const layout = new RestLayout(['C5.4 C5.4 C5.2', 'C4.4 C4.4 C4.2', 'r.4 E4.4 {beam up} E4.2 {beam up}']);
-        layout.expectAbove(2, 0);
     });
 
     it('unmoved-rest-is-reserved', () => {

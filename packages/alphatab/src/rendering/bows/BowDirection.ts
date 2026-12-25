@@ -45,32 +45,15 @@ export class BowDirection {
     }
 
     /**
-     * Whether a tab tie at `note` curves up when not forced: when its string is one of the upper half of the strings,
-     * the middle string of an odd count included. It takes the other side where one of its ends would touch a number
-     * of another voice next to its chord. Stems do not count, those of all voices stand below the tab.
+     * Whether a tab tie at `note` curves up when not forced: in a bar with several voices when the note is in the
+     * first voice, otherwise when its string is one of the upper half of the strings, the middle string of an odd
+     * count included.
      */
     public static tabUp(note: Note, renderer: TabBarRenderer): boolean {
-        const up = renderer.getDisplayString(note) > Math.floor(renderer.bar.staff.tuning.length / 2);
-        const end = note.tieDestination ?? note.effectSlurDestination;
-        const isBlocked =
-            BowDirection._meetsOtherVoice(note, up) || (end !== null && BowDirection._meetsOtherVoice(end, up));
-        return isBlocked ? !up : up;
-    }
-
-    /** Whether another voice has a number next to the chord of `note` on the side `up`. */
-    private static _meetsOtherVoice(note: Note, up: boolean): boolean {
-        const step = up ? 1 : -1;
-        let str = note.string + step;
-        while (note.beat.hasNoteOnString(str)) {
-            str += step;
+        if (renderer.bar.isMultiVoice) {
+            return note.beat.voice.index === 0;
         }
-        for (const voice of note.beat.voice.bar.voices) {
-            const beat = voice.getBeatAtPlaybackStart(note.beat.playbackStart);
-            if (beat !== null && voice !== note.beat.voice && beat.hasNoteOnString(str)) {
-                return true;
-            }
-        }
-        return false;
+        return renderer.getDisplayString(note) > Math.floor(renderer.bar.staff.tuning.length / 2);
     }
 
     /**

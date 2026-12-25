@@ -1,5 +1,6 @@
 import type { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { BarSubElement } from '@coderline/alphatab/model/Bar';
+import { MusicFontSymbolLookup } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
@@ -7,6 +8,17 @@ import type { NoteHeadGlyphBase } from '@coderline/alphatab/rendering/glyphs/Not
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
+
+/**
+ * @internal
+ */
+enum NoteHeadIntersectionKind {
+    NoIntersection = 0,
+    EndsTouchingOuter = 1,
+    EndsTouchingInner = 2,
+    ExactMatch = 3,
+    FullIntersection = 4
+}
 
 /**
  * @internal
@@ -65,13 +77,17 @@ export interface ScoreChordNoteHeadGroup {
 
     hasFlag: boolean;
     hasStem: boolean;
-    hasDots: boolean;
 }
 
 /**
  * @internal
  */
 export class ScoreChordNoteHeadInfo {
+    /**
+     * The direction of the main voice.
+     */
+    public mainVoiceDirection = BeamDirection.Up;
+
     /**
      * The group of the chords with an upwards stem.
      */
@@ -81,6 +97,10 @@ export class ScoreChordNoteHeadInfo {
      */
     public downGroup: ScoreChordNoteHeadGroup | null = null;
     private _isFinished = false;
+
+    public constructor(mainVoiceDirection: BeamDirection) {
+        this.mainVoiceDirection = mainVoiceDirection;
+    }
 
     public getGroup(direction: BeamDirection): ScoreChordNoteHeadGroup | null {
         return direction === BeamDirection.Up ? this.upGroup : this.downGroup;
@@ -94,96 +114,217 @@ export class ScoreChordNoteHeadInfo {
         }
     }
 
-    /**
-     * Places the two groups next to each other once all their note heads are known. The part with the stems down goes
-     * to the right. It goes to the left where the parts cross, or where only the other part has dots, which would lie
-     * on its note heads (Behind Bars pp. 53, 57). The right part moves as little as the stems need, then on until no
-     * note heads overlap.
-     */
     finish(smufl: EngravingSettings) {
-        const up = this.upGroup;
-        const down = this.downGroup;
-        if (this._isFinished || !up || !down) {
+        if (this._isFinished) {
             return;
         }
         this._isFinished = true;
 
-        // steps count downwards, a part without note heads has none (NaN)
-        const crossing = up.maxStep - down.minStep;
-        if (!(crossing >= -1)) {
+        // only the group not matching the main voice direction is displaced
+        const upGroup = this.upGroup;
+        if (upGroup) {
+            this._checkForGroupDisplacement(upGroup, smufl);
+        }
+        const downGroup = this.downGroup;
+        if (downGroup) {
+            this._checkForGroupDisplacement(downGroup, smufl);
+        }
+    }
+
+    private _checkForGroupDisplacement(noteGroup: ScoreChordNoteHeadGroup, smufl: EngravingSettings) {
+        // no group displace if we're in the same direction
+        if (this.mainVoiceDirection === noteGroup.direction) {
             return;
         }
-        const isCrossing = crossing > 0;
-        const isDownLeft = isCrossing || (up.hasDots && !down.hasDots);
-        const left = isDownLeft ? down : up;
-        const right = isDownLeft ? up : down;
-        // the parts are aligned by the centers of their note heads
-        const offset =
-            left.correctNotesMinX - right.correctNotesMinX + (left.correctNotesWidth - right.correctNotesWidth) / 2;
+
+        const mainGroup = this.getGroup(this.mainVoiceDirection)!;
+
+        // no intersection -> we can align the note heads directly.
+        const intersection = ScoreChordNoteHeadInfo._checkIntersection(mainGroup, noteGroup);
 
         const spacing = smufl.multiVoiceDisplacedNoteHeadSpacing;
-        let shift = 0;
-        if (crossing === 1 || (isCrossing && (up.hasStem || down.hasStem))) {
-            // side by side, the right part starts at the stem of the left one
-            shift = (left.correctNotesWidth + right.correctNotesWidth) / 2 - (left.hasStem ? smufl.stemThickness : 0);
-            if (down.hasFlag) {
-                shift += spacing;
-            } else if (crossing > 1) {
-                shift -= spacing;
-            }
-        } else if (crossing === -1 && !isDownLeft) {
-            // stems in one line
-            shift = left.stemX - right.stemX - offset;
-        }
-        right.multiVoiceShiftX =
-            ScoreChordNoteHeadInfo._moveClear(left, right, offset + shift, spacing, smufl.stemThickness) - offset;
-    }
 
-    public static noteHeads(group: ScoreChordNoteHeadGroup): NoteHeadGlyphBase[] {
-        return group.displacedNotes
-            ? group.correctNotes.concat(group.displacedNotes as NoteHeadGlyphBase[])
-            : group.correctNotes;
-    }
-
-    /** The first offset from `startOffset` on at which no note head of the right part overlaps one of the left part. */
-    private static _moveClear(
-        left: ScoreChordNoteHeadGroup,
-        right: ScoreChordNoteHeadGroup,
-        startOffset: number,
-        spacing: number,
-        tolerance: number
-    ): number {
-        // notes without stems take a note head for each part (Behind Bars p. 52)
-        const canShare = left.hasStem && right.hasStem;
-        const rightHeads = ScoreChordNoteHeadInfo.noteHeads(right);
-        let offset = startOffset;
-        let previousOffset: number;
-        do {
-            previousOffset = offset;
-            for (const a of ScoreChordNoteHeadInfo.noteHeads(left)) {
-                for (const b of rightHeads) {
-                    const x = b.x + offset;
-                    if (
-                        Math.abs(a.steps - b.steps) <= 1 &&
-                        Math.min(a.x + a.width, x + b.width) - Math.max(a.x, x) > tolerance &&
-                        !(
-                            canShare &&
-                            a.steps === b.steps &&
-                            Math.abs(x - a.x) < tolerance &&
-                            ScoreChordNoteHeadInfo._isSameNoteHead(a, b)
-                        )
-                    ) {
-                        offset = a.x + a.width - b.x + spacing;
+        switch (intersection) {
+            case NoteHeadIntersectionKind.NoIntersection:
+                return;
+            case NoteHeadIntersectionKind.ExactMatch:
+                // handling note head
+                if (
+                    ScoreChordNoteHeadInfo._isBottomNoteHeadDisplaced(mainGroup) ||
+                    ScoreChordNoteHeadInfo._isBottomNoteHeadDisplaced(noteGroup)
+                ) {
+                    // a displaced note head sits on the far side of its stem and cannot be shared:
+                    // the down-stemmed part goes to the right, clear of all up-stemmed note heads (Behind Bars p. 53)
+                    if (mainGroup.direction === BeamDirection.Up) {
+                        noteGroup.multiVoiceShiftX = mainGroup.maxX - noteGroup.minX + spacing;
+                    } else {
+                        mainGroup.multiVoiceShiftX = noteGroup.maxX - mainGroup.minX + spacing;
+                    }
+                } else if (!ScoreChordNoteHeadInfo._canShareNoteHead(mainGroup, noteGroup)) {
+                    // align stems back-to-back with additional spacing
+                    if (mainGroup.direction === BeamDirection.Up) {
+                        if (noteGroup.displacedNotes) {
+                            noteGroup.multiVoiceShiftX = noteGroup.stemX + noteGroup.correctNotesWidth + spacing;
+                        } else {
+                            noteGroup.multiVoiceShiftX = noteGroup.correctNotesWidth + spacing;
+                        }
+                    } else {
+                        mainGroup.multiVoiceShiftX = noteGroup.stemX + spacing;
                     }
                 }
-            }
-            // a move can reach into note heads checked before
-        } while (offset > previousOffset);
-        return offset;
+                break;
+            case NoteHeadIntersectionKind.EndsTouchingOuter:
+                if (mainGroup.direction === BeamDirection.Up) {
+                    if (mainGroup.displacedNotes) {
+                        noteGroup.multiVoiceShiftX = mainGroup.stemX;
+                    } else {
+                        const diff = mainGroup.stemX - noteGroup.stemX;
+                        noteGroup.multiVoiceShiftX = diff;
+                    }
+                } else {
+                    if (mainGroup.displacedNotes) {
+                        noteGroup.multiVoiceShiftX = -noteGroup.stemX;
+                    } else {
+                        const diff = noteGroup.stemX - mainGroup.stemX;
+                        mainGroup.multiVoiceShiftX = diff;
+                    }
+                }
+
+                break;
+            case NoteHeadIntersectionKind.EndsTouchingInner:
+                if (mainGroup.direction === BeamDirection.Up) {
+                    mainGroup.multiVoiceShiftX = mainGroup.stemX;
+                    if (noteGroup.hasFlag) {
+                        mainGroup.multiVoiceShiftX += spacing;
+                    }
+                } else {
+                    noteGroup.multiVoiceShiftX = noteGroup.stemX;
+                    if (mainGroup.hasFlag) {
+                        noteGroup.multiVoiceShiftX += spacing;
+                    }
+                }
+                break;
+            case NoteHeadIntersectionKind.FullIntersection:
+                // align note head center to stem
+                if (!mainGroup.hasStem && !noteGroup.hasStem) {
+                    // we can keep them aligned.
+                } else if (mainGroup.direction === BeamDirection.Up) {
+                    mainGroup.multiVoiceShiftX = mainGroup.stemX;
+                    if (noteGroup.hasFlag) {
+                        mainGroup.multiVoiceShiftX += spacing;
+                    } else {
+                        mainGroup.multiVoiceShiftX -= spacing;
+                    }
+                } else {
+                    noteGroup.multiVoiceShiftX = noteGroup.stemX;
+                    if (mainGroup.hasFlag) {
+                        noteGroup.multiVoiceShiftX += spacing;
+                    } else {
+                        noteGroup.multiVoiceShiftX -= spacing;
+                    }
+                }
+
+                break;
+        }
     }
 
-    private static _isSameNoteHead(a: NoteHeadGlyphBase, b: NoteHeadGlyphBase) {
-        return a.glyphScale === b.glyphScale && a.centerOnStem === b.centerOnStem && a.symbol === b.symbol;
+    private static _bottomStep(group: ScoreChordNoteHeadGroup) {
+        return group.direction === BeamDirection.Up ? group.maxStep : group.minStep;
+    }
+
+    /**
+     * Whether the note head at the step facing the other stem direction is on the far side of the stem.
+     * Happens when voices of the same stem direction form a second there.
+     */
+    private static _isBottomNoteHeadDisplaced(group: ScoreChordNoteHeadGroup) {
+        const steps = ScoreChordNoteHeadInfo._bottomStep(group);
+        const correctNotes = group.correctNotes;
+        for (let i = 0, j = correctNotes.length; i < j; i++) {
+            if (correctNotes[i].steps === steps) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static _canShareNoteHead(mainGroup: ScoreChordNoteHeadGroup, thisGroup: ScoreChordNoteHeadGroup) {
+        const mainGroupBottom = ScoreChordNoteHeadInfo._bottomStep(mainGroup);
+        const thisGroupBottom = ScoreChordNoteHeadInfo._bottomStep(thisGroup);
+
+        const mainGroupBottomNoteHead = ScoreChordNoteHeadInfo._singleNoteHeadAt(
+            mainGroup.correctNotes,
+            mainGroupBottom
+        );
+        if (!mainGroupBottomNoteHead) {
+            return false;
+        }
+
+        const thisGroupBottomNoteHead = ScoreChordNoteHeadInfo._singleNoteHeadAt(
+            thisGroup.correctNotes,
+            thisGroupBottom
+        );
+        if (!thisGroupBottomNoteHead) {
+            return false;
+        }
+
+        return ScoreChordNoteHeadInfo._canShareNoteHeadGlyph(mainGroupBottomNoteHead, thisGroupBottomNoteHead);
+    }
+
+    /**
+     * The note head at the given steps, `null` if there is none or more than one.
+     */
+    private static _singleNoteHeadAt(infos: NoteHeadGlyphBase[], steps: number): NoteHeadGlyphBase | null {
+        let noteHead: NoteHeadGlyphBase | null = null;
+        for (let i = 0, j = infos.length; i < j; i++) {
+            const info = infos[i];
+            if (info.steps === steps) {
+                if (noteHead) {
+                    return null;
+                }
+                noteHead = info;
+            }
+        }
+        return noteHead;
+    }
+
+    private static _canShareNoteHeadGlyph(mainGlyph: NoteHeadGlyphBase, thisGlyph: NoteHeadGlyphBase) {
+        return (
+            mainGlyph.glyphScale === thisGlyph.glyphScale &&
+            mainGlyph.centerOnStem === thisGlyph.centerOnStem &&
+            MusicFontSymbolLookup.isBlackNoteHead(mainGlyph.symbol) &&
+            MusicFontSymbolLookup.isBlackNoteHead(thisGlyph.symbol)
+        );
+    }
+
+    private static _checkIntersection(
+        mainGroup: ScoreChordNoteHeadGroup,
+        thisGroup: ScoreChordNoteHeadGroup
+    ): NoteHeadIntersectionKind {
+        let bottomGap = 0;
+        if (mainGroup.direction === BeamDirection.Up) {
+            const mainGroupBottom = mainGroup.maxStep;
+            const thisGroupBottom = thisGroup.minStep;
+
+            bottomGap = thisGroupBottom - mainGroupBottom;
+        } else {
+            const mainGroupBottom = mainGroup.minStep;
+            const thisGroupBottom = thisGroup.maxStep;
+            bottomGap = mainGroupBottom - thisGroupBottom;
+        }
+
+        if (bottomGap === 0) {
+            return NoteHeadIntersectionKind.ExactMatch;
+        }
+        if (bottomGap === 1) {
+            return NoteHeadIntersectionKind.EndsTouchingOuter;
+        }
+        if (bottomGap === -1) {
+            return NoteHeadIntersectionKind.EndsTouchingInner;
+        }
+        if (bottomGap < 0) {
+            return NoteHeadIntersectionKind.FullIntersection;
+        }
+        return NoteHeadIntersectionKind.NoIntersection;
     }
 }
 
@@ -285,7 +426,6 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     public abstract get direction(): BeamDirection;
     public abstract get hasFlag(): boolean;
     public abstract get hasStem(): boolean;
-    public abstract get hasDots(): boolean;
     public abstract get scale(): number;
 
     public override getBoundingBoxTop(): number {
@@ -331,6 +471,11 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     private _prepareForLayout(info: ScoreChordNoteHeadInfo | null): ScoreChordNoteHeadGroup {
         const direction: BeamDirection = this.direction;
 
+        // sorting helps avoiding weird alignments
+        // if the stem is upwards we go bottom-up otherwise top-down
+        // this ensures we start placing notes on the primary side.
+        ScoreNoteChordGlyphBase._sortBySteps(this._infos, direction === BeamDirection.Up);
+
         // obtain group we belong to
         let group = info ? info.getGroup(direction) : null;
         const hasFlag = this.hasFlag;
@@ -342,7 +487,6 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
             if (hasStem) {
                 group.hasStem = hasStem;
             }
-            group.hasDots = group.hasDots || this.hasDots;
         } else {
             group = {
                 correctNotes: [],
@@ -357,8 +501,7 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
                 maxStep: Number.NaN,
                 multiVoiceShiftX: 0,
                 hasFlag,
-                hasStem,
-                hasDots: this.hasDots
+                hasStem
             };
             if (info) {
                 info.setGroup(group);
@@ -396,11 +539,16 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
         //    * stem up displaced       (right from stem)
         //    * stem down non-displaced (right from stem)
         //    * stem down displaced     (left from stem)
-        // 3. voices of the same stem direction share one stem and are set like one chord: from the stem's note head side
-        //    on, a note head a unison or second away from its neighbour goes to the other side of the stem
-        // 4. by default the non-displaced notes of both groups align vertically, ScoreChordNoteHeadInfo.finish moves
-        //    the groups apart where they get in each other's way
-        // 5. two groups share a note head if both have a stem and the heads look the same (size, symbol)
+        // 3. by default the non-displaced notes across note groups align vertically
+        // 4. every note head is registered on its "step" position of the current group
+        // 5. if the step of the note or +/- 1 step is reserved in the current group, the note head is displaced, otherwise it is non-displaced
+        // 6. the group of the first voice beat defines the "primary" stem-direction, all other voice beats are "secondary" stem-directions
+        // 7. if the current voice matches the primary stem direction and we have overlaps:
+        //    * no shifting of the group is needed
+        // 8. if the current voice does NOT match the primary stem and we have overlaps we might need shifting of the whole group:
+        //    * if the note heads are on the exact same position and have both the same "black" note head (grace, shape etc. are accounted)
+        //      there is no shift and the same "spot" can be used
+        //    * if there is a +/- 1 overlap a shift of the whole group is applied
 
         // NOTE:
         // * This logic is close to what MuseScore does
@@ -456,10 +604,6 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     }
 
     private _alignNoteHeadsGroup(noteGroup: ScoreChordNoteHeadGroup) {
-        noteGroup.correctNotesWidth = 0;
-        noteGroup.correctNotesMinX = Number.NaN;
-        noteGroup.minX = Number.NaN;
-        noteGroup.maxX = Number.NaN;
         // align all notes so that they align with the stem positions
         if (noteGroup.direction === BeamDirection.Up) {
             this._alignNoteHeads(noteGroup, noteGroup.correctNotes, true, true);
@@ -530,18 +674,7 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     }
 
     private _collectNoteDisplacements(noteGroup: ScoreChordNoteHeadGroup) {
-        // the voices of a group share one stem and are set like one chord
-        let infos = this._infos;
-        if (noteGroup.correctNotes.length > 0) {
-            infos = ScoreChordNoteHeadInfo.noteHeads(noteGroup).concat(infos as NoteHeadGlyphBase[]);
-            noteGroup.correctNotes = [];
-            noteGroup.displacedNotes = null;
-        }
-        // sorting helps avoiding weird alignments
-        // if the stem is upwards we go bottom-up otherwise top-down
-        // this ensures we start placing notes on the primary side.
-        ScoreNoteChordGlyphBase._sortBySteps(infos, noteGroup.direction === BeamDirection.Up);
-        for (const info of infos) {
+        for (const info of this._infos) {
             info.renderer = this.renderer;
             info.doLayout();
 

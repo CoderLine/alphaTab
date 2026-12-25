@@ -82,10 +82,6 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
         return (this.renderer as ScoreBarRenderer).hasStem(this.beat);
     }
 
-    public override get hasDots(): boolean {
-        return this.beat.dots > 0;
-    }
-
     public override get scale(): number {
         return this.beat.isCueSized ? EngravingSettings.GraceScale : 1;
     }
@@ -93,10 +89,10 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
     protected override getScoreChordNoteHeadInfo(): ScoreChordNoteHeadInfo {
         // never share grace beats
         if (this.beat.graceType !== GraceType.None) {
-            return new ScoreChordNoteHeadInfo();
+            return new ScoreChordNoteHeadInfo(this.direction);
         }
 
-        return (this.renderer as ScoreBarRenderer).getChordNoteHeadInfo(this.beat.displayStart);
+        return (this.renderer as ScoreBarRenderer).getChordNoteHeadInfo(this.beat.displayStart, this.direction);
     }
 
     public getNoteX(note: Note, requestedPosition: NoteXPosition): number {

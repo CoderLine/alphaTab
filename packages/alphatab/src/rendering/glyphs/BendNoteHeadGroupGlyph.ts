@@ -40,10 +40,6 @@ export class BendNoteHeadGroupGlyph extends ScoreNoteChordGlyphBase {
         return false;
     }
 
-    public override get hasDots(): boolean {
-        return false;
-    }
-
     public get direction(): BeamDirection {
         return BeamDirection.Up;
     }
@@ -59,7 +55,7 @@ export class BendNoteHeadGroupGlyph extends ScoreNoteChordGlyphBase {
     }
 
     protected override getScoreChordNoteHeadInfo(): ScoreChordNoteHeadInfo {
-        return new ScoreChordNoteHeadInfo();
+        return new ScoreChordNoteHeadInfo(this.direction);
     }
 
     public containsNoteValue(noteValue: number): boolean {

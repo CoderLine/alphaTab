@@ -86,16 +86,6 @@ export class BeamingHelper {
         return this.beats.length === 1 && this.beats[0].isRest;
     }
 
-    /**
-     * Whether the voice is an upper part of a bar with several voices, with its stems up unless written otherwise: the
-     * first voice, and the third one unless it is the second voice in use.
-     */
-    public get isUpperVoice(): boolean {
-        const voice = this.voice!;
-        const voices = voice.bar.voices;
-        return voice.index === 0 || (voice.index === 2 && voices[0].isEmpty === voices[1].isEmpty);
-    }
-
     public hasStem(forceFlagOnSingleBeat: boolean, beat?: Beat): boolean {
         return (
             (forceFlagOnSingleBeat && BeamingHelper.beatHasStem(beat!)) ||

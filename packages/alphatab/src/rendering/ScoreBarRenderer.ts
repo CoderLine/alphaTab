@@ -389,13 +389,14 @@ export class ScoreBarRenderer extends LineBarRenderer {
 
     /**
      * The note head info shared by the chords of all voices starting at the given display start in this bar,
-     * created on the first request. Only available while the beat glyphs are created.
+     * created with the given main voice direction on the first request. Only available while the beat glyphs
+     * are created.
      */
-    public getChordNoteHeadInfo(displayStart: number): ScoreChordNoteHeadInfo {
+    public getChordNoteHeadInfo(displayStart: number, mainVoiceDirection: BeamDirection): ScoreChordNoteHeadInfo {
         const starts = this._chordNoteHeadInfoStarts;
         const infos = this._chordNoteHeadInfos;
         if (starts === null || infos === null) {
-            const first = new ScoreChordNoteHeadInfo();
+            const first = new ScoreChordNoteHeadInfo(mainVoiceDirection);
             this._chordNoteHeadInfoStarts = [displayStart];
             this._chordNoteHeadInfos = [first];
             return first;
@@ -405,7 +406,7 @@ export class ScoreBarRenderer extends LineBarRenderer {
                 return infos[i];
             }
         }
-        const info = new ScoreChordNoteHeadInfo();
+        const info = new ScoreChordNoteHeadInfo(mainVoiceDirection);
         starts.push(displayStart);
         infos.push(info);
         return info;
@@ -440,8 +441,13 @@ export class ScoreBarRenderer extends LineBarRenderer {
                 ? this.helpers.getBeamingHelperForBeat(voice.beats[index - 1])!.beamDirection
                 : voice.preferredBeamDirection!;
         }
-        if (voice.index > 0 || voice.bar.isMultiVoice) {
-            return this._invertBeamDirection(helper, helper.isUpperVoice ? BeamDirection.Up : BeamDirection.Down);
+        // on multi-voice setups secondary voices are always down
+        if (helper.voice.index > 0) {
+            return this._invertBeamDirection(helper, BeamDirection.Down);
+        }
+        // on multi-voice setups primary voices are always up
+        if (helper.voice.bar.isMultiVoice) {
+            return this._invertBeamDirection(helper, BeamDirection.Up);
         }
         // grace notes are always up
         if (helper.beats[0].graceType !== GraceType.None) {
