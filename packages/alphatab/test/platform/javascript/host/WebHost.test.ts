@@ -665,6 +665,25 @@ ${selection}    div.at-cursor-bar [position:absolute;width:100px;height:100px;tr
     });
 });
 
+describe('WebHostRoot', () => {
+    it('the-width-excludes-padding-and-border', () => {
+        const f = new HostFixture();
+        f.root.style.paddingLeft = '20px';
+        f.root.style.paddingRight = '7.5px';
+        f.root.style.borderLeftWidth = '5px';
+        f.root.style.borderRightWidth = '3px';
+        expect(f.host.root.width).toBe(964.5);
+    });
+
+    it('a-hidden-root-with-padding-has-no-width', () => {
+        const f = new HostFixture();
+        f.root.style.paddingLeft = '20px';
+        f.root.offsetWidth = 0;
+        f.root.offsetHeight = 0;
+        expect(f.host.root.width).toBe(0);
+    });
+});
+
 describe('WebScrollPort', () => {
     it('resolves-html-body-to-the-scrolling-element', () => {
         const window = new FakeWindow();

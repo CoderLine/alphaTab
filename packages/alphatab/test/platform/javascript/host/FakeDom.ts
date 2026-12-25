@@ -592,6 +592,11 @@ export class FakeWindow {
         }
     }
 
+    /** The computed style is the inline style. */
+    public getComputedStyle(element: FakeElement): FakeStyle {
+        return element.style;
+    }
+
     public matchMedia(media: string): FakeMediaQueryList {
         const query = new FakeMediaQueryList(media);
         this.mediaQueries.push(query);

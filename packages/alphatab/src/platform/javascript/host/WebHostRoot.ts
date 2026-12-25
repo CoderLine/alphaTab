@@ -29,7 +29,12 @@ export class WebHostRoot implements IHostRoot {
     }
 
     public get width(): number {
-        return this.element.offsetWidth;
+        const style = this._window.getComputedStyle(this.element);
+        let width = this.element.offsetWidth;
+        for (const inset of [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]) {
+            width -= Number.parseFloat(inset) || 0;
+        }
+        return Math.max(0, width);
     }
 
     public get height(): number {
