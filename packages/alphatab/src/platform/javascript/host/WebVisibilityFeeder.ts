@@ -2,11 +2,12 @@ import type { RenderSurfaceModel } from '@coderline/alphatab/platform/hosted/Ren
 import type { WebRenderImageAdapter } from '@coderline/alphatab/platform/javascript/host/WebRenderImageAdapter';
 
 /**
- * Reports the visibility of the placeholders to the render surface from an `IntersectionObserver` with margin 0,
+ * Reports the visibility of the placeholders to the render surface from an `IntersectionObserver`,
  * and sizes the retention budget of the image adapter from the observer's root bounds.
  * @remarks
  * Placeholders are observed only while the model renders lazily. Every layout of a placeholder observes it again,
  * so its current visibility is reported for the new result id.
+ * Placeholders within half a viewport count as visible, so their images are ready before they scroll into view.
  * @target web
  * @internal
  */
@@ -32,7 +33,9 @@ export class WebVisibilityFeeder {
         let observer = this._observer;
         if (observer === null) {
             observer = new this._window.IntersectionObserver(entries => this._onIntersection(entries), {
-                threshold: WebVisibilityFeeder._thresholds
+                threshold: WebVisibilityFeeder._thresholds,
+                // unlike rootMargin it also applies to nested scroll containers
+                scrollMargin: '50%'
             });
             this._observer = observer;
         } else {

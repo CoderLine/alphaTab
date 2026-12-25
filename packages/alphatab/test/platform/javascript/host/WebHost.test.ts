@@ -216,6 +216,7 @@ describe('WebSurfacePainter', () => {
         // every layout observes the placeholder again for the new result id
         const observer = f.window.intersectionObserverOf(f.placeholder(0));
         expect(observer.options!.threshold).toEqual([0, 0.01, 1]);
+        expect(observer.options!.scrollMargin).toBe('50%');
         expect(observer.options!.rootMargin).toBeUndefined();
         f.requested.splice(0);
         f.visibility(0, true);
