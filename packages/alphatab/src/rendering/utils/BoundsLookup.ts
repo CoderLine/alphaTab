@@ -285,6 +285,8 @@ export class BoundsLookup {
      * Tries to find the master bar bounds by a given index.
      * @param index The index of the master bar to find.
      * @returns The master bar bounds if it was rendered, or null if no boundary information is available.
+     * @remarks
+     * A multi-bar rest is found by the index of its first bar only.
      */
     public findMasterBarByIndex(index: number): MasterBarBounds | null {
         return this._masterBarLookup.get(index) ?? null;

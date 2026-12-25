@@ -1,15 +1,17 @@
 /**
  * The horizontal layout renders one system split into several partials: the bounds lookup must hold
- * that system exactly once, with one beat bounds per beat and rendered staff.
+ * that system exactly once, with one beat bounds per beat and rendered staff. A multi-bar rest is one
+ * bar with one beat, as in the page layout.
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
-import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
@@ -158,4 +160,41 @@ describe('BoundsLookupHorizontal', () => {
     it('holds-the-system-once', async () => {
         await BoundsLookupHorizontalHelper.check(BoundsLookupHorizontalHelper.createScore());
     });
+
+    function testMultiBarRest(layoutMode: LayoutMode): void {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.display.layoutMode = layoutMode;
+        const score = ScoreLoader.loadAlphaTex(
+            '\\track {multiBarRest} \\staff {score tabs} 3.3.4*4 | r.2 r.2 | r.1 | r.1 | 3.3.4*4 | r.1 | r.1',
+            settings
+        );
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 1300;
+        renderer.renderScore(score, [0]);
+
+        const lookup = renderer.boundsLookup!;
+        const bars = lookup.staffSystems[0].bars;
+        expect(bars.map(b => b.index)).toEqual([0, 1, 4, 5]);
+        const rest = bars[1];
+        for (const bar of rest.bars) {
+            // one beat over the whole rest
+            expect(bar.beats.length).toBe(1);
+            const beat = bar.beats[0];
+            expect(beat.beat).toBe(score.tracks[0].staves[0].bars[1].voices[0].beats[0]);
+            expect(beat.onNotesX).toBe(beat.realBounds.x);
+            expect(beat.realBounds.x).toBeGreaterThanOrEqual(rest.realBounds.x);
+            expect(beat.realBounds.x + beat.realBounds.w).toBeLessThanOrEqual(rest.realBounds.x + rest.realBounds.w);
+            expect(beat.realBounds.w).toBeGreaterThan(rest.realBounds.w / 2);
+            expect(beat.visualBounds.x).toBeGreaterThanOrEqual(beat.realBounds.x);
+            expect(beat.visualBounds.w).toBeLessThanOrEqual(beat.realBounds.w);
+        }
+        expect(rest.bars.map(b => b.staffId)).toEqual(['score', 'tab']);
+        expect(lookup.getBeatAtPos(rest.realBounds.x + rest.realBounds.w / 2, rest.realBounds.y + 1)).toBe(
+            rest.bars[0].beats[0].beat
+        );
+    }
+
+    it('multi-bar-rest-horizontal', () => testMultiBarRest(LayoutMode.Horizontal));
+    it('multi-bar-rest-page', () => testMultiBarRest(LayoutMode.Page));
 });
