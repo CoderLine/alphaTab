@@ -133,6 +133,26 @@ describe('NotationElements', () => {
         await VisualTestHelper.runVisualTestFull(options);
     });
 
+    it('guitar-tuning-multi-track', async () => {
+        const settings: Settings = new Settings();
+        settings.display.layoutMode = LayoutMode.Page;
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track "Guitar" \\staff { tabs } \\tuning e4 b3 g3 d3 a2 e2
+            3.3*4
+            \\track "mono" \\staff { tabs } \\tuning d4 a3 f#3 d3 a2 d2
+            3.3*4
+            \\track "Bass" \\staff { tabs } \\tuning g2 d2 a1 e1
+            3.3*4
+            `,
+            'test-data/visual-tests/notation-elements/guitar-tuning-multi-track.png',
+            settings,
+            o => {
+                o.tracks = [0, 1, 2];
+            }
+        );
+    });
+
     it('guitar-tuning-off', async () => {
         const tex = '\\tuning d5 b4 g4 d4 a3 d3 . 3.3*4';
 
