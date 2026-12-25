@@ -2119,11 +2119,11 @@ export class GpifWriter {
         for (let i = 0; i < bar.voices.length; i++) {
             const v = bar.voices[i];
             if (i < 4) {
-                if (!v.isEmpty) {
+                if (GpifWriter._isVoiceWritten(v)) {
                     slots[i] = (this._nextVoiceId + activeVoices.length).toString();
                     activeVoices.push(v);
                 }
-            } else if (!v.isEmpty) {
+            } else if (GpifWriter._isVoiceWritten(v)) {
                 overflowVoices.push(v);
             }
         }
@@ -2154,6 +2154,19 @@ export class GpifWriter {
         return activeVoices;
     }
 
+    /**
+     * Voices of empty beats are written for their texts, as rests. Hidden notes would become visible, and the single
+     * beat of an unused bar would become a rest which does not fill it.
+     */
+    private static _isVoiceWritten(voice: Voice): boolean {
+        return (
+            !voice.isEmpty ||
+            (ModelUtils.hasAnnotations(voice) &&
+                voice.beats.every(b => b.notes.length === 0) &&
+                (voice.beats.length > 1 || voice.beats[0].isFullBarRest))
+        );
+    }
+
     private _writeVoiceNode(parent: XmlNode, voiceBeats: Beat[]) {
         const voiceNode = parent.addElement('Voice');
         voiceNode.attributes.set('id', (this._nextVoiceId++).toString());
@@ -2167,7 +2180,7 @@ export class GpifWriter {
     private static _fillGaps(voice: Voice): Beat[] {
         const beats: Beat[] = [];
         for (const beat of voice.beats) {
-            if (beat.isEmpty && beat.notes.length === 0 && beat.overrideDisplayDuration !== undefined) {
+            if (beat.isEmpty && beat.notes.length === 0 && ModelUtils.hasCustomDuration(beat)) {
                 GpifWriter._addGapRests(beats, beat);
             } else {
                 beats.push(beat);

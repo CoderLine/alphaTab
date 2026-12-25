@@ -12,6 +12,7 @@ import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import type { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
@@ -570,9 +571,11 @@ export class Bar {
         for (let i = 0, j = this.voices.length; i < j; i++) {
             const voice: Voice = this.voices[i];
             voice.finish(settings, sharedDataBag);
+            if (!voice.isEmpty || ModelUtils.hasAnnotations(voice)) {
+                this._filledVoices.add(i);
+            }
             if (!voice.isEmpty) {
                 this._isEmpty = false;
-                this._filledVoices.add(i);
                 if (voice.shortestDuration > this.shortestDuration) {
                     this.shortestDuration = voice.shortestDuration;
                 }

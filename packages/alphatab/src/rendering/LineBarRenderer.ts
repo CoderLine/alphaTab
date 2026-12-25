@@ -446,8 +446,10 @@ export abstract class LineBarRenderer extends BarRendererBase {
     ): BeamDirection {
         let first: Beat | null = null;
         let last: Beat | null = null;
+        let isEmpty = true;
         for (let i = from; i <= to; i++) {
             const beat = h.beats[i];
+            isEmpty = isEmpty && beat.isEmpty;
             if (!beat.isRest) {
                 first = first ?? beat;
                 last = beat;
@@ -458,7 +460,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         const lastBeat = last ?? h.beats[to];
         const firstHelper = this.helpers.getBeamingHelperForBeat(firstBeat);
         const lastHelper = this.helpers.getBeamingHelperForBeat(lastBeat);
-        if (!firstHelper || !lastHelper) {
+        if (isEmpty || !firstHelper || !lastHelper) {
             out[0] = Number.NaN;
             return BeamDirection.Up;
         }
