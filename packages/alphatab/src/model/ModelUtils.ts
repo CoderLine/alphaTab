@@ -784,11 +784,10 @@ export class ModelUtils {
     }
 
     /**
-     * Trims any empty bars at the end of the song.
-     * @param score
+     * Trims any empty bars at the end of the song, but keeps the given number of bars at the start.
      */
-    public static trimEmptyBarsAtEnd(score: Score) {
-        while (score.masterBars.length > 1) {
+    public static trimEmptyBarsAtEnd(score: Score, minimumBarCount: number = 1) {
+        while (score.masterBars.length > minimumBarCount) {
             const barIndex = score.masterBars.length - 1;
             const masterBar = score.masterBars[barIndex];
 

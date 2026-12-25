@@ -37,6 +37,11 @@ describe('ModelUtilsTests', () => {
         );
     });
 
+    it('trimEmptyBarsAtEndWrittenEmptyBeats', () => {
+        trimTest('C4 | () | () | | |', 3);
+        trimTest('\\track C4 | | | \\track C4 | () | |', 2);
+    });
+
     it('trimEmptyBarsAtEndUnlinksBeats', () => {
         for (const tex of ['3.3.4 3.3.4 3.3.4 3.3.4 | |', '7.3.2.', '\\voice 3.3.1 | | \\voice 3.3.1 | |']) {
             const score = ScoreLoader.loadAlphaTex(tex);

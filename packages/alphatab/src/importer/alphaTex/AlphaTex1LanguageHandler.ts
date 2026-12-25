@@ -43,6 +43,7 @@ import {
     type IAlphaTexLanguageImportHandler
 } from '@coderline/alphatab/importer/alphaTex/IAlphaTexLanguageImportHandler';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
+import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { Automation, AutomationType, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { type Bar, BarLineStyle, SustainPedalMarker, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
@@ -108,6 +109,7 @@ import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/m
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import type { Voice } from '@coderline/alphatab/model/Voice';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
 import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
@@ -2424,6 +2426,22 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             case 'timer':
                 beat.showTimer = true;
                 return ApplyNodeResult.Applied;
+            case 'displayduration': {
+                const argument = p.arguments!.arguments[0] as AlphaTexNumberLiteral;
+                const value = argument.value;
+                if (!Number.isFinite(value) || value <= 0) {
+                    importer.addSemanticDiagnostic({
+                        code: AlphaTexDiagnosticCode.AT211,
+                        message: `Invalid value for displayDuration: ${value}`,
+                        start: argument.start,
+                        end: argument.end,
+                        severity: AlphaTexDiagnosticsSeverity.Error
+                    });
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                beat.overrideDisplayDuration = value;
+                return ApplyNodeResult.Applied;
+            }
         }
 
         return ApplyNodeResult.NotAppliedUnrecognizedMarker;
@@ -4092,12 +4110,24 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
     }
 
     /**
-     * The beat which precedes the given beat in the written alphaTex of its voice. Empty voices are written
-     * without beats, an importer continues with the state of the beat written before them.
+     * Whether the beats of the voice are written to alphaTex. A bar without beats is loaded with a single empty
+     * quarter, hence only this one can be left out.
+     */
+    public static isVoiceWritten(voice: Voice): boolean {
+        return (
+            voice.beats.length > 1 ||
+            ModelUtils.hasAnnotations(voice) ||
+            voice.beats.some(b => !b.isEmpty || b.notes.length > 0 || b.displayDuration !== MidiUtils.QuarterTime)
+        );
+    }
+
+    /**
+     * The beat which precedes the given beat in the written alphaTex of its voice. Unwritten voices have no
+     * beats, an importer continues with the state of the beat written before them.
      */
     private static _previousWrittenBeat(beat: Beat): Beat | null {
         let previous = beat.findPreviousBeat();
-        while (previous !== null && previous.voice.isEmpty) {
+        while (previous !== null && !AlphaTex1LanguageHandler.isVoiceWritten(previous.voice)) {
             previous = previous.findPreviousBeat();
         }
         return previous;
@@ -4369,6 +4399,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         if (beat.showTimer) {
             Atnf.prop(properties, 'timer');
+        }
+
+        if (beat.graceType === GraceType.None && ModelUtils.hasCustomDuration(beat)) {
+            Atnf.prop(properties, 'displayDuration', Atnf.numberValue(beat.overrideDisplayDuration!));
         }
 
         return properties;

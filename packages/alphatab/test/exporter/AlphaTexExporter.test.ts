@@ -2,6 +2,7 @@ import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter'
 import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { Color } from '@coderline/alphatab/model/Color';
@@ -488,6 +489,49 @@ describe('AlphaTexExporterTest', () => {
         expect(bars[1].isEmpty).toBe(true);
         expect(bars[2].voices[0].beats[0].dynamics).toBe(DynamicValue.F);
         ComparisonHelpers.alphaTexExportRoundtripEqual('dynamics-after-empty-bar', reimported, score);
+    });
+
+    it('dynamics-after-bar-of-empty-beats', () => {
+        const score = ScoreLoader.loadAlphaTex('C4{dy pp}.1 | ().2{dy f} ().2 | C4{dy f}.1 | C4{dy f}.1');
+        const exported = exportAlphaTex(score);
+        expect(exported.split('dy ')).toHaveLength(3);
+        const bars = ScoreLoader.loadAlphaTex(exported).tracks[0].staves[0].bars;
+        expect(bars.map(b => b.voices[0].beats.length)).toEqual([1, 2, 1, 1]);
+        expect(bars[2].voices[0].beats[0].dynamics).toBe(DynamicValue.F);
+    });
+
+    it('hidden-notes', () => {
+        const score = ScoreLoader.loadAlphaTex('3.3{hide}.4 3.3.4 | 3.3{hide}.1 | 3.3.1');
+        const bars = ScoreLoader.loadAlphaTex(exportAlphaTex(score)).tracks[0].staves[0].bars;
+        expect(bars[0].voices[0].beats.map(b => b.notes.length)).toEqual([1, 1]);
+        expect(bars[0].voices[0].beats.map(b => b.isEmpty)).toEqual([true, false]);
+        expect(bars[1].voices[0].beats[0].notes[0].isVisible).toBe(false);
+    });
+
+    it('musicxml-time-of-beats', () => {
+        const note = (rest: string, duration: number, type: string) =>
+            `<note${rest ? ' print-object="no"' : ''}>${rest || '<pitch><step>E</step><octave>4</octave></pitch>'}<duration>${duration}</duration><type>${type}</type></note>`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <forward><duration>8</duration></forward>
+      ${note('', 2, 'quarter')}${note('<rest/>', 2, 'eighth')}${note('', 4, 'quarter')}
+    </measure>
+  </part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(xml));
+        const exported = exportAlphaTex(score);
+        const beats = (s: Score) =>
+            s.tracks[0].staves[0].bars[0].voices[0].beats.map(b => `${b.isEmpty ? 'e' : 'n'}${b.playbackStart}`);
+        expect(beats(score)).toEqual(['e0', 'n1920', 'e2400', 'n2880']);
+        const reimported = ScoreLoader.loadAlphaTex(exported);
+        expect(beats(reimported)).toEqual(beats(score));
+        // the gap and the quarter which is played as an eighth
+        expect(exported.split('displayDuration')).toHaveLength(3);
+        expect(exportAlphaTex(reimported)).toBe(exported);
     });
 
     it('voices-ending-with-an-empty-bar', async () => {

@@ -134,7 +134,9 @@ describe('AlphaTexImporterTest', () => {
             '0.6{playbackVelocity -1}',
             '0.6{playbackVelocity 128}',
             '0.6{durationPercent 0}',
-            '0.6{durationPercent -1}'
+            '0.6{durationPercent -1}',
+            '().4{displayDuration 0}',
+            '().4{displayDuration -1}'
         ];
         for (const input of examples) {
             const importer = new AlphaTexImporter();
@@ -2769,6 +2771,54 @@ describe('AlphaTexImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].deadSlapped).toBe(true);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes.length).toBe(0);
         testExportRoundtrip(score);
+    });
+
+    describe('empty-beats', () => {
+        /** The beats of a voice: `r` for a rest, `e` for an empty beat, `n` for others, each with its start tick. */
+        function beats(score: Score, voice: number): string {
+            return score.tracks[0].staves[0].bars[0].voices[voice].beats
+                .map(b => `${b.isEmpty ? 'e' : b.isRest ? 'r' : 'n'}${b.playbackStart}`)
+                .join(' ');
+        }
+
+        it('empty-note-list', () => {
+            const score = parseTex('().4 3.3.4 r.4 ()');
+            expect(beats(score, 0)).toBe('e0 n960 r1920 e2880');
+            testExportRoundtrip(score);
+        });
+
+        it('multiplier', () => {
+            const score = parseTex('().8*3 3.3.8');
+            expect(beats(score, 0)).toBe('e0 e480 e960 n1440');
+            testExportRoundtrip(score);
+        });
+
+        it('dead-slap', () => {
+            expect(beats(parseTex('().4{ds} ().4'), 0)).toBe('n0 e960');
+        });
+
+        it('only-in-the-first-bar', () => {
+            const score = parseTex('().4 ().4 | 3.3.1');
+            expect(score.tracks[0].staves[0].bars[0].isEmpty).toBe(true);
+            expect(beats(score, 0)).toBe('e0 e960');
+            testExportRoundtrip(score);
+        });
+
+        it('text-in-second-voice', () => {
+            const score = parseTex('\\voice 3.3.1 \\voice ().2{txt "dolce"} ().2');
+            expect(beats(score, 1)).toBe('e0 e1920');
+            testExportRoundtrip(score);
+        });
+
+        it('display-duration', () => {
+            const score = parseTex('().256{displayDuration 1920} 3.3.8{tu 3 displayDuration 400.5} 3.3.4');
+            const parsed = score.tracks[0].staves[0].bars[0].voices[0].beats;
+            expect(parsed[0].overrideDisplayDuration).toBe(1920);
+            expect(parsed[0].duration).toBe(Duration.TwoHundredFiftySixth);
+            expect(parsed[1].overrideDisplayDuration).toBe(400.5);
+            expect(beats(score, 0)).toBe('e0 n1920 n2321');
+            testExportRoundtrip(score);
+        });
     });
 
     it('unicode-escape', () => {

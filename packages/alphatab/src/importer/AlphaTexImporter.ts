@@ -149,6 +149,8 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public currentStaff?: Staff;
     public barIndex: number = 0;
     public voiceIndex: number = 0;
+    /** The number of bars up to the last one with a written beat, at least 1. */
+    public writtenBarCount: number = 1;
     public ignoredInitialVoice = false;
     public ignoredInitialStaff = false;
     public ignoredInitialTrack = false;
@@ -322,7 +324,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         ModelUtils.consolidate(this._state.score);
         this._state.score.finish(this.settings);
         this._ensureInitialTempo();
-        ModelUtils.trimEmptyBarsAtEnd(this._state.score);
+        ModelUtils.trimEmptyBarsAtEnd(this._state.score, this._state.writtenBarCount);
         this._state.score.rebuildRepeatGroups();
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
         for (const [track, lyrics] of this._state.lyrics) {
@@ -571,6 +573,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         const beat = new Beat();
         voice.addBeat(beat);
         this._state.beatNodes?.set(beat, node);
+        this._state.writtenBarCount = Math.max(this._state.writtenBarCount, voice.bar.index + 1);
 
         if (node.notes) {
             for (const n of node.notes!.notes) {
@@ -600,6 +603,8 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         if (node.beatEffects) {
             this._beatEffects(beat, node.beatEffects!);
         }
+
+        beat.isEmpty = !node.rest && beat.notes.length === 0 && !beat.deadSlapped;
 
         const noteNodes = this._state.noteNodes;
         for (let i = 0; i < beatRepeat - 1; i++) {

@@ -587,7 +587,7 @@ export class AlphaTexExporter extends ScoreExporter {
             pipe: undefined
         };
 
-        if (voiceIndex < data.voices.length && !data.voices[voiceIndex].isEmpty) {
+        if (voiceIndex < data.voices.length && AlphaTex1LanguageHandler.isVoiceWritten(data.voices[voiceIndex])) {
             for (const b of data.voices[voiceIndex].beats) {
                 bar.beats.push(this._beat(b));
             }
@@ -625,7 +625,7 @@ export class AlphaTexExporter extends ScoreExporter {
             beatEffects: undefined
         };
 
-        if (data.isRest) {
+        if (data.isRest && !data.isEmpty) {
             beat.rest = {
                 nodeType: AlphaTexNodeType.Ident,
                 text: 'r'
