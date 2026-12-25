@@ -67,7 +67,7 @@ export class MapObjectReader implements IObjectReader {
      */
     private _readPlainObject(handler: (name: string, r: IObjectReader) => boolean): boolean {
         const v = this._value;
-        if (v instanceof Map || typeof v !== 'object' || v === null) {
+        if (Object.prototype.toString.call(v) === '[object Map]' || typeof v !== 'object' || v === null) {
             return false;
         }
         for (const k in v) {

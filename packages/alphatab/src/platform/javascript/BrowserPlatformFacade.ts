@@ -235,13 +235,15 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             success(data);
             return true;
         }
-        if (data instanceof ArrayBuffer) {
-            const byteArray: Uint8Array = new Uint8Array(data);
+        // byte arrays of another window are no instances of Uint8Array
+        const type = Object.prototype.toString.call(data);
+        if (type === '[object ArrayBuffer]') {
+            const byteArray: Uint8Array = new Uint8Array(data as ArrayBuffer);
             success(ScoreLoader.loadScoreFromBytes(byteArray, this._api.settings));
             return true;
         }
-        if (data instanceof Uint8Array) {
-            success(ScoreLoader.loadScoreFromBytes(data, this._api.settings));
+        if (type === '[object Uint8Array]') {
+            success(ScoreLoader.loadScoreFromBytes(data as Uint8Array, this._api.settings));
             return true;
         }
         if (typeof data === 'string') {
@@ -261,12 +263,13 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             return false;
         }
 
-        if (data instanceof ArrayBuffer) {
-            player.loadSoundFont(new Uint8Array(data), append);
+        const type = Object.prototype.toString.call(data);
+        if (type === '[object ArrayBuffer]') {
+            player.loadSoundFont(new Uint8Array(data as ArrayBuffer), append);
             return true;
         }
-        if (data instanceof Uint8Array) {
-            player.loadSoundFont(data, append);
+        if (type === '[object Uint8Array]') {
+            player.loadSoundFont(data as Uint8Array, append);
             return true;
         }
         if (typeof data === 'string') {

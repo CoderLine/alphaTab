@@ -41,7 +41,8 @@ export class JsonHelper {
      * @partial
      */
     public static forEach(s: unknown, func: (v: unknown, k: string) => void): void {
-        if (s instanceof Map) {
+        // maps of another window are no instances of Map
+        if (Object.prototype.toString.call(s) === '[object Map]') {
             (s as Map<string, unknown>).forEach(func);
         } else if (typeof s === 'object') {
             for (const k in s) {
