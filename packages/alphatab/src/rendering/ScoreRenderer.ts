@@ -180,7 +180,7 @@ export class ScoreRenderer implements IScoreRenderer {
                 Logger.trace('Rendering', `Request render of lazy partial ${resultId}`);
                 layout.renderLazyPartial(resultId);
             } else {
-                Logger.warning('Rendering', `Request render of lazy partial ${resultId} ignored, no layout exists`);
+                Logger.debug('Rendering', `Request render of lazy partial ${resultId} ignored, no layout exists`);
             }
         } catch (e) {
             (this.error as EventEmitterOfT<Error>).trigger(e as Error);
@@ -208,7 +208,7 @@ export class ScoreRenderer implements IScoreRenderer {
 
     private _render(renderHints?: RenderHints): boolean {
         if (this.width === 0) {
-            Logger.warning('Rendering', 'AlphaTab skipped rendering because of width=0 (element invisible)');
+            Logger.debug('Rendering', 'AlphaTab skipped rendering because of width=0 (element invisible)');
             return false;
         }
         // For partial renders we preserve the existing bounds so bars outside the re-layouted

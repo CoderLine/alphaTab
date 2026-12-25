@@ -328,7 +328,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             }
             return renderer;
         } catch (e) {
-            Logger.error(
+            Logger.warning(
                 'Renderer',
                 'Failed to create worker for background rendering, fallback to non-worker rendering',
                 e

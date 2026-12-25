@@ -550,7 +550,7 @@ export class PlaybackTimeline {
         this._midiLoaded = true;
 
         this._sendPosition(0, 0, true);
-        Logger.info('PlaybackTimeline', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
+        Logger.debug('PlaybackTimeline', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
         const converter = this._mainConverter;
         const originalTempo = converter !== null ? converter.tempoBpmAtTick(0) : 0;
         this._output.sendToMain({

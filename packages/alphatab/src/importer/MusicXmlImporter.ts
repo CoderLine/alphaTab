@@ -3049,7 +3049,7 @@ export class MusicXmlImporter extends ScoreImporter {
     private static _insertVoice(staff: Staff, rawVoice: string, packing: StaffVoicePacking) {
         let newVoiceNumber = Number.parseInt(rawVoice, 10);
         if (Number.isNaN(newVoiceNumber)) {
-            Logger.warning('MusicXML', 'Voices need to be specified as numbers');
+            Logger.debug('MusicXML', 'Voices need to be specified as numbers');
             newVoiceNumber = 0;
         }
 
@@ -3143,12 +3143,12 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         if (isChord && !this._lastBeat) {
-            Logger.warning('MusicXML', 'Malformed MusicXML, <chord /> cannot be set on the first note of a measure');
+            Logger.debug('MusicXML', 'Malformed MusicXML, <chord /> cannot be set on the first note of a measure');
             isChord = false;
         }
 
         if (isChord && !note) {
-            Logger.warning('MusicXML', 'Cannot mix <chord /> and <rest />');
+            Logger.debug('MusicXML', 'Cannot mix <chord /> and <rest />');
             isChord = false;
         }
 
@@ -3296,7 +3296,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'accidental':
                     if (note === null) {
-                        Logger.warning('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
+                        Logger.debug('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
                     } else {
                         this._parseAccidental(c, note);
                     }
@@ -3320,7 +3320,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'notehead':
                     if (note === null) {
-                        Logger.warning('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
+                        Logger.debug('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
                     } else {
                         this._parseNoteHead(
                             c,
@@ -3623,7 +3623,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 this._insertBeatToVoice(placeholder, voice);
             }
         } else if (gap < 0) {
-            Logger.error(
+            Logger.warning(
                 'MusicXML',
                 'Unsupported forward/backup detected. Cannot fill new beats into already filled area of voice'
             );
@@ -4710,7 +4710,7 @@ export class MusicXmlImporter extends ScoreImporter {
                             note.fret = Number.parseInt(c.innerText, 10);
                         } else {
                             // without tuning the fret has no meaning, the pitch defines the note
-                            Logger.warning('MusicXML', 'Ignoring <fret> on staff without tuning');
+                            Logger.debug('MusicXML', 'Ignoring <fret> on staff without tuning');
                         }
                     }
                     break;
@@ -5079,7 +5079,7 @@ export class MusicXmlImporter extends ScoreImporter {
             note.accidentalMode !== NoteAccidentalMode.Default &&
             accidentalMode !== note.accidentalMode
         ) {
-            Logger.warning(
+            Logger.debug(
                 'MusicXML',
                 `Accidental '${element.innerText}' does not match the pitch of the note, the pitch is used`
             );

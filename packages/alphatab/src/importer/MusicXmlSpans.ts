@@ -166,7 +166,7 @@ export class MusicXmlSpanTracker {
     public finish(): MusicXmlSpan[] {
         for (const s of this._open) {
             if (s.kind !== MusicXmlSpanKind.None) {
-                Logger.warning('MusicXML', `Span ${s.number} is not closed, it continues until the end of the part`);
+                Logger.debug('MusicXML', `Span ${s.number} is not closed, it continues until the end of the part`);
                 this._closed.push(s);
             }
         }

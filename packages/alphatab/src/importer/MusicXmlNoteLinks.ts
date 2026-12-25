@@ -335,7 +335,7 @@ export class MusicXmlNoteLinks {
             isLinkable = beats.indexOf(originBeat) < beats.indexOf(destinationBeat);
         }
         if (!isLinkable) {
-            Logger.warning('MusicXML', 'Ignoring link to a note before its origin');
+            Logger.debug('MusicXML', 'Ignoring link to a note before its origin');
         }
         return isLinkable;
     }

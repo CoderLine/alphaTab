@@ -15,6 +15,7 @@ import {
 } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import { Logger } from '@coderline/alphatab/Logger';
 import type { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -37,6 +38,7 @@ import { renderedResultIds } from 'test/platform/hosted/HostedFakes';
 import { ManualDispatcher, TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
+import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -500,6 +502,27 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(api.tracks[0].index).toBe(1);
 
         api.destroy();
+    });
+
+    it('warns-about-a-visible-host-without-width-but-not-about-a-hidden-one', async () => {
+        const previousLog = Logger.log;
+        const log = new WarningCollectingLogger();
+        Logger.log = log;
+        try {
+            const platform = new DeferredLoadPlatformFacade();
+            platform.host.isVisible = false;
+            platform.host.width = 0;
+            const api = TestUiFacade.createTestApi(platform, workerSettings());
+            await turn(platform);
+            expect(log.warnings.length).toBe(0);
+
+            platform.host.changeVisibility(true);
+            expect(log.warnings.length).toBe(1);
+            expect(log.warnings[0]).toContain('width');
+            api.destroy();
+        } finally {
+            Logger.log = previousLog;
+        }
     });
 
     it('renders-a-score-loaded-before-the-platform-can-render-once', async () => {
