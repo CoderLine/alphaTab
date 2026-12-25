@@ -78,6 +78,8 @@ For clicks, use the [beat and note events](./reacting-to-beat-and-note-clicks). 
 - **`beats`** — the beats of the bar on this staff.
 - **`notes`** — the note heads or tab numbers, with `core.includeNoteBounds` turned on.
 
+If your score shows [multi-bar rests](/docs/features/render/multi-bar-rests), some bars are not in the lookup. The whole rest is one bar with the index of its first bar, and each voice has one beat as wide as the rest. `findMasterBarByIndex()` returns `null` for the other bars of the rest.
+
 Every level has two rectangles. `visualBounds` is the drawn area: use it for frames and markers. `realBounds` includes the space up to the neighbors: use it for areas that react to the pointer. For a bar on a staff, both are the area of the staff from its top to its bottom line.
 
 ## Staff kinds and staff lines {#staff-kinds-and-staff-lines}
@@ -145,8 +147,6 @@ function beatAreaStart(masterBarBounds) {
   return Math.min(...beats.map((beat) => beat.realBounds.x));
 }
 ```
-
-A multi-bar rest has no beats in the lookup.
 
 ## Where to look next
 

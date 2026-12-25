@@ -25,6 +25,12 @@ Two fields on `score.stylesheet` control the feature:
 
 The two work together. In a full-band render, `multiTrackMultiBarRest = true` collapses empty regions across the band. If you're rendering a subset — a solo transcription of the bass line — populate `perTrackMultiBarRest` with the track index to get the same behavior on a single-track render.
 
+## Playback and clicks {#playback}
+
+In a score with a player, a multi-bar rest behaves like one long note. The cursor moves across it in time. A click on the rest or a pause during the rest goes to its start, and a selection that ends on the rest includes all its bars.
+
+If your app follows the song with [`playedBeatChanged`](/docs/reference/api/playedbeatchanged), the event fires once for the whole rest, with the first beat of its first bar. If your app lets the user pick any bar, for example from a list, [set the position](/docs/features/play-sync/seeking-by-tick-and-time) to go to a later bar of the rest.
+
 ## Related empty-staff controls
 
 If your goal is not to compress rests but to hide a track when it has nothing to say for a while, two adjacent flags do that instead:

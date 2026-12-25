@@ -102,6 +102,22 @@ r.2 :4 E5 F5 | r.2{restDisplayPitch D5} :4 E5 F5
 :4 C4 D4 r.2 | :4 C4 D4 r.2{restDisplayPitch F4}
 `}</AlphaTexSample>
 
+## Hide a rest {#hide-a-rest}
+
+When a second voice starts in the middle of a bar, the rest before it often only distracts the reader. In alphaTex, write [`()`](/docs/alphatex/document-structure#beat-content-required) instead of `r` to hide it. The voice keeps its timing. Here the first bar shows the rest, and the second bar hides it:
+
+<AlphaTexSample player={true}>{`
+\\hideDynamics
+\\track "Piano"
+\\staff {score}
+\\voice
+:4 C5 D5 E5 F5 | C5 D5 E5 F5
+\\voice
+:2 r C4 | () C4
+`}</AlphaTexSample>
+
+In code, set [`beat.isEmpty`](/docs/reference/types/model/beat/#isempty) to `true` and call `score.finish(api.settings)`. Rests that a MusicXML file hides are loaded this way. To show those next to the notes of a voice, set `isEmpty` to `false`. A second voice with only hidden rests in a bar is not kept.
+
 ## Show it in code
 
 This example moves every rest of the second voice down to E4, the bottom line in treble clef:

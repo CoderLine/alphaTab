@@ -27,7 +27,8 @@ https://github.com/CoderLine/alphaTab/pull/3159
 * Staccato and accents of a chord apply to all its notes. Arpeggio arrows point in the right direction.
 * Hammer-ons and pull-offs connect the notes the file connects ([#3137](https://github.com/CoderLine/alphaTab/pull/3137)).
 * Chord names contain the bass note, like `C/G`. Texts on the same note are joined, and rehearsal marks are complete.
-* Rests stand at their written position. Octave lines and beams end where the file ends them.
+* Rests stand at their written position. Rests that the file hides are not drawn and do not move the rests of other voices.
+* Octave lines and beams end where the file ends them.
 * Drum parts are percussion staves with note heads, also with a treble clef.
 * Files from Songsterr show their tablature.
 
@@ -68,6 +69,10 @@ Single notes can be louder, softer, longer, shorter, earlier or later than writt
 <AlphaTab tex={true}>{`
 :4 0.6 0.6{durationPercent 0.5} 0.6{playbackVelocityGain -6} 0.6{playbackStartOffset 120}
 `}</AlphaTab>
+
+#### alphatex: beats with a length in ticks
+
+The beat property [`displayDuration`](/docs/alphatex/beat-properties#displayduration) sets how much time a beat takes when no note value fits. You rarely need it. It is there for scores converted from MusicXML, where a voice can skip any amount of time: the [alphaTex export](/docs/features/export/export-to-alphatex) uses it to keep these gaps.
 
 #### alphatex: links between source and score
 https://github.com/CoderLine/alphaTab/pull/3132
@@ -540,6 +545,7 @@ api.applySettings((settings) => {
 * All scroll modes reach the right place when the page itself scrolls, when a header stands above the score, and when the page is scaled with CSS ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in [`postRenderFinished`](/docs/reference/api/postrenderfinished) scrolls to the new place of the cursor ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * The highlight of the playback range stays right after a resize, after a render and when other tracks are shown ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* The cursor moves across [multi-bar rests](/docs/features/render/multi-bar-rests#playback) in time instead of jumping over them. You can click these rests, seek to any of their bars, and select them.
 * Clicks on the digits of numbered staves and on slashes raise the note mouse events ([#3142](https://github.com/CoderLine/alphaTab/pull/3142)).
 * Clicks and the cursor find the right beat after a partial render with [`firstChangedMasterBar`](/docs/reference/types/rendering/renderhints) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 
@@ -548,8 +554,12 @@ api.applySettings((settings) => {
 * Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
 * Rests in bars with several voices no longer overlap the notes of other voices. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Long lyrics and beat texts also widen the bar when the second voice starts before the first.
+* Texts, chords and hairpins are drawn when all rests of a second voice are hidden.
+* Multi-bar rests end with the bar line of their last bar, such as a repeat end with its count, a double bar or the final bar line. The horizontal layout does not draw their bars again behind them.
 * The octave signs `8vb` and `15mb` are drawn below the staff ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * The first bar of a [bar range](/docs/features/render/bar-range#what-the-first-bar-shows) shows the time signature and the tempo ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Bars without content show no quarter rest on tabs without standard notation.
 * Tabs with a single string show the string, the clef and the numbers ([#3136](https://github.com/CoderLine/alphaTab/pull/3136)).
 * Dots in the rhythm of tabs are visible above beams and flags ([#3073](https://github.com/CoderLine/alphaTab/pull/3073)).
 * Drum tabs show the number of a drum tied over a bar line instead of `NaN` ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -557,6 +567,7 @@ api.applySettings((settings) => {
 * Eighth notes in 2/2 are beamed per half note ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
 * Segno, coda and jump texts push up only what stands below them, so scores get a little shorter ([#3161](https://github.com/CoderLine/alphaTab/pull/3161)).
 * The names of hidden tracks take no space ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The track name no longer covers the tuning above the score when several tracks are shown.
 * The tuning above the score disappears when you hide it after the score was rendered ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
 #### Guitar Pro, MIDI and alphaTex files
@@ -575,6 +586,8 @@ api.applySettings((settings) => {
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* alphaTex: `()` is loaded as an empty beat. It was drawn as a rest.
+* The alphaTex export keeps hidden notes, and texts in bars without notes.
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
 #### Scores in code
@@ -594,6 +607,7 @@ api.applySettings((settings) => {
 * A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* With [lazy loading](/docs/features/interact/lazy-loading), rows are drawn shortly before they scroll into view, so they are not empty for a moment while the score scrolls. This needs Chrome 120, Firefox 141 or Safari 26.
 * A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * A slow download no longer replaces a score that you loaded later ([#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
 * The `html5` engine stays sharp when the window moves to a screen with another scaling, and draws all parts of the score in your colors ([#3117](https://github.com/CoderLine/alphaTab/pull/3117), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -652,6 +666,8 @@ Scores look different in several places, so compare your reference images again.
 * Octave signs `8vb` and `15mb` are drawn. Set [`NotationElement.EffectOttavia`](/docs/reference/types/notationelement#effectottavia) to `false` to hide all octave signs.
 * Fingers of the right hand on piano tracks are letters (`p`, `i`, `m`, `a`, `c`). Set [`notation.fingeringMode`](/docs/reference/settings/notation/fingeringmode) to `ScoreForcePiano` to show digits for both hands.
 * Rests in bars with several voices move away from the notes. To keep a rest in place, set [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave).
+* Bars without content show no quarter rest on tabs without standard notation. To show a rest there, add one to the score.
+* Scores with several tracks start a little lower, because the tuning keeps more distance from the track name.
 * Notes, dots, grace notes and texts move by small amounts, because tuplets are placed exactly, grace notes keep a space, and SVG text is measured with its real font. Bars can move to another system.
 
 #### Web pages {#upgrade-web}
@@ -688,6 +704,8 @@ Scores look different in several places, so compare your reference images again.
 #### Apps that create or change scores {#upgrade-scores}
 
 * `bar.voices[1]` can be missing: bars contain only the voices they use. Check `bar.voices.length`. `nextBeat` and `previousBeat` are `null` where the next bar does not have the voice. See [Traversal shortcuts](/docs/features/extend/traversing-and-mutating-the-model#traversal-shortcuts).
+* alphaTex: write `r` for a rest. `()` is an [empty beat](/docs/alphatex/document-structure#beat-content-required) and draws nothing.
+* You create rests in code: leave [`Beat.isEmpty`](/docs/reference/types/model/beat/#isempty) at `false`. Tabs without standard notation do not draw empty beats either.
 * Call `score.finish(settings)` after a change. `finish` of a single bar or voice no longer links the beats, so ties and slides would find no partner. See [Change a score](/docs/features/extend/traversing-and-mutating-the-model#change-a-score).
 * Score JSON that 1.9 wrote loses slurs and some links between notes. Store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).
 * alphaTex `\lyrics` belongs to the staff where it is written, not to the first staff of the track. In the beat property `lyrics`, a trailing `-` or `_`, a `~` and a backslash have a meaning, see [Lyric syntax](/docs/features/render/coverage-lyrics#syntax).
