@@ -1534,39 +1534,27 @@ export abstract class LineBarRenderer extends BarRendererBase {
                 }
             }
 
-            // check if rest shifts bar up or down
-            let barSpacing = 0;
-            const restBeats = h.restBeats;
-            if (restBeats && restBeats.length > 0) {
-                // space needed for the bars, rests need to be below them
-                barSpacing = this.getBeamsHeightForCount(barCount, h.scale);
-            }
-
-            if (restBeats) {
-                for (const b of restBeats) {
-                    // rest beats which are "under" the beam
-                    if (b.isRest && b.index > h.beats[0].index && b.index < h.beats[h.beats.length - 1].index) {
-                        if (direction === BeamDirection.Up) {
-                            const yNeededForRest = this.getBeatContainer(b)!.getBoundingBoxTop() - barSpacing;
-                            const yGivenByCurrentValues = drawingInfo.calcY(this.getBeatX(b, BeatXPosition.Stem));
-
-                            const diff = yGivenByCurrentValues - yNeededForRest;
-                            if (diff > 0) {
-                                drawingInfo.startY -= diff;
-                                drawingInfo.endY -= diff;
-                            }
-                        } else if (direction === BeamDirection.Down) {
-                            const yNeededForRest = this.getBeatContainer(b)!.getBoundingBoxBottom() + barSpacing;
-                            const yGivenByCurrentValues = drawingInfo.calcY(this.getBeatX(b, BeatXPosition.Stem));
-
-                            const diff = yNeededForRest - yGivenByCurrentValues;
-                            if (diff > 0) {
-                                drawingInfo.startY += diff;
-                                drawingInfo.endY += diff;
-                            }
-                        }
-                    }
+            // check if rests or grace notes under the beam shift it up or down, they need to be beyond all bars
+            const barSpacing = this.getBeamsHeightForCount(barCount, h.scale);
+            for (let i = h.beats[0].index + 1; i < h.beats[h.beats.length - 1].index; i++) {
+                const b = h.voice!.beats[i];
+                if (!b.isRest && (b.graceType === h.graceType || !this.shouldPaintFlag(b))) {
+                    continue;
                 }
+                // only a stem on the side of the beam reaches further than the note heads
+                const isStem = !b.isRest && this.getBeatDirection(b) === direction;
+                const container = this.getBeatContainer(b)!;
+                const given = drawingInfo.calcY(this.getBeatX(b, BeatXPosition.Stem));
+                let shift: number = 0;
+                if (direction === BeamDirection.Up) {
+                    const top = isStem ? this.getFlagTopY(b, direction) : container.getBoundingBoxTop();
+                    shift = Math.min(0, top - barSpacing - given);
+                } else {
+                    const bottom = isStem ? this.getFlagBottomY(b, direction) : container.getBoundingBoxBottom();
+                    shift = Math.max(0, bottom + barSpacing - given);
+                }
+                drawingInfo.startY += shift;
+                drawingInfo.endY += shift;
             }
 
             // check if slash shifts bar up or down
