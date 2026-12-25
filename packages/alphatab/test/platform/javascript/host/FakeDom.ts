@@ -446,11 +446,12 @@ export class FakeIntersectionObserver {
 }
 
 export class FakeResizeObserver {
-    public readonly callback: () => void;
+    /** Reports a size, with the given width of the content box. */
+    public readonly callback: (contentWidth?: number) => void;
     public readonly targets: FakeElement[] = [];
 
-    public constructor(callback: () => void) {
-        this.callback = callback;
+    public constructor(callback: (entries: unknown[]) => void) {
+        this.callback = (contentWidth = 0) => callback([{ contentRect: { width: contentWidth } }]);
     }
 
     public observe(target: FakeElement): void {
@@ -519,7 +520,7 @@ export class FakeWindow {
     ) => FakeIntersectionObserver;
     // biome-ignore lint/style/useNamingConvention: the constructor name of the DOM global
     public readonly ResizeObserver: new (
-        callback: () => void
+        callback: (entries: unknown[]) => void
     ) => FakeResizeObserver;
 
     public constructor() {
@@ -532,7 +533,7 @@ export class FakeWindow {
             }
         };
         this.ResizeObserver = class extends FakeResizeObserver {
-            public constructor(callback: () => void) {
+            public constructor(callback: (entries: unknown[]) => void) {
                 super(callback);
                 window.resizeObservers.push(this);
             }

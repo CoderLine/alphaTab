@@ -666,20 +666,68 @@ ${selection}    div.at-cursor-bar [position:absolute;width:100px;height:100px;tr
 });
 
 describe('WebHostRoot', () => {
-    it('the-width-excludes-padding-and-border', () => {
-        const f = new HostFixture();
-        f.root.style.paddingLeft = '20px';
+    function attachAgain(f: HostFixture, clientWidth: number, padding: string) {
+        f.host.detach();
+        f.root.clientWidth = clientWidth;
+        f.root.style.paddingLeft = padding;
         f.root.style.paddingRight = '7.5px';
         f.root.style.borderLeftWidth = '5px';
         f.root.style.borderRightWidth = '3px';
-        expect(f.host.root.width).toBe(964.5);
+        f.host.attach(f.surface);
+    }
+
+    it('the-width-is-the-one-between-the-paddings', () => {
+        const f = new HostFixture();
+        attachAgain(f, 992, '20.5px');
+        expect(f.surface.rootWidth).toBe(964);
+        // the observer reports the fractions of the same size
+        f.window.resizeObserverOf(f.root).callback(964.4);
+        expect(f.surface.rootWidth).toBe(964);
     });
 
-    it('a-hidden-root-with-padding-has-no-width', () => {
+    it('the-width-follows-the-observer-without-reading-styles', () => {
         const f = new HostFixture();
-        f.root.style.paddingLeft = '20px';
-        f.root.offsetWidth = 0;
-        f.root.offsetHeight = 0;
+        attachAgain(f, 992, '20px');
+        let styleReads = 0;
+        f.window.getComputedStyle = element => {
+            styleReads++;
+            return element.style;
+        };
+        f.window.resizeObserverOf(f.root).callback(700.4);
+        expect(f.surface.rootWidth).toBe(700.4);
+        f.surface.viewportChanged();
+        expect(f.surface.rootWidth).toBe(700.4);
+        expect(styleReads).toBe(0);
+    });
+
+    it('the-own-scroll-bar-is-no-resize', () => {
+        const f = new HostFixture();
+        attachAgain(f, 992, '20.5px');
+        f.root.clientWidth = 977;
+        f.window.resizeObserverOf(f.root).callback(949);
+        expect(f.surface.rootWidth).toBe(964);
+    });
+
+    it('a-padding-wider-than-the-root-leaves-no-width', () => {
+        const f = new HostFixture();
+        f.root.offsetWidth = 28;
+        attachAgain(f, 20, '20px');
+        expect(f.host.root.width).toBe(0);
+    });
+
+    it('an-inline-root-has-the-width-of-its-box', () => {
+        const f = new HostFixture();
+        attachAgain(f, 0, '20px');
+        expect(f.host.root.width).toBe(992);
+        f.root.offsetWidth = 800;
+        f.surface.viewportChanged();
+        expect(f.surface.rootWidth).toBe(792);
+    });
+
+    it('a-root-of-only-its-border-has-no-width', () => {
+        const f = new HostFixture();
+        f.root.offsetWidth = 8;
+        attachAgain(f, 0, '0px');
         expect(f.host.root.width).toBe(0);
     });
 });
