@@ -1201,6 +1201,17 @@ describe('Gp7ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[5].voices[0].beats[0].preferredBeamDirection).toBe(BeamDirection.Up);
     });
 
+    it('percussion-clef-values', () => {
+        const source = ScoreLoader.loadAlphaTex('\\clef neutral C4.1');
+        const xml = new GpifWriter().writeXml(source).replace('<Clef>Neutral</Clef>', '<Clef>P</Clef>');
+        expect(xml).toContain('<Clef>P</Clef>');
+
+        const parser = new GpifParser();
+        parser.parseXml(xml, new Settings());
+
+        expect(parser.score.tracks[0].staves[0].bars[0].clef).toBe(Clef.Neutral);
+    });
+
     it('drum-tabs-preserves-percussion-tab-data', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/drum-tabs.gp');
         const score: Score = reader.readScore();
