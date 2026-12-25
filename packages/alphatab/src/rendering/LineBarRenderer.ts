@@ -1010,7 +1010,14 @@ export abstract class LineBarRenderer extends BarRendererBase {
                                 // full bar?
                                 barEndX = Math.ceil(this.getBeatX(h.beats[i + 1], BeatXPosition.Stem));
                             } else if (i === 0 || !BeamingHelper.isFullBarJoin(h.beats[i - 1], beat, barIndex)) {
-                                barEndX = Math.ceil(barStartX + brokenBarOffset);
+                                // the second half of a pair points back to the first one, tuplets can have fractional ticks
+                                const isSecondHalf =
+                                    Math.abs((beat.displayStart % (2 * beat.displayDuration)) - beat.displayDuration) <
+                                    1;
+                                barEndX =
+                                    i > 0 && isSecondHalf
+                                        ? Math.floor(stemX - brokenBarOffset)
+                                        : Math.ceil(barStartX + brokenBarOffset);
                             } else {
                                 continue;
                             }
