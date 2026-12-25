@@ -1,6 +1,6 @@
-import { type IEventEmitterOfT, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
-import { Logger } from '@coderline/alphatab/Logger';
 import { Environment } from '@coderline/alphatab/Environment';
+import { EventEmitterOfT, type IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { Logger } from '@coderline/alphatab/Logger';
 import { FontParser } from '@coderline/alphatab/model/Font';
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 
@@ -60,7 +60,6 @@ export class FontLoadingChecker {
 
         this._isStarted = true;
         const fonts = (this._document as any).fonts;
-        let isWaitingForRegular: boolean = true;
         let failCounterId: number = 0;
         const startFailCounter = () => {
             window.clearInterval(failCounterId);
@@ -71,12 +70,11 @@ export class FontLoadingChecker {
                     'Rendering',
                     `Could not load font '${this._families[0]}' within ${failCounter * 5} seconds`
                 );
-                if (isWaitingForRegular && this._families.length > 1) {
+                if (this._families.length > 1) {
                     errorHandler(this._families[0], 'Timeout');
                 }
             }, 5000);
         };
-        startFailCounter();
 
         Logger.debug('Font', `Start checking for font availablility: ${this._families.join(', ')}`);
 
@@ -132,12 +130,11 @@ export class FontLoadingChecker {
                     }
                 )
             );
-            isWaitingForRegular = true;
             await loads[0];
             if (states[0] !== 'loaded' || this.isFontLoaded || family !== this._families[0]) {
                 return;
             }
-            isWaitingForRegular = false;
+            window.clearInterval(failCounterId);
 
             let timeoutId: number = 0;
             await Promise.race([
@@ -168,7 +165,12 @@ export class FontLoadingChecker {
             }
         };
 
-        fonts.ready.then(() => {
+        // a font of the page can stay pending, it must not block the score
+        const pageFontsTimeout = new Promise<void>(resolve => {
+            window.setTimeout(resolve, 5000);
+        });
+        Promise.race([fonts.ready, pageFontsTimeout]).then(() => {
+            startFailCounter();
             // tslint:disable-next-line: no-floating-promises
             checkFont(this._families[0]);
         });
