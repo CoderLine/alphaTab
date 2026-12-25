@@ -215,7 +215,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                 bottom = (this.restGlyph ? Math.max(bottom, lastLine) : bottom) + tuplet;
             }
         }
-        this.renderer.collisionHelper.reserveBeatSlot(beat, top, bottom);
+        this.renderer.collisionHelper.reserveBeatSlot(beat, top, bottom, stemUp ? -1 : 1);
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {

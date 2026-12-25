@@ -15,6 +15,10 @@ export class ReservedLayoutArea {
      * The reserved slots in insertion order as interleaved pairs: `[top0, bottom0, top1, bottom1, ...]`.
      */
     public slots: number[] = [];
+    /** Per slot, the end time of its beat. */
+    private _slotEnds: number[] = [];
+    /** Per slot, the side of its stem: negative is up, positive down, 0 for slots which only count at their time. */
+    private _slotSides: number[] = [];
     /** The rests drawn at the time of this area. */
     public rests: ScoreRestGlyph[] | null = null;
 
@@ -44,28 +48,40 @@ export class ReservedLayoutArea {
     }
 
     /** The first offset from `startOffset` on, in multiples of `step`, at which the range is free of the slots. */
-    public moveClear(topY: number, bottomY: number, startOffset: number, step: number): number {
+    public moveClear(rest: Beat, topY: number, bottomY: number, startOffset: number, step: number): number {
         let offset = startOffset;
-        while (this._overlapsSlot(topY + offset, bottomY + offset)) {
+        while (this.isInTheWay(rest, topY + offset, bottomY + offset, step)) {
             offset += step;
         }
         return offset;
     }
 
-    /** Whether the range reaches into a reserved slot. A range that only touches a slot does not. */
-    private _overlapsSlot(topY: number, bottomY: number): boolean {
-        const top = topY + ReservedLayoutArea._touchTolerance;
-        const bottom = bottomY - ReservedLayoutArea._touchTolerance;
+    /**
+     * Whether the range of a rest moving in the direction of `step` reaches into a slot. Of the notes and rests still
+     * held from an earlier time, those with their stem on the other side count, and the rest has to be past them.
+     */
+    public isInTheWay(rest: Beat, topY: number, bottomY: number, step: number): boolean {
+        const isHeld = this.beat.displayStart !== rest.displayStart && !rest.isFullBarRest;
+        // tuplets can have fractional ticks
+        const time = rest.displayStart + 1;
+        if (isHeld && this.beat.displayStart > time) {
+            return false;
+        }
+        const top = isHeld && step < 0 ? Number.NEGATIVE_INFINITY : topY + ReservedLayoutArea._touchTolerance;
+        const bottom = isHeld && step > 0 ? Number.POSITIVE_INFINITY : bottomY - ReservedLayoutArea._touchTolerance;
         const slots = this.slots;
         for (let i = 0; i < slots.length; i += 2) {
-            if (top < slots[i + 1] && bottom > slots[i]) {
+            const counts = !isHeld || (this._slotEnds[i / 2] > time && this._slotSides[i / 2] * step < 0);
+            if (counts && top < slots[i + 1] && bottom > slots[i]) {
                 return true;
             }
         }
         return false;
     }
 
-    public addSlot(topY: number, bottomY: number) {
+    public addSlot(topY: number, bottomY: number, endTime: number, side: number) {
+        this._slotEnds.push(endTime);
+        this._slotSides.push(side);
         if (this.slots.length === 0) {
             this.slots = [topY, bottomY];
         } else {
@@ -120,11 +136,11 @@ export class BarCollisionHelper {
         return [minY, maxY];
     }
 
-    public reserveBeatSlot(beat: Beat, topY: number, bottomY: number): void {
+    public reserveBeatSlot(beat: Beat, topY: number, bottomY: number, side: number = 0): void {
         if (topY === bottomY) {
             return;
         }
-        this._areaOf(beat).addSlot(topY, bottomY);
+        this._areaOf(beat).addSlot(topY, bottomY, beat.displayEnd, side);
     }
 
     private _areaOf(beat: Beat): ReservedLayoutArea {
@@ -164,23 +180,27 @@ export class BarCollisionHelper {
     }
 
     /**
-     * The smallest multiple of `step` by which the rest has to move so that its range is free of the slots reserved
-     * at its time. A bar rest is centered in its bar and has to be free of the slots of the whole bar. Other beats
-     * never share their horizontal space with beats at other times.
+     * The smallest multiple of `step` by which the rest has to move to be free of what is at its time and past what is
+     * still held on the other side. A bar rest is centered in its bar and has to be free of the slots of the whole bar.
      */
     public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
-        if (!rest.isFullBarRest) {
-            return this._areaOf(rest).moveClear(topY, bottomY, 0, step);
-        }
         let offset = 0;
         let previousOffset: number;
         do {
             previousOffset = offset;
             for (const area of this.reservedLayoutAreasByDisplayTime!.values()) {
-                offset = area.moveClear(topY, bottomY, offset, step);
+                offset = area.moveClear(rest, topY, bottomY, offset, step);
             }
             // a move can reach into the slots of an earlier time
         } while (offset !== previousOffset);
-        return offset;
+        // a distance of 0.35 spaces to what starts with the rest, if one more space is enough for it
+        const own = this._areaOf(rest);
+        const closer = offset - 0.35 * step;
+        const next = offset + step;
+        return !rest.isFullBarRest &&
+            own.isInTheWay(rest, topY + closer, bottomY + closer, step) &&
+            !own.isInTheWay(rest, topY + next, bottomY + next, step)
+            ? next
+            : offset;
     }
 }
