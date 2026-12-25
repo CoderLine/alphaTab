@@ -180,7 +180,9 @@ export class BarHelpers {
             BarHelpers._defaultBeamingRules = defaultBeamingRules;
         }
 
-        const key = `${masterBar.timeSignatureNumerator}_${masterBar.timeSignatureDenominator}`;
+        // without a time signature the beams follow the quarters
+        const prefix = masterBar.hasTimeSignature ? '' : 'none_';
+        const key = `${prefix}${masterBar.timeSignatureNumerator}_${masterBar.timeSignatureDenominator}`;
         if (defaultBeamingRules.has(key)) {
             return defaultBeamingRules.get(key)!;
         }
@@ -191,7 +193,7 @@ export class BarHelpers {
         let divisionLength: number = MidiUtils.QuarterTime;
         switch (masterBar.timeSignatureDenominator) {
             case 8:
-                if (masterBar.timeSignatureNumerator % 3 === 0) {
+                if (masterBar.hasTimeSignature && masterBar.timeSignatureNumerator % 3 === 0) {
                     divisionLength += (MidiUtils.QuarterTime / 2) | 0;
                 }
                 break;

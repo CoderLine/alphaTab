@@ -538,7 +538,8 @@ export class ModelUtils {
                 if (
                     currentGroupStartIndex > startIndex &&
                     masterBar.previousMasterBar &&
-                    (masterBar.timeSignatureCommon !== masterBar.previousMasterBar!.timeSignatureCommon ||
+                    (masterBar.hasTimeSignature !== masterBar.previousMasterBar!.hasTimeSignature ||
+                        masterBar.timeSignatureCommon !== masterBar.previousMasterBar!.timeSignatureCommon ||
                         masterBar.timeSignatureNumerator !== masterBar.previousMasterBar!.timeSignatureNumerator ||
                         masterBar.timeSignatureDenominator !== masterBar.previousMasterBar!.timeSignatureDenominator ||
                         masterBar.tripletFeel !== masterBar.previousMasterBar!.tripletFeel)

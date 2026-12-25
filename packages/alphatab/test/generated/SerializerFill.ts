@@ -1390,6 +1390,7 @@ export class SerializerFill {
             SerializerFill.fillBeamingRules(v0, depth + 1);
             obj.beamingRules = v0;
         }
+        obj.hasTimeSignature = !obj.hasTimeSignature;
         obj.isFreeTime = !obj.isFreeTime;
         obj.tripletFeel = SerializerFill.otherEnumValue(TripletFeel, obj.tripletFeel) as TripletFeel;
         {

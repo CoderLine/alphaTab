@@ -358,6 +358,10 @@ export class MusicXmlImporter extends ScoreImporter {
     private _measureWidths: number[] = [];
     private _measureWidthCount: number = 0;
     /**
+     * Per master bar, the length of its longest part in ticks.
+     */
+    private _contentLengths: number[] = [];
+    /**
      * Per master bar, the smallest `default-x` of its notes except whole-measure rests.
      */
     private _contentStarts: number[] = [];
@@ -396,6 +400,7 @@ export class MusicXmlImporter extends ScoreImporter {
         this._applyDynamics();
         this._applyLyricsPlacement();
         ModelUtils.consolidate(this._score);
+        this._applyContentLengths();
         this._applySystemsLayout();
         this._score.finish(this.settings);
         this._applyLyrics();
@@ -1479,10 +1484,14 @@ export class MusicXmlImporter extends ScoreImporter {
             this._score.addMasterBar(newMasterBar);
             this._measureWidths.push(Number.NaN);
             this._contentStarts.push(Number.NaN);
+            this._contentLengths.push(0);
+            newMasterBar.hasTimeSignature =
+                newMasterBar.index > 0 && newMasterBar.previousMasterBar!.hasTimeSignature;
             if (newMasterBar.index > 0) {
                 newMasterBar.timeSignatureDenominator = newMasterBar.previousMasterBar!.timeSignatureDenominator;
                 newMasterBar.timeSignatureNumerator = newMasterBar.previousMasterBar!.timeSignatureNumerator;
                 newMasterBar.tripletFeel = newMasterBar.previousMasterBar!.tripletFeel;
+                newMasterBar.isFreeTime = newMasterBar.previousMasterBar!.isFreeTime;
             }
         }
 
@@ -1524,21 +1533,26 @@ export class MusicXmlImporter extends ScoreImporter {
     private _harmonicGroups = new Map<string, MusicXmlHarmonicGroup>();
 
     /**
-     * The bar length the time signature is inferred from as long as none is written.
+     * Bars without a time signature are as long as their longest part, empty ones as long as the one before. The
+     * numbers of their time signature only give them this length.
      */
-    private _inferredBarLength: number = 0;
-
-    /**
-     * Music without a written time signature gets the one which fits the longer of its first two bars which are not
-     * marked as pickup, as the first bar is often a pickup. The following bars take it over.
-     */
-    private _inferTimeSignature(length: number) {
-        this._inferredBarLength = length;
-        const quarters = length / MidiUtils.QuarterTime;
-        const denominator = quarters % 1 !== 0 ? 8 : quarters >= 8 && quarters % 2 === 0 ? 2 : 4;
+    private _applyContentLengths() {
+        let eighths = 8;
         for (const masterBar of this._score.masterBars) {
-            masterBar.timeSignatureDenominator = denominator;
-            masterBar.timeSignatureNumerator = Math.ceil(length / MidiUtils.valueToTicks(denominator));
+            if (masterBar.hasTimeSignature) {
+                continue;
+            }
+
+            const length = Math.round(this._contentLengths[masterBar.index]);
+            if (length > 0) {
+                eighths = Math.ceil(length / MidiUtils.toTicks(Duration.Eighth));
+            }
+            const nominalLength = masterBar.calculateDuration(false);
+            masterBar.timeSignatureNumerator = eighths % 2 === 0 ? eighths / 2 : eighths;
+            masterBar.timeSignatureDenominator = eighths % 2 === 0 ? 4 : 8;
+            for (const tempo of masterBar.tempoAutomations) {
+                tempo.ratioPosition *= nominalLength / masterBar.calculateDuration(false);
+            }
         }
     }
 
@@ -1551,7 +1565,6 @@ export class MusicXmlImporter extends ScoreImporter {
         masterBar.alternateEndings = masterBar.alternateEndings | info.openEndings;
 
         const barLines: XmlNode[] = [];
-        let length = 0;
 
         for (const c of element.childElements()) {
             switch (c.localName) {
@@ -1588,10 +1601,10 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'link': Not supported
                 // case 'bookmark': Not supported
             }
-            length = Math.max(length, Math.round(this._musicalPosition));
-        }
-        if (track.index === 0 && masterBar.index < 2 && !implicit && length > this._inferredBarLength) {
-            this._inferTimeSignature(length);
+            this._contentLengths[masterBar.index] = Math.max(
+                this._contentLengths[masterBar.index],
+                this._musicalPosition
+            );
         }
 
         this._finishOpenGraceBeats();
@@ -2597,7 +2610,8 @@ export class MusicXmlImporter extends ScoreImporter {
             const v: string = c.innerText;
             switch (c.localName) {
                 case 'beats':
-                    this._inferredBarLength = Number.MAX_SAFE_INTEGER;
+                    masterBar.hasTimeSignature = true;
+                    masterBar.isFreeTime = false;
                     if (!beatsParsed) {
                         if (v.indexOf('+') === -1) {
                             masterBar.timeSignatureNumerator = Number.parseInt(v, 10);
@@ -2624,7 +2638,10 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     break;
                 // case 'interchangeable': Not supported
-                // case 'senza-misura': Not supported
+                case 'senza-misura':
+                    masterBar.hasTimeSignature = false;
+                    masterBar.isFreeTime = true;
+                    break;
             }
         }
 

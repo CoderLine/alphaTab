@@ -540,14 +540,7 @@ describe('MusicXmlImporterTests', () => {
             [4, 1, 2],
             [2, -1, 2]
         ]);
-        expect(tuning.pitches.map(p => p.toNameString())).toEqual([
-            'E',
-            'A#',
-            'Gb',
-            'D',
-            'G#',
-            'Eb'
-        ]);
+        expect(tuning.pitches.map(p => p.toNameString())).toEqual(['E', 'A#', 'Gb', 'D', 'G#', 'Eb']);
     });
 
     it('string-annotation', async () => {
@@ -1007,63 +1000,73 @@ describe('MusicXmlImporterTests', () => {
             score.masterBars.map(m => `${m.timeSignatureNumerator}/${m.timeSignatureDenominator}`);
         const starts = (score: Score) => score.masterBars.map(m => m.start / 960);
 
+        const senza = '<time><senza-misura/></time>';
+        const hasSignature = (score: Score) => score.masterBars.map(m => m.hasTimeSignature);
+
         it('missing-from-content', () => {
-            const shorter = load([[measure(1, note(3)), measure(2, note(3)), measure(3, note(3))]]);
-            expect(signatures(shorter)).toEqual(['3/4', '3/4', '3/4']);
-            expect(starts(shorter)).toEqual([0, 3, 6]);
-
-            const longer = load([[measure(1, note(5)), measure(2, note(5)), measure(3, note(5))]]);
-            expect(signatures(longer)).toEqual(['5/4', '5/4', '5/4']);
-            expect(starts(longer)).toEqual([0, 5, 10]);
-
-            const single = load([[measure(1, note(27))]]);
-            expect(signatures(single)).toEqual(['27/4']);
-        });
-
-        it('missing-beat-unit', () => {
-            expect(signatures(load([[measure(1, note(8)), measure(2, note(8))]]))).toEqual(['4/2', '4/2']);
-            expect(signatures(load([[measure(1, note(3.5)), measure(2, note(3.5))]]))).toEqual(['7/8', '7/8']);
+            const score = load([[measure(1, note(4.5)), measure(2, note(3)), measure(3, ''), measure(4, note(27))]]);
+            expect(signatures(score)).toEqual(['9/8', '3/4', '3/4', '27/4']);
+            expect(starts(score)).toEqual([0, 4.5, 7.5, 10.5]);
+            expect(hasSignature(score)).toEqual([false, false, false, false]);
         });
 
         it('missing-with-pickup', () => {
             const unmarked = load([[measure(1, note(1)), measure(2, note(3)), measure(3, note(3))]]);
-            expect(signatures(unmarked)).toEqual(['3/4', '3/4', '3/4']);
-            expect(starts(unmarked)).toEqual([0, 3, 6]);
+            expect(starts(unmarked)).toEqual([0, 1, 4]);
 
             const marked = load([[measure(0, note(1), '', 'yes'), measure(1, note(3)), measure(2, note(3))]]);
-            expect(signatures(marked)).toEqual(['3/4', '3/4', '3/4']);
             expect(starts(marked)).toEqual([0, 1, 4]);
-
-            // pickup bars are as long as their content, there is nothing to find out
-            const onlyMarked = load([[measure(1, note(7), '', 'yes'), measure(2, note(7), '', 'yes')]]);
-            expect(signatures(onlyMarked)).toEqual(['4/4', '4/4']);
-            expect(starts(onlyMarked)).toEqual([0, 7]);
         });
 
         it('missing-until-written', () => {
             const different = load([[measure(1, note(5)), measure(2, note(3), time(3, 4)), measure(3, note(3))]]);
             expect(signatures(different)).toEqual(['5/4', '3/4', '3/4']);
-            expect(starts(different)).toEqual([0, 5, 8]);
+            expect(hasSignature(different)).toEqual([false, true, true]);
 
             const equal = load([[measure(1, note(3)), measure(2, note(3)), measure(3, note(3), time(3, 4))]]);
             expect(signatures(equal)).toEqual(['3/4', '3/4', '3/4']);
+            expect(hasSignature(equal)).toEqual([false, false, true]);
         });
 
         it('missing-with-two-tracks', () => {
-            // the bars of the second track are read when all bars exist
             const score = load([
-                [measure(1, note(3)), measure(2, note(3)), measure(3, note(3))],
-                [measure(1, note(1) + note(2)), measure(2, note(2) + note(1)), measure(3, '')]
+                [measure(1, note(1)), measure(2, ''), measure(3, note(3))],
+                [measure(1, note(3)), measure(2, note(5)), measure(3, note(2))]
             ]);
-            expect(signatures(score)).toEqual(['3/4', '3/4', '3/4']);
-            expect(starts(score)).toEqual([0, 3, 6]);
+            expect(starts(score)).toEqual([0, 3, 8]);
+            expect(score.masterBars[2].calculateDuration() / 960).toBe(3);
+
+            const onlySecond = load([
+                [measure(1, note(3)), measure(2, note(3))],
+                [measure(1, note(3), time(3, 4)), measure(2, note(3))]
+            ]);
+            expect(starts(onlySecond)).toEqual([0, 3]);
+            expect(hasSignature(onlySecond)).toEqual([true, false]);
         });
 
         it('missing-with-tempo-change', () => {
+            const score = load([[measure(1, `${note(2)}<sound tempo="90"/>${note(6)}`), measure(2, note(8))]]);
+            expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition)).toEqual([0, 0.25]);
+        });
+
+        it('senza-misura', () => {
             const score = load([
-                [measure(1, note(8)), measure(2, note(8)), measure(3, `${note(2)}<sound tempo="90"/>${note(6)}`)]
+                [
+                    measure(1, note(3), time(3, 4)),
+                    measure(2, note(7), senza),
+                    measure(3, note(3)),
+                    measure(4, note(3), time(3, 4))
+                ],
+                [
+                    measure(1, note(3), time(3, 4)),
+                    measure(2, note(8), senza),
+                    measure(3, note(2)),
+                    measure(4, note(3), time(3, 4))
+                ]
             ]);
-            expect(score.masterBars[2].tempoAutomations.map(a => a.ratioPosition)).toEqual([0.25]);
+            expect(score.masterBars.map(m => m.isFreeTime)).toEqual([false, true, true, false]);
+            expect(starts(score)).toEqual([0, 3, 11, 14]);
+            expect(hasSignature(score)).toEqual([true, false, false, true]);
         });
 
         it('hidden', () => {
@@ -3287,7 +3290,10 @@ describe('MusicXmlImporterTests', () => {
                             tab('B2', 6, 7, hammer('stop')) +
                             // a pair to another string is no hammer-on, the next beat has no note on the string
                             tab('A2', 6, 5, hammer('start')),
-                        tab('D3', 5, 5, hammer('stop')) + tab('A2', 6, 5, hammer('start')) + tab('B2', 6, 7) + openStrings(1)
+                        tab('D3', 5, 5, hammer('stop')) +
+                            tab('A2', 6, 5, hammer('start')) +
+                            tab('B2', 6, 7) +
+                            openStrings(1)
                     ]
                 ]);
                 const notes = notesOf(score, 0).concat(notesOf(score, 1));

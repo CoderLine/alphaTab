@@ -354,6 +354,13 @@ export class MasterBar {
     public actualBeamingRules?: BeamingRules;
 
     /**
+     * Whether a time signature is in effect. If not, `timeSignatureNumerator` and `timeSignatureDenominator` only
+     * give the length of the bar, and no time signature is drawn.
+     * @internal
+     */
+    public hasTimeSignature: boolean = true;
+
+    /**
      * Gets or sets whether the bar indicates a free time playing.
      */
     public isFreeTime: boolean = false;
