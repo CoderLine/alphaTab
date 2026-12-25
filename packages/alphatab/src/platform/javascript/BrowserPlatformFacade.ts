@@ -78,6 +78,8 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     private _initialTrackIndexes: number[] = [];
     private _isDestroyed: boolean = false;
     private _webFont!: RegisteredWebFont;
+    /** The document holding the style elements; the element can move to another one. */
+    private _styleDocument!: Document;
     private _unsubscribeMusicFont: (() => void) | null = null;
 
     /**
@@ -184,12 +186,13 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         element.innerHTML = '';
         const webFont = this._webFont;
 
-        const styleElement = webFont.elements.get(element.ownerDocument);
+        const document = this._styleDocument;
+        const styleElement = webFont.elements.get(document);
         if (styleElement) {
             styleElement.usages--;
             if (styleElement.usages <= 0) {
                 styleElement.element.remove();
-                webFont.elements.delete(element.ownerDocument);
+                webFont.elements.delete(document);
             }
         }
 
@@ -681,6 +684,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
     private _createStyleElements(settings: Settings): void {
         const root = this.rootElement.ownerDocument!;
+        this._styleDocument = root;
         BrowserPlatformFacade.createSharedStyleElement(root);
 
         // SmuFl Font Specific style

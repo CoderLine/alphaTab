@@ -9,7 +9,7 @@ import { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSur
 import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FontLoadingChecker } from '@coderline/alphatab/util/FontLoadingChecker';
-import { type FakeElement, FakeShadowRoot, FakeWindow } from 'test/platform/javascript/host/FakeDom';
+import { type FakeDocument, type FakeElement, FakeShadowRoot, FakeWindow } from 'test/platform/javascript/host/FakeDom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('BrowserStylesTests', () => {
@@ -64,5 +64,45 @@ describe('BrowserStylesTests', () => {
         expect(styleIds(element)).toEqual(['alphaTabStyleShared', 'alphaTabStyle']);
         facade.destroy();
         expect(styleIds(element)).toEqual([]);
+    });
+
+    it('a-container-moved-to-another-window-releases-the-styles-of-its-first-window', () => {
+        const first = new FakeWindow().document;
+        const moved = first.createElement('div');
+        first.body.appendChild(moved);
+        const second = new FakeWindow().document;
+        const other = second.createElement('div');
+        second.body.appendChild(other);
+        const movedFacade = createFacade(moved);
+        const otherFacade = createFacade(other);
+
+        second.body.appendChild(moved);
+        (moved as { ownerDocument: FakeDocument }).ownerDocument = second;
+        movedFacade.destroy();
+        expect(styleIds(first.head)).toEqual(['alphaTabStyleShared']);
+        expect(styleIds(second.head)).toEqual(['alphaTabStyleShared', 'alphaTabStyle']);
+        otherFacade.destroy();
+        expect(styleIds(second.head)).toEqual(['alphaTabStyleShared']);
+    });
+
+    it('a-container-of-a-reloaded-window-keeps-the-styles-of-the-new-document', () => {
+        const window = new FakeWindow();
+        const before = window.document;
+        const element = before.createElement('div');
+        before.body.appendChild(element);
+        const facade = createFacade(element);
+
+        const after = new FakeWindow().document;
+        (window as { document: FakeDocument }).document = after;
+        (after as { defaultView: FakeWindow }).defaultView = window;
+        const newElement = after.createElement('div');
+        after.body.appendChild(newElement);
+        const newFacade = createFacade(newElement);
+
+        facade.destroy();
+        expect(styleIds(before.head)).toEqual(['alphaTabStyleShared']);
+        expect(styleIds(after.head)).toEqual(['alphaTabStyleShared', 'alphaTabStyle']);
+        newFacade.destroy();
+        expect(styleIds(after.head)).toEqual(['alphaTabStyleShared']);
     });
 });
