@@ -6,6 +6,7 @@ Map {
   "masterbars" => [
     Map {
       "__kind" => "MasterBar",
+      "timesignaturenumerator" => 1,
       "tempoautomations" => [
         Map {
           "islinear" => false,

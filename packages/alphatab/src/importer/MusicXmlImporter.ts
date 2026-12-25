@@ -1524,6 +1524,25 @@ export class MusicXmlImporter extends ScoreImporter {
      */
     private _harmonicGroups = new Map<string, MusicXmlHarmonicGroup>();
 
+    /**
+     * The bar length the time signature is inferred from as long as none is written.
+     */
+    private _inferredBarLength: number = 0;
+
+    /**
+     * Music without a written time signature gets the one which fits the longer of its first two bars which are not
+     * marked as pickup, as the first bar is often a pickup. The following bars take it over.
+     */
+    private _inferTimeSignature(length: number) {
+        this._inferredBarLength = length;
+        const quarters = length / MidiUtils.QuarterTime;
+        const denominator = quarters % 1 !== 0 ? 8 : quarters >= 8 && quarters % 2 === 0 ? 2 : 4;
+        for (const masterBar of this._score.masterBars) {
+            masterBar.timeSignatureDenominator = denominator;
+            masterBar.timeSignatureNumerator = Math.ceil(length / MidiUtils.valueToTicks(denominator));
+        }
+    }
+
     private _parsePartMeasure(element: XmlNode, masterBar: MasterBar, track: Track, implicit: boolean) {
         this._musicalPosition = 0;
         this._lastBeat = null;
@@ -1533,6 +1552,7 @@ export class MusicXmlImporter extends ScoreImporter {
         masterBar.alternateEndings = masterBar.alternateEndings | info.openEndings;
 
         const barLines: XmlNode[] = [];
+        let length = 0;
 
         for (const c of element.childElements()) {
             switch (c.localName) {
@@ -1569,6 +1589,10 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'link': Not supported
                 // case 'bookmark': Not supported
             }
+            length = Math.max(length, Math.round(this._musicalPosition));
+        }
+        if (track.index === 0 && masterBar.index < 2 && !implicit && length > this._inferredBarLength) {
+            this._inferTimeSignature(length);
         }
 
         this._finishOpenGraceBeats();
@@ -2563,6 +2587,7 @@ export class MusicXmlImporter extends ScoreImporter {
             const v: string = c.innerText;
             switch (c.localName) {
                 case 'beats':
+                    this._inferredBarLength = Number.MAX_SAFE_INTEGER;
                     if (!beatsParsed) {
                         if (v.indexOf('+') === -1) {
                             masterBar.timeSignatureNumerator = Number.parseInt(v, 10);
