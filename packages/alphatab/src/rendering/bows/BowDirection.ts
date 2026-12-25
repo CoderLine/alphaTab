@@ -45,13 +45,13 @@ export class BowDirection {
     }
 
     /**
-     * Whether a tab tie at `note` curves up when not forced: in a bar with several voices when the note is in the
-     * first voice, otherwise when its string is one of the upper half of the strings, the middle string of an odd
+     * Whether a tab tie at `note` curves up when not forced: in a bar with several voices when the note is in an
+     * upper voice, otherwise when its string is one of the upper half of the strings, the middle string of an odd
      * count included.
      */
     public static tabUp(note: Note, renderer: TabBarRenderer): boolean {
         if (renderer.bar.isMultiVoice) {
-            return note.beat.voice.index === 0;
+            return note.beat.voice.isUpper;
         }
         return renderer.getDisplayString(note) > Math.floor(renderer.bar.staff.tuning.length / 2);
     }

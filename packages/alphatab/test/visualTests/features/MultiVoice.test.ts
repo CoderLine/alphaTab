@@ -751,4 +751,22 @@ describe('MultiVoiceTests', () => {
             'test-data/visual-tests/multivoice/rests-above-lower-voice-percussion.png'
         );
     });
+
+    it('stems-of-three-voices', async () => {
+        // all three voices, the second one pausing, the second one missing, four voices
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score}
+            \\voice
+            E5.4 F5.4 G5.8 F5.8 E5.4 | G5.2 F5.2 | E5.4 F5.4 G5.2 | G5.2 F5.2
+            \\voice
+            C4.2 D4.2 | r.2 D4.2 | | E4.4 E4.4 F4.2
+            \\voice
+            G4.8 A4.8 G4.4 B4.2 | r.4 B4.4 A4.8 G4.8 A4.4 | G4.4 A4.4 B4.8 A4.8 G4.4 | B4.2 A4{slur s}.4 B4{slur s}.4
+            \\voice
+            | | | C4.2 C4.2
+            `,
+            'test-data/visual-tests/multivoice/stems-of-three-voices.png'
+        );
+    });
 });

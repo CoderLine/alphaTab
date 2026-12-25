@@ -292,6 +292,13 @@ describe('BowRenderedTests', () => {
         expect(tuplet.endHeight(tuplet.bow, true) - plain.endHeight(plain.bow, true)).toBeGreaterThan(0.5);
     });
 
+    it('a-tab-tie-of-the-third-voice-curves-up-with-its-stems', async () => {
+        const all = await DrawnBows.draw('\\voice :1 3.1 \\voice :1 3.5 \\voice :2 5.3 5.3{t}', BowKind.Tie, 'tabs');
+        expect(all.bow.up).toBe(true);
+        const withoutSecond = await DrawnBows.draw('\\voice :1 3.1 \\voice \\voice :2 5.3 5.3{t}', BowKind.Tie, 'tabs');
+        expect(withoutSecond.bow.up).toBe(false);
+    });
+
     it('a-tie-on-the-stem-side-starts-after-the-flag', async () => {
         const flagged = await ties('\\voice C5.8 C5{t}.4 r.8 r.2 \\voice :2 C4 C4');
         const quarter = await ties('\\voice C5.4 C5{t}.4 r.2 \\voice :2 C4 C4');

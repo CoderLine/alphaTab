@@ -441,13 +441,8 @@ export class ScoreBarRenderer extends LineBarRenderer {
                 ? this.helpers.getBeamingHelperForBeat(voice.beats[index - 1])!.beamDirection
                 : voice.preferredBeamDirection!;
         }
-        // on multi-voice setups secondary voices are always down
-        if (helper.voice.index > 0) {
-            return this._invertBeamDirection(helper, BeamDirection.Down);
-        }
-        // on multi-voice setups primary voices are always up
-        if (helper.voice.bar.isMultiVoice) {
-            return this._invertBeamDirection(helper, BeamDirection.Up);
+        if (voice.index > 0 || voice.bar.isMultiVoice) {
+            return this._invertBeamDirection(helper, voice.isUpper ? BeamDirection.Up : BeamDirection.Down);
         }
         // grace notes are always up
         if (helper.beats[0].graceType !== GraceType.None) {

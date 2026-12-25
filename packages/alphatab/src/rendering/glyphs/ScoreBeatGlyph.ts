@@ -158,11 +158,16 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             }
             if (this._isAutomaticRest) {
                 const staveSpace = (this.renderer as ScoreBarRenderer).getScoreHeight(2);
+                const voice = beat.voice;
+                // without a written direction, the rests of the third voice stay below the first one
+                const isUp =
+                    this._isStemUp() &&
+                    (voice.index !== 2 || voice.bar.voices[0].isEmpty || voice.preferredBeamDirection !== null);
                 this.y += collisionHelper.getFreeOffset(
                     beat,
                     restGlyph.getBoundingBoxTop(),
                     restGlyph.getBoundingBoxBottom(),
-                    this._isStemUp() ? -staveSpace : staveSpace
+                    isUp ? -staveSpace : staveSpace
                 );
             }
         }
