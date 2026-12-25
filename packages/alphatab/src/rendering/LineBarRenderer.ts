@@ -802,7 +802,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         const isStart = this.isFirstOfStaff;
         const previous = this.previousRenderer;
         const previousRight =
-            previous && previous.staff === staff ? (previous.bar.getActualBarLineRight() as number) : -1;
+            previous && previous.staff === staff ? (previous.lastBar.getActualBarLineRight() as number) : -1;
         // the lane (staff kind, track and staff) determines the vertical geometry
         key.addHigh(kinds.get(staff.staffId)!, 4);
         key.addHigh(staff.trackIndex, 8);
@@ -905,7 +905,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             lastBar.masterBar.repeatCount > 2 &&
             this.settings.notation.isNotationElementVisible(NotationElement.RepeatCount)
         ) {
-            this.addPostBeatGlyph(new RepeatCountGlyph(0, this.getLineHeight(-0.5), this.bar.masterBar.repeatCount));
+            this.addPostBeatGlyph(new RepeatCountGlyph(0, this.getLineHeight(-0.5), lastBar.masterBar.repeatCount));
         }
     }
 

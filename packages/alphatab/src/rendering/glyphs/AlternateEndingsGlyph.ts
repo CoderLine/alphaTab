@@ -46,7 +46,7 @@ export class AlternateEndingsGlyph extends EffectGlyph {
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
         let width = this._closeLine ? this.width - canvas.lineWidth : this.width;
 
-        const lineBarRight = this.renderer.bar.getActualBarLineRight();
+        const lineBarRight = this.renderer.lastBar.getActualBarLineRight();
         if (lineBarRight === BarLineStyle.LightHeavy) {
             width -= this.renderer.smuflMetrics.thickBarlineThickness + this.renderer.smuflMetrics.barlineSeparation;
         }

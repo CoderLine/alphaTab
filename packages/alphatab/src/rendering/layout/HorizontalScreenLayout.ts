@@ -111,7 +111,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
             for (const renderer of result.renderers) {
                 curveReach = Math.max(curveReach, renderer.hangingSlurReach);
             }
-            currentBarIndex++;
+            currentBarIndex = result.lastMasterBarIndex + 1;
         }
 
         // a partial ends only where no linked effect and no curve continues into the next bar
@@ -173,7 +173,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
             e.width = partial.width;
             e.height = this.height;
             e.firstMasterBarIndex = partial.masterBars[0].index;
-            e.lastMasterBarIndex = partial.masterBars[partial.masterBars.length - 1].index;
+            e.lastMasterBarIndex = partial.results[partial.results.length - 1].lastMasterBarIndex;
 
             x += partial.width;
 

@@ -212,7 +212,7 @@ export class BarLineGlyph extends LeftToRightLayoutingGlyphGroup {
     }
 
     public override doLayout(): void {
-        const bar = this.renderer.bar;
+        const bar = this._isRight ? this.renderer.lastBar : this.renderer.bar;
         const masterBar = bar.masterBar;
         const actualLineType = this._isRight
             ? bar.getActualBarLineRight()
@@ -225,7 +225,7 @@ export class BarLineGlyph extends LeftToRightLayoutingGlyphGroup {
         if (!this._isRight) {
             const previousRenderer = this.renderer.previousRenderer;
             if (previousRenderer && previousRenderer.staff === this.renderer.staff) {
-                previousLineType = previousRenderer.bar.getActualBarLineRight();
+                previousLineType = previousRenderer.lastBar.getActualBarLineRight();
                 if (actualLineType === previousLineType) {
                     return;
                 }
