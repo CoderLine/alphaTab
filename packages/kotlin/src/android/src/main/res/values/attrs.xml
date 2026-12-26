@@ -5,7 +5,8 @@
 
     <declare-styleable name="AlphaTabView">
         <!-- The score loaded when the view creates its engine: the path of an asset of the app
-             (scores/song.gp), or a content:, file:, android.resource: or http(s): URI. -->
+             (scores/song.gp), the absolute path of a file (/…), or a content:, file:,
+             android.resource: or http(s): URI. -->
         <attr name="alphaTabFile" format="string" />
         <!-- alphaTex code rendered when the view creates its engine and no file is set. -->
         <attr name="alphaTabTex" format="string" />

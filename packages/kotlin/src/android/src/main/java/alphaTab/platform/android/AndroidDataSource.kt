@@ -8,6 +8,7 @@ import alphaTab.core.ecmaScript.Uint8Array
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -16,7 +17,8 @@ import java.net.URL
 /**
  * The binary data sources `load` and `loadSoundFont` accept on Android: byte arrays, input
  * streams, functions opening an input stream (`AlphaTabSource.open`), [Uri]s, URI strings and
- * asset sources. A URI without a scheme is the path of an app asset.
+ * asset sources. A URI without a scheme is the path of a file if it starts with a slash, otherwise
+ * the path of an app asset, both taken as written, without percent-decoding.
  */
 internal object AndroidDataSource {
     private const val ASSET_PREFIX = "/android_asset/"
@@ -76,10 +78,14 @@ internal object AndroidDataSource {
     }
 
     /** The absolute URI to read for [uri], `null` if it is not supported. */
-    private fun resolve(uri: Uri): Uri? = when (uri.scheme?.lowercase()) {
+    internal fun resolve(uri: Uri): Uri? = when (uri.scheme?.lowercase()) {
         null -> {
-            val path = uri.path
-            if (uri.authority == null && !path.isNullOrEmpty()) assetUri(path) else null
+            val path = uri.toString()
+            when {
+                path.isEmpty() || path.startsWith("//") -> null
+                path.startsWith("/") -> Uri.fromFile(File(path))
+                else -> assetUri(path)
+            }
         }
 
         ContentResolver.SCHEME_CONTENT,

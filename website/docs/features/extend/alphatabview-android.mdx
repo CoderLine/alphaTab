@@ -63,7 +63,7 @@ Put the view into a layout and give it an id. With an id, the score and the play
 
 | Attribute | Meaning |
 |---|---|
-| `alphaTab:alphaTabFile` | The score: the path of a file in the assets of the app, or a `content:`, `file:`, `android.resource:` or `http(s):` URI. |
+| `alphaTab:alphaTabFile` | The score: the path of a file in the assets of the app, the absolute path of a file, or a `content:`, `file:`, `android.resource:` or `http(s):` URI. |
 | `alphaTab:alphaTabTex` | alphaTex, shown when no `alphaTab:alphaTabFile` is set. |
 | `alphaTab:alphaTabTrackSelection` | Track indexes such as `0,1`, or `all`. Default: the first track. |
 | `alphaTab:alphaTabLayoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
@@ -93,7 +93,7 @@ fun showSong(view: AlphaTabView, uri: Uri) {
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:alphaTabFile`. Without a scheme, it is the path of an asset. `http(s):` needs the `INTERNET` permission. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:alphaTabFile`. Without a scheme, it is the path of an asset, or with a leading `/` the path of a file. `http(s):` needs the `INTERNET` permission. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. |

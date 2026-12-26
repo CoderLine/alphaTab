@@ -234,15 +234,28 @@ class AndroidPlatformFacadeTest {
     fun urisWithoutSchemeAreReadFromTheAssets() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expected = facade.readDefaultSoundFont()!!.length
-        for (path in listOf("alphaTab/default.sf3", "/alphaTab/default.sf3", "alphaTab/default%2Esf3")) {
-            assertEquals(path, expected, AndroidDataSource.reader(context, path)!!().length, 0.0)
-            assertEquals(path, expected, AndroidDataSource.reader(context, Uri.parse(path))!!().length, 0.0)
-        }
+        val path = "alphaTab/default.sf3"
+        assertEquals(expected, AndroidDataSource.reader(context, path)!!().length, 0.0)
+        assertEquals(expected, AndroidDataSource.reader(context, Uri.parse(path))!!().length, 0.0)
+
+        val special = AndroidDataSource.resolve(Uri.parse("scores/Song #1, 100%?.gp"))!!
+        assertEquals("file", special.scheme)
+        assertEquals("/android_asset/scores/Song #1, 100%?.gp", special.path)
 
         assertTrue(api.loadSource(AlphaTabSource.url("missing/song.gp")) { null })
         idle()
         assertEquals(1, errors.size)
         assertEquals(0, scoresLoaded)
+    }
+
+    @Test
+    fun absolutePathsAreReadFromTheFileSystem() {
+        val file = File.createTempFile("Song #1, 100% ", ".gp").apply {
+            writeBytes(scoreBytes())
+            deleteOnExit()
+        }
+        assertTrue(loadAndCount(file.absolutePath))
+        assertEquals(errors.toString(), 0, errors.size)
     }
 
     @Test

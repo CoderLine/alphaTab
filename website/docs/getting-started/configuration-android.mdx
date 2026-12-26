@@ -34,7 +34,7 @@ alphaTabView.trackSelection = TrackSelection.all
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:`, `file:`, `android.resource:` or `http(s):`. Without a scheme, it is the path of an asset. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:`, `file:`, `android.resource:` or `http(s):`. Without a scheme, it is the path of an asset, or with a leading `/` the path of a file. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The content of a file in any format alphaTab reads, as `ByteArray` or `Uint8Array`. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. Two of these sources are equal only with the same function instance. |
