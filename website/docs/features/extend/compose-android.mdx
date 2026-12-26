@@ -61,7 +61,7 @@ Pass another `source` to show another score, and another `trackSelection` to sho
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:` (for example from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):`, which needs the `INTERNET` permission. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:` (for example from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):`, which needs the `INTERNET` permission. Without a scheme, it is the path of an asset. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your lambda opens, for example `context.resources.openRawResource(R.raw.song)`. alphaTab closes it. Keep the source in `remember`: a source with a new lambda loads again. |

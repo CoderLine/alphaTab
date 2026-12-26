@@ -72,7 +72,7 @@ The [API reference](/docs/reference/api) lists every event alphaTab exposes.
 The high-level API is available on `alphaTabView.api`. Use it to load scores, drive playback, and query state:
 
 ```kotlin
-alphaTabView.api.load(uri) // a content: Uri from a file picker, or "file:///android_asset/song.gp"
+alphaTabView.api.load(uri) // a content: Uri from a file picker, or "scores/song.gp" for an asset of the app
 alphaTabView.api.tex("\\title \"Hello alphaTab\" . 3.3*4")
 alphaTabView.api.playPause()
 ```

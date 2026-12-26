@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
         val api = findViewById<AlphaTabView>(R.id.alphatab_view).api
         if (savedInstanceState == null) {
-            api.load("file:///android_asset/scores/song.gp")
+            api.load("scores/song.gp")
         }
         findViewById<Button>(R.id.output_device).setOnClickListener { pickOutputDevice() }
     }

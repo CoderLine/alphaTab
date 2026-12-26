@@ -16,7 +16,7 @@ import java.net.URL
 /**
  * The binary data sources `load` and `loadSoundFont` accept on Android: byte arrays, input
  * streams, functions opening an input stream (`AlphaTabSource.open`), [Uri]s, URI strings and
- * asset sources.
+ * asset sources. A URI without a scheme is the path of an app asset.
  */
 internal object AndroidDataSource {
     private const val ASSET_PREFIX = "/android_asset/"
@@ -45,27 +45,16 @@ internal object AndroidDataSource {
             ({ Uint8Array(bytes) })
         }
 
-        is Uri -> if (isSupported(data)) {
-            { Uint8Array(read(context, data)) }
-        } else {
-            null
-        }
+        is Uri -> uriReader(context, data)
 
-        is String -> {
-            val uri = Uri.parse(data)
-            if (isSupported(uri)) {
-                { Uint8Array(read(context, uri)) }
-            } else {
-                null
-            }
-        }
+        is String -> uriReader(context, Uri.parse(data))
 
         is Function0<*> -> {
             { Uint8Array((data() as InputStream).use { it.readBytes() }) }
         }
 
         is AlphaTabSource -> if (data.kind == AlphaTabSourceKind.Asset) {
-            reader(context, assetUri(data.value as String))
+            uriReader(context, assetUri(data.value as String))
         } else {
             null
         }
@@ -81,14 +70,25 @@ internal object AndroidDataSource {
     fun assetUri(path: String): Uri =
         Uri.Builder().scheme(ContentResolver.SCHEME_FILE).path(ASSET_PREFIX + path.trimStart('/')).build()
 
-    private fun isSupported(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
+    private fun uriReader(context: Context, uri: Uri): (() -> Uint8Array)? {
+        val resolved = resolve(uri) ?: return null
+        return { Uint8Array(read(context, resolved)) }
+    }
+
+    /** The absolute URI to read for [uri], `null` if it is not supported. */
+    private fun resolve(uri: Uri): Uri? = when (uri.scheme?.lowercase()) {
+        null -> {
+            val path = uri.path
+            if (uri.authority == null && !path.isNullOrEmpty()) assetUri(path) else null
+        }
+
         ContentResolver.SCHEME_CONTENT,
         ContentResolver.SCHEME_FILE,
         ContentResolver.SCHEME_ANDROID_RESOURCE,
         "http",
-        "https" -> true
+        "https" -> uri
 
-        else -> false
+        else -> null
     }
 
     private fun read(context: Context, uri: Uri): ByteArray {

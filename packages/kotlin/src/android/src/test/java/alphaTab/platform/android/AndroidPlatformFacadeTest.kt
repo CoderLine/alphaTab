@@ -13,6 +13,7 @@ import alphaTab.exporter.Gp7Exporter
 import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import alphaTab.platform.shim.PlatformBinding
+import android.content.Context
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -146,8 +147,9 @@ class AndroidPlatformFacadeTest {
     @Test
     fun loadRejectsUnsupportedSources() {
         assertFalse(api.load(42))
-        assertFalse(api.load("not a uri"))
+        assertFalse(api.load(""))
         assertFalse(api.load("ftp://example.com/song.gp"))
+        assertFalse(api.load("//example.com/song.gp"))
         assertFalse(api.load(null))
         assertEquals(0, scoresLoaded)
     }
@@ -226,6 +228,21 @@ class AndroidPlatformFacadeTest {
         val asset = AndroidDataSource.assetUri("/a/b c.gp")
         assertEquals("file", asset.scheme)
         assertEquals("/android_asset/a/b c.gp", asset.path)
+    }
+
+    @Test
+    fun urisWithoutSchemeAreReadFromTheAssets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expected = facade.readDefaultSoundFont()!!.length
+        for (path in listOf("alphaTab/default.sf3", "/alphaTab/default.sf3", "alphaTab/default%2Esf3")) {
+            assertEquals(path, expected, AndroidDataSource.reader(context, path)!!().length, 0.0)
+            assertEquals(path, expected, AndroidDataSource.reader(context, Uri.parse(path))!!().length, 0.0)
+        }
+
+        assertTrue(api.loadSource(AlphaTabSource.url("missing/song.gp")) { null })
+        idle()
+        assertEquals(1, errors.size)
+        assertEquals(0, scoresLoaded)
     }
 
     @Test

@@ -8,8 +8,9 @@ import android.net.Uri as AndroidUri
 
 /**
  * A file behind a URI: `content:` (e.g. from the Storage Access Framework), `file:`,
- * `android.resource:` or `http(s):`. It is read and parsed off the main thread; sources are equal
- * when their URI strings are.
+ * `android.resource:` or `http(s):`. A URI without a scheme, like `scores/song.gp`, is the app asset
+ * of that path. The file is read and parsed off the main thread; sources are equal when their URI
+ * strings are.
  * @since 1.10.0
  */
 public fun AlphaTabSource.Companion.url(uri: AndroidUri): AlphaTabSource = url(uri.toString())
