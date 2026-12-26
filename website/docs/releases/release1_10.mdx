@@ -579,6 +579,7 @@ api.applySettings((settings) => {
 * Long lyrics and beat texts also widen the bar when the second voice starts before the first ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Texts, chords and hairpins are drawn when all rests of a second voice are hidden ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Multi-bar rests end with the bar line of their last bar, such as a repeat end with its count, a double bar or the final bar line. The horizontal layout does not draw their bars again behind them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Multi-bar rests show their tempo marks, at the start of a score or bar range and on later rests ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
 * The octave signs `8vb` and `15mb` are drawn below the staff ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * The first bar of a [bar range](/docs/features/render/bar-range#what-the-first-bar-shows) shows the time signature and the tempo ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Bars without content show no quarter rest on tabs without standard notation ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
@@ -612,6 +613,7 @@ api.applySettings((settings) => {
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
 * Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * alphaTex: `()` is loaded as an empty beat. It was drawn as a rest ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* A bend or whammy with a type but too few points, in alphaTex or created in code, no longer stops rendering or MIDI generation. Dips and bend releases get their full shape: `{tb (dip 4)}` is the same as `(dip 0 4 0)`, and `{b (bendrelease 4)}` the same as `(bendrelease 0 4 0)`. Other types hold the last point to the end ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
 * The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 
@@ -628,6 +630,7 @@ api.applySettings((settings) => {
 
 * A relative [`core.scriptFile`](/docs/reference/settings/core/scriptfile) works. The workers of `alphaTab.js` on your own server need no `blob:` URL, so a strict [Content Security Policy](/docs/getting-started/installation-web#csp) can stay ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* webpack builds also work when the scripts come from another origin, such as a CDN. The CDN must send an `Access-Control-Allow-Origin` header for the music font and the SoundFont, see [Scripts from a CDN](/docs/getting-started/installation-webpack#cdn) ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
 * `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
@@ -718,6 +721,7 @@ Scores look different in several places, so compare your reference images again.
 * `newWidth` of the [`resize`](/docs/reference/api/resize) event and `renderer.width` can have decimals. Round them if you need whole pixels.
 * You show log messages to your users, for example as hints about a file: many of them are now debug messages. Set [`core.logLevel`](/docs/reference/settings/core/loglevel) to `Debug` to get them. Use the [`error`](/docs/reference/api/error) event for files that cannot be loaded.
 * The CSS of the page for `letter-spacing`, `word-spacing`, `text-transform` and font features no longer changes the text of the score.
+* The text of the score can no longer be selected in the browser. In 1.9 it could be, for example on pages without a player. Show text that users should copy in your own elements, see [Song details](/docs/guides/song-details).
 * You can remove these workarounds: `min-width: 0`, your own `ResizeObserver` or an extra `render()` for scores in flex and grid panes; an absolute [`core.scriptFile`](/docs/reference/settings/core/scriptfile) or `core.useWorkers: false` for workers that did not start.
 * The newest call of [`load`](/docs/reference/api/load), [`tex`](/docs/reference/api/tex) or [`renderScore`](/docs/reference/api/renderscore) decides which song is shown, not the download that ends last. The song of [`core.file`](/docs/reference/settings/core/file) loads when the container becomes visible, so it can replace a `load` you started before.
 * The [`resize`](/docs/reference/api/resize) event does not fire for a width of 0, and showing an element before a song is loaded fires no render events.
@@ -743,6 +747,7 @@ Scores look different in several places, so compare your reference images again.
 
 * `bar.voices[1]` can be missing: bars contain only the voices they use. Check `bar.voices.length`. `nextBeat` and `previousBeat` are `null` where the next bar does not have the voice. See [Traversal shortcuts](/docs/features/extend/traversing-and-mutating-the-model#traversal-shortcuts).
 * alphaTex: write `r` for a rest. `()` is an [empty beat](/docs/alphatex/document-structure#beat-content-required) and draws nothing.
+* A dip or bend release with two points, such as `{tb (dip 0 -4)}` in alphaTex, returns to its start. In 1.9 it stayed at the last value: for that, write `dive` or `bend`.
 * You create rests in code: leave [`Beat.isEmpty`](/docs/reference/types/model/beat/#isempty) at `false`. Tabs without standard notation do not draw empty beats either.
 * Call `score.finish(settings)` after a change. `finish` of a single bar or voice no longer links the beats, so ties and slides would find no partner. See [Change a score](/docs/features/extend/traversing-and-mutating-the-model#change-a-score).
 * Score JSON that 1.9 wrote loses slurs and some links between notes. Store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).

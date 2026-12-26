@@ -24,9 +24,12 @@ if (alphaTab.Environment.isRunningInWorker) {
             ) {
                 alphaTab.Logger.debug('AlphaTab', 'Creating webworker');
                 let workerUrl: URL | null = null;
+                const webpackUrl = getWebpackWorkerUrl();
                 try {
                     // Note: prevent bundlers to copy worker as asset via alphaTabUrl
-                    workerUrl = new alphaTab.Environment.alphaTabUrl('./alphaTab.worker.ts', import.meta.url) as URL;
+                    workerUrl =
+                        webpackUrl ??
+                        (new alphaTab.Environment.alphaTabUrl('./alphaTab.worker.ts', import.meta.url) as URL);
                     // No browser starts a worker from another origin, and Firefox reports that only through the
                     // `error` event. A file URL is the build path of a bundler which rewrites only the standard form.
                     if (!workerUrl.protocol.startsWith('http') || workerUrl.origin === window.origin) {
@@ -48,12 +51,16 @@ if (alphaTab.Environment.isRunningInWorker) {
                         }
                         workerUrl = new URL(settings.core.scriptFile, document.baseURI);
                     }
-                    const script: string = `import ${JSON.stringify(workerUrl)}`;
+                    const url = JSON.stringify(workerUrl);
+                    // webpack's classic scripts find their other chunks next to `location`, relative addresses included
+                    const script: string = webpackUrl
+                        ? `Object.defineProperty(self,'location',{value:new URL(${url})});importScripts=(load=>(...urls)=>load(...urls.map(u=>new URL(u,location))))(importScripts);importScripts(${url})`
+                        : `import ${url}`;
                     const blob: Blob = new Blob([script], {
                         type: 'application/javascript'
                     });
                     return new Worker(URL.createObjectURL(blob), {
-                        type: 'module'
+                        type: webpackUrl ? 'classic' : 'module'
                     });
                 } catch (e) {
                     alphaTab.Logger.debug(
@@ -123,6 +130,16 @@ if (alphaTab.Environment.isRunningInWorker) {
             return context.audioWorklet.addModule(settings.core.scriptFile);
         }
     );
+}
+
+// The address of the worker script in a webpack build (provided by @coderline/alphatab-webpack).
+function getWebpackWorkerUrl(): URL | null {
+    // @ts-expect-error
+    if (typeof __webpack_require__ === 'function' && typeof __webpack_require__.atwu === 'function') {
+        // @ts-expect-error
+        return new URL(__webpack_require__.atwu(), document.baseURI);
+    }
+    return null;
 }
 
 // The `audioWorklet` of an AudioContext, with `addModule` preloading the bundler chunks a

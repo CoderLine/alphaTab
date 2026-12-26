@@ -122,6 +122,32 @@ describe('WorkerCreation', () => {
         expect(await moduleWorkerScript('file:///project/alphaTab.mjs')).toBe('file:///project/alphaTab.worker.ts');
     });
 
+    /** Provides the address of the worker script like the runtime of a webpack build. */
+    function stubWebpackWorkerUrl(url: string): void {
+        vi.stubGlobal(
+            '__webpack_require__',
+            Object.assign(() => {}, { atwu: () => url })
+        );
+    }
+
+    it('webpack worker of the page origin runs without a blob', async () => {
+        setPlatform(WebPlatform.BrowserModule);
+        stubWebpackWorkerUrl('../assets/736.js');
+        WebWorkerFactories.createAlphaTabWebWorker(new Settings(), () => {});
+        expect(FakeWorker.created[0].type).toBe('module');
+        expect(FakeWorker.created[0].url).not.toMatch(/^blob:/);
+    });
+
+    it('webpack worker of another origin runs as classic script in a blob', async () => {
+        setPlatform(WebPlatform.BrowserModule);
+        stubWebpackWorkerUrl('https://cdn.example/assets/736.js');
+        WebWorkerFactories.createAlphaTabWebWorker(new Settings(), () => {});
+        expect(FakeWorker.created[0].type).toBe('classic');
+        expect(await workerScript()).toBe(
+            `Object.defineProperty(self,'location',{value:new URL("https://cdn.example/assets/736.js")});importScripts=(load=>(...urls)=>load(...urls.map(u=>new URL(u,location))))(importScripts);importScripts("https://cdn.example/assets/736.js")`
+        );
+    });
+
     /** The errors of an API object whose renderer, player and exporter start their workers. */
     function startWorkers(): Error[] {
         setPlatform(WebPlatform.Browser);

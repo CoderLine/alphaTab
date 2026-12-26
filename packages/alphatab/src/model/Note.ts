@@ -1229,6 +1229,19 @@ export class Note {
                     }
                 }
             }
+        } else if (this.hasBend) {
+            const count = points!.length;
+            const value = points![count - 1].value;
+            if (this.bendType === BendType.BendRelease && count < 3) {
+                const origin = count > 1 ? Math.min(points![0].value, value) : 0;
+                this.bendPoints = null;
+                this.maxBendPoint = null;
+                this.addBendPoint(new BendPoint(0, origin));
+                this.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, Math.max(points![0].value, value)));
+                this.addBendPoint(new BendPoint(BendPoint.MaxPosition, origin));
+            } else if (count === 1) {
+                this.addBendPoint(new BendPoint(BendPoint.MaxPosition, value));
+            }
         }
 
         // initial bend pitch offsets and forced accidentals don't play well together

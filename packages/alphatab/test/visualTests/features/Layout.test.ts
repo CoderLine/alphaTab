@@ -358,6 +358,13 @@ describe('LayoutTests', () => {
         );
     });
 
+    it('multibar-rests-tempo', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} \\tempo 120 . r.1 | r.1 | r.1 | r.1 | C4.4*4 | \\tempo 90 r.1 | r.1 | r.1 | C4.4*4',
+            'test-data/visual-tests/layout/multibar-rests-tempo.png'
+        );
+    });
+
     it('extended-barlines', async () => {
         await VisualTestHelper.runVisualTest('layout/extended-barlines.xml', undefined, o => {
             o.score.stylesheet.extendBarLines = true;

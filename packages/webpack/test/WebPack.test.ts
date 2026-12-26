@@ -56,7 +56,7 @@ function bundle(bundler: BundlerName, config: Record<string, unknown>): Promise<
             resolve({
                 errors: stats.compilation.errors.map(message),
                 warnings: stats.compilation.warnings.map(message),
-                stats: stats.toJson({ all: false, outputPath: true, chunks: true, chunkModules: true })
+                stats: stats.toJson({ all: false, ids: true, outputPath: true, chunks: true, chunkModules: true })
             });
         };
         if (bundler === 'rspack') {
@@ -185,6 +185,10 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         // the page lists the worklet's chunks for alphaTab's addAudioWorkletModule
         expect(appText).toContain('.atwm = function');
         expect(appText).toContain(JSON.stringify(coreFile));
+        // and the address of the worker, for a page on another origin
+        expect(appText).toContain(
+            `.atwu = function () { return __webpack_require__.p + __webpack_require__.u(${JSON.stringify(worker.id)}); };`
+        );
         expect(appText).not.toContain('__ALPHATAB_WEBPACK__');
         expect(appText).toContain('alphaTabApp = __webpack_exports__');
 

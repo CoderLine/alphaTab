@@ -27,7 +27,7 @@ HTML5 Canvas is a Web-only backend — .NET and Kotlin use [Skia](skia-backend).
 - **You do not need per-element CSS or hit-testing on the DOM.** alphaTab's own bounds lookup still works for mouse and touch — see [Bounds lookup](/docs/features/interact/bounds-lookup) — but you cannot restyle a single glyph via a CSS selector.
 - **You want HighDPI-aware raster output.** Canvas honors `display.scale` and the device pixel ratio, so the render stays sharp on retina and 4K displays.
 
-If you need selectable, styleable, or printable output, stay on [SVG](svg-output). Canvas is the tuning knob for throughput, not the default.
+If you need styleable or printable output, stay on [SVG](svg-output). Canvas is the tuning knob for throughput, not the default.
 
 ## Show it in code
 

@@ -5,10 +5,19 @@ import type * as webpackTypes from 'webpack';
  */
 const workletEntryPattern = /[\\/]alphaTab\.worklet\.(m?js|ts)$/;
 
+/**
+ * Matches the entry module of alphaTab's web worker (dist or TypeScript sources).
+ */
+const workerEntryPattern = /[\\/]alphaTab\.worker(\.min)?\.(m?js|ts)$/;
+
 function isWorkletEntryChunk(compilation: webpackTypes.Compilation, chunk: webpackTypes.Chunk): boolean {
+    return isEntryChunk(compilation, chunk, workletEntryPattern);
+}
+
+function isEntryChunk(compilation: webpackTypes.Compilation, chunk: webpackTypes.Chunk, pattern: RegExp): boolean {
     for (const module of compilation.chunkGraph.getChunkEntryModulesIterable(chunk)) {
         const name = module.nameForCondition?.();
-        if (name && workletEntryPattern.test(name)) {
+        if (name && pattern.test(name)) {
             return true;
         }
     }
@@ -22,14 +31,17 @@ function chunkFileName(compilation: webpackTypes.Compilation, chunk: webpackType
 }
 
 /**
- * Makes alphaTab's audio worklet entry load the chunks it shares with the page.
+ * Makes alphaTab's audio worklet entry load the chunks it shares with the page, and tells the page the address of
+ * alphaTab's web worker.
  *
  * An AudioWorkletGlobalScope cannot load scripts on its own, so the page adds them before the
  * worklet entry (alphaTab's `addAudioWorkletModule`). Contract with alphaTab:
  * - every runtime except the worklet's gets `__webpack_require__.atwm(workletUrl)`, returning the
  *   URLs of the chunks the worklet entry depends on, resolved against the worklet URL (an empty array
  *   for any other URL);
- * - the worklet runtime installs the chunks pushed to the chunk loading global before it started.
+ * - the worklet runtime installs the chunks pushed to the chunk loading global before it started;
+ * - with classic scripts as output, `__webpack_require__.atwu()` returns the URL of the worker entry, which alphaTab
+ *   starts from a blob when it is on another origin.
  *
  * Only APIs present in both webpack and Rspack are used.
  * @internal
@@ -56,7 +68,7 @@ export function registerWorkletRuntime(pluginName: string, compiler: webpackType
                 }
             }
 
-            return [
+            const lines = [
                 `${RuntimeGlobals.require}.atwm = function (url) {`,
                 `    var map = ${JSON.stringify(map)};`,
                 '    for (var id in map) {',
@@ -68,7 +80,16 @@ export function registerWorkletRuntime(pluginName: string, compiler: webpackType
                 '    }',
                 '    return [];',
                 '};'
-            ].join('\n');
+            ];
+            const worker = Array.from(compilation.chunks).find(c => isEntryChunk(compilation, c, workerEntryPattern));
+            if (worker && !compilation.outputOptions.module) {
+                // the runtime of the page has both globals, its `new Worker(...)` uses them
+                const publicPath = compilation.outputOptions.workerPublicPath;
+                const base = publicPath ? JSON.stringify(publicPath) : RuntimeGlobals.publicPath;
+                const file = `${RuntimeGlobals.getChunkScriptFilename}(${JSON.stringify(worker.id)})`;
+                lines.push(`${RuntimeGlobals.require}.atwu = function () { return ${base} + ${file}; };`);
+            }
+            return lines.join('\n');
         }
     }
 
@@ -104,8 +125,10 @@ export function registerWorkletRuntime(pluginName: string, compiler: webpackType
 
             // Decided per runtime: `executeModule` (used by loaders and builders at build time)
             // runs this hook for temporary chunks before the real chunk graph exists.
-            const hasWorklet = Array.from(compilation.chunks).some(c => isWorkletEntryChunk(compilation, c));
-            if (hasWorklet) {
+            const hasEntry = Array.from(compilation.chunks).some(
+                c => isWorkletEntryChunk(compilation, c) || isEntryChunk(compilation, c, workerEntryPattern)
+            );
+            if (hasEntry) {
                 compilation.addRuntimeModule(chunk, new WorkletChunkMapRuntimeModule());
                 runtimeRequirements.add(RuntimeGlobals.getChunkScriptFilename);
             }

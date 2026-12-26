@@ -208,6 +208,18 @@ new AlphaTabWebPackPlugin({
 Without a worklet, set [`player.outputMode`](/docs/reference/settings/player/outputmode) to the ScriptProcessor output. Without a worker, set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`: alphaTab then renders on the main thread. The setting does not affect the player. The synthesizer always runs in the worker, so without one there is no playback.
 :::
 
+## Scripts from a CDN {#cdn}
+
+The page can load the webpack output from another origin, such as a CDN. If the SoundFont is there too, set `player.soundFont` to its full address.
+
+The CDN must send an `Access-Control-Allow-Origin` header that allows your page. Browsers need it for the music font, without which no score appears, for the SoundFont, and for the Audio Worklet. If it is missing only for the scripts, the audio plays through a ScriptProcessor on the main thread.
+
+Browsers start no worker from another origin, so alphaTab starts a small worker from a `blob:` URL, which loads the script from the CDN. With a Content Security Policy, allow `blob:` in `worker-src`:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.example.com blob:; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src https://cdn.example.com; connect-src 'self' https://cdn.example.com
+```
+
 ## Content Security Policy {#csp}
 
 With a policy that allows only your own origin, webpack builds render and play, but the audio plays through a ScriptProcessor on the main thread instead of the Audio Worklet, and alphaTab logs a warning. The Audio Worklet needs a small script which alphaTab creates at runtime. Add `blob:` to `script-src` to allow it:

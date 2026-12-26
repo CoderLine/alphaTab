@@ -130,7 +130,7 @@ class HostFixture {
  */
 function surfaceDom(height: number, placeholders: string[]): string {
     return `div
-  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative;width:1000px;height:${height}px]
+  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:1000px;height:${height}px]
 ${placeholders.join('')}`;
 }
 
@@ -496,7 +496,7 @@ describe('WebCursorPainter', () => {
     div.at-selection [position:absolute]
 ${selection}    div.at-cursor-bar [position:absolute;width:100px;height:100px;transform:translate(0px, 0px) scale(0.01, 0.01);transformOrigin:top left;left:0;top:0;willChange:transform]
     div.at-cursor-beat [position:absolute;width:300px;height:100px;transform:translate(0px, 0px) scale(0.01, 0.01) translateX(-50%);transformOrigin:top left;transition:all 0s linear;left:0;top:0;willChange:transform]
-  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative]
+  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none]
 `;
     }
 
@@ -1252,16 +1252,28 @@ describe('WebPointerInputTouch', () => {
             f.touch('pointermove', 200, 100);
             f.touch('pointerup', 200, 100);
             expect(f.log).toEqual([]);
-            expect(f.surfaceElement.style['-webkit-user-select']).toBe('');
         }
+    });
+
+    it('keeps-the-text-of-the-score-unselectable', () => {
+        const f = new TouchFixture(p => {
+            p.playerMode = PlayerMode.Disabled;
+            p.enableSeekToClick = false;
+            p.enablePlaybackRangeSelection = false;
+        });
+        const style = f.surfaceElement.style;
+        expect(style['user-select']).toBe('none');
+        expect(style['-webkit-user-select']).toBe('none');
+        expect(style['-webkit-touch-callout']).toBe('none');
+        f.touch('pointerdown', 100, 100);
+        expect(style['user-select']).toBe('none');
+        expect(style['-webkit-user-select']).toBe('none');
+        expect(style['-webkit-touch-callout']).toBe('none');
     });
 
     it('follows-the-settings-of-each-touch', () => {
         const f = new TouchFixture();
-        const style = f.surfaceElement.style;
         f.touch('pointerdown', 100, 100);
-        expect(style['-webkit-user-select']).toBe('none');
-        expect(style['-webkit-touch-callout']).toBe('none');
         // turned off by the app while it handles the press
         f.player.enablePlaybackRangeSelection = false;
         f.window.runTimeouts(500);
@@ -1269,9 +1281,12 @@ describe('WebPointerInputTouch', () => {
         f.touch('pointerup', 200, 100);
         expect(f.log).toEqual([]);
 
+        f.player.enablePlaybackRangeSelection = true;
         f.touch('pointerdown', 100, 100);
-        expect(style['-webkit-user-select']).toBe('');
-        expect(style['-webkit-touch-callout']).toBe('');
+        f.window.runTimeouts(500);
+        f.touch('pointermove', 200, 100);
+        f.touch('pointerup', 200, 100);
+        expect(f.log).toEqual(['down:100,100', 'move:200,100', 'up:200,100']);
     });
 
     it('waits-for-the-hold-time-of-the-settings', () => {

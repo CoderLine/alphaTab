@@ -1422,6 +1422,20 @@ export class Beat {
                     }
                 }
             }
+        } else if (this.hasWhammyBar) {
+            const count = points!.length;
+            const value = points![count - 1].value;
+            if (this.whammyBarType === WhammyType.Dip && count < 3) {
+                const origin = count > 1 ? points![0].value : 0;
+                this.whammyBarPoints = null;
+                this.maxWhammyPoint = null;
+                this.minWhammyPoint = null;
+                this.addWhammyBarPoint(new BendPoint(0, origin));
+                this.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, value));
+                this.addWhammyBarPoint(new BendPoint(BendPoint.MaxPosition, origin));
+            } else if (count === 1) {
+                this.addWhammyBarPoint(new BendPoint(BendPoint.MaxPosition, value));
+            }
         }
 
         if (needCopyBeatForBend) {

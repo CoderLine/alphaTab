@@ -198,14 +198,14 @@ const bytes = midiFile.toBinary();
 
 ```cs
 using System.IO;
+using System.Linq;
 using AlphaTab.Midi;
 
 var midiFile = new MidiFile();
 var handler = new AlphaSynthMidiFileHandler(midiFile);
 new MidiFileGenerator(score, settings, handler).Generate();
 
-// The bytes of a .mid file
-var bytes = midiFile.ToBinary();
+File.WriteAllBytes("song.mid", midiFile.ToBinary().ToArray<byte>());
 ```
 
 </TabItem>

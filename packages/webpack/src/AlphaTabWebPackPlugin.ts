@@ -87,9 +87,9 @@ export class AlphaTabWebPackPlugin {
         // configured for its code (e.g. Angular disables worker parsing).
         const hostWorkerSyntax = options.module.parser?.javascript?.worker;
         const worker: string[] = [];
+        registerWorkletRuntime(pluginName, compiler);
         if (audioWorklets) {
             worker.push(workletSyntax);
-            registerWorkletRuntime(pluginName, compiler);
         }
         if (webWorkers) {
             worker.push('Worker');

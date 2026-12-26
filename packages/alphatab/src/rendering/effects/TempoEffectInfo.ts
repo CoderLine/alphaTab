@@ -38,7 +38,7 @@ export const tempoEffectInfo: EffectInfo = {
     effectId: 'EffectTempo',
     notationElement: NotationElement.EffectTempo,
     hideOnMultiTrack: true,
-    sizingMode: EffectBarGlyphSizing.SinglePreBeat,
+    sizingMode: EffectBarGlyphSizing.SingleStartBar,
     shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat): boolean => {
         return (
             beat.voice.bar.staff.index === 0 &&
@@ -50,6 +50,6 @@ export const tempoEffectInfo: EffectInfo = {
     createNewGlyph: (renderer: BarRendererBase, _beat: Beat): EffectGlyph => {
         return new BarTempoGlyph(getTempoMarks(renderer));
     },
-    canExpand: (_from: Beat, _to: Beat): boolean => true,
+    canExpand: (_from: Beat, _to: Beat): boolean => false,
     placementCategory: EffectBandPlacementCategory.SystemMarker
 };
