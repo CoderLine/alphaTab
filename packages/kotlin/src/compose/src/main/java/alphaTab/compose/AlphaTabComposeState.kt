@@ -1,6 +1,7 @@
 package alphaTab.compose
 
 import alphaTab.AlphaTabApi
+import alphaTab.AlphaTabState
 import alphaTab.AlphaTabStateProperty
 import alphaTab.ControlDefaults
 import alphaTab.PlaybackRestore
@@ -39,11 +40,11 @@ import kotlinx.coroutines.flow.asStateFlow
  * @since 1.10.0
  */
 @Stable
-public class AlphaTabState internal constructor(
+public class AlphaTabComposeState internal constructor(
     /** The engine: loads, lays out, renders and plays the score. */
     public val api: AlphaTabApi
 ) {
-    private val _values: alphaTab.AlphaTabState = api.state
+    private val _values: AlphaTabState = api.state
     private val _score = MutableStateFlow(_values.score)
     private val _playerState = MutableStateFlow(_values.playerState)
     private val _isReadyForPlayback = MutableStateFlow(_values.isReadyForPlayback)
@@ -159,9 +160,12 @@ public class AlphaTabState internal constructor(
     }
 }
 
-/** Keeps an [AlphaTabState] across configuration changes and destroys its engine when cleared. */
+/**
+ * Keeps an [AlphaTabComposeState] across configuration changes and destroys its engine when
+ * cleared.
+ */
 internal class AlphaTabStateHolder(context: Context, configureSettings: Settings.() -> Unit) : ViewModel() {
-    val state: AlphaTabState = AlphaTabState(
+    val state: AlphaTabComposeState = AlphaTabComposeState(
         AlphaTabApi(context, ControlDefaults.createSettings().apply(configureSettings))
     )
 
@@ -171,8 +175,8 @@ internal class AlphaTabStateHolder(context: Context, configureSettings: Settings
 }
 
 /**
- * Creates the [AlphaTabState] of an [AlphaTab], or returns the existing one after a configuration
- * change.
+ * Creates the [AlphaTabComposeState] of an [AlphaTab], or returns the existing one after a
+ * configuration change.
  *
  * The state is kept in a `ViewModel` of the current `LocalViewModelStoreOwner`, which destroys
  * the engine when it is cleared. Its view state (scroll offsets, playback position, playback
@@ -188,14 +192,14 @@ internal class AlphaTabStateHolder(context: Context, configureSettings: Settings
  *   of the call in the composition identifies it, like for `rememberSaveable`.
  * @param configureSettings Prepares the settings of a new engine. It is called only when the
  *   engine is created, not after a configuration change; change settings later with
- *   [AlphaTabState.updateSettings].
+ *   [AlphaTabComposeState.updateSettings].
  * @since 1.10.0
  */
 @Composable
 public fun rememberAlphaTabState(
     key: String? = null,
     configureSettings: Settings.() -> Unit = {}
-): AlphaTabState {
+): AlphaTabComposeState {
     val context = LocalContext.current.applicationContext
     val positionKey = currentCompositeKeyHashCode
     val holder = viewModel(key = "alphaTab:" + (key ?: positionKey.toString(36))) {
@@ -210,7 +214,7 @@ public fun rememberAlphaTabState(
     return state
 }
 
-private fun viewStateSaver(state: AlphaTabState): Saver<AlphaTabState, Any> = Saver(
+private fun viewStateSaver(state: AlphaTabComposeState): Saver<AlphaTabComposeState, Any> = Saver(
     save = { with(AlphaTabViewState.Saver) { save(it.captureViewState()) } },
     restore = { saved ->
         AlphaTabViewState.Saver.restore(saved)?.let { state.restoreViewState(it) }

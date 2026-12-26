@@ -101,7 +101,7 @@ import kotlin.math.ceil
  */
 @Composable
 public fun AlphaTab(
-    state: AlphaTabState,
+    state: AlphaTabComposeState,
     modifier: Modifier = Modifier,
     source: AlphaTabSource? = null,
     trackSelection: TrackSelection = TrackSelection.first,
@@ -306,7 +306,7 @@ private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors, boun
  * input of the surface. A later composable showing the same state takes the surface over; its
  * scroll animations run in [scope].
  */
-private class HostInput(private val state: AlphaTabState, private val scope: CoroutineScope) {
+private class HostInput(private val state: AlphaTabComposeState, private val scope: CoroutineScope) {
     private val _scroller = state.scroller
     private val _connection = SurfaceConnection(_scroller, AndroidRenderImages).also { connection ->
         connection.connected = {

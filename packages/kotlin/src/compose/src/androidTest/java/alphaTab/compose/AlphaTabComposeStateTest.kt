@@ -39,7 +39,7 @@ private val LONG_TEX = "\\title \"Long\" . " + (1..60).joinToString(" | ") { "C4
 
 /** An activity showing an [AlphaTab] whose state survives recreation. */
 class AlphaTabTestActivity : ComponentActivity() {
-    lateinit var state: AlphaTabState
+    lateinit var state: AlphaTabComposeState
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,7 +96,7 @@ class AlphaTabSourceTest {
         var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
         var tracks by mutableStateOf<TrackSelection>(TrackSelection.first)
         var otherState by mutableStateOf(0)
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         rule.setContent {
             state = rememberAlphaTabState()
             // recompositions without a change of source or tracks must not reload
@@ -152,7 +152,7 @@ class AlphaTabTouchTest {
 
     @Test
     fun theHoldTimeOfTheSettingsStartsTheSelection() {
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         var appTimeout = 0L
         rule.setContent {
             state = rememberAlphaTabState()
@@ -205,7 +205,7 @@ class AlphaTabStateRestorationTest {
     @Test
     fun viewStateIsRestoredIntoANewEngine() {
         val owners = ArrayList<Owner>()
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         val tester = StateRestorationTester(rule)
         tester.setContent {
             // a new store per composition: after a process death the ViewModel is gone as well

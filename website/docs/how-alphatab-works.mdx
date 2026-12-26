@@ -175,9 +175,9 @@ public sealed class SongViewModel
 
 ```kotlin
 import alphaTab.LayoutMode
-import alphaTab.compose.AlphaTabState
+import alphaTab.compose.AlphaTabComposeState
 
-fun showLarger(state: AlphaTabState) {
+fun showLarger(state: AlphaTabComposeState) {
     state.updateSettings {
         display.scale = 1.5
         display.layoutMode = LayoutMode.Horizontal

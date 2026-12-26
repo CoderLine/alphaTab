@@ -4,8 +4,8 @@ import alphaTab.PlaybackRestore
 import androidx.compose.runtime.saveable.Saver
 
 /**
- * The state of an [AlphaTabState] kept across a process death: what the user sees and set up,
- * without the score itself, which the app provides again as the source.
+ * The state of an [AlphaTabComposeState] kept across a process death: what the user sees and set
+ * up, without the score itself, which the app provides again as the source.
  */
 internal data class AlphaTabViewState(
     val scrollX: Int = 0,

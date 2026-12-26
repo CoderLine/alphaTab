@@ -70,7 +70,7 @@ Pass another `source` to show another score, and another `trackSelection` to sho
 
 `TrackSelection.first` is the default; `all`, `indexes(…)` and `tracks(…)` select others.
 
-Import the types one by one, as in the example. The packages `alphaTab` and `alphaTab.compose` both contain a class `AlphaTabState`; if you import both packages with `*`, the name is ambiguous. In Compose, you need `alphaTab.compose.AlphaTabState`. Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions of the package `alphaTab` with an import of their own.
+Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions of the package `alphaTab` with an import of their own.
 
 ## Settings
 
@@ -96,10 +96,10 @@ The composable draws images; the SVG engine does not work in it.
 
 ## Playback and state
 
-`AlphaTabState` tells your UI what the player does. Its values are `StateFlow`s:
+`AlphaTabComposeState` tells your UI what the player does. Its values are `StateFlow`s:
 
 ```kotlin
-import alphaTab.compose.AlphaTabState
+import alphaTab.compose.AlphaTabComposeState
 import alphaTab.synth.PlayerState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
@@ -109,7 +109,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun PlayerBar(state: AlphaTabState) {
+fun PlayerBar(state: AlphaTabComposeState) {
     val playerState by state.playerState.collectAsStateWithLifecycle()
     val isReady by state.isReadyForPlayback.collectAsStateWithLifecycle()
     val position by state.position.collectAsStateWithLifecycle()
