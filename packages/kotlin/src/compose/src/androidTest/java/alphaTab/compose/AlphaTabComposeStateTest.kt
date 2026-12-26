@@ -44,7 +44,7 @@ class AlphaTabTestActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             AlphaTab(
                 state,
                 Modifier.fillMaxSize(),
@@ -98,7 +98,7 @@ class AlphaTabSourceTest {
         var otherState by mutableStateOf(0)
         lateinit var state: AlphaTabComposeState
         rule.setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             // recompositions without a change of source or tracks must not reload
             otherState.toString()
             AlphaTab(state, Modifier.fillMaxSize(), source = source, trackSelection = tracks)
@@ -155,7 +155,7 @@ class AlphaTabTouchTest {
         lateinit var state: AlphaTabComposeState
         var appTimeout = 0L
         rule.setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             appTimeout = LocalViewConfiguration.current.longPressTimeoutMillis
             AlphaTab(state, Modifier.fillMaxSize().testTag("score"), source = AlphaTabSource.tex(TEX))
         }
@@ -211,7 +211,7 @@ class AlphaTabStateRestorationTest {
             // a new store per composition: after a process death the ViewModel is gone as well
             val owner = remember { Owner().also { owners.add(it) } }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                state = rememberAlphaTabState()
+                state = rememberAlphaTabComposeState()
                 AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.tex(LONG_TEX))
             }
         }

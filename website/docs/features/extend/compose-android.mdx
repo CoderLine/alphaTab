@@ -1,6 +1,6 @@
 ---
 title: "Jetpack Compose on Android"
-description: "Embed in Compose UIs with rememberAlphaTabState and AlphaTab."
+description: "Embed in Compose UIs with rememberAlphaTabComposeState and AlphaTab."
 sidebar_custom_props:
   feature_chapter: hosting
   feature_order: 5
@@ -11,13 +11,13 @@ keywords:
   - Jetpack Compose
   - Compose
   - Kotlin
-  - rememberAlphaTabState
+  - rememberAlphaTabComposeState
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-You have an Android app with Jetpack Compose and want to show and play scores in it. The `AlphaTab` composable shows the score, the cursors and the selection. `rememberAlphaTabState()` holds the score and the player, also across rotations. For apps with Views and XML layouts, use the [`AlphaTabView`](/docs/features/extend/alphatabview-android).
+You have an Android app with Jetpack Compose and want to show and play scores in it. The `AlphaTab` composable shows the score, the cursors and the selection. `rememberAlphaTabComposeState()` holds the score and the player, also across rotations. For apps with Views and XML layouts, use the [`AlphaTabView`](/docs/features/extend/alphatabview-android).
 
 <AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
 
@@ -39,7 +39,7 @@ The app needs minSdk 26, compileSdk 37.1 or newer (`compileSdk { version = relea
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.indexes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -47,7 +47,7 @@ import androidx.compose.ui.Modifier
 
 @Composable
 fun ScoreScreen() {
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -74,13 +74,13 @@ Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions o
 
 ## Settings
 
-A new state starts with the player, the playback cursors, seek by tap and range selection turned on. Change these and other settings in the lambda of `rememberAlphaTabState`:
+A new state starts with the player, the playback cursors, seek by tap and range selection turned on. Change these and other settings in the lambda of `rememberAlphaTabComposeState`:
 
 ```kotlin
 import alphaTab.LayoutMode
 import alphaTab.ScrollMode
 
-val state = rememberAlphaTabState {
+val state = rememberAlphaTabComposeState {
     display.layoutMode = LayoutMode.Horizontal
     player.scrollMode = ScrollMode.Continuous
 }
@@ -144,7 +144,7 @@ fun PlayerBar(state: AlphaTabComposeState) {
 - The state ends with its activity, fragment or navigation destination, for example when the user leaves the screen.
 - When Android ended your app in the background, the position, the selected range, the speed and the scroll position are restored once the score is loaded again. Playback does not start on its own.
 - Show a state in one `AlphaTab` at a time. A second one with the same state takes the display over.
-- To keep several states apart, for example one per song, pass a `key` to `rememberAlphaTabState`.
+- To keep several states apart, for example one per song, pass a `key` to `rememberAlphaTabComposeState`.
 
 If the user picks the song, keep the source in `rememberSaveable`, so that it is still there when Android restarts the app. `AlphaTabSource.Saver` saves URIs, assets and alphaTex. For a file from the document picker, also take the persistable permission:
 
@@ -152,7 +152,7 @@ If the user picks the song, keep the source in `rememberSaveable`, so that it is
 import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -170,7 +170,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun SongScreen() {
     val context = LocalContext.current
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
         mutableStateOf<AlphaTabSource?>(AlphaTabSource.asset("scores/song.gp"))
     }

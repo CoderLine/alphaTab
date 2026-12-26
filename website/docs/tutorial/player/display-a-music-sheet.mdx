@@ -419,7 +419,7 @@ desktop.Exit += (_, _) => viewModel.Dispose();
 
 <Platform only="kotlin">
 
-On Android, `rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, so it survives a rotation of the device together with the loaded song, the layout and the scroll position. The state destroys the engine when the activity finishes; you do not call `destroy()` yourself. The composable `AlphaTab(state = …)` displays the music sheet of the state. The engine starts with the player already enabled; step 6 explains it.
+On Android, `rememberAlphaTabComposeState()` creates the engine and keeps it in a `ViewModel` of the activity, so it survives a rotation of the device together with the loaded song, the layout and the scroll position. The state destroys the engine when the activity finishes; you do not call `destroy()` yourself. The composable `AlphaTab(state = …)` displays the music sheet of the state. The engine starts with the player already enabled; step 6 explains it.
 
 Create the state at the start of `TutorialScreen`, and replace the placeholder in the content area with the `AlphaTab` composable:
 
@@ -427,7 +427,7 @@ Create the state at the start of `TutorialScreen`, and replace the placeholder i
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen() {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
 
     Scaffold(
         // ...
@@ -442,7 +442,7 @@ fun TutorialScreen() {
 }
 ```
 
-Add the imports `alphaTab.compose.AlphaTab` and `alphaTab.compose.rememberAlphaTabState`. The `innerPadding` of the `Scaffold` keeps the viewport between the two bars. The `Box` around `AlphaTab` holds the loading indicator later in this step.
+Add the imports `alphaTab.compose.AlphaTab` and `alphaTab.compose.rememberAlphaTabComposeState`. The `innerPadding` of the `Scaffold` keeps the viewport between the two bars. The `Box` around `AlphaTab` holds the loading indicator later in this step.
 
 `alphaTab.api` is the full `AlphaTabApi`, the same engine object the web and .NET versions use. The state adds flows for the values a screen shows (the loaded song, errors, the player state) and functions such as `updateSettings`; everything else, like the events of this step, you reach through `alphaTab.api`.
 
@@ -563,7 +563,7 @@ Keep the source in a `rememberSaveable` with the `AlphaTabSource.Saver` of alpha
 The open button starts the document picker of Android with `ActivityResultContracts.OpenDocument()`. The picked file arrives as a `Uri`, which `AlphaTabSource.url` wraps:
 
 ```kotlin title="MainActivity.kt"
-val alphaTab = rememberAlphaTabState()
+val alphaTab = rememberAlphaTabComposeState()
 
 var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
     mutableStateOf<AlphaTabSource?>(null)
@@ -752,7 +752,7 @@ The footer shows the message of the error after the open button. As long as ther
 
 <Platform only="kotlin">
 
-The state of `rememberAlphaTabState` offers the latest error as the flow `error`, which turns back to `null` when the next song loads. Collect it with `collectAsStateWithLifecycle()` like any other `StateFlow`.
+The state of `rememberAlphaTabComposeState` offers the latest error as the flow `error`, which turns back to `null` when the next song loads. Collect it with `collectAsStateWithLifecycle()` like any other `StateFlow`.
 
 Show the message in a snackbar, and hide the loading indicator: when a file cannot be read, alphaTab does not render, and `renderFinished` does not fire.
 
@@ -1278,7 +1278,7 @@ import alphaTab.AlphaTabSource
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
@@ -1338,7 +1338,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen() {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
 
     var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
         mutableStateOf<AlphaTabSource?>(null)

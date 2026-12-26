@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The engine of an [AlphaTab] and the state it displays, created with [rememberAlphaTabState].
+ * The engine of an [AlphaTab] and the state it displays, created with [rememberAlphaTabComposeState].
  *
  * The state outlives the composition and the activity: it is kept in a `ViewModel` of the
  * nearest `ViewModelStoreOwner` (the activity, a fragment or a navigation destination), so a
@@ -196,7 +196,7 @@ internal class AlphaTabStateHolder(context: Context, configureSettings: Settings
  * @since 1.10.0
  */
 @Composable
-public fun rememberAlphaTabState(
+public fun rememberAlphaTabComposeState(
     key: String? = null,
     configureSettings: Settings.() -> Unit = {}
 ): AlphaTabComposeState {

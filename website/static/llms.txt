@@ -165,7 +165,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Programmatic score construction](https://alphatab.net/docs/features/extend/programmatic-score-construction): Build a score in code, note by note, and show it without a source file.
 - [Traversing and mutating the model](https://alphatab.net/docs/features/extend/traversing-and-mutating-the-model): Look things up in a loaded score and change it: transpose a note, remove an effect, insert a beat.
 - [Worker and worklet initialization](https://alphatab.net/docs/features/extend/worker-and-worklet-initialization): `initializeMain`, `initializeWorker`, `initializeAudioWorklet` and the core, worker and worklet exports for custom setups.
-- [Jetpack Compose on Android](https://alphatab.net/docs/features/extend/compose-android): Embed in Compose UIs with rememberAlphaTabState and AlphaTab.
+- [Jetpack Compose on Android](https://alphatab.net/docs/features/extend/compose-android): Embed in Compose UIs with rememberAlphaTabComposeState and AlphaTab.
 - [AlphaTabView on Android](https://alphatab.net/docs/features/extend/alphatabview-android): Embed in Android layouts (Views).
 - [Avalonia control](https://alphatab.net/docs/features/extend/avalonia-control): Embed in Avalonia apps on Windows, Linux and macOS with AlphaTabView.
 - [.NET MAUI control](https://alphatab.net/docs/features/extend/maui-control): Embed in .NET MAUI apps on Android with AlphaTabView.

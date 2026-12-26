@@ -82,19 +82,19 @@ An `AlphaTabView` without a bound engine creates its own when it is first shown 
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-`rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, fragment or navigation destination. A rotation or another configuration change re-creates the UI, not the engine: the song, the layout, the scroll position and the playback survive. The engine is destroyed when that `ViewModel` is cleared; you do not call `destroy()` yourself. `state.api` is the full `AlphaTabApi`.
+`rememberAlphaTabComposeState()` creates the engine and keeps it in a `ViewModel` of the activity, fragment or navigation destination. A rotation or another configuration change re-creates the UI, not the engine: the song, the layout, the scroll position and the playback survive. The engine is destroyed when that `ViewModel` is cleared; you do not call `destroy()` yourself. `state.api` is the full `AlphaTabApi`.
 
 ```kotlin
 import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
 fun ScoreScreen() {
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -103,7 +103,7 @@ fun ScoreScreen() {
 }
 ```
 
-The engine starts with the player, the cursor and seek by tap enabled. The `configureSettings` lambda of `rememberAlphaTabState` changes the settings of a new engine; it does not run again after a rotation.
+The engine starts with the player, the cursor and seek by tap enabled. The `configureSettings` lambda of `rememberAlphaTabComposeState` changes the settings of a new engine; it does not run again after a rotation.
 
 </TabItem>
 </Tabs>

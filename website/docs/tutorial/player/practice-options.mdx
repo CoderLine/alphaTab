@@ -441,7 +441,7 @@ onLoopingChange = { enabled ->
 },
 ```
 
-Looping and the playback speed of the next section differ from the other controls in one point. When Android ends the app in the background and the user returns, `rememberAlphaTabState` creates a new engine and restores part of the old one from the saved state: the scroll position, the playback position and range, `isLooping` and `playbackSpeed`. The view model is new as well and starts with its defaults, so the loop chip would show "off" while the engine loops. The count-in, the metronome, the zoom and the layout start with their defaults on both sides and agree.
+Looping and the playback speed of the next section differ from the other controls in one point. When Android ends the app in the background and the user returns, `rememberAlphaTabComposeState` creates a new engine and restores part of the old one from the saved state: the scroll position, the playback position and range, `isLooping` and `playbackSpeed`. The view model is new as well and starts with its defaults, so the loop chip would show "off" while the engine loops. The count-in, the metronome, the zoom and the layout start with their defaults on both sides and agree.
 
 Instead of saving the two values a second time, the screen takes them from the engine when it starts:
 
@@ -452,7 +452,7 @@ LaunchedEffect(alphaTab) {
 }
 ```
 
-The effect runs after the first composition, when `rememberAlphaTabState` has applied the restored values. After a rotation, it reads the values the view model already holds. `setSpeed` follows in the next section.
+The effect runs after the first composition, when `rememberAlphaTabComposeState` has applied the restored values. After a rotation, it reads the values the view model already holds. `setSpeed` follows in the next section.
 
 </Platform>
 
@@ -1593,7 +1593,7 @@ import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
 import alphaTab.indexes
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import alphaTab.synth.PlayerState
 import android.content.Intent
@@ -1657,7 +1657,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
     val score by alphaTab.score.collectAsStateWithLifecycle()
     val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
     val playerState by alphaTab.playerState.collectAsStateWithLifecycle()

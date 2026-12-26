@@ -26,7 +26,7 @@ Four packages on Maven Central cover the Kotlin target:
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer. It contains the importers and exporters, the renderer and the synthesizer, and is used through the [low-level APIs](/docs/guides/lowlevel-apis). It has no UI control and no audio output.
 - [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library (minSdk 26). It adds the `AlphaTabView`, the Android canvas and the audio output, and brings in `alphaTab-core` and `alphaTab-soundfont` as dependencies.
 - [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the default SoundFont of the Android controls as an asset of the app. Apps that play with a SoundFont of their own exclude it, see [Default SoundFont](#default-soundfont).
-- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control (minSdk 26, compileSdk 37.1 or newer), `rememberAlphaTabState` and the `AlphaTab` composable. It brings in `net.alphatab:alphaTab`.
+- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control (minSdk 26, compileSdk 37.1 or newer), `rememberAlphaTabComposeState` and the `AlphaTab` composable. It brings in `net.alphatab:alphaTab`.
 
 New Android apps use the Compose control. The `AlphaTabView` is the choice for apps built with Views and XML layouts. Always use the packages in the same version: each one requires exactly its own version of the package it builds on. Pre-release snapshots are published to [central.sonatype.com/repository/maven-snapshots](https://central.sonatype.com/repository/maven-snapshots/).
 
@@ -173,12 +173,12 @@ The Android library bundles the Bravura font, brings the [default SoundFont](#de
 
 ### Jetpack Compose {#jetpack-compose}
 
-The Compose control is the default for new apps. The app applies the Kotlin Compose compiler plugin, like any Compose app. `rememberAlphaTabState()` creates the engine and keeps it across rotations, `AlphaTab` displays it:
+The Compose control is the default for new apps. The app applies the Kotlin Compose compiler plugin, like any Compose app. `rememberAlphaTabComposeState()` creates the engine and keeps it across rotations, `AlphaTab` displays it:
 
 ```kotlin
 import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val state = rememberAlphaTabState()
+            val state = rememberAlphaTabComposeState()
             AlphaTab(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
