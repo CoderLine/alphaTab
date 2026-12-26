@@ -204,7 +204,7 @@ export interface IAlphaSynth {
     isSynthesizerEnabled: boolean;
 
     /**
-     * The volume of the synthesizer as percentage (0-1).
+     * The volume of the synthesizer as percentage (1 = 100 %).
      * @remarks
      * The volume of everything the synthesizer plays (song, metronome, count-in and
      * {@link playOneTimeMidiFile}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it
@@ -268,7 +268,7 @@ export interface IAlphaSynth {
     isMediaEnabled: boolean;
 
     /**
-     * The volume of the backing track or external media as percentage (0-1).
+     * The volume of the backing track or external media as percentage (1 = 100 %).
      * @remarks
      * Applied as `masterVolume` of the backing track output or the `IExternalMediaHandler`, multiplied with
      * {@link masterVolume}. Without a media it has no effect.
