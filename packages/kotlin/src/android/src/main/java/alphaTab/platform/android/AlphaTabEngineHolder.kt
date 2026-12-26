@@ -9,9 +9,13 @@ import androidx.lifecycle.ViewModelProvider
 internal class AlphaTabEngineHolder : ViewModel() {
     var api: AlphaTabApiBase<AlphaTabView>? = null
 
-    override fun onCleared() {
+    fun destroyApi() {
         api?.destroy()
         api = null
+    }
+
+    override fun onCleared() {
+        destroyApi()
     }
 
     object Factory : ViewModelProvider.Factory {

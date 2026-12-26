@@ -131,13 +131,13 @@ class ScoreActivity : ComponentActivity() {
         setContentView(R.layout.activity_main)
 
         val view = findViewById<AlphaTabView>(R.id.alphatab_view)
-        view.api = viewModel.api
+        view.api = viewModel.api // before the other properties, which would create an engine of the view
         view.source = AlphaTabSource.asset("scores/song.gp")
     }
 }
 ```
 
-The attributes for the score and the settings are for the engine that the view creates. With an engine of your own, set the source and the settings in code.
+The attributes for the score and the tracks also apply to an engine of your own. The attributes for the settings do not: pass the settings to `createApi`. After a rotation, the song does not load again.
 
 ## Settings
 

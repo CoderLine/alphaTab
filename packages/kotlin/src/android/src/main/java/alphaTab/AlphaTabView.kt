@@ -51,12 +51,14 @@ import net.alphatab.R
 public class AlphaTabView : RelativeLayout {
     private var _api: AlphaTabApiBase<AlphaTabView>? = null
     private var _ownsApi = false
+    private var _holder: AlphaTabEngineHolder? = null
     private var _isCreatedHere = false
     private var _lifecycle: Lifecycle? = null
     private val _scrollSurface: AlphaTabScrollSurface
 
     private var _source: AlphaTabSource? = null
-    private var _trackSelection: TrackSelection = TrackSelection.first
+    private var _trackSelection: TrackSelection? = null
+    private var _handleAudioFocus: Boolean? = null
     private var _pendingRestore: SavedState? = null
 
     private var _tracks: Iterable<Track>? = null
@@ -82,7 +84,7 @@ public class AlphaTabView : RelativeLayout {
      * @since 1.10.0
      */
     public var trackSelection: TrackSelection
-        get() = _trackSelection
+        get() = _trackSelection ?: TrackSelection.first
         set(value) {
             _trackSelection = value
             applySource(resolveApi())
@@ -115,7 +117,8 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * The settings of the engine. Setting a new object applies it and re-renders the score. To
-     * change single settings, prefer `api.updateSettings { … }`.
+     * change single settings, prefer `api.updateSettings { … }`. An engine set as [api] keeps its
+     * own settings, which replace the ones set here and in XML before.
      */
     public var settings: Settings
         get() = _api?.settings ?: _settings
@@ -165,12 +168,14 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * Whether the engine holds the audio focus while playing and pauses when another app takes it
-     * or the headphones are unplugged. Default: `true`.
+     * or the headphones are unplugged. Default: `true`. An engine set as [api] keeps its own value,
+     * unless this property was set.
      * @since 1.10.0
      */
     public var handleAudioFocus: Boolean
         get() = facadeOf(resolveApi()).handleAudioFocus
         set(value) {
+            _handleAudioFocus = value
             facadeOf(resolveApi()).handleAudioFocus = value
         }
 
@@ -178,26 +183,32 @@ public class AlphaTabView : RelativeLayout {
      * The engine displayed by this view, see the class documentation for its lifetime.
      *
      * Setting it displays an engine of the app, created with [createApi], instead of the view's own
-     * engine. The app owns an engine it sets: the view never destroys it, so it can live in the
-     * app's `ViewModel` and be set on the view of every new activity instance.
+     * engine, which is destroyed. The app owns an engine it sets: the view never destroys it, so it
+     * can live in the app's `ViewModel` and be set on the view of every new activity instance.
+     *
+     * The [source] and [trackSelection] of the view, also the ones from XML, apply to the engine, no
+     * matter if they are set before or after it; an engine already displaying an equal source does
+     * not load it again. Without them the engine keeps its score and tracks. Set the engine before
+     * the other properties, which otherwise create the view's own engine first.
      */
     public var api: AlphaTabApiBase<AlphaTabView>
         get() = resolveApi()
         set(value) {
             facadeOf(value)
-            val previous = _api
-            if (previous === value) {
+            if (_api === value) {
                 return
             }
             _scrollSurface.bind(null)
-            if (previous != null && _ownsApi) {
-                previous.destroy()
-            }
+            destroyEngineOfView()
             _api = value
-            _ownsApi = false
             _isCreatedHere = false
             _settings = value.settings
             bind(value)
+            if (_source == null && _tracks != null) {
+                renderTracks()
+            } else if (_source != null || _trackSelection != null) {
+                applySource(value)
+            }
         }
 
     public constructor(context: Context) : this(context, null)
@@ -249,7 +260,7 @@ public class AlphaTabView : RelativeLayout {
                 tex != null -> AlphaTabSource.tex(tex)
                 else -> null
             }
-            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_alphaTabTrackSelection))
+            _trackSelection = a.getString(R.styleable.AlphaTabView_alphaTabTrackSelection)?.let { parseTracks(it) }
         } finally {
             a.recycle()
         }
@@ -268,6 +279,7 @@ public class AlphaTabView : RelativeLayout {
                 holder.api = it
                 created = true
             }
+            _holder = holder
             _ownsApi = false
         } else {
             api = createOwnApi()
@@ -288,7 +300,18 @@ public class AlphaTabView : RelativeLayout {
         AlphaTabApiBase(PlatformBinding(AndroidPlatformFacade<AlphaTabView>(context)) { it._settings }, this)
 
     private fun bind(api: AlphaTabApiBase<AlphaTabView>) {
+        _handleAudioFocus?.let { facadeOf(api).handleAudioFocus = it }
         _scrollSurface.bind(api.surface)
+    }
+
+    /** Destroys the displayed engine if this view or an earlier instance of it created it. */
+    private fun destroyEngineOfView() {
+        _holder?.destroyApi()
+        _holder = null
+        if (_ownsApi) {
+            _api?.destroy()
+            _ownsApi = false
+        }
     }
 
     /** Applies the source and the saved state to an engine created by this view. */
@@ -319,7 +342,7 @@ public class AlphaTabView : RelativeLayout {
     }
 
     private fun applySource(api: AlphaTabApiBase<AlphaTabView>) {
-        api.sources.apply(_source, _trackSelection)
+        api.sources.apply(_source, trackSelection)
     }
 
     /** Renders [tracks] of their score. */
@@ -521,8 +544,8 @@ public class AlphaTabView : RelativeLayout {
             api.platform as? AndroidPlatformFacade<*>
                 ?: throw IllegalArgumentException("The engine was not created for Android, use AlphaTabView.createApi")
 
-        private fun parseTracks(value: String?): TrackSelection {
-            val text = value?.trim() ?: return TrackSelection.first
+        private fun parseTracks(value: String): TrackSelection {
+            val text = value.trim()
             if (text.equals("all", ignoreCase = true)) {
                 return TrackSelection.all
             }
