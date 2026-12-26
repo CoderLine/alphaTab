@@ -332,6 +332,7 @@ export class MusicXmlImporter extends ScoreImporter {
      * Used to only store custom bar numbers where the measure number differs from it.
      */
     private _nextBarNumber: number = 1;
+    private _beatsWithDynamics: Set<Beat> = new Set<Beat>();
     private _lyricsCount: number = 0;
     private _lyricsAboveCount: number = 0;
     private _lyrics: MusicXmlLyric[] = [];
@@ -357,6 +358,14 @@ export class MusicXmlImporter extends ScoreImporter {
      */
     private _measureWidths: number[] = [];
     private _measureWidthCount: number = 0;
+    /**
+     * Per master bar, the length of its longest part in ticks.
+     */
+    private _contentLengths: number[] = [];
+    /** Per master bar, whether a time signature of the file is in effect. */
+    private _hasTimeSignature: boolean[] = [];
+    /** The indexes of the master bars with a time signature hidden by the file. */
+    private _hiddenTimeSignatures: Set<number> = new Set<number>();
     /**
      * Per master bar, the smallest `default-x` of its notes except whole-measure rests.
      */
@@ -389,7 +398,6 @@ export class MusicXmlImporter extends ScoreImporter {
         }
         this._score = new Score();
         this._nextBarNumber = 1;
-        this._score.stylesheet.hideDynamics = true;
 
         this._parseDom(dom);
         this._applyPercussionStaves();
@@ -397,6 +405,7 @@ export class MusicXmlImporter extends ScoreImporter {
         this._applyDynamics();
         this._applyLyricsPlacement();
         ModelUtils.consolidate(this._score);
+        this._applyContentLengths();
         this._applySystemsLayout();
         this._score.finish(this.settings);
         this._applyLyrics();
@@ -1480,10 +1489,13 @@ export class MusicXmlImporter extends ScoreImporter {
             this._score.addMasterBar(newMasterBar);
             this._measureWidths.push(Number.NaN);
             this._contentStarts.push(Number.NaN);
+            this._contentLengths.push(0);
+            this._hasTimeSignature.push(newMasterBar.index > 0 && this._hasTimeSignature[newMasterBar.index - 1]);
             if (newMasterBar.index > 0) {
                 newMasterBar.timeSignatureDenominator = newMasterBar.previousMasterBar!.timeSignatureDenominator;
                 newMasterBar.timeSignatureNumerator = newMasterBar.previousMasterBar!.timeSignatureNumerator;
                 newMasterBar.tripletFeel = newMasterBar.previousMasterBar!.tripletFeel;
+                newMasterBar.isFreeTime = newMasterBar.previousMasterBar!.isFreeTime;
             }
         }
 
@@ -1523,6 +1535,66 @@ export class MusicXmlImporter extends ScoreImporter {
      * The harmonic groups of the last created beat, by their group number.
      */
     private _harmonicGroups = new Map<string, MusicXmlHarmonicGroup>();
+
+    /**
+     * Bars without a time signature are as long as their longest part, empty ones as long as the one before. The
+     * numbers of their time signature only give them this length.
+     */
+    private _applyContentLengths() {
+        if (this._hasTimeSignature.indexOf(false) === -1) {
+            return;
+        }
+        let eighths = 8;
+        for (const masterBar of this._score.masterBars) {
+            if (this._hasTimeSignature[masterBar.index]) {
+                continue;
+            }
+
+            const length = Math.round(this._contentLengths[masterBar.index]);
+            if (length > 0) {
+                eighths = Math.ceil(length / MidiUtils.toTicks(Duration.Eighth));
+            }
+            const nominalLength = masterBar.calculateDuration(false);
+            masterBar.timeSignatureNumerator = eighths % 2 === 0 ? eighths / 2 : eighths;
+            masterBar.timeSignatureDenominator = eighths % 2 === 0 ? 4 : 8;
+            for (const tempo of masterBar.tempoAutomations) {
+                tempo.ratioPosition *= nominalLength / masterBar.calculateDuration(false);
+            }
+        }
+
+        // signatures are drawn where they change: a written one equal to the bars before it shows at the first of them
+        let written: MasterBar | null = null;
+        for (let i = this._score.masterBars.length - 1; i >= 0; i--) {
+            const masterBar = this._score.masterBars[i];
+            if (this._hasTimeSignature[i]) {
+                written = this._hiddenTimeSignatures.has(i) ? null : masterBar;
+            } else if (
+                !masterBar.isFreeTime &&
+                written?.timeSignatureNumerator === masterBar.timeSignatureNumerator &&
+                written?.timeSignatureDenominator === masterBar.timeSignatureDenominator
+            ) {
+                masterBar.timeSignatureCommon = written!.timeSignatureCommon;
+            } else {
+                written = null;
+                for (const track of this._score.tracks) {
+                    for (const staff of track.staves) {
+                        this._hideTimeSignature(staff.bars[i]);
+                    }
+                }
+            }
+        }
+    }
+
+    private _hideTimeSignature(bar: Bar) {
+        bar.scoreDisplay ??= {};
+        bar.scoreDisplay!.timeSignature = { isVisible: false };
+        bar.tabDisplay ??= {};
+        bar.tabDisplay!.timeSignature = { isVisible: false };
+        bar.slashDisplay ??= {};
+        bar.slashDisplay!.timeSignature = { isVisible: false };
+        bar.numberedDisplay ??= {};
+        bar.numberedDisplay!.timeSignature = { isVisible: false };
+    }
 
     private _parsePartMeasure(element: XmlNode, masterBar: MasterBar, track: Track, implicit: boolean) {
         this._musicalPosition = 0;
@@ -1569,6 +1641,10 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'link': Not supported
                 // case 'bookmark': Not supported
             }
+            this._contentLengths[masterBar.index] = Math.max(
+                this._contentLengths[masterBar.index],
+                this._musicalPosition
+            );
         }
 
         this._finishOpenGraceBeats();
@@ -2328,6 +2404,14 @@ export class MusicXmlImporter extends ScoreImporter {
                         break;
                 }
             }
+            // a sign hidden for one staff only stands on another staff, apps can show the staves separately
+            const time = element.findChildElement('time');
+            if (time?.getAttribute('print-object') === 'no' && !time!.attributes.has('number')) {
+                this._hiddenTimeSignatures.add(masterBar.index);
+                for (const s of track.staves) {
+                    this._hideTimeSignature(this._getOrCreateBar(s, masterBar));
+                }
+            }
         } else {
             // attribute changes during bar
             for (const c of element.childElements()) {
@@ -2563,6 +2647,8 @@ export class MusicXmlImporter extends ScoreImporter {
             const v: string = c.innerText;
             switch (c.localName) {
                 case 'beats':
+                    this._hasTimeSignature[masterBar.index] = true;
+                    masterBar.isFreeTime = false;
                     if (!beatsParsed) {
                         if (v.indexOf('+') === -1) {
                             masterBar.timeSignatureNumerator = Number.parseInt(v, 10);
@@ -2589,7 +2675,10 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     break;
                 // case 'interchangeable': Not supported
-                // case 'senza-misura': Not supported
+                case 'senza-misura':
+                    this._hasTimeSignature[masterBar.index] = false;
+                    masterBar.isFreeTime = true;
+                    break;
             }
         }
 
@@ -2768,7 +2857,6 @@ export class MusicXmlImporter extends ScoreImporter {
                         const context = this._getStaffContext(staff);
                         context.pendingDynamics = newDynamics;
                         context.pendingDynamicsVoice = voice;
-                        this._score.stylesheet.hideDynamics = false;
                     }
                     break;
                 case 'dashes':
@@ -3049,7 +3137,7 @@ export class MusicXmlImporter extends ScoreImporter {
     private static _insertVoice(staff: Staff, rawVoice: string, packing: StaffVoicePacking) {
         let newVoiceNumber = Number.parseInt(rawVoice, 10);
         if (Number.isNaN(newVoiceNumber)) {
-            Logger.warning('MusicXML', 'Voices need to be specified as numbers');
+            Logger.debug('MusicXML', 'Voices need to be specified as numbers');
             newVoiceNumber = 0;
         }
 
@@ -3143,12 +3231,12 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         if (isChord && !this._lastBeat) {
-            Logger.warning('MusicXML', 'Malformed MusicXML, <chord /> cannot be set on the first note of a measure');
+            Logger.debug('MusicXML', 'Malformed MusicXML, <chord /> cannot be set on the first note of a measure');
             isChord = false;
         }
 
         if (isChord && !note) {
-            Logger.warning('MusicXML', 'Cannot mix <chord /> and <rest />');
+            Logger.debug('MusicXML', 'Cannot mix <chord /> and <rest />');
             isChord = false;
         }
 
@@ -3296,7 +3384,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'accidental':
                     if (note === null) {
-                        Logger.warning('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
+                        Logger.debug('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
                     } else {
                         this._parseAccidental(c, note);
                     }
@@ -3320,7 +3408,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'notehead':
                     if (note === null) {
-                        Logger.warning('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
+                        Logger.debug('MusicXML', 'Malformed MusicXML, missing pitch or unpitched for note');
                     } else {
                         this._parseNoteHead(
                             c,
@@ -3623,7 +3711,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 this._insertBeatToVoice(placeholder, voice);
             }
         } else if (gap < 0) {
-            Logger.error(
+            Logger.warning(
                 'MusicXML',
                 'Unsupported forward/backup detected. Cannot fill new beats into already filled area of voice'
             );
@@ -4166,6 +4254,7 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _insertBeatToVoice(newBeat: Beat, voice: Voice) {
+        newBeat.showDynamics = false;
         // for handling the correct musical position we already need to do some basic beat linking
         // and assignments of start/durations as we progress.
 
@@ -4461,7 +4550,6 @@ export class MusicXmlImporter extends ScoreImporter {
                     const dynamics = this._parseDynamics(c);
                     if (dynamics !== null) {
                         this._markDynamics(this._getStaffContext(beat.voice.bar.staff), beat, dynamics, true);
-                        this._score.stylesheet.hideDynamics = false;
                     }
                     break;
                 case 'fermata':
@@ -4512,6 +4600,7 @@ export class MusicXmlImporter extends ScoreImporter {
         beat.dynamics = value;
         beat.showDynamics = !isNoteAttached || context.lastDynamics !== value;
         context.lastDynamics = value;
+        this._beatsWithDynamics.add(beat);
     }
 
     /**
@@ -4519,7 +4608,7 @@ export class MusicXmlImporter extends ScoreImporter {
      * of a piano. Of markings at the same position, the one on the own staff wins.
      */
     private _applyDynamics() {
-        if (this._score.stylesheet.hideDynamics) {
+        if (this._beatsWithDynamics.size === 0) {
             return;
         }
         for (const track of this._score.tracks) {
@@ -4528,7 +4617,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 for (const bar of staff.bars) {
                     for (const voice of bar.voices) {
                         for (const beat of voice.beats) {
-                            if (beat.showDynamics !== undefined) {
+                            if (this._beatsWithDynamics.has(beat)) {
                                 markings.push(beat);
                             }
                         }
@@ -4565,9 +4654,8 @@ export class MusicXmlImporter extends ScoreImporter {
                                 next++;
                             }
                             nextMarking[voice.index] = next;
-                            if (beat.showDynamics === undefined) {
+                            if (!this._beatsWithDynamics.has(beat)) {
                                 beat.dynamics = current[voice.index];
-                                beat.showDynamics = false;
                             }
                         }
                     }
@@ -4710,7 +4798,7 @@ export class MusicXmlImporter extends ScoreImporter {
                             note.fret = Number.parseInt(c.innerText, 10);
                         } else {
                             // without tuning the fret has no meaning, the pitch defines the note
-                            Logger.warning('MusicXML', 'Ignoring <fret> on staff without tuning');
+                            Logger.debug('MusicXML', 'Ignoring <fret> on staff without tuning');
                         }
                     }
                     break;
@@ -5079,7 +5167,7 @@ export class MusicXmlImporter extends ScoreImporter {
             note.accidentalMode !== NoteAccidentalMode.Default &&
             accidentalMode !== note.accidentalMode
         ) {
-            Logger.warning(
+            Logger.debug(
                 'MusicXML',
                 `Accidental '${element.innerText}' does not match the pitch of the note, the pitch is used`
             );

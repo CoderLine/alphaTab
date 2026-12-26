@@ -734,6 +734,7 @@ export class SerializerFill {
         obj.staffPaddingLeft = 7.25;
         obj.effectBandPaddingBottom = 7.25;
         obj.trackStaffPaddingBetween = 7.25;
+        obj.minStaffDistance = 7.25;
         obj.lyricLinesPaddingBetween = 7.25;
         obj.attributionPosition = SerializerFill.otherEnumValue(
             AttributionPosition,

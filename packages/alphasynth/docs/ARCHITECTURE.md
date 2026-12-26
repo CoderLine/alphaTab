@@ -212,7 +212,7 @@ Defined in `packages/alphasynth/src/core/SynthConstants.ts`:
 | `VoicePoolHardMax` | 512 | Absolute voice pool ceiling |
 | `GeneratorCount` | 61 | Generator slots per region (SF2 §8.1.3) |
 | `MidiChannelsPerPort` | 16 | MIDI channels per port (fixed by MIDI spec) |
-| `MinPlaybackSpeed` | 0.125 | Lower clamp for `SynthPlayer.playbackSpeed` (1/8× tempo) |
+| `MinPlaybackSpeed` | 0.1 | Lower clamp for `SynthPlayer.playbackSpeed` (1/10× tempo) |
 | `MaxPlaybackSpeed` | 8.0 | Upper clamp for `SynthPlayer.playbackSpeed` (8× tempo) |
 | `OutputGain` | 0.25 | Linear gain of the mix at unity master volume, the reference level (see Output Level) |
 

@@ -343,6 +343,7 @@ public final class alphaTab/DisplaySettings {
 	public final fun getLastSystemPaddingBottom ()D
 	public final fun getLayoutMode ()LalphaTab/LayoutMode;
 	public final fun getLyricLinesPaddingBetween ()D
+	public final fun getMinStaffDistance ()D
 	public final fun getNotationStaffPaddingBottom ()D
 	public final fun getNotationStaffPaddingTop ()D
 	public final fun getPadding ()LalphaTab/collections/DoubleList;
@@ -379,6 +380,7 @@ public final class alphaTab/DisplaySettings {
 	public final fun setLastSystemPaddingBottom (D)V
 	public final fun setLayoutMode (LalphaTab/LayoutMode;)V
 	public final fun setLyricLinesPaddingBetween (D)V
+	public final fun setMinStaffDistance (D)V
 	public final fun setNotationStaffPaddingBottom (D)V
 	public final fun setNotationStaffPaddingTop (D)V
 	public final fun setPadding (LalphaTab/collections/DoubleList;)V

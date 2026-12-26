@@ -50,6 +50,7 @@ export class DisplaySettingsSerializer {
         'staffpaddingleft',
         'effectbandpaddingbottom',
         'trackstaffpaddingbetween',
+        'minstaffdistance',
         'lyriclinespaddingbetween',
         'systemslayoutmode',
         'attributionposition',
@@ -161,21 +162,24 @@ export class DisplaySettingsSerializer {
                 obj.trackStaffPaddingBetween = r.readNumber();
                 return true;
             case 31:
-                obj.lyricLinesPaddingBetween = r.readNumber();
+                obj.minStaffDistance = r.readNumber();
                 return true;
             case 32:
-                obj.systemsLayoutMode = JsonHelper.parseEnum<SystemsLayoutMode>(r.readValue(), SystemsLayoutMode)!;
+                obj.lyricLinesPaddingBetween = r.readNumber();
                 return true;
             case 33:
+                obj.systemsLayoutMode = JsonHelper.parseEnum<SystemsLayoutMode>(r.readValue(), SystemsLayoutMode)!;
+                return true;
+            case 34:
                 obj.attributionPosition = JsonHelper.parseEnum<AttributionPosition>(
                     r.readValue(),
                     AttributionPosition
                 )!;
                 return true;
-            case 34:
+            case 35:
                 obj.attributionSide = JsonHelper.parseEnum<AttributionSide>(r.readValue(), AttributionSide)!;
                 return true;
-            case 35:
+            case 36:
                 obj.attributionLabel = r.readString();
                 return true;
         }
@@ -242,11 +246,12 @@ export class DisplaySettingsSerializer {
         w.numberField(28, obj.staffPaddingLeft);
         w.numberField(29, obj.effectBandPaddingBottom);
         w.numberField(30, obj.trackStaffPaddingBetween);
-        w.numberField(31, obj.lyricLinesPaddingBetween);
-        w.numberField(32, obj.systemsLayoutMode as number);
-        w.numberField(33, obj.attributionPosition as number);
-        w.numberField(34, obj.attributionSide as number);
-        w.stringField(35, obj.attributionLabel);
+        w.numberField(31, obj.minStaffDistance);
+        w.numberField(32, obj.lyricLinesPaddingBetween);
+        w.numberField(33, obj.systemsLayoutMode as number);
+        w.numberField(34, obj.attributionPosition as number);
+        w.numberField(35, obj.attributionSide as number);
+        w.stringField(36, obj.attributionLabel);
         w.endObject();
     }
 }

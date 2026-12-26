@@ -14,7 +14,7 @@ import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebS
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { describe, expect, it } from 'vitest';
-import { describeDom, type FakeElement, type FakePointerEvent, FakeWindow } from './FakeDom';
+import { describeDom, type FakeElement, type FakePointerEvent, FakeShadowRoot, FakeWindow } from './FakeDom';
 
 const partialWidth = 1000;
 const partialHeight = 250;
@@ -665,6 +665,73 @@ ${selection}    div.at-cursor-bar [position:absolute;width:100px;height:100px;tr
     });
 });
 
+describe('WebHostRoot', () => {
+    function attachAgain(f: HostFixture, clientWidth: number, padding: string) {
+        f.host.detach();
+        f.root.clientWidth = clientWidth;
+        f.root.style.paddingLeft = padding;
+        f.root.style.paddingRight = '7.5px';
+        f.root.style.borderLeftWidth = '5px';
+        f.root.style.borderRightWidth = '3px';
+        f.host.attach(f.surface);
+    }
+
+    it('the-width-is-the-one-between-the-paddings', () => {
+        const f = new HostFixture();
+        attachAgain(f, 992, '20.5px');
+        expect(f.surface.rootWidth).toBe(964);
+        // the observer reports the fractions of the same size
+        f.window.resizeObserverOf(f.root).callback(964.4);
+        expect(f.surface.rootWidth).toBe(964);
+    });
+
+    it('the-width-follows-the-observer-without-reading-styles', () => {
+        const f = new HostFixture();
+        attachAgain(f, 992, '20px');
+        let styleReads = 0;
+        f.window.getComputedStyle = element => {
+            styleReads++;
+            return element.style;
+        };
+        f.window.resizeObserverOf(f.root).callback(700.4);
+        expect(f.surface.rootWidth).toBe(700.4);
+        f.surface.viewportChanged();
+        expect(f.surface.rootWidth).toBe(700.4);
+        expect(styleReads).toBe(0);
+    });
+
+    it('the-own-scroll-bar-is-no-resize', () => {
+        const f = new HostFixture();
+        attachAgain(f, 992, '20.5px');
+        f.root.clientWidth = 977;
+        f.window.resizeObserverOf(f.root).callback(949);
+        expect(f.surface.rootWidth).toBe(964);
+    });
+
+    it('a-padding-wider-than-the-root-leaves-no-width', () => {
+        const f = new HostFixture();
+        f.root.offsetWidth = 28;
+        attachAgain(f, 20, '20px');
+        expect(f.host.root.width).toBe(0);
+    });
+
+    it('an-inline-root-has-the-width-of-its-box', () => {
+        const f = new HostFixture();
+        attachAgain(f, 0, '20px');
+        expect(f.host.root.width).toBe(992);
+        f.root.offsetWidth = 800;
+        f.surface.viewportChanged();
+        expect(f.surface.rootWidth).toBe(792);
+    });
+
+    it('a-root-of-only-its-border-has-no-width', () => {
+        const f = new HostFixture();
+        f.root.offsetWidth = 8;
+        attachAgain(f, 0, '0px');
+        expect(f.host.root.width).toBe(0);
+    });
+});
+
 describe('WebScrollPort', () => {
     it('resolves-html-body-to-the-scrolling-element', () => {
         const window = new FakeWindow();
@@ -690,6 +757,21 @@ describe('WebScrollPort', () => {
         );
         expect(port.element).toBe(document.body);
         expect(port.contentTop).toBe(80);
+    });
+
+    it('searches-the-selector-in-the-shadow-root-first', () => {
+        const f = new HostFixture();
+        const document = f.window.document;
+        const shadowRoot = new FakeShadowRoot(document);
+        shadowRoot.appendChild(f.root);
+        const scroller = document.createElement('div');
+        shadowRoot.selectors.set('#scroller', scroller);
+        document.selectors.set('#scroller', document.createElement('div'));
+
+        f.player.scrollElement = '#scroller';
+        expect(f.host.port.element).toBe(scroller);
+        f.player.scrollElement = 'html,body';
+        expect(f.host.port.element).toBe(document.scrollingElement);
     });
 
     it('measures-the-content-offset-on-every-read', () => {

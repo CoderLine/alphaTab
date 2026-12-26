@@ -121,6 +121,7 @@ export class ComparisonHelpers {
 
         ignoreKeys = ignoreKeys ?? [];
         ignoreKeys.push(
+            'showdynamics', // alphaTex marks the written dynamics, other formats leave it open
             // staff level
             'chords', // ids differ
             'percussionarticulations', // unsupported

@@ -36,8 +36,8 @@ export class SynthConstants {
     /** Number of MIDI channels per port (always 16 per the MIDI specification). */
     static readonly MidiChannelsPerPort: number = 16;
 
-    /** Minimum playback speed multiplier. At 0.125 the song plays at 1/8th tempo. */
-    static readonly MinPlaybackSpeed: number = 0.125;
+    /** Minimum playback speed multiplier. At 0.1 the song plays at 1/10th tempo. */
+    static readonly MinPlaybackSpeed: number = 0.1;
 
     /** Maximum playback speed multiplier. At 8.0 the song plays at 8x tempo. */
     static readonly MaxPlaybackSpeed: number = 8.0;

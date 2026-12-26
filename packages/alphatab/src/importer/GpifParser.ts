@@ -1892,6 +1892,7 @@ export class GpifParser {
                     break;
                 case 'Clef':
                     switch (c.innerText) {
+                        case 'P':
                         case 'Neutral':
                             bar.clef = Clef.Neutral;
                             break;

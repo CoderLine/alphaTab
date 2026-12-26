@@ -4,6 +4,7 @@
  */
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -177,5 +178,64 @@ describe('StaffContentPadding', () => {
                 expect(withPadding[i].available, label).toBeLessThan(expected + 1);
             }
         }
+    });
+
+    describe('minimum-staff-distance', () => {
+        const twoTracks =
+            '\\track "A" \\staff {score tabs} 3.3.4 3.3 3.3 3.3 \\track "B" \\staff {score} C4.4 C4 C4 C4';
+
+        async function distances(
+            tex: string,
+            minStaffDistance: number,
+            staffPadding: number,
+            hideEmptyStaves: boolean
+        ): Promise<number[]> {
+            const settings = new Settings();
+            settings.display.minStaffDistance = minStaffDistance;
+            settings.display.notationStaffPaddingTop = staffPadding;
+            settings.display.notationStaffPaddingBottom = staffPadding;
+            const score = ScoreLoader.loadAlphaTex(tex, settings);
+            score.stylesheet.hideEmptyStaves = hideEmptyStaves;
+            score.stylesheet.hideEmptyStavesInFirstSystem = hideEmptyStaves;
+            const gaps = await StaffContentPaddingHelper.renderGaps(score, settings);
+            return gaps.map(g => g.available);
+        }
+
+        it('moves-closer-staves-apart-to-the-minimum', async () => {
+            const actual = await distances(twoTracks, 100, 0, false);
+            expect(actual.length).toBe(2);
+            for (const d of actual) {
+                expect(d).toBeCloseTo(100, 3);
+            }
+        });
+
+        it('includes-the-staff-paddings', async () => {
+            const withoutMinimum = await distances(twoTracks, 0, 15, false);
+            const actual = await distances(twoTracks, 100, 15, false);
+            for (let i = 0; i < actual.length; i++) {
+                expect(withoutMinimum[i]).toBeLessThan(100);
+                expect(actual[i]).toBeCloseTo(100, 3);
+            }
+        });
+
+        it('keeps-wider-distances', async () => {
+            const withoutMinimum = await distances(twoTracks, 0, 0, false);
+            const actual = await distances(twoTracks, 20, 0, false);
+            for (let i = 0; i < actual.length; i++) {
+                expect(withoutMinimum[i]).toBeGreaterThan(20);
+                expect(actual[i]).toBeCloseTo(withoutMinimum[i], 3);
+            }
+        });
+
+        it('skips-hidden-staves', async () => {
+            const actual = await distances(
+                '\\track "A" \\staff {score} C4.1 \\track "B" \\staff {score} r.1 \\track "C" \\staff {score} C4.1',
+                100,
+                0,
+                true
+            );
+            expect(actual.length).toBe(1);
+            expect(actual[0]).toBeCloseTo(100, 3);
+        });
     });
 });

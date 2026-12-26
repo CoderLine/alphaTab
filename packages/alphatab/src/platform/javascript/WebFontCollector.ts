@@ -174,7 +174,7 @@ export class WebFontCollector {
                 seen.add(normalized);
                 tasks.push(
                     this._collectFamily(family, normalized, pageFaces).catch(e => {
-                        Logger.warning('Font', `Could not collect the font files of '${family}'`, e);
+                        Logger.debug('Font', `Could not collect the font files of '${family}'`, e);
                         return [];
                     })
                 );
@@ -183,7 +183,7 @@ export class WebFontCollector {
         for (const faces of await Promise.all(tasks)) {
             for (const face of faces) {
                 if (this._bytes + face.source.byteLength > WebFontCollector.maxBytes) {
-                    Logger.warning(
+                    Logger.debug(
                         'Font',
                         `The font files exceed ${WebFontCollector.maxBytes / 1024 / 1024} MB, the remaining faces are not used for measuring text in the rendering worker`
                     );

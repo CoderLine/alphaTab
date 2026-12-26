@@ -494,7 +494,8 @@ describe('AlphaTexExporterTest', () => {
     it('dynamics-after-bar-of-empty-beats', () => {
         const score = ScoreLoader.loadAlphaTex('C4{dy pp}.1 | ().2{dy f} ().2 | C4{dy f}.1 | C4{dy f}.1');
         const exported = exportAlphaTex(score);
-        expect(exported.split('dy ')).toHaveLength(3);
+        // on the empty beat where the dynamics change, and on the note which shows them
+        expect(exported.split('dy ')).toHaveLength(4);
         const bars = ScoreLoader.loadAlphaTex(exported).tracks[0].staves[0].bars;
         expect(bars.map(b => b.voices[0].beats.length)).toEqual([1, 2, 1, 1]);
         expect(bars[2].voices[0].beats[0].dynamics).toBe(DynamicValue.F);

@@ -251,7 +251,7 @@ describe('AttributionTests', () => {
         s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
         s.display.attributionSide = AttributionSide.Automatic;
         await VisualTestHelper.runVisualTestTex(
-            `:4 C4 D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}`,
+            `:4 C4{dy f} D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}`,
             'test-data/visual-tests/attribution/first-system-end-automatic-below-high-notes.png',
             s,
             firstSystem([2])

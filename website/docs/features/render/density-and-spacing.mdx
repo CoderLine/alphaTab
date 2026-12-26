@@ -1,6 +1,6 @@
 ---
 title: "Density and spacing"
-description: "Control horizontal note spacing with spacingRatio and stretchForce, and decide with lastSystemFillThreshold when the last system of a page is justified."
+description: "Control horizontal note spacing with spacingRatio and stretchForce, decide with lastSystemFillThreshold when the last system of a page is justified, and keep staves apart with minStaffDistance."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 40
@@ -13,7 +13,7 @@ keywords:
 
 import { SpacingSlidersDemo } from '@site/src/components/SpacingSlidersDemo';
 
-Tune density when a chart needs to fit on a single printed page, when a projector view demands looser spacing for readability from across the room, or when the house engraving style calls for tighter or airier note spacing than the defaults. Three orthogonal knobs control the fit: how the widths of successive note durations relate (`spacingRatio`), how densely alphaTab packs a row overall (`stretchForce`), and whether the last row of a page stretches to full width (`lastSystemFillThreshold`).
+Tune density when a chart needs to fit on a single printed page, when a projector view demands looser spacing for readability from across the room, or when the house engraving style calls for tighter or airier note spacing than the defaults. Four independent settings control the fit: how the widths of successive note durations relate (`spacingRatio`), how densely alphaTab packs a row overall (`stretchForce`), whether the last row of a page stretches to full width (`lastSystemFillThreshold`), and how close two staves of a system may get (`minStaffDistance`).
 
 <SpacingSlidersDemo showCode={false} />
 
@@ -46,6 +46,19 @@ Values are clamped to `[0, 1]`. A last row that is wider than the container stil
 
 The boolean [`display.justifyLastSystem`](/docs/reference/settings/display/justifylastsystem) is deprecated in favor of `lastSystemFillThreshold`. It still works: `true` sets the threshold to `0`, `false` sets it to `1`.
 
+## Distance between staves: `minStaffDistance` *(new in 1.10)* {#min-staff-distance}
+
+alphaTab places the staves of a system only as far apart as their notes and texts need, so the distance differs from system to system. `display.minStaffDistance` sets a minimum in pixels at `display.scale` 1, from the bottom line of a staff to the top line of the next. Staves closer than that move apart, staves already wider apart stay as they are.
+
+The staff paddings, for example `display.notationStaffPaddingTop`, count towards the minimum. They are not added to it. The default is `0`.
+
+```js
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/piano.gp' },
+  display: { minStaffDistance: 60 },
+});
+```
+
 ## Show it in code
 
 ```js
@@ -68,4 +81,5 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 - [Page layout](./page-layout) — where these knobs apply.
 - [Effect placement](./effect-placement) — how annotations are placed once the notes have their horizontal positions.
+- [`display.minStaffDistance`](/docs/reference/settings/display/minstaffdistance) — the minimum distance between staves.
 - [`display.spacingRatio`](/docs/reference/settings/display/spacingratio), [`display.stretchForce`](/docs/reference/settings/display/stretchforce), and [`display.lastSystemFillThreshold`](/docs/reference/settings/display/lastsystemfillthreshold) reference entries.

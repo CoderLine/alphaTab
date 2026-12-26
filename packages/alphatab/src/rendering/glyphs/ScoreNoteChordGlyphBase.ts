@@ -175,7 +175,11 @@ export class ScoreChordNoteHeadInfo {
                 break;
             case NoteHeadIntersectionKind.EndsTouchingOuter:
                 if (mainGroup.direction === BeamDirection.Up) {
-                    if (mainGroup.displacedNotes) {
+                    const displacedNotes = mainGroup.displacedNotes;
+                    if (displacedNotes !== null && displacedNotes.some(n => n.steps === mainGroup.maxStep)) {
+                        // a unison of two up-stemmed voices has a note head on both sides of the stem
+                        noteGroup.multiVoiceShiftX = mainGroup.maxX - noteGroup.minX + spacing;
+                    } else if (displacedNotes) {
                         noteGroup.multiVoiceShiftX = mainGroup.stemX;
                     } else {
                         const diff = mainGroup.stemX - noteGroup.stemX;

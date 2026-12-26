@@ -93,6 +93,8 @@ const api = new alphaTab.AlphaTabApi(element, { tex: true });
 
 If you are not yet using JavaScript modules, alphaTab also ships a UMD build that exposes a global `alphaTab` variable — reference `dist/alphaTab.min.js` from a classic `<script>` tag and initialize the API the same way.
 
+The element can also be inside the shadow root of a web component. Add it to the shadow root before you create the API, because alphaTab adds its styles there at creation.
+
 ## Content Security Policy {#csp}
 
 If your server sends a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP), it must allow the Web Workers, the Audio Worklet, the font and the inline styles of alphaTab.

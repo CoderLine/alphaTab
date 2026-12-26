@@ -20,6 +20,7 @@ alphaTab opens the `.tef` files of [TablEdit](https://tabledit.com/) 3 like any 
 <AlphaTab tex={false} file="/files/tabledit-effects.tef" />
 
 #### importer: MusicXML files look and sound closer to the original
+https://github.com/CoderLine/alphaTab/pull/3180
 https://github.com/CoderLine/alphaTab/pull/3179
 https://github.com/CoderLine/alphaTab/pull/3169
 https://github.com/CoderLine/alphaTab/pull/3159
@@ -32,6 +33,7 @@ https://github.com/CoderLine/alphaTab/pull/3159
 * Octave lines and beams end where the file ends them.
 * Drum parts are percussion staves with note heads, also with a treble clef.
 * Files from Songsterr show their tablature.
+* Bars without a time signature are as long as their notes, and none is drawn. `senza-misura` is imported as free time. A time signature that the file hides for a whole part is not drawn. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
 
 See [MusicXML](/docs/formats/musicxml).
 
@@ -299,6 +301,19 @@ The attribution is the official logo, "♪ αlphαTab". You can move it to the f
 
 See [Position and label](/docs/attribution#position-and-label).
 
+#### render: minimum distance between staves
+https://github.com/CoderLine/alphaTab/pull/3180
+
+The staves of a system stand only as far apart as their notes and texts need, so the distance differs from system to system. [`display.minStaffDistance`](/docs/reference/settings/display/minstaffdistance) sets a minimum, for example to give piano music more room:
+
+```js
+const api = new alphaTab.AlphaTabApi(element, {
+  display: { minStaffDistance: 60 },
+});
+```
+
+See [Distance between staves](/docs/features/render/density-and-spacing#min-staff-distance).
+
 #### render: text gets the space it needs in SVG
 https://github.com/CoderLine/alphaTab/pull/3115
 
@@ -526,6 +541,7 @@ api.applySettings((settings) => {
 * Notes of the same pitch at the same time in one track sound as one note, not several times as loud ([#3107](https://github.com/CoderLine/alphaTab/pull/3107)).
 * Bends and vibrato of the 5th and 13th track of an alphaTex song play with the instrument of the track, not as drums ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Bends and dives that reach their target early and hold it, as in Guitar Pro 3 to 5 files, are played that way instead of rising slowly over the whole note ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play transposed tracks at the right pitch ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * Volume, mute, solo and transposition of a track can be set at any time, also in [`scoreLoaded`](/docs/reference/api/scoreloaded), and stay when the player changes ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * A position or sync points that your app sets in [`midiLoaded`](/docs/reference/api/midiloaded) stay ([#3130](https://github.com/CoderLine/alphaTab/pull/3130), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
@@ -555,7 +571,11 @@ api.applySettings((settings) => {
 
 * Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
-* Rests in bars with several voices no longer overlap the notes of other voices. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Rests in bars with several voices no longer overlap the notes of other voices, keep a small gap to them and do not stand in their beams if there is room. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* In bars with three or four voices, the stems of the third voice point up ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Short beams inside of a group point to the notes they form a beat with, and beams keep clear of grace notes below them ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Only written dynamics are drawn: a song without dynamics no longer starts with an `f`. See [Static dynamics](/docs/features/render/coverage-dynamics#static) ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The line above notes that ring has the label `let ring`, as in Guitar Pro ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * Long lyrics and beat texts also widen the bar when the second voice starts before the first ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Texts, chords and hairpins are drawn when all rests of a second voice are hidden ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Multi-bar rests end with the bar line of their last bar, such as a repeat end with its count, a double bar or the final bar line. The horizontal layout does not draw their bars again behind them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
@@ -578,6 +598,8 @@ api.applySettings((settings) => {
 * Guitar Pro 6 to 8 files that use the same bar for several measures load fast and with the right notes ([#3164](https://github.com/CoderLine/alphaTab/pull/3164)).
 * Grace chords and tied drum notes of Guitar Pro 3 to 5 files are read as Guitar Pro shows them ([#3137](https://github.com/CoderLine/alphaTab/pull/3137), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * Drum notes that are not in the drum kit keep their sound and stay on the staff ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Guitar Pro 3 to 5 files show no dynamics, as in Guitar Pro 8 ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The percussion clef is recognized in more Guitar Pro 6 to 8 files ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * Volume and balance changes are read from Guitar Pro 6 to 8 files and written on export ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files contain bends with more than four points, the right octave for harmonics, tempo steps that do not glide, and voices that start late in a bar at their place ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files play the right drums when the score uses the ids of the default drum kit. Guitar Pro no longer crashes on drum sounds without a note head ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -588,6 +610,7 @@ api.applySettings((settings) => {
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * alphaTex: `()` is loaded as an empty beat. It was drawn as a rest ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
@@ -611,6 +634,10 @@ api.applySettings((settings) => {
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * With [lazy loading](/docs/features/interact/lazy-loading), rows are drawn shortly before they scroll into view, so they are not empty for a moment while the score scrolls. This needs Chrome 120, Firefox 141 or Safari 26 ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The score fits between the padding of its container and is not cut off or scrolled sideways ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* A container in the shadow root of a web component shows the score with the right font, and a selector in [`player.scrollElement`](/docs/reference/settings/player/scrollelement) finds elements in the same shadow root ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Settings, files and SoundFonts that come from another window or an iframe are accepted ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The console shows fewer messages: no false warnings about fonts that are still loading, and no warnings about details of a file that alphaTab repaired ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * A slow download no longer replaces a score that you loaded later ([#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
 * The `html5` engine stays sharp when the window moves to a screen with another scaling, and draws all parts of the score in your colors ([#3117](https://github.com/CoderLine/alphaTab/pull/3117), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * You can call [`render()`](/docs/reference/api/render) inside [`renderFinished`](/docs/reference/api/renderfinished), for example to fit the scale ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
@@ -667,7 +694,12 @@ Scores look different in several places, so compare your reference images again.
 * A bar range shows the time signature and the tempo on its first bar. An app that shows a score page by page can [hide them](/docs/features/render/bar-range#what-the-first-bar-shows).
 * Octave signs `8vb` and `15mb` are drawn. Set [`NotationElement.EffectOttavia`](/docs/reference/types/notationelement#effectottavia) to `false` to hide all octave signs.
 * Fingers of the right hand on piano tracks are letters (`p`, `i`, `m`, `a`, `c`). Set [`notation.fingeringMode`](/docs/reference/settings/notation/fingeringmode) to `ScoreForcePiano` to show digits for both hands.
-* Rests in bars with several voices move away from the notes. To keep a rest in place, set [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave).
+* Rests in bars with several voices move away from the notes and beams of the other voices. To keep a rest in place, set [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave).
+* Guitar Pro 3 to 5 files show no dynamics. To show them, set `score.stylesheet.hideDynamics = false` in [`scoreLoaded`](/docs/reference/api/scoreloaded).
+* alphaTex and Capella songs without dynamics show no `f` at the start. Write `dy f` in alphaTex to show it.
+* A new voice in alphaTex starts with `f`, not with the last `dy` of the voice before it. Write `dy` on its first note to change it.
+* If two voices of a staff have the same dynamics at the same time, the marking is drawn once.
+* The stems of the third voice point up when the first two voices are used. Remove `{beam invert}` from a third voice if you added it for this: it now turns the stems down.
 * Bars without content show no quarter rest on tabs without standard notation. To show a rest there, add one to the score.
 * Scores with several tracks start a little lower, because the tuning keeps more distance from the track name.
 * Notes, dots, grace notes and texts move by small amounts, because tuplets are placed exactly, grace notes keep a space, and SVG text is measured with its real font. Bars can move to another system.
@@ -681,6 +713,10 @@ Scores look different in several places, so compare your reference images again.
 * Your custom scroll handler uses [`uiFacade.getOffset`](/docs/reference/types/platform/iuifacade): the offset no longer contains the border of the scroll element. Do not subtract it.
 * You find beats by the CSS class `b{id}`: the class is gone. Use [`getBeatElements`](/docs/features/interact/styling-single-beats) for the elements of a beat, and [`boundsLookup.getBeatAtPos`](/docs/features/interact/bounds-lookup#look-up-a-position) for the beat at a position.
 * You read the width of `.at-surface` from its style: use `offsetWidth`.
+* Your container has a padding or a border: the score is narrower, so bars can move to another system.
+* Your container has a padding or a border and gets its width from its content, for example a flex item without `flex`, an `inline-block` or an absolutely positioned element: it stays empty. Give it a `width` or `flex: 1`, see [Give the container a width](/docs/features/render/responsive-resize#container).
+* `newWidth` of the [`resize`](/docs/reference/api/resize) event and `renderer.width` can have decimals. Round them if you need whole pixels.
+* You show log messages to your users, for example as hints about a file: many of them are now debug messages. Set [`core.logLevel`](/docs/reference/settings/core/loglevel) to `Debug` to get them. Use the [`error`](/docs/reference/api/error) event for files that cannot be loaded.
 * The CSS of the page for `letter-spacing`, `word-spacing`, `text-transform` and font features no longer changes the text of the score.
 * You can remove these workarounds: `min-width: 0`, your own `ResizeObserver` or an extra `render()` for scores in flex and grid panes; an absolute [`core.scriptFile`](/docs/reference/settings/core/scriptfile) or `core.useWorkers: false` for workers that did not start.
 * The newest call of [`load`](/docs/reference/api/load), [`tex`](/docs/reference/api/tex) or [`renderScore`](/docs/reference/api/renderscore) decides which song is shown, not the download that ends last. The song of [`core.file`](/docs/reference/settings/core/file) loads when the container becomes visible, so it can replace a `load` you started before.
@@ -717,12 +753,14 @@ Scores look different in several places, so compare your reference images again.
 * The first beat of a track has no automation that repeats the instrument of the track. Read it from `track.playbackInfo.program`. Drum tracks keep their program, it selects the drum kit ([#3129](https://github.com/CoderLine/alphaTab/pull/3129)).
 * You create grace notes in code: set [`Beat.duration`](/docs/reference/types/model/beat/#duration), or they are drawn as quarters. For the look of 1.9, use an eighth for one, 16ths for two and 32nds for more. Set [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) for the slash.
 * A duration that alphaTex writes on a grace beat is drawn. Remove it to get the automatic value. Grace notes at the end of a bar play before the bar line, so their `playbackStart` and `playbackDuration` differ.
+* You change the dynamics of a beat in code: also set [`beat.showDynamics`](/docs/reference/types/model/beat/#showdynamics) to `true`, or the marking is not drawn in alphaTex, Capella, MusicXML and TablEdit songs. In Guitar Pro 3 to 5 songs, `score.stylesheet.hideDynamics` must be `false` too.
 * When a song starts with grace notes, [`timePosition`](/docs/reference/api/timeposition) counts from the first beat, and the time is negative while they play.
 * The volume and the balance of Guitar Pro 6 to 8 tracks can have fractions. Round them before you show them.
 * `bendPoints` and `whammyBarPoints` of a curve that ends in a hold end where the hold starts, so the last offset can be below 60.
 * You edit exported Guitar Pro files: the ids in `score.gpif` count from 0 in the order of the score, and sounds have the paths of Guitar Pro. Find a sound by its `<MIDI>` program. Remove your own corrections of harmonics and volume changes.
 * You edit exported MIDI files: channels without notes are left out, and every track starts with its name. If you insert track names yourself, remove that code.
 * MusicXML: cue notes are shown at a small size, and they and the staves for alternate, cue, ossia and editorial notation are silent. To play them, set [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) to `null` and [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular`, and call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore).
+* MusicXML files without a time signature do not show 4/4 anymore. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar, and the bar hides them in its display settings. A Guitar Pro export shows them as time signatures. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
 * MusicXML: remove code that swaps the direction of arpeggios or replaces no-break spaces in titles and names. `Beat.text` can contain several texts, and `Chord.name` the bass note.
 
 #### Your own player, canvas or UI {#upgrade-own-code}

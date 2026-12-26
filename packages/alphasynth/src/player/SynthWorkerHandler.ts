@@ -904,7 +904,7 @@ export class SynthWorkerHandler {
             this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: line.playing, stopped: false });
         }
         if (this.clock === null) {
-            Logger.warning('SynthWorker', 'a media line arrived, but the host gave this handler no clock');
+            Logger.debug('SynthWorker', 'a media line arrived, but the host gave this handler no clock');
             return;
         }
         this._scheduleRender();
@@ -1250,7 +1250,7 @@ export class SynthWorkerHandler {
         this._updateEndSamples();
         this._enqueueSongDecode();
 
-        Logger.info('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
+        Logger.debug('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
     }
 
     /** Loads a MIDI file into the sequencer and updates synth/duration state. */

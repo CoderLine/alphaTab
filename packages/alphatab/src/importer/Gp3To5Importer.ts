@@ -117,6 +117,8 @@ export class Gp3To5Importer extends ScoreImporter {
 
         this._readVersion();
         this._score = new Score();
+        // these files store the volume of the notes, no markings; Guitar Pro 8 hides their dynamics, too
+        this._score.stylesheet.hideDynamics = true;
         // basic song info
         this._readScoreInformation();
         // triplet feel before Gp5
@@ -676,7 +678,7 @@ export class Gp3To5Importer extends ScoreImporter {
             trackPlaybackInfo.program = mainMidiChannelInfo.program;
             trackPlaybackInfo.primaryChannel = channel;
         } else {
-            Logger.warning(
+            Logger.debug(
                 this.name,
                 `Track ${newTrack.index + 1} has an invalid MIDI port ${port + 1} or channel ${channel + 1}, using defaults`
             );

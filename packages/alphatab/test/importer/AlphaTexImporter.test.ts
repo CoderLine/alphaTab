@@ -1306,6 +1306,27 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('dynamics-auto-reset-on-voice', () => {
+        const dynamicsOf = (score: Score, voice: number) =>
+            score.tracks[0].staves[0].bars
+                .flatMap(b => b.voices[voice].beats)
+                .map(b => DynamicValue[b.dynamics])
+                .join(' ');
+
+        const score = parseTex('\\voice 1.1.2{dy ppp} 1.1 | 1.1.2 1.1 \\voice 2.1.2 2.1 | 2.1.2{dy p} 2.1');
+        expect(dynamicsOf(score, 0)).toBe('PPP PPP PPP PPP');
+        expect(dynamicsOf(score, 1)).toBe('F F P P');
+        testExportRoundtrip(score);
+
+        // the voices alternate from bar to bar, each one continues with its own dynamics
+        const barWise = parseTex(
+            '\\voiceMode barWise \\voice 1.1.2{dy ppp} 1.1 \\voice 2.1.2 2.1{dy p} | \\voice 1.1.2 1.1 \\voice 2.1.2 2.1'
+        );
+        expect(dynamicsOf(barWise, 0)).toBe('PPP PPP PPP PPP');
+        expect(dynamicsOf(barWise, 1)).toBe('F P P P');
+        testExportRoundtrip(barWise);
+    });
+
     it('crescendo', () => {
         const tex: string = '1.1.4{dec} 1.1{dec} 1.1{cre} 1.1{cre}';
         const score = parseTex(tex);

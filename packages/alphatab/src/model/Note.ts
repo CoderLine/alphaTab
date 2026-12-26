@@ -1165,7 +1165,7 @@ export class Note {
                         }
                     }
                 } else {
-                    Logger.warning('Model', 'Unsupported bend type detected, fallback to custom');
+                    Logger.debug('Model', 'Unsupported bend type detected, fallback to custom');
                 }
             } else if (points!.length === 3) {
                 const origin: BendPoint = points[0];

@@ -53,6 +53,26 @@ If all measures of a row have a `width`, the bars get the same proportions as in
 
 After loading, the result is in [`score.systemsLayout`](/docs/reference/types/model/score/#systemslayout) and in the `displayScale` of each bar. You can [change both](/docs/features/render/parchment-layout#own-rows).
 
+## Files without a time signature {#no-time-signature}
+
+Bars without a time signature are as long as their notes. This is the case before the first time signature and after `senza-misura`. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar.
+
+alphaTab does not draw this calculated time signature. It is hidden in the [display settings of the bar](/docs/features/render/staff-element-display). To show it, set `isVisible` to `true` in a `scoreLoaded` handler:
+
+```js
+api.scoreLoaded.on(score => {
+  for (const bar of score.tracks[0].staves[0].bars) {
+    if (bar.scoreDisplay?.timeSignature) {
+      bar.scoreDisplay.timeSignature.isVisible = true;
+    }
+  }
+});
+```
+
+This is for standard notation. `tabDisplay`, `slashDisplay` and `numberedDisplay` have the same setting. It also shows time signatures that the file hides with `print-object="no"`.
+
+If the first time signature in the file equals the length of the bars directly before it, it is drawn at the first of these bars.
+
 ## Feature Table
 
 **How to read the table:**
@@ -3492,11 +3512,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="senza-misura" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Imported as free time, until the next time signature"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Drawn as free time, without an own symbol"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Partial, "1.10.0", "The time signatures calculated from the notes are written as hidden"]} />
         <FileFormatFeatureRow feature="@symbol=common" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -3533,6 +3553,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
+        <FileFormatFeatureRow feature="@print-object" 
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "A time signature hidden for all staves of a part is not drawn. One hidden for a single staff (@number) is drawn."]}
+                        render={[FeatureStatus.Supported]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@number" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}

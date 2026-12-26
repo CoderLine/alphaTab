@@ -54,7 +54,7 @@ The event fires before alphaTab draws the score at the new width. You can change
 
 ## Give the container a width {#container}
 
-On the web, the score is as wide as its container and as high as its music. So the container needs a width that does not come from its content:
+On the web, the score is as wide as its container, without its padding and border, and as high as its music. So the container needs a width that does not come from its content:
 
 - A block element has one, and so has a flex item with `flex: 1` or a grid cell in a `1fr` column.
 - An `inline-block`, a float and an absolutely positioned element have none. They stay empty until you set a `width`, for example `width: 100%`.

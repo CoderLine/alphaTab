@@ -82,9 +82,18 @@ export class FakeNode {
     public remove(): void {
         this.parentNode?.removeChild(this);
     }
+
+    public getRootNode(): FakeNode | FakeDocument {
+        const parent = this.parentNode;
+        if (parent !== null) {
+            return parent.getRootNode();
+        }
+        return this === (this.ownerDocument.documentElement as FakeNode) ? this.ownerDocument : this;
+    }
 }
 
 export class FakeElement extends FakeNode {
+    public id: string = '';
     public readonly styleLog: string[] = [];
     public readonly styleValues: Map<string, string> = new Map<string, string>();
     public readonly style: FakeStyle = createStyle(this.styleLog, this.styleValues);
@@ -110,8 +119,15 @@ export class FakeElement extends FakeNode {
     public scrollToCalls: ScrollToOptions[] = [];
     public capturedPointers: number[] = [];
 
-    public constructor(ownerDocument: FakeDocument, tagName: string) {
-        super(ownerDocument, 1, tagName.toUpperCase());
+    public constructor(ownerDocument: FakeDocument, tagName: string, nodeType: number = 1) {
+        super(ownerDocument, nodeType, tagName.toUpperCase());
+    }
+
+    /** Copies the tag and the id. */
+    public cloneNode(): FakeElement {
+        const clone = new FakeElement(this.ownerDocument, this.nodeName);
+        clone.id = this.id;
+        return clone;
     }
 
     public get classList() {
@@ -219,6 +235,10 @@ export class FakeElement extends FakeNode {
         return { length: found.length, item: (i: number) => found[i] };
     }
 
+    public querySelector(_selector: string): FakeElement | null {
+        return null;
+    }
+
     /** Supports a single class selector. */
     public querySelectorAll(selector: string): FakeElement[] {
         const found: FakeElement[] = [];
@@ -261,7 +281,20 @@ export class FakeElement extends FakeNode {
     }
 }
 
+export class FakeShadowRoot extends FakeElement {
+    public readonly selectors: Map<string, FakeElement> = new Map<string, FakeElement>();
+
+    public constructor(ownerDocument: FakeDocument) {
+        super(ownerDocument, '#document-fragment', 11);
+    }
+
+    public override querySelector(selector: string): FakeElement | null {
+        return this.selectors.get(selector) ?? null;
+    }
+}
+
 export class FakeDocument {
+    public readonly nodeType: number = 9;
     public readonly defaultView: FakeWindow;
     public readonly documentElement: FakeElement;
     public readonly body: FakeElement;
@@ -283,6 +316,21 @@ export class FakeDocument {
 
     public createElement(tagName: string): FakeElement {
         return new FakeElement(this, tagName);
+    }
+
+    /** Finds the elements of the head. */
+    public getElementById(id: string): FakeElement | null {
+        return this.head.children.find(e => e.id === id) ?? null;
+    }
+
+    public getElementsByTagName(_name: 'head') {
+        return { item: () => this.head };
+    }
+
+    /** Supports a list of ids, for the elements of the head. */
+    public querySelectorAll(selector: string): FakeElement[] {
+        const ids = selector.split(',');
+        return this.head.children.filter(e => ids.includes(`#${e.id}`));
     }
 
     public querySelector(selector: string): FakeElement | null {
@@ -398,11 +446,12 @@ export class FakeIntersectionObserver {
 }
 
 export class FakeResizeObserver {
-    public readonly callback: () => void;
+    /** Reports a size, with the given width of the content box. */
+    public readonly callback: (contentWidth?: number) => void;
     public readonly targets: FakeElement[] = [];
 
-    public constructor(callback: () => void) {
-        this.callback = callback;
+    public constructor(callback: (entries: unknown[]) => void) {
+        this.callback = (contentWidth = 0) => callback([{ contentRect: { width: contentWidth } }]);
     }
 
     public observe(target: FakeElement): void {
@@ -471,7 +520,7 @@ export class FakeWindow {
     ) => FakeIntersectionObserver;
     // biome-ignore lint/style/useNamingConvention: the constructor name of the DOM global
     public readonly ResizeObserver: new (
-        callback: () => void
+        callback: (entries: unknown[]) => void
     ) => FakeResizeObserver;
 
     public constructor() {
@@ -484,7 +533,7 @@ export class FakeWindow {
             }
         };
         this.ResizeObserver = class extends FakeResizeObserver {
-            public constructor(callback: () => void) {
+            public constructor(callback: (entries: unknown[]) => void) {
                 super(callback);
                 window.resizeObservers.push(this);
             }
@@ -542,6 +591,11 @@ export class FakeWindow {
         for (const f of frames) {
             f(time);
         }
+    }
+
+    /** The computed style is the inline style. */
+    public getComputedStyle(element: FakeElement): FakeStyle {
+        return element.style;
     }
 
     public matchMedia(media: string): FakeMediaQueryList {

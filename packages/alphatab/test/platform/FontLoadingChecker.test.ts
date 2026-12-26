@@ -210,6 +210,39 @@ describe('FontLoadingCheckerTests', () => {
         expect(log.errors).toEqual([]);
     });
 
+    it('does-not-report-a-loaded-regular-face-while-another-variant-loads', async () => {
+        const { loaded, loads } = start(['Web Font', 'sans-serif'], ['normal normal', 'normal bold']);
+        await vi.advanceTimersByTimeAsync(3000);
+        loads[0].resolve([{ style: 'normal' }]);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(loaded).toEqual(['Web Font']);
+        expect(log.warnings).toEqual([
+            "[Web Font] Rendering starts without the faces 'normal bold', which did not load within 3 seconds"
+        ]);
+    });
+
+    it('loads-its-family-although-another-font-of-the-page-stays-pending', async () => {
+        const loads: PendingLoad[] = [];
+        const ready = new Promise<void>(() => {});
+        const checker = new FontLoadingChecker({ fonts: { ...fakeFonts(loads), ready } } as unknown as Document, [
+            'Web Font',
+            'sans-serif'
+        ]);
+        const loaded: string[] = [];
+        checker.fontLoaded.on(f => loaded.push(f));
+        checker.checkForFontAvailability();
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(loads.length).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(loads.map(l => l.font)).toEqual(['normal normal 1em "Web Font"']);
+
+        await vi.advanceTimersByTimeAsync(4000);
+        loads[0].resolve([]);
+        await next();
+        expect(loaded).toEqual(['Web Font']);
+        expect(log.warnings).toEqual([]);
+    });
+
     it('waits-5-seconds-for-the-next-family-after-a-failure', async () => {
         const { loads } = start(['Web Font', 'Second Font'], ['normal normal']);
         await vi.advanceTimersByTimeAsync(3000);

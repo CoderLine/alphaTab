@@ -637,6 +637,15 @@ describe('SynthPlayerAdapterTests', () => {
         rig.adapter.setChannelSolo(1, true);
         expect(rig.adapter.masterVolume).toBe(0.5);
         expect(rig.adapter.playbackSpeed).toBe(8);
+        rig.adapter.playbackSpeed = 0.1;
+        expect(rig.adapter.playbackSpeed).toBe(0.1);
+        const speeds = rig.output.sentOf('alphasynth.setPlaybackSpeed');
+        const slowest = speeds[speeds.length - 1];
+        if (slowest.cmd === 'alphasynth.setPlaybackSpeed') {
+            expect(slowest.speed).toBe(0.1);
+        }
+        rig.adapter.playbackSpeed = 0.05;
+        expect(rig.adapter.playbackSpeed).toBe(0.1);
         const master = rig.output.sentOf('alphasynth.setMasterVolume')[0];
         expect(master.cmd).toBe('alphasynth.setMasterVolume');
         if (master.cmd === 'alphasynth.setMasterVolume') {

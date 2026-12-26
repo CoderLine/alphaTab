@@ -82,7 +82,7 @@ export class ScoreLoader {
                 if (e instanceof UnsupportedFormatError) {
                     Logger.debug('ScoreLoader', `${importer.name} does not support the file`);
                 } else {
-                    Logger.error('ScoreLoader', 'Score import failed due to unexpected error: ', e);
+                    Logger.debug('ScoreLoader', 'Score import failed due to unexpected error: ', e);
                     throw e;
                 }
             }

@@ -1109,7 +1109,7 @@ export class AlphaTabApiBase<TSettings> {
      */
     public triggerResize(): void {
         if (!this.surface.isVisible) {
-            Logger.warning(
+            Logger.debug(
                 'Rendering',
                 'AlphaTab container was invisible while autosizing, waiting for element to become visible'
             );

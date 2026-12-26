@@ -78,6 +78,8 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     private _initialTrackIndexes: number[] = [];
     private _isDestroyed: boolean = false;
     private _webFont!: RegisteredWebFont;
+    /** The document holding the style elements; the element can move to another one. */
+    private _styleDocument!: Document;
     private _unsubscribeMusicFont: (() => void) | null = null;
 
     /**
@@ -153,6 +155,13 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             element.textContent = '';
         }
         this._createStyleElements(settings);
+        // the rules of the document do not reach into a shadow root, a @font-face inside of one is ignored
+        if (element.getRootNode().nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+            const ids = `#alphaTabStyleShared,#alphaTabStyle${this._webFont.fontSuffix}`;
+            for (const style of element.ownerDocument.querySelectorAll(ids)) {
+                element.appendChild(style.cloneNode(true));
+            }
+        }
         settings.display.resources.smuflFontFamilyName = this._webFont.familyName;
         this._file = settings.core.file;
         if (this._isWorkerTextMeasurement(settings)) {
@@ -177,12 +186,13 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         element.innerHTML = '';
         const webFont = this._webFont;
 
-        const styleElement = webFont.elements.get(element.ownerDocument);
+        const document = this._styleDocument;
+        const styleElement = webFont.elements.get(document);
         if (styleElement) {
             styleElement.usages--;
             if (styleElement.usages <= 0) {
                 styleElement.element.remove();
-                webFont.elements.delete(element.ownerDocument);
+                webFont.elements.delete(document);
             }
         }
 
@@ -223,18 +233,27 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         }
     }
 
+    /**
+     * Whether the value is an `ArrayBuffer`, also one created in another window or frame.
+     */
+    private static _isArrayBuffer(v: unknown): v is ArrayBuffer {
+        // every window has its own ArrayBuffer constructor, instanceof only knows the one of this window
+        return Object.prototype.toString.call(v) === '[object ArrayBuffer]';
+    }
+
     public load(data: unknown, success: (score: Score) => void, error: (error: Error) => void): boolean {
         if (data instanceof Score) {
             success(data);
             return true;
         }
-        if (data instanceof ArrayBuffer) {
+        if (BrowserPlatformFacade._isArrayBuffer(data)) {
             const byteArray: Uint8Array = new Uint8Array(data);
             success(ScoreLoader.loadScoreFromBytes(byteArray, this._api.settings));
             return true;
         }
-        if (data instanceof Uint8Array) {
-            success(ScoreLoader.loadScoreFromBytes(data, this._api.settings));
+        if (ArrayBuffer.isView(data)) {
+            const byteArray: Uint8Array = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+            success(ScoreLoader.loadScoreFromBytes(byteArray, this._api.settings));
             return true;
         }
         if (typeof data === 'string') {
@@ -254,12 +273,12 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             return false;
         }
 
-        if (data instanceof ArrayBuffer) {
+        if (BrowserPlatformFacade._isArrayBuffer(data)) {
             player.loadSoundFont(new Uint8Array(data), append);
             return true;
         }
-        if (data instanceof Uint8Array) {
-            player.loadSoundFont(data, append);
+        if (ArrayBuffer.isView(data)) {
+            player.loadSoundFont(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), append);
             return true;
         }
         if (typeof data === 'string') {
@@ -315,7 +334,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             }
             return renderer;
         } catch (e) {
-            Logger.error(
+            Logger.warning(
                 'Renderer',
                 'Failed to create worker for background rendering, fallback to non-worker rendering',
                 e
@@ -671,6 +690,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
     private _createStyleElements(settings: Settings): void {
         const root = this.rootElement.ownerDocument!;
+        this._styleDocument = root;
         BrowserPlatformFacade.createSharedStyleElement(root);
 
         // SmuFl Font Specific style

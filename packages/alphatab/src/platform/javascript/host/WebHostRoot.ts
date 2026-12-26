@@ -18,6 +18,8 @@ export class WebHostRoot implements IHostRoot {
     private _resizeObserver: ResizeObserver | null = null;
     private _intersectionObserver: IntersectionObserver | null = null;
     private _awaitsIntersection: boolean = false;
+    private _width: number = 0;
+    private _border: number = 0;
 
     /**
      * @param changed Called when the size or the visibility of the element changed.
@@ -29,7 +31,8 @@ export class WebHostRoot implements IHostRoot {
     }
 
     public get width(): number {
-        return this.element.offsetWidth;
+        // the observer has no size for an inline element (e.g. a custom element without `display`)
+        return this.element.clientWidth === 0 ? Math.max(0, this.element.offsetWidth - this._border) : this._width;
     }
 
     public get height(): number {
@@ -44,7 +47,19 @@ export class WebHostRoot implements IHostRoot {
         this.stop();
         const element = this.element;
         this._awaitsIntersection = !this._hasLayoutBox();
-        this._resizeObserver = new this._window.ResizeObserver(() => {
+        // the first report of the observer comes after the start of the first render
+        const style = this._window.getComputedStyle(element);
+        const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+        this._border = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth) || 0;
+        this._width = Math.max(0, element.offsetWidth - this._border - padding) || 0;
+        this._resizeObserver = new this._window.ResizeObserver(entries => {
+            // the element's own scroll bar is no resize, the layout could switch it on and off without end
+            const scrollBar = element.offsetWidth - element.clientWidth - this._border;
+            const width = entries[0].contentRect.width + scrollBar;
+            // the first size is based on whole pixels, less than one pixel is no resize
+            if (Math.abs(width - this._width) >= 1) {
+                this._width = width;
+            }
             if (!this._hasLayoutBox()) {
                 this._awaitsIntersection = true;
             }

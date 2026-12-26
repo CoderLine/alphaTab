@@ -306,7 +306,7 @@ describe('Gp7ExporterTest', () => {
         const expectedJson = JsonConverter.scoreToJsObject(expected);
         const actualJson = JsonConverter.scoreToJsObject(actual);
 
-        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', null);
+        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', ['showdynamics']);
     });
 
     it('score-systems-layout-as-text', () => {
@@ -365,7 +365,7 @@ describe('Gp7ExporterTest', () => {
         const expectedJson = JsonConverter.scoreToJsObject(expected);
         const actualJson = JsonConverter.scoreToJsObject(actual);
 
-        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', null);
+        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', ['showdynamics']);
 
         expect(actual.tracks[0].percussionArticulations.length).toBe(2);
         expect(actual.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].percussionArticulation).toBe(0);
@@ -1576,7 +1576,16 @@ describe('Gp7ExporterTest', () => {
 
         const exported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
         expect(fretsOf(exported)).toEqual(fretsOf(score));
-        expect(new AlphaTexExporter().exportToString(exported)).toBe(new AlphaTexExporter().exportToString(score));
+        ComparisonHelpers.simplifyAccidentalModes(score);
+        ComparisonHelpers.simplifyAccidentalModes(exported);
+        const expectedJson = JsonConverter.scoreToJsObject(score);
+        const actualJson = JsonConverter.scoreToJsObject(exported);
+        // tracks with the same channels get other ones while loading
+        ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<merged-scores>', [
+            'showdynamics',
+            'primarychannel',
+            'secondarychannel'
+        ]);
     });
 
     it('same-file-after-loading-other-scores', async () => {

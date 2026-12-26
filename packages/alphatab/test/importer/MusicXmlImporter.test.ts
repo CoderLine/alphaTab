@@ -540,14 +540,7 @@ describe('MusicXmlImporterTests', () => {
             [4, 1, 2],
             [2, -1, 2]
         ]);
-        expect(tuning.pitches.map(p => p.toNameString())).toEqual([
-            'E',
-            'A#',
-            'Gb',
-            'D',
-            'G#',
-            'Eb'
-        ]);
+        expect(tuning.pitches.map(p => p.toNameString())).toEqual(['E', 'A#', 'Gb', 'D', 'G#', 'Eb']);
     });
 
     it('string-annotation', async () => {
@@ -982,6 +975,153 @@ describe('MusicXmlImporterTests', () => {
             expect(score.tracks[1].staves[0].bars[0].barNumberDisplay).toBe(BarNumberDisplay.Hide);
             expect(score.tracks[1].staves[0].bars[1].barNumberDisplay).toBeUndefined();
             expect(score.tracks[1].staves[0].bars[3].barNumberDisplay).toBe(BarNumberDisplay.Hide);
+        });
+    });
+
+    describe('time-signature', () => {
+        // one note of the given length, in quarter notes
+        const note = (quarters: number) =>
+            `<note><pitch><step>C</step><octave>4</octave></pitch><duration>${quarters * 2}</duration><voice>1</voice></note>`;
+        function measure(number: number, content: string, attributes: string = '', implicit: string = 'no'): string {
+            return `<measure number="${number}" implicit="${implicit}"><attributes><divisions>2</divisions>${attributes}</attributes>${content}</measure>`;
+        }
+        function time(beats: number, beatType: number, extra: string = ''): string {
+            return `<time${extra}><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>`;
+        }
+        const load = (parts: string[][]) => {
+            const partList = parts.map(
+                (_, i) => `<score-part id="P${i + 1}"><part-name>${i + 1}</part-name></score-part>`
+            );
+            const content = parts.map((measures, i) => `<part id="P${i + 1}">${measures.join('')}</part>`);
+            const xml = `<?xml version="1.0"?><score-partwise version="4.0"><part-list>${partList.join('')}</part-list>${content.join('')}</score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        };
+        const signatures = (score: Score) =>
+            score.masterBars.map(m => `${m.timeSignatureNumerator}/${m.timeSignatureDenominator}`);
+        const starts = (score: Score) => score.masterBars.map(m => m.start / 960);
+
+        const senza = '<time><senza-misura/></time>';
+        const isHidden = (score: Score) =>
+            score.tracks[0].staves[0].bars.map(b => b.scoreDisplay?.timeSignature?.isVisible === false);
+
+        it('missing-from-content', () => {
+            const score = load([[measure(1, note(4.5)), measure(2, note(3)), measure(3, ''), measure(4, note(27))]]);
+            expect(signatures(score)).toEqual(['9/8', '3/4', '3/4', '27/4']);
+            expect(starts(score)).toEqual([0, 4.5, 7.5, 10.5]);
+            expect(isHidden(score)).toEqual([true, true, true, true]);
+        });
+
+        it('missing-with-pickup', () => {
+            const unmarked = load([[measure(1, note(1)), measure(2, note(3)), measure(3, note(3))]]);
+            expect(starts(unmarked)).toEqual([0, 1, 4]);
+
+            const marked = load([[measure(0, note(1), '', 'yes'), measure(1, note(3)), measure(2, note(3))]]);
+            expect(starts(marked)).toEqual([0, 1, 4]);
+        });
+
+        it('missing-until-written', () => {
+            const different = load([[measure(1, note(5)), measure(2, note(3), time(3, 4)), measure(3, note(3))]]);
+            expect(signatures(different)).toEqual(['5/4', '3/4', '3/4']);
+            expect(isHidden(different)).toEqual([true, false, false]);
+
+            const equal = load([[measure(1, note(3)), measure(2, note(3)), measure(3, note(3), time(3, 4))]]);
+            expect(signatures(equal)).toEqual(['3/4', '3/4', '3/4']);
+            expect(isHidden(equal)).toEqual([false, false, false]);
+        });
+
+        it('written-equals-bars-before', () => {
+            const common = '<time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>';
+            const pickup = load([
+                [measure(1, note(1)), measure(2, note(4)), measure(3, note(4)), measure(4, note(4), common)]
+            ]);
+            expect(isHidden(pickup)).toEqual([true, false, false, false]);
+            expect(pickup.masterBars.map(m => m.timeSignatureCommon)).toEqual([false, true, true, true]);
+
+            const hiddenInFile = load([
+                [measure(1, note(3)), measure(2, note(3), time(3, 4, ' print-object="no"')), measure(3, note(3))]
+            ]);
+            expect(isHidden(hiddenInFile)).toEqual([true, true, false]);
+
+            const freeTime = load([[measure(1, note(4), senza), measure(2, note(4)), measure(3, note(4), time(4, 4))]]);
+            expect(isHidden(freeTime)).toEqual([true, true, false]);
+        });
+
+        it('missing-with-two-tracks', () => {
+            const score = load([
+                [measure(1, note(1)), measure(2, ''), measure(3, note(3))],
+                [measure(1, note(3)), measure(2, note(5)), measure(3, note(2))]
+            ]);
+            expect(starts(score)).toEqual([0, 3, 8]);
+            expect(score.masterBars[2].calculateDuration() / 960).toBe(3);
+
+            const onlySecond = load([
+                [measure(1, note(3)), measure(2, note(3))],
+                [measure(1, note(3), time(3, 4)), measure(2, note(3))]
+            ]);
+            expect(starts(onlySecond)).toEqual([0, 3]);
+            expect(isHidden(onlySecond)).toEqual([false, true]);
+        });
+
+        it('missing-with-tempo-change', () => {
+            const score = load([[measure(1, `${note(2)}<sound tempo="90"/>${note(6)}`), measure(2, note(8))]]);
+            expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition)).toEqual([0, 0.25]);
+        });
+
+        it('senza-misura', () => {
+            const score = load([
+                [
+                    measure(1, note(3), time(3, 4)),
+                    measure(2, note(7), senza),
+                    measure(3, note(3)),
+                    measure(4, note(3), time(3, 4))
+                ],
+                [
+                    measure(1, note(3), time(3, 4)),
+                    measure(2, note(8), senza),
+                    measure(3, note(2)),
+                    measure(4, note(3), time(3, 4))
+                ]
+            ]);
+            expect(score.masterBars.map(m => m.isFreeTime)).toEqual([false, true, true, false]);
+            expect(starts(score)).toEqual([0, 3, 11, 14]);
+            expect(isHidden(score)).toEqual([false, true, true, false]);
+        });
+
+        it('hidden', () => {
+            const visibility = (score: Score) =>
+                score.tracks[0].staves.map(s => s.bars[0].scoreDisplay?.timeSignature?.isVisible);
+            const isHiddenEverywhere = (score: Score) =>
+                score.tracks.every(t =>
+                    t.staves.every(
+                        s =>
+                            s.bars[0].scoreDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].tabDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].slashDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].numberedDisplay?.timeSignature?.isVisible === false
+                    )
+                );
+
+            const calculated = load([[measure(1, note(3), '<staves>2</staves>')], [measure(1, note(3))]]);
+            expect(isHiddenEverywhere(calculated)).toBe(true);
+
+            // the second staff is declared after the time signature
+            const wholeTrack = load([[measure(1, note(3), `${time(3, 4, ' print-object="no"')}<staves>2</staves>`)]]);
+            expect(signatures(wholeTrack)).toEqual(['3/4']);
+            expect(visibility(wholeTrack)).toEqual([false, false]);
+            expect(isHiddenEverywhere(wholeTrack)).toBe(true);
+
+            // apps can show the staves separately, so the sign of one staff does not replace the one of another
+            const oneStaff = load([
+                [
+                    measure(
+                        1,
+                        note(3),
+                        `${time(3, 4, ' number="1" print-object="no"')}${time(3, 4, ' number="2"')}<staves>2</staves>`
+                    )
+                ]
+            ]);
+            expect(signatures(oneStaff)).toEqual(['3/4']);
+            expect(visibility(oneStaff)).toEqual([undefined, undefined]);
         });
     });
 
@@ -2689,8 +2829,8 @@ describe('MusicXmlImporterTests', () => {
 
             it('not-other-parts', () => {
                 const withoutMarkings = load([[quarters(4)]], 2);
-                expect(withoutMarkings.stylesheet.hideDynamics).toBe(true);
-                expect(beatsOf(withoutMarkings)[0].showDynamics).toBeUndefined();
+                expect(withoutMarkings.stylesheet.hideDynamics).toBe(false);
+                expect(shownOf(beatsOf(withoutMarkings))).toEqual([false, false, false, false]);
 
                 const score = load(
                     [
@@ -2785,6 +2925,27 @@ describe('MusicXmlImporterTests', () => {
                 expect(dynamicsOf(beatsOf(score, 0, 1))).toEqual([f, pp, pp, pp]);
                 expect(shownOf(beatsOf(score, 0, 0))).toEqual([false, false, false, false]);
                 expect(shownOf(beatsOf(score, 0, 1))).toEqual([false, true, false, false]);
+            });
+
+            it('second-voice-written-first', () => {
+                // at the same position, the marking of the last voice applies from there on
+                const marked = (voice: number, value: string) =>
+                    note('C5', voice, 0, `<dynamics><${value}/></dynamics>`) + quarters(3, 'C5', voice);
+                const score = load(
+                    [
+                        [
+                            quarters(4, 'C5', 1) + backup + quarters(4, 'C5', 2),
+                            marked(2, 'pp') + backup + marked(1, 'ff'),
+                            quarters(4, 'C5', 1)
+                        ]
+                    ],
+                    1
+                );
+                const ff = DynamicValue.FF;
+                const pp = DynamicValue.PP;
+                expect(dynamicsOf(beatsOf(score, 1, 0, 0))).toEqual([ff, pp, pp, pp]);
+                expect(dynamicsOf(beatsOf(score, 1, 0, 1))).toEqual([pp, pp, pp, pp]);
+                expect(dynamicsOf(beatsOf(score, 2, 0, 0))).toEqual([pp, pp, pp, pp]);
             });
 
             it('repeated-on-staff', () => {
@@ -3178,7 +3339,10 @@ describe('MusicXmlImporterTests', () => {
                             tab('B2', 6, 7, hammer('stop')) +
                             // a pair to another string is no hammer-on, the next beat has no note on the string
                             tab('A2', 6, 5, hammer('start')),
-                        tab('D3', 5, 5, hammer('stop')) + tab('A2', 6, 5, hammer('start')) + tab('B2', 6, 7) + openStrings(1)
+                        tab('D3', 5, 5, hammer('stop')) +
+                            tab('A2', 6, 5, hammer('start')) +
+                            tab('B2', 6, 7) +
+                            openStrings(1)
                     ]
                 ]);
                 const notes = notesOf(score, 0).concat(notesOf(score, 1));

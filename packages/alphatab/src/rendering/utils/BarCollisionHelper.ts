@@ -93,6 +93,8 @@ export class ReservedLayoutArea {
  */
 export class BarCollisionHelper {
     public reservedLayoutAreasByDisplayTime: Map<number, ReservedLayoutArea> | null = null;
+    /** The beams from one note to the next: groups of start time, end time, top and bottom. */
+    public beams: number[] = [];
 
     public getBeatMinMaxY(): number[] {
         let minY = -1000;
@@ -166,11 +168,25 @@ export class BarCollisionHelper {
     /**
      * The smallest multiple of `step` by which the rest has to move so that its range is free of the slots reserved
      * at its time. A bar rest is centered in its bar and has to be free of the slots of the whole bar. Other beats
-     * never share their horizontal space with beats at other times.
+     * never share their horizontal space with beats at other times, only with their beams.
      */
     public getFreeOffset(rest: Beat, topY: number, bottomY: number, step: number): number {
         if (!rest.isFullBarRest) {
-            return this._areaOf(rest).moveClear(topY, bottomY, 0, step);
+            const area = this._areaOf(rest);
+            const free = area.moveClear(topY, bottomY, 0, step);
+            // 0.35 spaces from what starts with the rest and out of beams over it, if three more spaces are enough
+            const surrounding = new ReservedLayoutArea(rest);
+            surrounding.slots = area.slots.slice();
+            const beams = this.beams;
+            for (let i = 0; i < beams.length; i += 4) {
+                // tuplets can have fractional ticks
+                if (beams[i] < rest.displayStart && beams[i + 1] > rest.displayStart + 1) {
+                    surrounding.addSlot(beams[i + 2], beams[i + 3]);
+                }
+            }
+            const distance = 0.35 * Math.abs(step);
+            const distant = surrounding.moveClear(topY - distance, bottomY + distance, free, step);
+            return Math.abs(distant - free) > 3.5 * Math.abs(step) ? free : distant;
         }
         let offset = 0;
         let previousOffset: number;

@@ -200,6 +200,12 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             top = this.getNotesBoundingBoxTop();
             bottom = this.getNotesBoundingBoxBottom();
         }
+        if (this.noteHeads && sr.isBeamedToNext(beat)) {
+            // the edge at the stems, the inner lines of a beam of 16ths or shorter notes do not count
+            const thickness = sr.getScoreHeight(1);
+            const beam = stemUp ? top : bottom - thickness;
+            sr.collisionHelper.beams.push(beat.displayStart, beat.displayEnd, beam, beam + thickness);
+        }
         if (beat.hasTuplet) {
             const tuplet = sr.tupletOffset + sr.tupletSize;
             // over a rest, the tuplet is outside the staff

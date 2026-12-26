@@ -2,7 +2,9 @@
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
+import type { LineBarRenderer } from '@coderline/alphatab/rendering/LineBarRenderer';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -217,5 +219,62 @@ describe('GraceNotePlacement', () => {
             expect(placement.graceEnds[0]).toBeGreaterThan(placement.graceStarts[0]);
             expect(placement.graceEnds[0]).toBeLessThan(placement.noteStarts[1]);
         }
+    });
+
+    /** The drawn first bar. */
+    async function firstBar(tex: string): Promise<LineBarRenderer> {
+        await VisualTestHelper.prepareAlphaSkia();
+        const settings = new Settings();
+        VisualTestHelper.prepareSettingsForTest(settings);
+        const renderer = new ScoreRenderer(settings);
+        renderer.error.on(e => {
+            throw e;
+        });
+        renderer.width = 600;
+        renderer.renderScore(ScoreLoader.loadAlphaTex(tex, settings), [0]);
+        return renderer.layout!.systems[0].allStaves[0].barRenderers[0] as LineBarRenderer;
+    }
+
+    /**
+     * The smallest distance between the inner one of the two beams over the voice and the grace notes and rests under
+     * them. The notes of the voice have the same height, so its beams are horizontal.
+     */
+    async function distanceToBeams(tex: string, voiceIndex: number = 0): Promise<number> {
+        const bar = await firstBar(tex);
+        const beats = bar.bar.voices[voiceIndex].beats;
+        const side = bar.getBeatDirection(beats[0]) === BeamDirection.Up ? 1 : -1;
+        const beams = bar.getBeamsHeightForCount(2, 1) - bar.smuflMetrics.beamSpacing;
+        const inner = bar.getStemTipY(beats[0]) + side * beams;
+        let distance = Number.POSITIVE_INFINITY;
+        for (const beat of beats) {
+            if (beat.isRest || beat.graceType !== GraceType.None) {
+                const box = bar.getBeatContainer(beat)!;
+                const edge = side > 0 ? box.getBoundingBoxTop() : box.getBoundingBoxBottom();
+                distance = Math.min(distance, side * (edge - inner));
+            }
+            if (beat.graceType !== GraceType.None) {
+                distance = Math.min(distance, side * (bar.getStemTipY(beat) - inner));
+            }
+        }
+        return distance;
+    }
+
+    it('beams-stay-clear-of-grace-notes', async () => {
+        for (const under of ['A5 {gr}', 'E5.16 {gr} F5.16 {gr}', 'A5 {gr} r.16', 'r.16 A5 {gr}']) {
+            expect(await distanceToBeams(`\\staff {score} F4.16 ${under} F4.16`)).toBeGreaterThan(0);
+        }
+        expect(await distanceToBeams('\\staff {score} D5.16 E5.16 F4 {gr} F5.16 D5.16')).toBeGreaterThan(0);
+        const voices =
+            '\\staff {score} \\voice F5.16 A5.16 {gr} B5.16 {gr} F5.16 \\voice F5.16 C4.16 {gr} D4.16 {gr} F5.16';
+        expect(await distanceToBeams(voices, 0)).toBeGreaterThan(0);
+        expect(await distanceToBeams(voices, 1)).toBeGreaterThan(0);
+    });
+
+    it('beams-ignore-grace-notes-without-stems', async () => {
+        const beamY = async (graces: string) => {
+            const bar = await firstBar(`\\staff {tabs} 3.1.16 ${graces} 3.1.16`);
+            return bar.getStemTipY(bar.bar.voices[0].beats[0]);
+        };
+        expect(await beamY('3.6.16 {gr}')).toBe(await beamY(''));
     });
 });
