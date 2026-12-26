@@ -12,13 +12,13 @@ public interface IAlphaTabView : IView
     AlphaTabApi? Api { get; }
 
     /// <summary>The fill of the bar cursor.</summary>
-    Color BarCursorColor { get; }
+    Color BarCursorFillColor { get; }
 
     /// <summary>The fill of the beat cursor.</summary>
-    Color BeatCursorColor { get; }
+    Color BeatCursorFillColor { get; }
 
     /// <summary>The fill of the playback range selection.</summary>
-    Color SelectionColor { get; }
+    Color SelectionFillColor { get; }
 
     /// <summary>Called by the handler when the user tapped or clicked <paramref name="beat"/>.</summary>
     void OnBeatClicked(Beat beat);

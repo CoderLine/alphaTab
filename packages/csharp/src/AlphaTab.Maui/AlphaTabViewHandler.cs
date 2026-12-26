@@ -21,9 +21,9 @@ public partial class AlphaTabViewHandler : ViewHandler<IAlphaTabView, PlatformVi
         new PropertyMapper<IAlphaTabView, AlphaTabViewHandler>(ViewMapper)
         {
             [nameof(IAlphaTabView.Api)] = MapApi,
-            [nameof(IAlphaTabView.BarCursorColor)] = MapCursorColors,
-            [nameof(IAlphaTabView.BeatCursorColor)] = MapCursorColors,
-            [nameof(IAlphaTabView.SelectionColor)] = MapCursorColors
+            [nameof(IAlphaTabView.BarCursorFillColor)] = MapCursorColors,
+            [nameof(IAlphaTabView.BeatCursorFillColor)] = MapCursorColors,
+            [nameof(IAlphaTabView.SelectionFillColor)] = MapCursorColors
         };
 
     /// <summary>The commands of the view; none beyond those of every view.</summary>

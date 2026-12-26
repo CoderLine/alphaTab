@@ -122,7 +122,7 @@ public sealed class SongViewModel : IDisposable
                                Api="{Binding Engine}"
                                Source="{Binding Source}"
                                TrackSelection="all"
-                               BeatCursorColor="{AppThemeBinding Light=#BF4040FF, Dark=#BF8080FF}" />
+                               BeatCursorFillColor="{AppThemeBinding Light=#BF4040FF, Dark=#BF8080FF}" />
     </Grid>
 </ContentPage>
 ```
@@ -182,7 +182,7 @@ score.BeatClicked += (_, beat) => score.Api!.PlayBeat(beat);
 
 `NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
 
-The cursors and the selection lie below the notation. Color them with `BarCursorColor`, `BeatCursorColor` and `SelectionColor`, also with `AppThemeBinding` for light and dark themes, as in the page above. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
+The cursors and the selection lie below the notation. Color them with `BarCursorFillColor`, `BeatCursorFillColor` and `SelectionFillColor`, also with `AppThemeBinding` for light and dark themes, as in the page above. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
 
 The score is sharp on every display. Screen readers announce the view with the title and artist of the score, unless you set `SemanticProperties.Description` yourself.
 

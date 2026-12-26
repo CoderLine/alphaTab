@@ -21,7 +21,7 @@ public partial class AlphaTabViewHandler
 
     partial void ApplyCursorColors(IAlphaTabView view)
     {
-        PlatformView.SetCursorColors(view.BarCursorColor.ToPlatform(), view.BeatCursorColor.ToPlatform(),
-            view.SelectionColor.ToPlatform());
+        PlatformView.SetCursorColors(view.BarCursorFillColor.ToPlatform(), view.BeatCursorFillColor.ToPlatform(),
+            view.SelectionFillColor.ToPlatform());
     }
 }
