@@ -12,13 +12,63 @@ keywords:
   - AlphaTabView
 ---
 
-The `AlphaTabView` is the entry point to alphaTab on Android. Every setting, event, and API call flows through the `api` property it exposes. This page walks through the four surfaces — setup, settings, events, and API.
+The `AlphaTabView` is the entry point to alphaTab on Android. Every setting, event, and API call flows through the `api` property it exposes. This page walks through setup, source and tracks, settings, state, events, and API.
 
 ## Setup
 
 Add the `AlphaTabView` to your layout and grab a reference to it in the activity. The [installation page](installation-kotlin#render-on-android) shows the full XML and Kotlin.
 
 For non-UI backgrounds — services, background workers, or custom controls — use the low-level classes directly instead of the view, as shown in [Render on the JVM](installation-kotlin#render-on-the-jvm) and the [low-level API guide](/docs/guides/lowlevel-apis). The [Android sources on GitHub](https://github.com/CoderLine/alphaTab/tree/develop/packages/kotlin/src/android) show how the `AlphaTabView` is built and can be used as a reference for a bespoke wrapper.
+
+## Source and tracks
+
+`source` sets the score that `AlphaTabView` displays, `trackSelection` the tracks it renders. The [`AlphaTab` composable](/docs/features/extend/compose-android) takes both as parameters. An equal source does not load again while its score is displayed.
+
+```kotlin
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
+
+alphaTabView.source = AlphaTabSource.asset("scores/song.gp")
+alphaTabView.trackSelection = TrackSelection.all
+```
+
+| Source | Loads |
+|---|---|
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:`, `file:`, `android.resource:` or `http(s):`. Without a scheme, it is the path of an asset. |
+| `AlphaTabSource.asset(path)` | A file in the assets of the app. |
+| `AlphaTabSource.bytes(data)` | The content of a file in any format alphaTab reads, as `ByteArray` or `Uint8Array`. |
+| `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. Two of these sources are equal only with the same function instance. |
+| `AlphaTabSource.score(score)` | A `Score` you loaded or built yourself. |
+| `AlphaTabSource.tex(tex)` | alphaTex. |
+| `AlphaTabSource.platform(value)` | Any other value that `api.load` accepts, for example an `InputStream`. Two of these sources are equal only with the same value. |
+
+`api.load` accepts a source as well: `api.load(AlphaTabSource.asset("scores/song.gp"))`.
+
+| Member of a source | Meaning |
+|---|---|
+| `kind` | An `AlphaTabSourceKind`: `Url`, `Asset`, `Bytes`, `Score`, `Tex` or `Platform`. A source from `open` is of the kind `Platform`. |
+| `value` | The URL, the path or the alphaTex as `String`, the bytes as `Uint8Array`, the `Score`, or the value of the platform. |
+| `isSameAs(other)` | `true` if both sources are equal, so that setting the other one does not load again. |
+
+`TrackSelection` selects the tracks:
+
+| Selection | Renders |
+|---|---|
+| `TrackSelection.first` | The first track. This is the default. |
+| `TrackSelection.all` | All tracks. |
+| `TrackSelection.indexes(0, 2)` | The tracks with these indexes, in this order. Indexes outside the score are ignored. |
+| `TrackSelection.tracks(tracks)` | The given tracks of `score.tracks`, for example the selection of a list. |
+
+| Member of a selection | Meaning |
+|---|---|
+| `isAll` | `true` for `TrackSelection.all`. |
+| `trackIndexes` | The selected indexes, empty for `first` and `all`. |
+| `resolve(score)` | The indexes of the tracks that the selection renders of a score. |
+| `isSameAs(other)` | `true` if both selections select the same tracks of every score. |
+
+The functions that take Android and Kotlin types, such as `url` for a `Uri` or `indexes` for `Int`s, are extensions with an import of their own, for example `alphaTab.url`.
+
+The view also has the `tracks` property of alphaTab 1.9, which holds the rendered tracks. Whichever you set last, `tracks` or `source` and `trackSelection`, decides what the view shows.
 
 ## Settings
 
@@ -35,9 +85,37 @@ The parameterless `api.updateSettings()` only applies values already changed on 
 
 The common settings can also be set as XML attributes of the view (`alphaTab:alphaTabLayoutMode`, `alphaTab:alphaTabScale`, `alphaTab:alphaTabPlayerMode`, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android#add-the-view-to-a-layout)).
 
-The view also exposes `source` and `trackSelection` (and the 1.9 `tracks` property). Assign them to change what is loaded and which tracks are rendered, see [Source, tracks and state](/docs/features/extend/alphatabview-android#source-tracks-and-state).
+`ControlDefaults.createSettings()` returns the settings that the view and the composable start with: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by tap, and range selection by a long press and drag, which a tap removes again. In `Settings()`, the player is off. To start an engine of your own with other settings, change them and pass them to `createApi`:
+
+```kotlin
+import alphaTab.AlphaTabView
+import alphaTab.ControlDefaults
+import alphaTab.LayoutMode
+
+val settings = ControlDefaults.createSettings()
+settings.display.layoutMode = LayoutMode.Horizontal
+val api = AlphaTabView.createApi(context, settings)
+```
 
 The [Settings reference](/docs/reference/settings) documents every option.
+
+## State
+
+`alphaTabView.state` is an `AlphaTabState`: the latest values of the events of the engine.
+
+| Member | Meaning |
+|---|---|
+| `score` | The loaded score, `null` before the first load. |
+| `playerState` | Playing or paused. |
+| `isReadyForPlayback` | The SoundFont and the song are loaded, so `api.play()` starts playback. |
+| `tracks` | The rendered tracks, empty before the first render. |
+| `isRendering` | `true` while the score is rendered. |
+| `position` | The playback position (`currentTime`, `endTime`, `currentTick`, …), never `null`. It changes many times per second while playing. |
+| `playbackRange` | The selected range, `null` for the whole song. |
+| `error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
+| `changed` | The event raised after one of the values above changed, with an `AlphaTabStateProperty` that has the name of the property, for example `AlphaTabStateProperty.PlayerState`. |
+
+[Playback and state](/docs/features/extend/alphatabview-android#playback-and-state) connects a button to it. In Compose, `AlphaTabComposeState` offers [the same values as `StateFlow`s](/docs/features/extend/compose-android#playback-and-state).
 
 ## Events
 

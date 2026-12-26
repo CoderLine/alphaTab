@@ -190,7 +190,7 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 </TabItem>
 </Tabs>
 
-`ControlDefaults.CreateSettings()` returns the settings that the controls use for their own engines: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click or tap, and range selection by dragging. In `new Settings()`, the player is off.
+`ControlDefaults.CreateSettings()` returns the settings that the controls use for their own engines: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click or tap, and range selection by dragging, which a click removes again. In `new Settings()`, the player is off.
 
 ## Source and tracks
 
@@ -210,8 +210,33 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 | `AlphaTabSource.Open(open)` | The stream that `open` returns, for example an embedded resource. `open` is a `Func<Stream>` or a `Func<CancellationToken, Task<Stream>>` and runs on a background thread. alphaTab disposes the stream. Two of these sources are equal only with the same delegate instance. |
 | `AlphaTabSource.Score(score)` | A `Score` you loaded or built yourself. |
 | `AlphaTabSource.Tex(tex)` | alphaTex. |
+| `AlphaTabSource.Platform(value)` | Any other value that `Load` of the engine accepts, for example a `Stream`. Two of these sources are equal only with the same value. |
 
-`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Tracks(tracks)` select the tracks; indexes outside the score are ignored. `Tracks` takes tracks of `Score.Tracks`, for example the selection of a list. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`.
+`Load` of the engine accepts a source as well: `api.Load(AlphaTabSource.Asset("song.gp"))`.
+
+| Member of a source | Meaning |
+|---|---|
+| `Kind` | An `AlphaTabSourceKind`: `Url`, `Asset`, `Bytes`, `Score`, `Tex` or `Platform`. A source from `Open` is of the kind `Platform`. |
+| `Value` | The URL, the path or the alphaTex as `string`, the bytes as `Uint8Array`, the `Score`, or the value of the platform. |
+| `IsSameAs(other)` | `true` if both sources are equal, so that setting the other one does not load again. |
+
+`TrackSelection` selects the tracks:
+
+| Selection | Renders |
+|---|---|
+| `TrackSelection.First` | The first track. This is the default. |
+| `TrackSelection.All` | All tracks. |
+| `TrackSelection.Indexes(0, 2)` | The tracks with these indexes, in this order. Indexes outside the score are ignored. |
+| `TrackSelection.Tracks(tracks)` | The given tracks of `Score.Tracks`, for example the selection of a list. |
+
+In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`.
+
+| Member of a selection | Meaning |
+|---|---|
+| `IsAll` | `true` for `TrackSelection.All`. |
+| `TrackIndexes` | The selected indexes, empty for `First` and `All`. |
+| `Resolve(score)` | The indexes of the tracks that the selection renders of a score. |
+| `IsSameAs(other)` | `true` if both selections select the same tracks of every score. |
 
 If a source does not load, the `Error` event of the engine fires and `State.Error` is set. Nothing is thrown.
 
@@ -282,7 +307,7 @@ The controls draw images; the SVG engine does not work in them. Keep Skia, the d
 | `Position` | The playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …), never `null`. It changes many times per second while playing. |
 | `PlaybackRange` | The selected range, `null` for the whole song. |
 | `Error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
-| `Changed` | Raised with an `AlphaTabStateProperty` after one of the values above changed. |
+| `Changed` | Raised after one of the values above changed, with an `AlphaTabStateProperty` that has the name of the property. |
 | `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | `Play()`, `Pause()`, `PlayPause()` and `Stop()` of the engine as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
 
 <Tabs groupId="dotnet-host" queryString>
