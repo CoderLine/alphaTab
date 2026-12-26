@@ -69,7 +69,10 @@ export class WebPointerInput {
             return;
         }
         this._isAttached = true;
-        this._updateSelectable();
+        // Safari knows only the prefixed name
+        this._element.style.setProperty('user-select', 'none');
+        this._element.style.setProperty('-webkit-user-select', 'none');
+        this._element.style.setProperty('-webkit-touch-callout', 'none');
         this._element.addEventListener('mousedown', this._onMouseDown, true);
         this._element.addEventListener('pointerdown', this._onPointerDown, true);
         // Safari ignores listeners added during a touch, and only these events can stop the browser from scrolling
@@ -144,17 +147,6 @@ export class WebPointerInput {
         return player.enablePlaybackRangeSelection && player.enableCursor && player.playerMode !== PlayerMode.Disabled;
     }
 
-    /**
-     * Turns the text selection and the iOS callout of a long press off while range selection is on.
-     */
-    private _updateSelectable(): void {
-        const value = this._isSelectionEnabled ? 'none' : '';
-        const style = this._element.style;
-        // Safari knows only the prefixed name, which is an alias in the other browsers
-        style.setProperty('-webkit-user-select', value);
-        style.setProperty('-webkit-touch-callout', value);
-    }
-
     private readonly _onPointerDown = (e: PointerEvent) => {
         if (e.pointerType === 'mouse') {
             return;
@@ -168,7 +160,6 @@ export class WebPointerInput {
             return;
         }
         this._isHeld = false;
-        this._updateSelectable();
         if (!e.isPrimary || e.button !== 0 || !this._canSelect(e)) {
             return;
         }
