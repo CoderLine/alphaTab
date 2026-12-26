@@ -22,6 +22,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `type` alias — inline type literal (`{ a: number }`) | ❌ no | `Unsupported internal type of kind TypeLiteral`. Workaround: named class/interface. |
 | `import` declaration | ✅ yes | Consumed for symbol resolution; not emitted |
 | `export default class/interface/enum` | ✅ yes | Becomes the namespace member; `@public` JsDoc overrides visibility |
+| `@public` + `@internal web` on a type | ✅ yes | Public in C# and Kotlin, internal on the web: `@public` wins in the transpiler, `stripInternal` removes the type from the `.d.ts`. The type must not be exported from `alphaTab.core.ts`. |
 | Named export in the same file | ✅ yes | Added as sibling in the same namespace |
 | Global variable declaration | ❌ no | `Global statements in modules are not yet supported`. Workaround: wrap in a static class. |
 | Global function declaration | ❌ no | Same error as global variable. Workaround: static method on a class. |

@@ -23,3 +23,29 @@ export class Mixed {
         return this.internalField;
     }
 }
+
+/**
+ * Type visible in C# and Kotlin only.
+ *
+ * @public
+ * @internal web
+ */
+export class PlatformOnly {
+    public value: number = 0;
+
+    /**
+     * @internal
+     */
+    public internalValue: number = 0;
+}
+
+/**
+ * Enum visible in C# and Kotlin only.
+ *
+ * @public
+ * @internal web
+ */
+export enum PlatformOnlyKind {
+    First = 0,
+    Second = 1
+}

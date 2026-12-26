@@ -38,4 +38,29 @@ namespace AlphaTab
         
     }
     
+    /// <summary>
+    /// Type visible in C# and Kotlin only.
+    /// </summary>
+    public class PlatformOnly
+    {
+        public double Value
+        {
+            get;
+            set;
+        }
+         = 0;
+        
+        internal double InternalValue = 0;
+        
+    }
+    
+    /// <summary>
+    /// Enum visible in C# and Kotlin only.
+    /// </summary>
+    public enum PlatformOnlyKind
+    {
+        First = 0,
+        Second = 1,
+    }
+    
 }
