@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Synth;
 
-namespace AlphaTab.Platform.CSharp;
+namespace AlphaTab.Synth;
 
 /// <summary>
 /// The audio device a synthesizer player plays on: pulls the rendered audio from a
-/// <see cref="SpscAudioSink"/> for the lifetime of the player and optionally routes it to a
+/// <see cref="SynthAudioSink"/> for the lifetime of the player and optionally routes it to a
 /// selectable output device.
 /// </summary>
 /// <remarks>

@@ -1,6 +1,5 @@
 using System;
 using System.Threading;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth.Player;
 
@@ -44,7 +43,7 @@ partial class AlphaSynth
     /// </code>
     /// </example>
     public static IAlphaSynth CreateWithAudioDevice(Settings settings,
-        Func<SpscAudioSink, int, ISynthAudioDevice?> openAudioDevice,
+        Func<SynthAudioSink, int, ISynthAudioDevice?> openAudioDevice,
         Action<Action>? postToUiThread = null)
     {
         var post = postToUiThread ?? CurrentContextPost();

@@ -134,7 +134,7 @@ internal sealed class SoundFontTestPlatform : ManagedPlatformFacade<Settings>
             "default.sf2"));
     }
 
-    protected override ISynthAudioDevice OpenSynthAudioDevice(AlphaTab.AlphaSynth.Platform.SpscAudioSink sink,
+    protected override ISynthAudioDevice OpenSynthAudioDevice(SynthAudioSink sink,
         int sampleRate)
     {
         return new NativeSynthHeadlessDevice(sink, sampleRate);

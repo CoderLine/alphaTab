@@ -5,7 +5,7 @@ using AlphaTab.Core.EcmaScript;
 using Array = System.Array;
 using Math = System.Math;
 
-namespace AlphaTab.AlphaSynth.Platform
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// Native <see cref="ISynthAudioSink"/>: a lock-free single-producer single-consumer ring of
@@ -42,12 +42,12 @@ namespace AlphaTab.AlphaSynth.Platform
     /// fixed ring. <see cref="Read"/> never blocks and never allocates.
     /// </para>
     /// <para>
-    /// An audio device (<see cref="AlphaTab.Platform.CSharp.ISynthAudioDevice"/>) uses <see cref="Read"/>,
+    /// An audio device (<see cref="ISynthAudioDevice"/>) uses <see cref="Read"/>,
     /// <see cref="OutputLatencyFrames"/> and <see cref="CapacityFrames"/>; the ring is created and fed
     /// by the synthesis thread host.
     /// </para>
     /// </remarks>
-    public sealed class SpscAudioSink : ISynthAudioSink
+    public sealed class SynthAudioSink : ISynthAudioSink
     {
         /// <summary>Report slots between the audio thread and the synthesis thread.</summary>
         internal const int ReportCapacity = 256;
@@ -146,7 +146,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// Creates a ring holding <paramref name="bufferTimeMilliseconds"/> of audio at
         /// <paramref name="sampleRate"/>, rounded up to a multiple of 128 frames.
         /// </summary>
-        internal SpscAudioSink(double sampleRate, double bufferTimeMilliseconds)
+        internal SynthAudioSink(double sampleRate, double bufferTimeMilliseconds)
         {
             var frames = (int)Math.Ceiling(sampleRate * bufferTimeMilliseconds / 1000.0);
             _capacityFrames = Math.Max(1, (frames + 127) / 128) * 128;

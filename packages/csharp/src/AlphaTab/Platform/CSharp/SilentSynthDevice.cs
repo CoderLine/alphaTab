@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 
 namespace AlphaTab
@@ -16,7 +15,7 @@ namespace AlphaTab
         private const int QuantumFrames = 512;
         private readonly HeadlessAudioOutput _output;
 
-        public SilentSynthDevice(SpscAudioSink sink, int sampleRate)
+        public SilentSynthDevice(SynthAudioSink sink, int sampleRate)
         {
             _output = new HeadlessAudioOutput(sink, sampleRate, QuantumFrames);
             _output.Start();

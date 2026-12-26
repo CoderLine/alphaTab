@@ -1,11 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
+using AlphaTab.Synth;
 
 namespace AlphaTab.AlphaSynth.Platform
 {
     /// <summary>
-    /// Device-less audio output: a thread that pulls fixed quanta from a <see cref="SpscAudioSink"/>
+    /// Device-less audio output: a thread that pulls fixed quanta from a <see cref="SynthAudioSink"/>
     /// at the real-time rate of the sample rate, as an audio callback would.
     /// </summary>
     /// <remarks>
@@ -16,7 +17,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// </remarks>
     internal sealed class HeadlessAudioOutput : IDisposable
     {
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private readonly double _sampleRate;
         private readonly int _quantumFrames;
         private readonly float[] _buffer;
@@ -27,7 +28,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// <param name="sink">Ring to pull from.</param>
         /// <param name="sampleRate">Frames per second of wall-clock time.</param>
         /// <param name="quantumFrames">Frames per simulated callback.</param>
-        public HeadlessAudioOutput(SpscAudioSink sink, double sampleRate, int quantumFrames)
+        public HeadlessAudioOutput(SynthAudioSink sink, double sampleRate, int quantumFrames)
         {
             _sink = sink;
             _sampleRate = sampleRate;

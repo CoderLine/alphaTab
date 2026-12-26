@@ -1,4 +1,4 @@
-package alphaTab.alphaSynth.platform
+package alphaTab.synth
 
 import alphaTab.alphaSynth.player.ISynthAudioSink
 import alphaTab.core.ecmaScript.Float32Array
@@ -37,7 +37,7 @@ import kotlin.math.min
  * @param sampleRate Sample rate of the rendered audio.
  * @param bufferTimeMilliseconds Ring size, rounded up to a multiple of 128 frames.
  */
-public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
+public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
     internal companion object {
         /** Report slots between the audio thread and the synthesis thread. */
         const val REPORT_CAPACITY: Int = 256

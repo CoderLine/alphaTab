@@ -8,6 +8,7 @@ using AlphaTab.Platform.CSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TestClassAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
 using TestMethodAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
+using SynthAudioSink = AlphaTab.Synth.SynthAudioSink;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
@@ -220,7 +221,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void NAudioProviderPullsInterleavedStereoFromTheSink()
         {
-            var sink = new SpscAudioSink(SampleRate, 50);
+            var sink = new SynthAudioSink(SampleRate, 50);
             sink.Write(SinkTestData.Constant(300, 0.5f), 300);
             var provider = new NAudioSynthAudioProvider(sink, SampleRate);
             Assert.AreEqual(WaveFormatEncoding.IeeeFloat, provider.WaveFormat.Encoding);
@@ -241,7 +242,7 @@ namespace AlphaTab.AlphaSynth.Platform
         public void NAudioProviderFillsTheByteBuffersOfNAudioPlayers()
         {
             // NAudio's players read through SampleToWaveProvider, which hands over a byte[] reinterpreted as float[]
-            var sink = new SpscAudioSink(SampleRate, 50);
+            var sink = new SynthAudioSink(SampleRate, 50);
             sink.Write(SinkTestData.Constant(300, 0.5f), 300);
             var player = new SampleToWaveProvider(new NAudioSynthAudioProvider(sink, SampleRate));
             var bytes = new byte[8 * 400];
@@ -255,7 +256,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void NAudioProviderSetsTheDeviceLatencyOnTheSink()
         {
-            var sink = new SpscAudioSink(44100, 50);
+            var sink = new SynthAudioSink(44100, 50);
             new NAudioSynthAudioProvider(sink, 44100, 40);
             Assert.AreEqual(1764, sink.OutputLatencyFrames);
             Assert.AreEqual(1920, NAudioSynthAudioProvider.LatencyFrames(40, 48000));

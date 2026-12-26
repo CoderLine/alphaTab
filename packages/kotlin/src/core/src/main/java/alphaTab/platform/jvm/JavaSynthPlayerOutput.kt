@@ -4,13 +4,14 @@ package alphaTab.platform.jvm
 
 import alphaTab.alphaSynth.platform.JavaThreadSynthOutput
 import alphaTab.alphaSynth.platform.NanoTimeSynthClock
-import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.alphaSynth.player.TimelinePlayerOutput
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.synth.ISynthAudioDevice
 import alphaTab.synth.ISynthOutput
 import alphaTab.synth.ISynthOutputDevice
+import alphaTab.synth.SynthAudioSink
 import alphaTab.synth.player.IPlayerClock
 import alphaTab.synth.player.ISynthPlayerOutput
 import alphaTab.synth.player.ISynthPlayerOutputFactory
@@ -21,27 +22,6 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToLong
-
-/**
- * The audio device a synthesizer player plays on: pulls the rendered audio from a [SpscAudioSink]
- * for the lifetime of the player and optionally routes it to a selectable output device.
- *
- * Opened by the opener given to `AlphaSynth.createWithAudioDevice` (on Android the `AlphaTabView`
- * opens an `AudioTrackSynthDevice`) for every synthesizer output of a player, and closed when the
- * player is destroyed, before its synthesis thread stops. The device keeps pulling while the player
- * is paused or stopped: pause, stop and seek are applied in the ring, and reported positions only
- * advance while the device pulls.
- */
-public interface ISynthAudioDevice : AutoCloseable {
-    /** Lists the selectable output devices; empty where the device cannot be chosen. */
-    public suspend fun enumerateOutputDevices(): alphaTab.collections.List<ISynthOutputDevice>
-
-    /** Routes the audio to the device with the [ISynthOutputDevice.deviceId] of [device], or to the system default for `null`. */
-    public suspend fun setOutputDevice(device: ISynthOutputDevice?)
-
-    /** The selected device, `null` for the system default. */
-    public suspend fun getOutputDevice(): ISynthOutputDevice?
-}
 
 /**
  * The JVM [ISynthPlayerOutput]: a [JavaThreadSynthOutput] plus, for synthesized playback, the
@@ -118,7 +98,7 @@ internal class JavaSynthPlayerOutput(
  */
 internal class JavaSynthPlayerOutputFactory(
     private val postToMain: (() -> Unit) -> Unit,
-    private val openDevice: (SpscAudioSink, Int) -> ISynthAudioDevice?
+    private val openDevice: (SynthAudioSink, Int) -> ISynthAudioDevice?
 ) : ISynthPlayerOutputFactory {
     companion object {
         /** The sample rate synthesized playback renders and the device plays at. */

@@ -56,7 +56,7 @@ In Avalonia on Windows, the song follows the user to another default device, and
 
 ## Write your own audio device {#custom-audio-device}
 
-Write a device if your app uses another audio library, or runs where alphaTab has no device. It is a class that implements `ISynthAudioDevice`. alphaTab creates it with the player, and gives it a buffer with the finished sound, the `SpscAudioSink`, and the sample rate.
+Write a device if your app uses another audio library, or runs where alphaTab has no device. It is a class that implements `ISynthAudioDevice`. alphaTab creates it with the player, and gives it a buffer with the finished sound, the `SynthAudioSink`, and the sample rate.
 
 Your device has three duties:
 
@@ -72,8 +72,6 @@ This device plays through WASAPI on Windows with NAudio 2.4. For another library
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -86,7 +84,7 @@ internal sealed class MyAudioDevice : ISynthAudioDevice
     private WasapiOut? _output;
     private ISynthOutputDevice? _selected;
 
-    public MyAudioDevice(SpscAudioSink sink, int sampleRate)
+    public MyAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         sink.OutputLatencyFrames = LatencyMilliseconds * sampleRate / 1000;
         _provider = new SinkSampleProvider(sink, sampleRate);
@@ -147,9 +145,9 @@ internal sealed class MyAudioDevice : ISynthAudioDevice
     // Read returns the full count, also on an underrun, so NAudio never treats the stream as ended.
     private sealed class SinkSampleProvider : ISampleProvider
     {
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
 
-        public SinkSampleProvider(SpscAudioSink sink, int sampleRate)
+        public SinkSampleProvider(SynthAudioSink sink, int sampleRate)
         {
             _sink = sink;
             WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);

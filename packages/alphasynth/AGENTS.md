@@ -56,8 +56,9 @@ with this package's tsconfig. The hand-written native hosts live in the platform
 `packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/android` (`AudioTrack`,
 Android library); their tests and the `TestData` partials are under `AlphaTab.Test/AlphaSynth` and
 `packages/kotlin/src/core/src/test/java/alphaTab/alphaSynth`. The types of `src/core`
-and `src/player` are `internal` there (`SourceRoot.internal`), and so are the native hosts, except the .NET `SpscAudioSink` (consumer side only), which alphaTab's
-public `ISynthAudioDevice` pulls from.
+and `src/player` are `internal` there (`SourceRoot.internal`), and so are the native hosts, except
+`SynthAudioSink` (consumer side only, in the `synth` namespace of alphaTab), which alphaTab's public
+`ISynthAudioDevice` pulls from.
 
 **Non-transpiled entry points:** `src/alphaSynth.worker*.ts` (Web Worker adapter for
 `SynthWorkerHandler`) and `src/alphaSynth.worklet.ts` (AudioWorklet processor) use platform globals

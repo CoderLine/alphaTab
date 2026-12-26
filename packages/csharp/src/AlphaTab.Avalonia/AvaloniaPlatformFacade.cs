@@ -3,7 +3,6 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Platform.Linux;
 using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.Platform.CSharp;
@@ -20,9 +19,9 @@ namespace AlphaTab.Avalonia;
 /// </summary>
 internal sealed class AvaloniaPlatformFacade : ManagedPlatformFacade<Settings>
 {
-    private readonly Func<SpscAudioSink, int, ISynthAudioDevice?>? _openAudioDevice;
+    private readonly Func<SynthAudioSink, int, ISynthAudioDevice?>? _openAudioDevice;
 
-    public AvaloniaPlatformFacade(Func<SpscAudioSink, int, ISynthAudioDevice?>? openAudioDevice)
+    public AvaloniaPlatformFacade(Func<SynthAudioSink, int, ISynthAudioDevice?>? openAudioDevice)
         : base(DispatcherPost(Dispatcher.CurrentDispatcher))
     {
         _openAudioDevice = openAudioDevice;
@@ -33,7 +32,7 @@ internal sealed class AvaloniaPlatformFacade : ManagedPlatformFacade<Settings>
         return action => dispatcher.Post(action, DispatcherPriority.Normal);
     }
 
-    protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    protected override ISynthAudioDevice? OpenSynthAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         if (_openAudioDevice != null)
         {

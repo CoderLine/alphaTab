@@ -7,6 +7,7 @@ import alphaTab.alphaSynth.player.ISynthOutput
 import alphaTab.alphaSynth.player.ISynthOutputDevices
 import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.synth.SynthAudioSink
 
 /**
  * Main-side [ISynthOutput] for the JVM and Android: connects a `SynthPlayer` to a
@@ -36,7 +37,7 @@ internal class JavaThreadSynthOutput(
         JavaThreadSynthWorker(sampleRate, bufferTimeMilliseconds) { msg -> postToMain { deliver(msg) } }
 
     /** The ring a device output pulls from. */
-    public val sink: SpscAudioSink
+    public val sink: SynthAudioSink
         get() = worker.sink
 
     override var onMessage: ((arg1: AlphaSynthWorkerMessage) -> Unit)?

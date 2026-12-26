@@ -4,6 +4,7 @@ import alphaTab.alphaSynth.core.audio.ogg.VorbisDecoder
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthWorkerHandler
 import alphaTab.alphaSynth.player.SynthWorkerOutput
+import alphaTab.synth.SynthAudioSink
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -14,7 +15,7 @@ import java.util.concurrent.locks.LockSupport
  * Runs a [SynthWorkerHandler] on a dedicated Java thread, the native counterpart of the web
  * `SynthWorkerHost`.
  *
- * The thread owns the handler and the producer side of its [SpscAudioSink]. It runs an event loop
+ * The thread owns the handler and the producer side of its [SynthAudioSink]. It runs an event loop
  * modelled on a Web Worker: control messages from [post] (any thread) are tasks;
  * `scheduleMicrotask` callbacks run after the current task; `scheduleTimeout` callbacks run after
  * pending messages and audio signals, so render bursts never hold back control messages. When the
@@ -35,8 +36,8 @@ internal class JavaThreadSynthWorker(
     bufferTimeMilliseconds: Double,
     private val _sendToMain: (AlphaSynthWorkerMessage) -> Unit
 ) : SynthWorkerOutput, AutoCloseable {
-    /** The ring the device output reads from ([SpscAudioSink.read]). */
-    public val sink: SpscAudioSink = SpscAudioSink(sampleRate, bufferTimeMilliseconds)
+    /** The ring the device output reads from ([SynthAudioSink.read]). */
+    public val sink: SynthAudioSink = SynthAudioSink(sampleRate, bufferTimeMilliseconds)
 
     /** The hosted handler. Only touch it from the worker thread. */
     public val handler: SynthWorkerHandler = SynthWorkerHandler(VorbisDecoder()).also {

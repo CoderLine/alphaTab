@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Platform.Hosted;
 using AlphaTab.Synth;
 
@@ -127,7 +126,7 @@ internal static class TestHelpers
     {
         private readonly HeadlessAudioOutput _output;
 
-        public HeadlessDevice(SpscAudioSink sink, int sampleRate)
+        public HeadlessDevice(SynthAudioSink sink, int sampleRate)
         {
             _output = new HeadlessAudioOutput(sink, sampleRate, 512);
             _output.Start();

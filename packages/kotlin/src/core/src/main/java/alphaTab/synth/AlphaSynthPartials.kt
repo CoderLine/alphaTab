@@ -1,8 +1,6 @@
 package alphaTab.synth
 
 import alphaTab.Settings
-import alphaTab.alphaSynth.platform.SpscAudioSink
-import alphaTab.platform.jvm.ISynthAudioDevice
 import alphaTab.platform.jvm.JavaSynthPlayerOutputFactory
 import alphaTab.synth.player.ISynthPlayerOutputFactory
 import alphaTab.synth.player.SynthPlayerFactory
@@ -55,7 +53,7 @@ internal class AlphaSynthPartials {
 public fun AlphaSynth.Companion.createWithAudioDevice(
     settings: Settings,
     postToMain: (() -> Unit) -> Unit,
-    openAudioDevice: (SpscAudioSink, Int) -> ISynthAudioDevice?
+    openAudioDevice: (SynthAudioSink, Int) -> ISynthAudioDevice?
 ): IAlphaSynth = SynthPlayerFactory.createForPlayerMode(
     { JavaSynthPlayerOutputFactory(postToMain, openAudioDevice) },
     settings

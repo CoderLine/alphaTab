@@ -1,18 +1,18 @@
 using System;
-using AlphaTab.AlphaSynth.Platform;
+using AlphaTab.Synth;
 using NAudio.Wave;
 
 namespace AlphaTab.AlphaSynth.Platform.Windows
 {
     /// <summary>
-    /// NAudio sample provider that pulls the synthesizer's audio from a <see cref="SpscAudioSink"/>.
+    /// NAudio sample provider that pulls the synthesizer's audio from a <see cref="SynthAudioSink"/>.
     /// </summary>
     /// <remarks>
     /// Hand it to any NAudio player running a pull callback, e.g. <c>DirectSoundOut</c>,
     /// <c>WasapiPlayer</c> or <c>AlsaOut</c>. Keep the device playing for the lifetime of the player:
     /// pause, stop and seek are realised by the sink (fade, epoch), and position reports only advance
     /// while the device pulls. Pass the device's latency setting as <c>outputLatencyMilliseconds</c>
-    /// (or set <see cref="SpscAudioSink.OutputLatencyFrames"/> once the device knows it): the sink then
+    /// (or set <see cref="SynthAudioSink.OutputLatencyFrames"/> once the device knows it): the sink then
     /// holds position reports back until the device has played the reported frames. NAudio calls
     /// <c>Read</c> on its playback thread.
     ///
@@ -21,14 +21,14 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     /// </remarks>
     internal sealed class NAudioSynthAudioProvider : ISampleProvider
     {
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private float[] _scratch = System.Array.Empty<float>();
 
         /// <param name="sink">Ring of the synthesis worker.</param>
         /// <param name="sampleRate">Sample rate the worker renders at; the device is opened with it.</param>
         /// <param name="outputLatencyMilliseconds">The device's buffer (e.g. the <c>desiredLatency</c>
-        /// of <c>DirectSoundOut</c>), set as <see cref="SpscAudioSink.OutputLatencyFrames"/>.</param>
-        public NAudioSynthAudioProvider(SpscAudioSink sink, int sampleRate, int outputLatencyMilliseconds = 0)
+        /// of <c>DirectSoundOut</c>), set as <see cref="SynthAudioSink.OutputLatencyFrames"/>.</param>
+        public NAudioSynthAudioProvider(SynthAudioSink sink, int sampleRate, int outputLatencyMilliseconds = 0)
         {
             _sink = sink;
             WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);

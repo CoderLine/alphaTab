@@ -4,9 +4,7 @@ using System.IO;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using NAudio.Wave;
 using NAudio.Wave.Alsa;
@@ -34,7 +32,7 @@ namespace AlphaTab
         internal const string DefaultPcm = "default";
 
         private readonly object _lock = new object();
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private readonly int _sampleRate;
         private readonly IWaveProvider _source;
         private AlsaOut? _output;
@@ -54,12 +52,12 @@ namespace AlphaTab
         /// var player = AlphaSynth.CreateWithAudioDevice(settings, AlsaSynthDevice.Open);
         /// </code>
         /// </example>
-        public static ISynthAudioDevice Open(SpscAudioSink sink, int sampleRate)
+        public static ISynthAudioDevice Open(SynthAudioSink sink, int sampleRate)
         {
             return new AlsaSynthDevice(sink, sampleRate);
         }
 
-        private AlsaSynthDevice(SpscAudioSink sink, int sampleRate)
+        private AlsaSynthDevice(SynthAudioSink sink, int sampleRate)
         {
             _sink = sink;
             _sampleRate = sampleRate;

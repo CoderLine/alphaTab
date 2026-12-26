@@ -108,7 +108,7 @@ internal sealed class NativeSynthHeadlessDevice : ISynthAudioDevice
     private readonly HeadlessAudioOutput _output;
     private float _peak;
 
-    public NativeSynthHeadlessDevice(SpscAudioSink sink, int sampleRate)
+    public NativeSynthHeadlessDevice(SynthAudioSink sink, int sampleRate)
     {
         _output = new HeadlessAudioOutput(sink, sampleRate, 512);
         _output.QuantumRendered = (buffer, frames) =>

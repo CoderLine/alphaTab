@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 
 namespace AlphaTab.Maui;
@@ -15,7 +13,7 @@ internal sealed partial class MauiPlatformFacade
         return null;
     }
 
-    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate)
+    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         return null;
     }

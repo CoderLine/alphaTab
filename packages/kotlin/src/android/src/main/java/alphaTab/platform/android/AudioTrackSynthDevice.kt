@@ -1,9 +1,9 @@
 package alphaTab.platform.android
 
-import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.platform.android.AudioTrackSynthOutput
-import alphaTab.platform.jvm.ISynthAudioDevice
+import alphaTab.synth.ISynthAudioDevice
 import alphaTab.synth.ISynthOutputDevice
+import alphaTab.synth.SynthAudioSink
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -30,7 +30,7 @@ import android.media.AudioManager
  */
 public class AudioTrackSynthDevice(
     private val context: Context,
-    sink: SpscAudioSink,
+    sink: SynthAudioSink,
     sampleRate: Int
 ) : ISynthAudioDevice {
     private val _output = AudioTrackSynthOutput(sink, sampleRate)

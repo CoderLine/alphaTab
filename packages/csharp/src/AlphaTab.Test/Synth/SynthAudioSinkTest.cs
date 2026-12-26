@@ -2,18 +2,19 @@ using System;
 using Math = System.Math;
 using System.Collections.Generic;
 using System.Threading;
+using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Player;
 using AlphaTab.Core.EcmaScript;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TestClassAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
 using TestMethodAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 
-namespace AlphaTab.AlphaSynth.Platform
+namespace AlphaTab.Synth
 {
     [TestClass]
-    public class SpscAudioSinkTest
+    public class SynthAudioSinkTest
     {
-        private static List<long[]> TakeReports(SpscAudioSink sink)
+        private static List<long[]> TakeReports(SynthAudioSink sink)
         {
             var reports = new List<long[]>();
             while (sink.TryTakeReport(out var epoch, out var played))
@@ -24,7 +25,7 @@ namespace AlphaTab.AlphaSynth.Platform
             return reports;
         }
 
-        private static List<long> ReadAndReport(SpscAudioSink sink, float[] output, int reads, int frames)
+        private static List<long> ReadAndReport(SynthAudioSink sink, float[] output, int reads, int frames)
         {
             var played = new List<long>();
             for (var r = 0; r < reads; r++)
@@ -42,8 +43,8 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OneShotMixesOnTopWithoutChangingPlayedCountsOrReports()
         {
-            var a = new SpscAudioSink(44100, 100);
-            var b = new SpscAudioSink(44100, 100);
+            var a = new SynthAudioSink(44100, 100);
+            var b = new SynthAudioSink(44100, 100);
             a.Write(SinkTestData.Constant(500, 0.5f), 500);
             b.Write(SinkTestData.Constant(500, 0.5f), 500);
             ((ISynthAudioSink)b).PlayOneShot(SinkTestData.Constant(300, 0.25f), 300, 64);
@@ -76,7 +77,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OneShotSoundsWhileTheRingIsEmptyAndThroughAFlush()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             ((ISynthAudioSink)sink).PlayOneShot(SinkTestData.Constant(1000, 0.5f), 1000, 64);
             var output = new float[128 * 2];
             sink.Read(output, 0, 128);
@@ -95,7 +96,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void NewOneShotFadesOutTheSoundingOne()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             var oneShots = (ISynthAudioSink)sink;
             oneShots.PlayOneShot(SinkTestData.Constant(1000, 1f), 1000, 64);
             var output = new float[256 * 2];
@@ -114,7 +115,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OutputLatencyHoldsReportsBackUntilTheDevicePlayedTheFrames()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.OutputLatencyFrames = 256;
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
             var output = new float[256];
@@ -128,7 +129,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OutputLatencyReportsCatchUpWhileTheDevicePullsSilence()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.OutputLatencyFrames = 256;
             var signals = 0;
             sink.DataConsumed = () => signals++;
@@ -146,7 +147,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OutputLatencyDoesNotDelayTheReportsOfAFlush()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.OutputLatencyFrames = 256;
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
             var output = new float[256];
@@ -168,7 +169,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OutputLatencyNeverMovesTheReportBackwards()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
             var output = new float[256];
             CollectionAssert.AreEqual(new List<long> { 128, 256, 384, 512 }, ReadAndReport(sink, output, 4, 128));
@@ -186,7 +187,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void OutputLatencyIsNeverNegative()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.OutputLatencyFrames = -5;
             Assert.AreEqual(0, sink.OutputLatencyFrames);
         }
@@ -194,7 +195,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void CapacityIsRoundedUpToRenderBlocks()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             Assert.AreEqual(4480, sink.CapacityFrames);
             Assert.AreEqual(4480.0, sink.WritableFrames);
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
@@ -204,7 +205,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void FlushFadesTheHeardAudioThenPlaysTheNewEpoch()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
             var output = new float[400];
             sink.Read(output, 0, 100);
@@ -238,7 +239,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void FlushDuringFadeShortensTheFadeFromItsCurrentGain()
         {
-            var sink = new SpscAudioSink(44100, 100);
+            var sink = new SynthAudioSink(44100, 100);
             sink.Write(SinkTestData.Constant(1000, 1f), 1000);
             var output = new float[200];
             sink.Read(output, 0, 10);
@@ -272,7 +273,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void FlushWithNothingQueuedCompletesAtOnce()
         {
-            var sink = new SpscAudioSink(48000, 50);
+            var sink = new SynthAudioSink(48000, 50);
             var output = new float[40];
             output[0] = 7;
             sink.Flush(144);
@@ -288,7 +289,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void UnderrunOutputsSilenceWithoutAdvancingThePosition()
         {
-            var sink = new SpscAudioSink(44100, 50);
+            var sink = new SynthAudioSink(44100, 50);
             sink.Write(SinkTestData.Constant(100, 1f), 100);
             var output = new float[600];
             sink.Read(output, 0, 300);
@@ -302,7 +303,7 @@ namespace AlphaTab.AlphaSynth.Platform
         [TestMethod]
         public void WriteBeyondWritableFramesIsDiscarded()
         {
-            var sink = new SpscAudioSink(44100, 1);
+            var sink = new SynthAudioSink(44100, 1);
             Assert.AreEqual(128, sink.CapacityFrames);
             sink.Write(SinkTestData.Constant(200, 1f), 200);
             Assert.AreEqual(72, sink.OverflowFrames);
@@ -314,7 +315,7 @@ namespace AlphaTab.AlphaSynth.Platform
         public void ProducerAndConsumerThreadsTransferEveryFrameOnce()
         {
             const int total = 2_000_000;
-            var sink = new SpscAudioSink(44100, 50);
+            var sink = new SynthAudioSink(44100, 50);
             var space = new AutoResetEvent(false);
             sink.DataConsumed = () => space.Set();
             var error = (Exception?)null;
@@ -415,7 +416,7 @@ namespace AlphaTab.AlphaSynth.Platform
         {
             const int flushes = 300;
             const int finalFrames = 20000;
-            var sink = new SpscAudioSink(44100, 20);
+            var sink = new SynthAudioSink(44100, 20);
             var space = new AutoResetEvent(false);
             sink.DataConsumed = () => space.Set();
             var finalEpoch = -1;

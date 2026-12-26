@@ -27,7 +27,7 @@ The host calls `handler.requestRender()` when the consumer frees space and
 reports. Each platform implements the sink differently:
 
 - **Web**: `PortAudioSink` — pooled transferable chunks over a worker ↔ AudioWorklet `MessagePort`; no `SharedArrayBuffer`.
-- **C# / Kotlin**: `SpscAudioSink`, an SPSC ring read by the audio callback (see *Native Ring Sink*).
+- **C# / Kotlin**: `SynthAudioSink`, an SPSC ring read by the audio callback (see *Native Ring Sink*).
 
 ## Architecture (All Platforms)
 
@@ -58,8 +58,8 @@ seek/stop/pause are ignored.
 
 ## Native Ring Sink (C#, Kotlin)
 
-`SpscAudioSink` (`packages/csharp/src/AlphaTab/AlphaSynth/Platform/`,
-`packages/kotlin/src/core/src/main/java/alphaTab/alphaSynth/platform/`) is the native
+`SynthAudioSink` (`packages/csharp/src/AlphaTab/Synth/`,
+`packages/kotlin/src/core/src/main/java/alphaTab/synth/`) is the native
 `ISynthAudioSink`: a single-producer single-consumer ring. Only the synthesis
 thread writes; only the audio callback reads. No locks: volatile loads/stores of
 absolute frame counters, plus two lock-free queues.
@@ -144,7 +144,7 @@ transpiled sources), `packages/csharp/src/AlphaTab.Windows/AlphaSynth/Platform/`
 | Synthesis thread | `ManagedThreadSynthWorker`: background `Thread` (AboveNormal) running the handler's event loop |
 | Control messages | `ConcurrentQueue<AlphaSynthWorkerMessage>` + `ManualResetEventSlim.Set()` |
 | Microtasks / timeouts | worker-local `Queue<Action>`s (`scheduleMicrotask` after each task, `scheduleTimeout` after pending messages) |
-| Audio callback | NAudio pull callback: `NAudioSynthAudioProvider : ISampleProvider` → `SpscAudioSink.Read` (use with `WasapiOut`, `DirectSoundOut`, `WaveOutEvent`) |
+| Audio callback | NAudio pull callback: `NAudioSynthAudioProvider : ISampleProvider` → `SynthAudioSink.Read` (use with `WasapiOut`, `DirectSoundOut`, `WaveOutEvent`) |
 | Headless | `HeadlessAudioOutput(sink, sampleRate, quantumFrames)`: real-time paced pull thread (`Stopwatch`) |
 | Atomic ops | `Volatile.Read/Write` on `long`/`int` fields and the flush node `Next`; `Interlocked` for counters |
 | Audio → synth signal | `Interlocked.Exchange(ref signal, 1)` + `ManualResetEventSlim.Set()` |
@@ -176,7 +176,7 @@ Code: `packages/kotlin/src/core/src/main/java/alphaTab/alphaSynth/platform/`
 | Atomic ops | `@Volatile` `Long`/`Int` fields and flush node `next`; `AtomicLong` counters |
 | Audio → synth signal | `AtomicBoolean.set(true)` + `LockSupport.unpark(workerThread)`; the worker `park()`s when idle |
 
-Oboe/AAudio callbacks can drive the same `SpscAudioSink.read` from JNI if lower
+Oboe/AAudio callbacks can drive the same `SynthAudioSink.read` from JNI if lower
 latency than `AudioTrack` is needed.
 
 ### Device notes (both platforms)
@@ -184,7 +184,7 @@ latency than `AudioTrack` is needed.
 The device adapters keep the device running for the player's lifetime: pause,
 stop and seek are sink flushes with consumer-side fades, and position reports
 advance only while the device pulls. The device's own buffer plays after the
-frames are pulled, so the adapters set it as `SpscAudioSink.OutputLatencyFrames`:
+frames are pulled, so the adapters set it as `SynthAudioSink.OutputLatencyFrames`:
 `NAudioSynthAudioProvider(sink, sampleRate, outputLatencyMilliseconds)` takes the
 configured device latency (e.g. `DirectSoundOut` desired latency),
 `AudioTrackSynthOutput` measures the pulled frames not yet presented
@@ -201,7 +201,7 @@ every frame the device was handed.
 
 | Concept | JavaScript | C# | Kotlin/JVM |
 |---------|-----------|-----|-----------|
-| **Synth→audio transport** | Transferred chunk pool (`PortAudioSink`) | `float[]` SPSC ring (`SpscAudioSink`) | `FloatArray` SPSC ring (`SpscAudioSink`) |
+| **Synth→audio transport** | Transferred chunk pool (`PortAudioSink`) | `float[]` SPSC ring (`SynthAudioSink`) | `FloatArray` SPSC ring (`SynthAudioSink`) |
 | **Synth thread** | `Worker` (`SynthWorkerHost`) | `Thread` (`ManagedThreadSynthWorker`) | `Thread` (`JavaThreadSynthWorker`) |
 | **Main-side output** | `WebAudioOutput` | `ManagedThreadSynthOutput` | `JavaThreadSynthOutput` |
 | **Audio callback** | `AudioWorkletProcessor.process()` / ScriptProcessor | NAudio `ISampleProvider.Read` (`NAudioSynthAudioProvider`) | `AudioTrack.write` loop (`AudioTrackSynthOutput`) |

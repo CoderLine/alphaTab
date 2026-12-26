@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -33,7 +31,7 @@ namespace AlphaTab
         private const int LatencyMilliseconds = 40;
 
         private readonly object _lock = new object();
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private readonly int _sampleRate;
         private readonly IWaveProvider _source;
         private readonly MMDeviceEnumerator _enumerator;
@@ -56,12 +54,12 @@ namespace AlphaTab
         /// var player = AlphaSynth.CreateWithAudioDevice(settings, WasapiSynthDevice.Open);
         /// </code>
         /// </example>
-        public static ISynthAudioDevice Open(SpscAudioSink sink, int sampleRate)
+        public static ISynthAudioDevice Open(SynthAudioSink sink, int sampleRate)
         {
             return new WasapiSynthDevice(sink, sampleRate);
         }
 
-        private WasapiSynthDevice(SpscAudioSink sink, int sampleRate)
+        private WasapiSynthDevice(SynthAudioSink sink, int sampleRate)
         {
             _sink = sink;
             _sampleRate = sampleRate;
