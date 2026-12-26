@@ -67,7 +67,7 @@ class PublicApiNeedsNoOptInTest {
         api.playPause()
         api.applySettings { it.display.scale = 1.5 }
         val scores: Flow<Score> = api.scoreLoaded.asFlow()
-        view.attachApi(AlphaTabView.createApi(view.context))
+        view.api = AlphaTabView.createApi(view.context)
     }
 
     @Suppress("unused")

@@ -29,8 +29,8 @@ import net.alphatab.R
  * playback range selection by long press and drag.
  *
  * The engine behind [api] outlives the view instance. It is resolved on first use:
- * 1. an engine passed to [attachApi] (created with [createApi]) is used as is and never
- *    destroyed by the view;
+ * 1. an engine set as [api] (created with [createApi]) is used as is and never destroyed by the
+ *    view;
  * 2. otherwise, if the view has an id and a `ViewModelStoreOwner` (an activity or fragment), the
  *    engine is kept in a `ViewModel` of that owner, survives configuration changes and is
  *    destroyed when the owner is finally destroyed;
@@ -174,9 +174,31 @@ public class AlphaTabView : RelativeLayout {
             facadeOf(resolveApi()).handleAudioFocus = value
         }
 
-    /** The engine displayed by this view, see the class documentation for its lifetime. */
-    public val api: AlphaTabApiBase<AlphaTabView>
+    /**
+     * The engine displayed by this view, see the class documentation for its lifetime.
+     *
+     * Setting it displays an engine of the app, created with [createApi], instead of the view's own
+     * engine. The app owns an engine it sets: the view never destroys it, so it can live in the
+     * app's `ViewModel` and be set on the view of every new activity instance.
+     */
+    public var api: AlphaTabApiBase<AlphaTabView>
         get() = resolveApi()
+        set(value) {
+            facadeOf(value)
+            val previous = _api
+            if (previous === value) {
+                return
+            }
+            _scrollSurface.bind(null)
+            if (previous != null && _ownsApi) {
+                previous.destroy()
+            }
+            _api = value
+            _ownsApi = false
+            _isCreatedHere = false
+            _settings = value.settings
+            bind(value)
+        }
 
     public constructor(context: Context) : this(context, null)
 
@@ -231,28 +253,6 @@ public class AlphaTabView : RelativeLayout {
         } finally {
             a.recycle()
         }
-    }
-
-    /**
-     * Displays [api] in this view instead of the view's own engine. The app owns [api]: the view
-     * never destroys it, so it can live in the app's `ViewModel` and be attached to the view of
-     * every new activity instance.
-     */
-    public fun attachApi(api: AlphaTabApiBase<AlphaTabView>) {
-        facadeOf(api)
-        val previous = _api
-        if (previous === api) {
-            return
-        }
-        _scrollSurface.bind(null)
-        if (previous != null && _ownsApi) {
-            previous.destroy()
-        }
-        _api = api
-        _ownsApi = false
-        _isCreatedHere = false
-        _settings = api.settings
-        bind(api)
     }
 
     private fun resolveApi(): AlphaTabApiBase<AlphaTabView> {
@@ -489,7 +489,7 @@ public class AlphaTabView : RelativeLayout {
 
     public companion object {
         /**
-         * Creates an engine for [AlphaTabView.attachApi] which the app owns and destroys, e.g. in
+         * Creates an engine for [AlphaTabView.api] which the app owns and destroys, e.g. in
          * `ViewModel.onCleared`. Without [settings], it uses the defaults of the view: cursors,
          * seek by tap and playback range selection enabled, player mode `EnabledAutomatic`.
          * @since 1.10.0

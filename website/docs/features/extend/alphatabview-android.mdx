@@ -106,7 +106,7 @@ You can set the same source again, for example after a rotation: the score does 
 
 ## In a view model
 
-An engine in your own `ViewModel` is useful when the view model controls the playback. Create it with `createApi`, attach it to the view, and destroy it in `onCleared`:
+An engine in your own `ViewModel` is useful when the view model controls the playback. Create it with `createApi`, set it as the `api` of the view, and destroy it in `onCleared`:
 
 ```kotlin
 import alphaTab.AlphaTabSource
@@ -131,7 +131,7 @@ class ScoreActivity : ComponentActivity() {
         setContentView(R.layout.activity_main)
 
         val view = findViewById<AlphaTabView>(R.id.alphatab_view)
-        view.attachApi(viewModel.api)
+        view.api = viewModel.api
         view.source = AlphaTabSource.asset("scores/song.gp")
     }
 }
@@ -203,7 +203,7 @@ For everything beyond that, use the engine: `playbackSpeed`, `isLooping`, `playb
 - Without an id, every new view creates an engine and loads the score again.
 - When you remove the view from the window, for example in a `ViewPager2`, playback continues. When its fragment goes to the back stack, playback [pauses](#audio). The view shows the score again when it comes back.
 - When Android ended your app in the background, the view restores the song, the tracks, the position, the selected range, the speed and the scroll position. The song is restored for URIs, assets and alphaTex. Set other sources again in `onCreate`. Playback does not start on its own.
-- An engine you pass to `attachApi` is yours: the view never destroys it.
+- An engine you set as `api` is yours: the view never destroys it.
 
 ## Audio
 
