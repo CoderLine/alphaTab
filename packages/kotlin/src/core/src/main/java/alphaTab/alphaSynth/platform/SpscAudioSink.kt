@@ -38,15 +38,15 @@ import kotlin.math.min
  * @param bufferTimeMilliseconds Ring size, rounded up to a multiple of 128 frames.
  */
 public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
-    public companion object {
+    internal companion object {
         /** Report slots between the audio thread and the synthesis thread. */
-        public const val REPORT_CAPACITY: Int = 256
+        const val REPORT_CAPACITY: Int = 256
 
         /**
          * Reads whose reports can be held back for [outputLatencyFrames]; beyond it the oldest is
          * reported early.
          */
-        public const val LATENCY_HISTORY_CAPACITY: Int = 256
+        const val LATENCY_HISTORY_CAPACITY: Int = 256
     }
 
     private class FlushRequest(val epoch: Int, val marker: Long, val fadeFrames: Int) {
@@ -132,7 +132,7 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
      * flush: new space and reports are available. Must not block.
      */
     @Volatile
-    public var dataConsumed: (() -> Unit)? = null
+    internal var dataConsumed: (() -> Unit)? = null
 
     /**
      * Frames the device plays after [read] handed them over (its buffer and output pipeline);
@@ -146,23 +146,23 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
         }
 
     /** Consumer epoch (the last flush the audio thread applied). */
-    public val consumerEpoch: Int
+    internal val consumerEpoch: Int
         get() = _epoch
 
     /** Silent frames output inside an epoch after it had started playing. */
-    public val underrunFrames: Long
+    internal val underrunFrames: Long
         get() = _underrunFrames.get()
 
     /** Frames of audio output, all epochs, including fades. */
-    public val framesPlayedTotal: Long
+    internal val framesPlayedTotal: Long
         get() = _framesPlayedTotal.get()
 
     /** Reports dropped because the synthesis thread did not drain them in time. */
-    public val droppedReports: Long
+    internal val droppedReports: Long
         get() = _droppedReports.get()
 
     /** Frames passed to [write] beyond [writableFrames] and discarded. */
-    public val overflowFrames: Long
+    internal val overflowFrames: Long
         get() = _overflowFrames.get()
 
     // ─── producer (synthesis thread) ─────────────────────────────────
@@ -212,7 +212,7 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
      * `[epoch, played]`. Reports arrive in the order the consumer produced them; the final count
      * of a faded epoch precedes the first report of the next.
      */
-    public fun tryTakeReport(out: LongArray): Boolean {
+    internal fun tryTakeReport(out: LongArray): Boolean {
         val head = _reportHead
         if (head == _reportTail) {
             return false
