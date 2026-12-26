@@ -181,8 +181,8 @@ describe('DynamicsTests', () => {
         voice.addBeat(beat);
         beat.addNote(ScoreLoader.loadAlphaTex('F4').tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0]);
         score.finish(new Settings());
-        expect(await drawn(score)).toEqual([]);
-        expect(await drawn(exportAlphaTex(score))).toEqual([]);
+        expect((await drawn(score)).length).toBe(0);
+        expect((await drawn(exportAlphaTex(score))).length).toBe(0);
     });
 
     it('capella', async () => {
@@ -192,7 +192,7 @@ describe('DynamicsTests', () => {
             const xml = `<?xml version="1.0" encoding="UTF-8"?><score xmlns="http://www.capella.de/CapXML/3.0"><info/><layout><staves><staffLayout description="Voice"><notation defaultClef="treble"/><sound instr="0" volume="100"/></staffLayout></staves></layout><systems><system><staves><staff layout="Voice" defaultTime="4/4"><voices><voice><noteObjects>${signs.map(note).join('')}</noteObjects></voice></voices></staff></staves></system></systems></score>`;
             return ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(xml));
         };
-        expect(await drawn(load(['', '', '', '']))).toEqual([]);
+        expect((await drawn(load(['', '', '', '']))).length).toBe(0);
         // the characters of f and mf in the music font of Capella
         expect(await drawn(load(['', 'f', 'j', '']))).toEqual(['1.1.1 1.2 F', '1.1.1 1.3 MF']);
     });
@@ -200,7 +200,7 @@ describe('DynamicsTests', () => {
     it('musicxml', async () => {
         const none = await loadFile('musicxml-testsuite/01a-Pitches-Pitches.xml');
         expect(none.stylesheet.hideDynamics).toBe(false);
-        expect(await drawn(none)).toEqual([]);
+        expect((await drawn(none)).length).toBe(0);
 
         const twoVoices = await loadFile('musicxml-testsuite/42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml');
         expect(await drawn(twoVoices)).toEqual(['1.1.1 1.2 MF']);
@@ -211,7 +211,7 @@ describe('DynamicsTests', () => {
         const score = await loadFile('audio/full-song.gp5');
         expect(score.stylesheet.hideDynamics).toBe(true);
         expect(score.tracks[0].staves[0].bars[5].voices[0].beats[1].showDynamics).toBeUndefined();
-        expect(await drawn(score)).toEqual([]);
+        expect((await drawn(score)).length).toBe(0);
 
         const exported = exportGp7(score);
         expect(exported.stylesheet.hideDynamics).toBe(true);
