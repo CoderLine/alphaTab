@@ -830,7 +830,6 @@ export class AlphaTabApiBase<TSettings> {
      * * A `alphaTab.model.Score` instance (all platforms)
      * * A `ArrayBuffer` or `Uint8Array` containing one of the supported file formats (all platforms, native byte array or input streams on other platforms)
      * * A url from where to download the binary data of one of the supported file formats (browser only)
-     * * An {@link AlphaTabSource} of any kind; alphaTex sources are parsed like {@link tex} (all platforms) {@since 1.10.0}
      *
      * @param trackIndexes The indexes of the tracks from the song that should be rendered. If not provided, the first track of the
      * song will be shown.

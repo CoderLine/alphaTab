@@ -6,10 +6,10 @@ import type { Track } from '@coderline/alphatab/model/Track';
  * selection again does not render again.
  * @remarks
  * The track selection of the .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose).
- * The web API object takes no track selection in 1.x; it renders tracks with `renderScore` and `renderTracks`.
  * @since 1.10.0
  * @partial
  * @public
+ * @internal web
  */
 export class TrackSelection {
     private static readonly _first: TrackSelection = new TrackSelection(false, []);
