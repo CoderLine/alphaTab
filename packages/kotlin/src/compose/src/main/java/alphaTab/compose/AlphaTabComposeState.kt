@@ -27,12 +27,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The engine of an [AlphaTab] and the state it displays, created with [rememberAlphaTabComposeState].
+ * The engine of an [AlphaTab] and the state it displays, created with
+ * [rememberAlphaTabComposeState] or, for an engine the app owns, with the constructor.
  *
- * The state outlives the composition and the activity: it is kept in a `ViewModel` of the
- * nearest `ViewModelStoreOwner` (the activity, a fragment or a navigation destination), so a
- * rotation keeps the loaded score, the layout, the playback position and the scroll position,
- * and playback continues. The engine is destroyed when that owner is cleared.
+ * A state of [rememberAlphaTabComposeState] outlives the composition and the activity: it is kept
+ * in a `ViewModel` of the nearest `ViewModelStoreOwner` (the activity, a fragment or a navigation
+ * destination), so a rotation keeps the loaded score, the layout, the playback position and the
+ * scroll position, and playback continues. The engine is destroyed when that owner is cleared.
+ *
+ * A state created with the constructor belongs to the app, like its engine: keep one state per
+ * engine where both survive configuration changes, typically in a `ViewModel` of the app, and
+ * destroy the engine there (`api.destroy()` in `onCleared`). [AlphaTab] only displays such an
+ * engine and never destroys it. The scroll offsets and the playback state are not restored after a
+ * process death.
  *
  * The flows are read on the main thread and reflect the events of [api]. Everything not covered
  * here is available on [api], which has the full alphaTab API (`api.tickPosition`,
@@ -40,7 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * @since 1.10.0
  */
 @Stable
-public class AlphaTabComposeState internal constructor(
+public class AlphaTabComposeState(
     /** The engine: loads, lays out, renders and plays the score. */
     public val api: AlphaTabApi
 ) {

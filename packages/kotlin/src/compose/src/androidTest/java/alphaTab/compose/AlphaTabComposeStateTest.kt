@@ -1,5 +1,6 @@
 package alphaTab.compose
 
+import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.indexes
@@ -24,6 +25,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -141,6 +143,46 @@ class AlphaTabSourceTest {
         rule.runOnUiThread {
             assertNotSame(firstScore, state.api.score)
             assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class AlphaTabAppOwnedEngineTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theEngineOfTheAppOutlivesTheComposable() {
+        lateinit var state: AlphaTabComposeState
+        rule.runOnUiThread { state = AlphaTabComposeState(AlphaTabApi(rule.activity)) }
+        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
+        var isShown by mutableStateOf(true)
+        try {
+            rule.setContent {
+                if (isShown) {
+                    AlphaTab(state, Modifier.fillMaxSize(), source = source)
+                }
+            }
+            rule.waitUntil(30_000) { state.api.isReadyForPlayback }
+            val score = state.api.score
+
+            isShown = false
+            rule.waitForIdle()
+            rule.runOnUiThread {
+                assertFalse(state.api.surface.isAttached)
+                assertSame(score, state.api.score)
+                assertTrue(state.api.isReadyForPlayback)
+            }
+
+            // a destroyed engine would ignore the source
+            source = AlphaTabSource.tex(TEX.replace("Compose", "Changed"))
+            isShown = true
+            rule.waitForIdle()
+            rule.waitUntil(30_000) { state.score.value?.title == "Changed" }
+            rule.runOnUiThread { assertTrue(state.api.surface.isAttached) }
+        } finally {
+            rule.runOnUiThread { state.api.destroy() }
         }
     }
 }

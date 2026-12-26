@@ -461,7 +461,7 @@ val state = rememberAlphaTabComposeState()
 AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.asset("song.gp"))
 ```
 
-The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
+The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. Your view model can own the engine: `AlphaTabComposeState(AlphaTabApi(app))`. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
 
 #### android: the AlphaTabView survives rotations
 https://github.com/CoderLine/alphaTab/pull/3096

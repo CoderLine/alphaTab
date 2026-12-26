@@ -86,7 +86,7 @@ import kotlin.math.ceil
  *
  * Show a state in one [AlphaTab] at a time: a second one displaying the same state takes it over.
  *
- * @param state The engine and its state, from [rememberAlphaTabComposeState].
+ * @param state The engine and its state, from [rememberAlphaTabComposeState] or created by the app.
  * @param modifier The modifier of the score viewport.
  * @param source The score to display, or `null` to keep the displayed one.
  * @param trackSelection The tracks of the score to render.

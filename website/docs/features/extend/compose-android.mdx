@@ -72,6 +72,45 @@ Pass another `source` to show another score, and another `trackSelection` to sho
 
 Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions of the package `alphaTab` with an import of their own.
 
+## In a view model
+
+An engine in your own `ViewModel` is useful when the view model controls the playback. Create the state with its constructor, pass it to `AlphaTab`, and destroy the engine in `onCleared`:
+
+```kotlin
+import alphaTab.AlphaTabApi
+import alphaTab.AlphaTabSource
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabComposeState
+import android.app.Application
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+class ScoreViewModel(app: Application) : AndroidViewModel(app) {
+    val state = AlphaTabComposeState(AlphaTabApi(app))
+
+    fun playFromStart() {
+        state.stop()
+        state.play()
+    }
+
+    override fun onCleared() = state.api.destroy()
+}
+
+@Composable
+fun ScoreScreen(viewModel: ScoreViewModel = viewModel()) {
+    AlphaTab(
+        state = viewModel.state,
+        modifier = Modifier.fillMaxSize(),
+        source = AlphaTabSource.asset("scores/song.gp"),
+    )
+}
+```
+
+`viewModel()` needs the dependency `androidx.lifecycle:lifecycle-viewmodel-compose`. To start with other settings, pass them as the second argument: `AlphaTabApi(app, ControlDefaults.createSettings().apply { display.scale = 1.2 })`.
+
 ## Settings
 
 A new state starts with the player, the playback cursors, seek by tap and range selection turned on. Change these and other settings in the lambda of `rememberAlphaTabComposeState`:
@@ -143,6 +182,7 @@ fun PlayerBar(state: AlphaTabComposeState) {
 - After a rotation, the score, the playback, the selection and the scroll position stay.
 - The state ends with its activity, fragment or navigation destination, for example when the user leaves the screen.
 - When Android ended your app in the background, the position, the selected range, the speed and the scroll position are restored once the score is loaded again. Playback does not start on its own.
+- An engine [in your view model](#in-a-view-model) is yours: `AlphaTab` never destroys it. After Android ended your app, its position and scroll position are not restored.
 - Show a state in one `AlphaTab` at a time. A second one with the same state takes the display over.
 - To keep several states apart, for example one per song, pass a `key` to `rememberAlphaTabComposeState`.
 
