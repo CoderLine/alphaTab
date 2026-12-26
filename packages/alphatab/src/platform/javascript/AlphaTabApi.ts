@@ -14,6 +14,7 @@ import type { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { AudioExportOptions, type IAudioExporter } from '@coderline/alphatab/synth/IAudioExporter';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
@@ -254,6 +255,13 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
     public override changeTrackVolume(tracks: Track[], volume: number): void {
         const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackVolume(trackList, volume);
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public override async exportAudio(options: Partial<AudioExportOptions>): Promise<IAudioExporter> {
+        return await super.exportAudio(Object.assign(new AudioExportOptions(), options));
     }
 
     private _trackIndexesToTracks(trackIndexes: number[]): Track[] {
