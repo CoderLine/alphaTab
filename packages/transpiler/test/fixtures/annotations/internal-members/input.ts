@@ -22,6 +22,32 @@ export class Mixed {
     public internalMethod(): number {
         return this.internalField;
     }
+
+    /**
+     * @internal web
+     */
+    public platformField: number = 0;
+
+    /**
+     * @internal web
+     */
+    public get platformAccessor(): number {
+        return this.platformField;
+    }
+
+    /**
+     * @internal web
+     */
+    public platformMethod(): number {
+        return this.platformField;
+    }
+
+    /**
+     * @internal web
+     */
+    protected platformProtectedMethod(): number {
+        return this.platformField;
+    }
 }
 
 /**

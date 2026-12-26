@@ -138,15 +138,8 @@ using WpfAlphaTab = AlphaTab.Wpf.AlphaTab;
 
 public sealed class SongViewModel : IDisposable
 {
-    public SongViewModel()
-    {
-        Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
-        State = Engine.GetState();
-    }
-
-    public AlphaTabApiBase<WpfAlphaTab> Engine { get; }
-
-    public AlphaTabState State { get; }
+    public AlphaTabApiBase<WpfAlphaTab> Engine { get; } =
+        WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
 
     public void Dispose() => Engine.Destroy();
 }
@@ -155,8 +148,6 @@ public sealed class SongViewModel : IDisposable
 ```xml
 <alphaTab:AlphaTab Api="{Binding Engine}" />
 ```
-
-`GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
@@ -167,15 +158,8 @@ using AlphaTab.WinForms;
 
 public sealed class SongPresenter : IDisposable
 {
-    public SongPresenter()
-    {
-        Engine = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
-        State = Engine.GetState();
-    }
-
-    public AlphaTabApiBase<AlphaTabControl> Engine { get; }
-
-    public AlphaTabState State { get; }
+    public AlphaTabApiBase<AlphaTabControl> Engine { get; } =
+        AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
 
     public void Dispose() => Engine.Destroy();
 }
@@ -184,8 +168,6 @@ public sealed class SongPresenter : IDisposable
 ```csharp
 var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine };
 ```
-
-`GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 </Tabs>
@@ -333,19 +315,19 @@ The engine and the view both expose the state, `Engine.State` and `AlphaTabView.
 </TabItem>
 <TabItem value="wpf" label="WPF">
 
-`Engine.GetState()` returns the state of an engine from `CreateApi`, which a view model offers to its views:
+The engine and the control both expose the state, `Engine.State` and `AlphaTab.State`:
 
 ```xml
-<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
-<TextBlock Text="{Binding State.Score.Title}" />
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+<TextBlock Text="{Binding Engine.State.Score.Title}" />
 ```
 
-Without a view model, bind to the `State` property of the control. It is `null` until the control has an engine.
+The state of the control is `null` until the control has an engine.
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
 
-The control has the state as `State`; for an engine from `CreateApi`, call `Engine.GetState()`. Buttons take its commands, other controls bind to its properties:
+The engine and the control both expose the state, `Engine.State` and `AlphaTabControl.State`. Buttons take its commands, other controls bind to its properties:
 
 ```csharp
 playPause.Command = score.State.PlayPauseCommand;

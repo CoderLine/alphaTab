@@ -502,12 +502,11 @@ Existing code still compiles. New is that a view model or presenter can own the 
 
 ```csharp
 Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
-State = Engine.GetState();
 ```
 
 ```xml
 <wpf:AlphaTab Api="{Binding Engine}" Source="song.gp" TrackSelection="all" />
-<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
 ```
 
 Both controls render only the visible part of the score. The WinForms control now shows the cursors and the selection. See [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).

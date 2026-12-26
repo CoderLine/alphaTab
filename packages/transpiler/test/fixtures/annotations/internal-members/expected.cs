@@ -36,6 +36,33 @@ namespace AlphaTab
         }
         
         
+        public double PlatformField
+        {
+            get;
+            set;
+        }
+         = 0;
+        
+        public double PlatformAccessor
+        {
+            get
+            {
+                return this.PlatformField;
+            }
+        }
+        
+        public double PlatformMethod()
+        {
+            return this.PlatformField;
+        }
+        
+        
+        protected double PlatformProtectedMethod()
+        {
+            return this.PlatformField;
+        }
+        
+        
     }
     
     /// <summary>

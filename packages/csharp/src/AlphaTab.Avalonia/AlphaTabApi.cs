@@ -44,8 +44,5 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
         PlatformFacade = platform;
     }
 
-    /// <summary>The observable state of the engine, for data binding.</summary>
-    public new AlphaTabState State => base.State;
-
     internal AvaloniaPlatformFacade PlatformFacade { get; }
 }

@@ -438,7 +438,7 @@ public class WpfControlTests
         var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var state = api.GetState();
+            var state = api.State;
             var control = new WpfControl { Api = api };
             Assert.AreSame(state, control.State);
         }

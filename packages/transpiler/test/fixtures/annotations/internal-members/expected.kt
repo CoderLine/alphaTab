@@ -58,6 +58,22 @@ public class Mixed
         return this.internalField
     }
     
+    public var platformField: Double = 0.0
+    
+    
+    public val platformAccessor: Double
+    get(){
+        return this.platformField
+    }
+    
+    public fun platformMethod(): Double{
+        return this.platformField
+    }
+    
+    protected fun platformProtectedMethod(): Double{
+        return this.platformField
+    }
+    
     public constructor()
 }
 

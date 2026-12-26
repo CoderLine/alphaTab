@@ -4,7 +4,7 @@ import { fileNameToWrapperClassName, makeTypeName } from './casing';
 import { createDiagnostic, createFileDiagnostic, type TranspilerDiagnostic } from './Diagnostics';
 import GlobalTypeCache from './GlobalTypeCache';
 import * as cs from './ir/Ir';
-import { findTagWithComment, getTagComment, hasTag, JsDocTag } from './jsDocTags';
+import { findAllTags, findTagWithComment, getTagComment, hasTag, JsDocTag } from './jsDocTags';
 import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { ProjectLayout } from './ProjectLayout';
 import SmartCastResolver from './SmartCastResolver';
@@ -1115,9 +1115,9 @@ export default class EmitterContextBase {
         return false;
     }
 
-    /** Type classification: `@internal` JSDoc tag (visibility hint, see `JsDocTag.internal`). */
+    /** Type classification: `@internal` JSDoc tag, but not `@internal web` (see `JsDocTag.internal`). */
     public isInternal(node: ts.Node) {
-        return hasTag(node, JsDocTag.internal);
+        return findAllTags(node, JsDocTag.internal).some(t => getTagComment(t)?.trim() !== 'web');
     }
 
     public getDelegatedName(tsSymbol: ts.Symbol | undefined): string | null {

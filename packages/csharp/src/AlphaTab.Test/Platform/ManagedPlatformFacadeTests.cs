@@ -509,15 +509,9 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
-    public void GetStateIsTheStateOfTheApiObject()
-    {
-        Assert.AreSame(_api.State, _api.GetState());
-    }
-
-    [TestMethod]
     public void StateRaisesPropertyChangedWithThePropertyNames()
     {
-        var state = _api.GetState();
+        var state = _api.State;
         var changed = new List<string?>();
         state.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         Assert.IsNull(state.Score);
@@ -633,7 +627,7 @@ public class AlphaTabStateTests
         try
         {
             loop.RunFor(20);
-            var state = api.GetState();
+            var state = api.State;
             var canExecuteChanged = 0;
             state.PlayPauseCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
             var readiness = new List<bool>();

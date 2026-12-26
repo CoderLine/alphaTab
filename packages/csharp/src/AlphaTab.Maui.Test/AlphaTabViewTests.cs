@@ -314,7 +314,6 @@ public class AlphaTabViewTests
         var api = Engine();
         var view = View();
         view.Api = api;
-        Assert.AreSame(api.State, api.GetState());
         Assert.AreSame(api.State, view.State);
     }
 

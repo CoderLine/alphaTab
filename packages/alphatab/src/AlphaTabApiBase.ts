@@ -404,7 +404,7 @@ export class AlphaTabApiBase<TSettings> {
         });
 
         this._player = new AlphaSynthWrapper();
-        this.state = AlphaTabState.create(this);
+        this._state = AlphaTabState.create(this);
         // before initialize: platforms can subscribe to every event, the player events of the wrapper included
         this._setupPlayerWrapper();
         platform.initialize(this);
@@ -458,12 +458,18 @@ export class AlphaTabApiBase<TSettings> {
         });
     }
 
+    private readonly _state: AlphaTabState;
+
     /**
-     * The observable state of this API object. It subscribes to the events first, so every other handler reads the
-     * state of the event it handles.
-     * @internal
+     * The observable state of this API object, for data binding: the same instance as the state of every control
+     * displaying it. It follows the events first, so every handler of an app reads the state of the event it handles.
+     * @internal web
+     * @category Properties - Core
+     * @since 1.10.0
      */
-    public readonly state: AlphaTabState;
+    public get state(): AlphaTabState {
+        return this._state;
+    }
 
     private _sources: SourceApplier<TSettings> | null = null;
 

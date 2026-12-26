@@ -339,7 +339,7 @@ public class WinFormsControlTests
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var state = api.GetState();
+            var state = api.State;
             var control = new AlphaTabControl { Api = api };
             Assert.AreSame(state, control.State);
         }

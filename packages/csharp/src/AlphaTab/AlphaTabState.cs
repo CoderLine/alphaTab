@@ -6,8 +6,8 @@ namespace AlphaTab;
 
 /// <remarks>
 /// <see cref="PropertyChanged"/> and the <see cref="ICommand.CanExecuteChanged"/> events of the commands are
-/// raised on the UI thread, with the property names of this class. The state of the API object of a control is
-/// <c>State</c> of the control, or <c>GetState()</c> of the API object.
+/// raised on the UI thread, with the property names of this class. The API object and the controls displaying it
+/// have the same state as <c>State</c>.
 /// </remarks>
 public partial class AlphaTabState : INotifyPropertyChanged
 {

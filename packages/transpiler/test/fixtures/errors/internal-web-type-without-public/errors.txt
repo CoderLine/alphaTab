@@ -1,0 +1,1 @@
+input.ts:6:1: All types need to define their visibility with @public or @internal
