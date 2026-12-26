@@ -15,14 +15,16 @@ import android.content.Context
  * layout, and the next host shows it without reloading.
  *
  * @param context Any context; the engine keeps only its application context.
- * @param settings The settings of the engine, available as [settings] afterwards.
+ * @param settings The settings of the engine, available as [settings] afterwards. The default is
+ *   [ControlDefaults.createSettings], the settings of the alphaTab controls: the player enabled, with
+ *   cursors, seek by tap and playback range selection.
  * @since 1.10.0
  */
 public class AlphaTabApi private constructor(
     private val facade: AndroidPlatformFacade<Settings>,
     settings: Settings
 ) : AlphaTabApiBase<Settings>(PlatformBinding(facade) { it }, settings) {
-    public constructor(context: Context, settings: Settings = Settings()) :
+    public constructor(context: Context, settings: Settings = ControlDefaults.createSettings()) :
         this(createFacade(context), settings)
 
     /**
