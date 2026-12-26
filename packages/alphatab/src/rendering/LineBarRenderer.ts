@@ -365,6 +365,12 @@ export abstract class LineBarRenderer extends BarRendererBase {
         return helper ? this.getBeamDirection(helper) : BeamDirection.Up;
     }
 
+    /** Whether a beam leads from `beat` to the next beat. */
+    public isBeamedToNext(beat: Beat): boolean {
+        const beats = this.helpers.getBeamingHelperForBeat(beat)!.beats;
+        return beats[beats.length - 1] !== beat;
+    }
+
     protected getTupletBeamDirection(helper: BeamingHelper): BeamDirection {
         return this.getBeamDirection(helper);
     }

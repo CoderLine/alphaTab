@@ -200,8 +200,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             top = this.getNotesBoundingBoxTop();
             bottom = this.getNotesBoundingBoxBottom();
         }
-        const beamed = sr.helpers.getBeamingHelperForBeat(beat)!.beats;
-        if (this.noteHeads && beamed[beamed.length - 1] !== beat) {
+        if (this.noteHeads && sr.isBeamedToNext(beat)) {
             // the edge at the stems, the inner lines of a beam of 16ths or shorter notes do not count
             const thickness = sr.getScoreHeight(1);
             const beam = stemUp ? top : bottom - thickness;

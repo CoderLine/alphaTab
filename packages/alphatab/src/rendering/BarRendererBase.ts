@@ -391,7 +391,7 @@ export class BarRendererBase {
         return this._contentBottomOverflow + this.bottomEffects.height;
     }
 
-    public helpers!: BarHelpers;
+    protected helpers!: BarHelpers;
 
     public get collisionHelper() {
         return this.helpers.collisionHelper;
