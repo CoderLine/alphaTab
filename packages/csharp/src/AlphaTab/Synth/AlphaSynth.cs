@@ -42,6 +42,7 @@ partial class AlphaSynth
     /// player.ReadyForPlayback.On(() => player.Play());
     /// </code>
     /// </example>
+    /// <since>1.10.0</since>
     public static IAlphaSynth CreateWithAudioDevice(Settings settings,
         Func<SynthAudioSink, int, ISynthAudioDevice?> openAudioDevice,
         Action<Action>? postToUiThread = null)

@@ -20,6 +20,7 @@ import kotlin.math.min
  *
  * A device playing the audio noticeably later than it reads it sets [outputLatencyFrames], so the
  * playback position follows what is audible.
+ * @since 1.10.0
  */
 public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) {
     // A lock-free single-producer single-consumer ring: read runs on the audio thread, everything

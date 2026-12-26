@@ -26,6 +26,7 @@ namespace AlphaTab.Synth
     /// <see cref="OutputLatencyFrames"/>, so the playback position follows what is audible.
     /// </para>
     /// </remarks>
+    /// <since>1.10.0</since>
     public sealed class SynthAudioSink : ISynthAudioSink
     {
         // A lock-free single-producer single-consumer ring: Read runs on the audio thread, everything

@@ -24,6 +24,7 @@ namespace AlphaTab.Synth
     /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
     /// does not bring in: apps without the Avalonia package reference <c>NAudio.Wasapi</c> 3.
     /// </remarks>
+    /// <since>1.10.0</since>
     [SupportedOSPlatform("windows")]
     public sealed class WasapiSynthDevice : ISynthAudioDevice
     {

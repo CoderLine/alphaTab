@@ -9,6 +9,7 @@ package alphaTab.synth
  * player is destroyed, before its synthesis thread stops. The device keeps pulling while the player
  * is paused or stopped: pause, stop and seek are applied in the ring, and reported positions only
  * advance while the device pulls.
+ * @since 1.10.0
  */
 public interface ISynthAudioDevice : AutoCloseable {
     /** Lists the selectable output devices; empty where the device cannot be chosen. */

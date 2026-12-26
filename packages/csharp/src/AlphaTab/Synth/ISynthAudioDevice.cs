@@ -16,6 +16,7 @@ namespace AlphaTab.Synth;
 /// device keeps pulling while the player is paused or stopped: pause, stop and seek are applied in the
 /// ring, and reported positions only advance while the device pulls.
 /// </remarks>
+/// <since>1.10.0</since>
 public interface ISynthAudioDevice : IDisposable
 {
     /// <summary>Lists the selectable output devices; empty where the device cannot be chosen.</summary>

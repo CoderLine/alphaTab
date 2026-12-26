@@ -18,6 +18,7 @@ namespace AlphaTab.Synth
     /// The WPF and WinForms controls play through it; <see cref="Open(SynthAudioSink, int)"/> gives it to
     /// <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     /// </remarks>
+    /// <since>1.10.0</since>
     public sealed class DirectSoundSynthDevice : ISynthAudioDevice
     {
         private const int DirectSoundLatency = 40;
