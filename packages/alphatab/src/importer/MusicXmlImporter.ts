@@ -1541,7 +1541,7 @@ export class MusicXmlImporter extends ScoreImporter {
      * numbers of their time signature only give them this length.
      */
     private _applyContentLengths() {
-        if (!this._hasTimeSignature.includes(false)) {
+        if (this._hasTimeSignature.indexOf(false) === -1) {
             return;
         }
         let eighths = 8;
