@@ -109,7 +109,7 @@ As long as no song is loaded, `Score` is `null`, and the bindings show their `Fa
 Collect the `score` flow at the start of `TutorialScreen`, next to the state:
 
 ```kotlin title="MainActivity.kt"
-val alphaTab = rememberAlphaTabState()
+val alphaTab = rememberAlphaTabComposeState()
 val score by alphaTab.score.collectAsStateWithLifecycle()
 ```
 
@@ -402,7 +402,7 @@ fun ControlsSheet(
 
 ```kotlin title="MainActivity.kt"
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
     val score by alphaTab.score.collectAsStateWithLifecycle()
     val controls by viewModel.controls.collectAsStateWithLifecycle()
     var showControls by rememberSaveable { mutableStateOf(false) }
@@ -1160,7 +1160,7 @@ import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
 import alphaTab.indexes
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
@@ -1223,7 +1223,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
     val score by alphaTab.score.collectAsStateWithLifecycle()
     val controls by viewModel.controls.collectAsStateWithLifecycle()
     var showControls by rememberSaveable { mutableStateOf(false) }

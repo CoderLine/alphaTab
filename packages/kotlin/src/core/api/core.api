@@ -2,7 +2,6 @@ public class alphaTab/AlphaTabApiBase {
 	public field settings LalphaTab/Settings;
 	public fun <init> (LalphaTab/platform/IUiFacade;Ljava/lang/Object;)V
 	public final fun applyPlaybackRangeFromHighlight ()V
-	public final fun applySettings (Lkotlin/jvm/functions/Function1;)V
 	public final fun changeTrackBalance (LalphaTab/collections/List;Ljava/lang/Double;)V
 	public final fun changeTrackMute (LalphaTab/collections/List;Z)V
 	public final fun changeTrackProgram (LalphaTab/collections/List;Ljava/lang/Double;)V
@@ -15,6 +14,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun exportAudio (LalphaTab/synth/AudioExportOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getActiveBeatsChanged ()LalphaTab/IEventEmitterOfT;
 	public final fun getActualPlayerMode ()LalphaTab/PlayerMode;
+	public final fun getBeatClicked ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseDown ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseMove ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseUp ()LalphaTab/IEventEmitterOfT;
@@ -35,6 +35,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun getMidiLoad ()LalphaTab/IEventEmitterOfT;
 	public final fun getMidiLoaded ()LalphaTab/IEventEmitterOfT;
 	public final fun getMidiTickShift ()D
+	public final fun getNoteClicked ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseDown ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseMove ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseUp ()LalphaTab/IEventEmitterOfT;
@@ -61,6 +62,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun getSettingsUpdated ()LalphaTab/IEventEmitter;
 	public final fun getSoundFontLoadFailed ()LalphaTab/IEventEmitterOfT;
 	public final fun getSoundFontLoaded ()LalphaTab/IEventEmitter;
+	public final fun getState ()LalphaTab/AlphaTabState;
 	public final fun getSynthesizerVolume ()D
 	public final fun getTickCache ()LalphaTab/midi/MidiTickLookup;
 	public final fun getTickPosition ()D
@@ -94,6 +96,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun scrollToBeat (LalphaTab/model/Beat;)Z
 	public final fun scrollToCursor ()V
 	public final fun setActiveBeatsChanged (LalphaTab/IEventEmitterOfT;)V
+	public final fun setBeatClicked (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseDown (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseMove (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseUp (LalphaTab/IEventEmitterOfT;)V
@@ -111,6 +114,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun setMidiEventsPlayedFilter (LalphaTab/collections/List;)V
 	public final fun setMidiLoad (LalphaTab/IEventEmitterOfT;)V
 	public final fun setMidiLoaded (LalphaTab/IEventEmitterOfT;)V
+	public final fun setNoteClicked (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseDown (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseMove (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseUp (LalphaTab/IEventEmitterOfT;)V
@@ -135,7 +139,8 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun stop ()V
 	public final fun tex (Ljava/lang/String;LalphaTab/collections/DoubleList;)V
 	public static synthetic fun tex$default (LalphaTab/AlphaTabApiBase;Ljava/lang/String;LalphaTab/collections/DoubleList;ILjava/lang/Object;)V
-	public final fun updateSettings ()V
+	public final fun updateSettings (Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun updateSettings$default (LalphaTab/AlphaTabApiBase;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun updateSyncPoints ()V
 }
 
@@ -1371,32 +1376,6 @@ public final class alphaTab/VibratoPlaybackSettings {
 	public final fun setNoteSlightLength (D)V
 	public final fun setNoteWideAmplitude (D)V
 	public final fun setNoteWideLength (D)V
-}
-
-public final class alphaTab/alphaSynth/platform/SpscAudioSink : alphaTab/alphaSynth/player/ISynthAudioSink {
-	public static final field Companion LalphaTab/alphaSynth/platform/SpscAudioSink$Companion;
-	public static final field LATENCY_HISTORY_CAPACITY I
-	public static final field REPORT_CAPACITY I
-	public fun commit ()V
-	public fun flush (D)D
-	public final fun getCapacityFrames ()I
-	public final fun getConsumerEpoch ()I
-	public final fun getDataConsumed ()Lkotlin/jvm/functions/Function0;
-	public final fun getDroppedReports ()J
-	public final fun getFramesPlayedTotal ()J
-	public final fun getOutputLatencyFrames ()I
-	public final fun getOverflowFrames ()J
-	public final fun getUnderrunFrames ()J
-	public fun getWritableFrames ()D
-	public fun playOneShot (LalphaTab/core/ecmaScript/Float32Array;DD)V
-	public final fun read ([FII)V
-	public final fun setDataConsumed (Lkotlin/jvm/functions/Function0;)V
-	public final fun setOutputLatencyFrames (I)V
-	public final fun tryTakeReport ([J)Z
-	public fun write (LalphaTab/core/ecmaScript/Float32Array;D)V
-}
-
-public final class alphaTab/alphaSynth/platform/SpscAudioSink$Companion {
 }
 
 public final class alphaTab/collections/ByteList : alphaTab/collections/IByteIterable {
@@ -7013,12 +6992,6 @@ public final class alphaTab/platform/javascript/WebPlatform$Companion : alphaTab
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public abstract interface class alphaTab/platform/jvm/ISynthAudioDevice : java/lang/AutoCloseable {
-	public abstract fun enumerateOutputDevices (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun getOutputDevice (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun setOutputDevice (LalphaTab/synth/ISynthOutputDevice;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public final class alphaTab/platform/skia/AlphaSkiaImage : java/lang/AutoCloseable {
 	public static final field Companion LalphaTab/platform/skia/AlphaSkiaImage$Companion;
 	public fun close ()V
@@ -7590,6 +7563,12 @@ public abstract interface class alphaTab/synth/IExternalMediaSynthOutput : alpha
 	public abstract fun updatePosition (D)V
 }
 
+public abstract interface class alphaTab/synth/ISynthAudioDevice : java/lang/AutoCloseable {
+	public abstract fun enumerateOutputDevices (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getOutputDevice (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setOutputDevice (LalphaTab/synth/ISynthOutputDevice;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class alphaTab/synth/ISynthOutput {
 	public abstract fun activate ()V
 	public abstract fun addSamples (LalphaTab/core/ecmaScript/Float32Array;)V
@@ -7674,5 +7653,12 @@ public final class alphaTab/synth/PositionChangedEventArgs {
 	public final fun setModifiedTempo (D)V
 	public final fun setOriginalTempo (D)V
 	public final fun setSeek (Z)V
+}
+
+public final class alphaTab/synth/SynthAudioSink {
+	public final fun getCapacityFrames ()I
+	public final fun getOutputLatencyFrames ()I
+	public final fun read ([FII)V
+	public final fun setOutputLatencyFrames (I)V
 }
 

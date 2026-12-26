@@ -125,9 +125,9 @@ Api = new AlphaTabApi(ControlDefaults.CreateSettings(), (sink, sampleRate) => Ma
 
 <Platform only="kotlin">
 
-On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (GeneralUser GS, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
+On Android, there is nothing to change: `rememberAlphaTabComposeState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (GeneralUser GS, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
 
-To change these defaults, pass a block to `rememberAlphaTabState { player.enableCursor = false }`. It runs once, when the engine is created.
+To change these defaults, pass a block to `rememberAlphaTabComposeState { player.enableCursor = false }`. It runs once, when the engine is created.
 
 </Platform>
 
@@ -314,7 +314,7 @@ public static class PlayerConverters
 
 <Platform only="kotlin">
 
-The state of `rememberAlphaTabState` offers the calls as functions, `alphaTab.playPause()`, `alphaTab.stop()`, `alphaTab.play()` and `alphaTab.pause()`, and the player state as the flow `playerState`.
+The state of `rememberAlphaTabComposeState` offers the calls as functions, `alphaTab.playPause()`, `alphaTab.stop()`, `alphaTab.play()` and `alphaTab.pause()`, and the player state as the flow `playerState`.
 
 Collect the player state next to `isReady`:
 
@@ -1080,7 +1080,7 @@ import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
 import alphaTab.indexes
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import alphaTab.synth.PlayerState
 import android.content.Intent
@@ -1144,7 +1144,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
     val score by alphaTab.score.collectAsStateWithLifecycle()
     val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
     val playerState by alphaTab.playerState.collectAsStateWithLifecycle()

@@ -38,9 +38,6 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
 
     internal MauiPlatformFacade Facade { get; }
 
-    /// <summary>The observable state of the engine, for data binding.</summary>
-    public new AlphaTabState State => base.State;
-
     /// <summary>
     /// Whether the engine requests the audio focus while it plays and pauses when the focus is lost or
     /// the audio output becomes noisy (Android); <c>true</c> by default. Setting it to <c>false</c>

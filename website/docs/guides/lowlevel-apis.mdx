@@ -365,8 +365,8 @@ import alphaTab.importer.ScoreLoader
 import alphaTab.midi.AlphaSynthMidiFileHandler
 import alphaTab.midi.MidiFile
 import alphaTab.midi.MidiFileGenerator
-import alphaTab.platform.android.AudioTrackSynthDevice
 import alphaTab.synth.AlphaSynth
+import alphaTab.synth.AudioTrackSynthDevice
 import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.createWithAudioDevice
 import android.content.Context
@@ -397,7 +397,7 @@ fun playSong(context: Context, song: ByteArray, soundFont: ByteArray): IAlphaSyn
 ```
 
 - The second argument runs the events on the main thread, and the third one opens the audio device.
-- `AudioTrackSynthDevice` is part of the Android library. On the plain JVM, write a device that implements `alphaTab.platform.jvm.ISynthAudioDevice`. [Your own audio device](/docs/features/play-sync/naudio-net#custom-audio-device) explains its duties with a C# example.
+- `AudioTrackSynthDevice` is part of the Android library. On the plain JVM, write a device that implements `alphaTab.synth.ISynthAudioDevice`. [Your own audio device](/docs/features/play-sync/naudio-net#custom-audio-device) explains its duties with a C# example.
 
 </TabItem>
 </Tabs>

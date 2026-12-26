@@ -63,17 +63,17 @@ public class AlphaTabView : View, IAlphaTabView
         propertyChanged: (b, _, n) => ((AlphaTabView)b).OnSettingsChanged((Settings)n),
         defaultValueCreator: _ => ControlDefaults.CreateSettings());
 
-    /// <summary>The bindable property of <see cref="BarCursorColor"/>.</summary>
-    public static readonly BindableProperty BarCursorColorProperty = BindableProperty.Create(
-        nameof(BarCursorColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BarCursorColor));
+    /// <summary>The bindable property of <see cref="BarCursorFillColor"/>.</summary>
+    public static readonly BindableProperty BarCursorFillColorProperty = BindableProperty.Create(
+        nameof(BarCursorFillColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BarCursorColor));
 
-    /// <summary>The bindable property of <see cref="BeatCursorColor"/>.</summary>
-    public static readonly BindableProperty BeatCursorColorProperty = BindableProperty.Create(
-        nameof(BeatCursorColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BeatCursorColor));
+    /// <summary>The bindable property of <see cref="BeatCursorFillColor"/>.</summary>
+    public static readonly BindableProperty BeatCursorFillColorProperty = BindableProperty.Create(
+        nameof(BeatCursorFillColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BeatCursorColor));
 
-    /// <summary>The bindable property of <see cref="SelectionColor"/>.</summary>
-    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(
-        nameof(SelectionColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.SelectionColor));
+    /// <summary>The bindable property of <see cref="SelectionFillColor"/>.</summary>
+    public static readonly BindableProperty SelectionFillColorProperty = BindableProperty.Create(
+        nameof(SelectionFillColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.SelectionColor));
 
     /// <summary>The bindable property of <see cref="PauseOnBackground"/>.</summary>
     public static readonly BindableProperty PauseOnBackgroundProperty = BindableProperty.Create(
@@ -128,7 +128,7 @@ public class AlphaTabView : View, IAlphaTabView
     /// <summary>
     /// The settings of the engine the view creates, by default <see cref="ControlDefaults.CreateSettings"/>.
     /// Assigning new settings applies them to the displayed engine and renders the score again; to change
-    /// single settings use <see cref="AlphaTabApiBase{TSettings}.ApplySettings"/> on the engine.
+    /// single settings use <see cref="AlphaTabApiBase{TSettings}.UpdateSettings"/> on the engine.
     /// </summary>
     public Settings Settings
     {
@@ -137,24 +137,24 @@ public class AlphaTabView : View, IAlphaTabView
     }
 
     /// <summary>The fill of the bar cursor; supports <c>AppThemeBinding</c>.</summary>
-    public Color BarCursorColor
+    public Color BarCursorFillColor
     {
-        get => (Color)GetValue(BarCursorColorProperty);
-        set => SetValue(BarCursorColorProperty, value);
+        get => (Color)GetValue(BarCursorFillColorProperty);
+        set => SetValue(BarCursorFillColorProperty, value);
     }
 
     /// <summary>The fill of the beat cursor; supports <c>AppThemeBinding</c>.</summary>
-    public Color BeatCursorColor
+    public Color BeatCursorFillColor
     {
-        get => (Color)GetValue(BeatCursorColorProperty);
-        set => SetValue(BeatCursorColorProperty, value);
+        get => (Color)GetValue(BeatCursorFillColorProperty);
+        set => SetValue(BeatCursorFillColorProperty, value);
     }
 
     /// <summary>The fill of the playback range selection; supports <c>AppThemeBinding</c>.</summary>
-    public Color SelectionColor
+    public Color SelectionFillColor
     {
-        get => (Color)GetValue(SelectionColorProperty);
-        set => SetValue(SelectionColorProperty, value);
+        get => (Color)GetValue(SelectionFillColorProperty);
+        set => SetValue(SelectionFillColorProperty, value);
     }
 
     /// <summary>
@@ -179,28 +179,6 @@ public class AlphaTabView : View, IAlphaTabView
 
     /// <summary>The observable state of the displayed engine, <c>null</c> while there is none.</summary>
     public AlphaTabState? State => (AlphaTabState?)GetValue(StateProperty);
-
-    /// <summary>
-    /// Raised when the user taps or clicks a beat. Not raised for the long press starting a playback
-    /// range selection.
-    /// </summary>
-    public event EventHandler<Beat>? BeatClicked;
-
-    /// <summary>
-    /// Raised when the user taps or clicks a note. Not raised for the long press starting a playback
-    /// range selection.
-    /// </summary>
-    public event EventHandler<Note>? NoteClicked;
-
-    void IAlphaTabView.OnBeatClicked(Beat beat)
-    {
-        BeatClicked?.Invoke(this, beat);
-    }
-
-    void IAlphaTabView.OnNoteClicked(Note note)
-    {
-        NoteClicked?.Invoke(this, note);
-    }
 
     /// <inheritdoc />
     protected override void OnHandlerChanged()

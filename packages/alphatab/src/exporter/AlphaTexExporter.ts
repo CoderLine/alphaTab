@@ -473,6 +473,7 @@ export class AlphaTexExporter extends ScoreExporter {
      * @remarks
      * A value left at its default here falls back to the deprecated {@link Settings.exporter} value
      * of the settings passed to the export.
+     * @since 1.10.0
      */
     public readonly exporterSettings: AlphaTexExporterSettings;
 

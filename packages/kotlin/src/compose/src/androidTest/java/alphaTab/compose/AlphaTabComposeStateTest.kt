@@ -1,5 +1,6 @@
 package alphaTab.compose
 
+import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.indexes
@@ -24,6 +25,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -39,12 +41,12 @@ private val LONG_TEX = "\\title \"Long\" . " + (1..60).joinToString(" | ") { "C4
 
 /** An activity showing an [AlphaTab] whose state survives recreation. */
 class AlphaTabTestActivity : ComponentActivity() {
-    lateinit var state: AlphaTabState
+    lateinit var state: AlphaTabComposeState
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             AlphaTab(
                 state,
                 Modifier.fillMaxSize(),
@@ -96,9 +98,9 @@ class AlphaTabSourceTest {
         var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
         var tracks by mutableStateOf<TrackSelection>(TrackSelection.first)
         var otherState by mutableStateOf(0)
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         rule.setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             // recompositions without a change of source or tracks must not reload
             otherState.toString()
             AlphaTab(state, Modifier.fillMaxSize(), source = source, trackSelection = tracks)
@@ -146,16 +148,56 @@ class AlphaTabSourceTest {
 }
 
 @RunWith(AndroidJUnit4::class)
+class AlphaTabAppOwnedEngineTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theEngineOfTheAppOutlivesTheComposable() {
+        lateinit var state: AlphaTabComposeState
+        rule.runOnUiThread { state = AlphaTabComposeState(AlphaTabApi(rule.activity)) }
+        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
+        var isShown by mutableStateOf(true)
+        try {
+            rule.setContent {
+                if (isShown) {
+                    AlphaTab(state, Modifier.fillMaxSize(), source = source)
+                }
+            }
+            rule.waitUntil(30_000) { state.api.isReadyForPlayback }
+            val score = state.api.score
+
+            isShown = false
+            rule.waitForIdle()
+            rule.runOnUiThread {
+                assertFalse(state.api.surface.isAttached)
+                assertSame(score, state.api.score)
+                assertTrue(state.api.isReadyForPlayback)
+            }
+
+            // a destroyed engine would ignore the source
+            source = AlphaTabSource.tex(TEX.replace("Compose", "Changed"))
+            isShown = true
+            rule.waitForIdle()
+            rule.waitUntil(30_000) { state.score.value?.title == "Changed" }
+            rule.runOnUiThread { assertTrue(state.api.surface.isAttached) }
+        } finally {
+            rule.runOnUiThread { state.api.destroy() }
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
 class AlphaTabTouchTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun theHoldTimeOfTheSettingsStartsTheSelection() {
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         var appTimeout = 0L
         rule.setContent {
-            state = rememberAlphaTabState()
+            state = rememberAlphaTabComposeState()
             appTimeout = LocalViewConfiguration.current.longPressTimeoutMillis
             AlphaTab(state, Modifier.fillMaxSize().testTag("score"), source = AlphaTabSource.tex(TEX))
         }
@@ -205,13 +247,13 @@ class AlphaTabStateRestorationTest {
     @Test
     fun viewStateIsRestoredIntoANewEngine() {
         val owners = ArrayList<Owner>()
-        lateinit var state: AlphaTabState
+        lateinit var state: AlphaTabComposeState
         val tester = StateRestorationTester(rule)
         tester.setContent {
             // a new store per composition: after a process death the ViewModel is gone as well
             val owner = remember { Owner().also { owners.add(it) } }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                state = rememberAlphaTabState()
+                state = rememberAlphaTabComposeState()
                 AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.tex(LONG_TEX))
             }
         }

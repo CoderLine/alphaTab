@@ -4,7 +4,6 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Synth;
 using AlphaTab.Synth.Player;
 using AlphaTab.Importer;
@@ -220,7 +219,7 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
     /// <paramref name="sink"/> at <paramref name="sampleRate"/> (Hz). Called once per player, on the
     /// thread creating it. Without a device (the default) the player renders but nothing plays.
     /// </summary>
-    protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         return null;
     }

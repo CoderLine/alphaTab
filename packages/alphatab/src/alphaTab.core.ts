@@ -52,10 +52,6 @@ export type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventE
 
 export { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
 export { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-export { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
-export { AlphaTabState, AlphaTabStateProperty } from '@coderline/alphatab/AlphaTabState';
-export { ControlDefaults } from '@coderline/alphatab/ControlDefaults';
-export { TrackSelection } from '@coderline/alphatab/TrackSelection';
 export type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 export type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 export { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';

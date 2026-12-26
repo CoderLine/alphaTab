@@ -346,6 +346,21 @@ class AlphaTabScrollSurfaceTest {
     }
 
     @Test
+    fun holdingWithoutMovingIsNoClick() {
+        api.tex(tex)
+        val view = show(800, 600)
+        val canClick = ArrayList<Boolean>()
+        api.surface.pointerReleased.on { canClick.add(it.canClick) }
+        for (time in listOf(ViewConfiguration.getLongPressTimeout() + 1, 0)) {
+            view.touch(MotionEvent.ACTION_DOWN, 100f, 120f)
+            elapse(time)
+            view.touch(MotionEvent.ACTION_UP, 100f, 120f)
+            elapse(1000)
+        }
+        assertEquals(listOf(false, true), canClick)
+    }
+
+    @Test
     fun aSwipeScrollsWithoutASelection() {
         api.tex(tex)
         val view = show(800, 300)

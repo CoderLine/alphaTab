@@ -1,10 +1,11 @@
 package alphaTab.alphaSynth.platform
 
+import alphaTab.synth.SynthAudioSink
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.LockSupport
 
 /**
- * Device-less audio output: a thread that pulls fixed quanta from a [SpscAudioSink] at the
+ * Device-less audio output: a thread that pulls fixed quanta from a [SynthAudioSink] at the
  * real-time rate of the sample rate, as an audio callback would.
  *
  * Quanta are scheduled against [System.nanoTime], so the long-term consumption rate is exact
@@ -17,7 +18,7 @@ import java.util.concurrent.locks.LockSupport
  * @param quantumFrames Frames per simulated callback.
  */
 internal class HeadlessAudioOutput(
-    private val sink: SpscAudioSink,
+    private val sink: SynthAudioSink,
     private val sampleRate: Double,
     private val quantumFrames: Int
 ) : AutoCloseable {

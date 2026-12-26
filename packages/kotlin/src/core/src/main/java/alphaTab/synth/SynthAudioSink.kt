@@ -1,6 +1,5 @@
-package alphaTab.alphaSynth.platform
+package alphaTab.synth
 
-import alphaTab.alphaSynth.player.ISynthAudioSink
 import alphaTab.core.ecmaScript.Float32Array
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -9,44 +8,49 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Native [ISynthAudioSink]: a lock-free single-producer single-consumer ring of interleaved
- * stereo frames between the synthesis thread (producer, `SynthWorkerHandler`) and the audio
- * thread (consumer, [read]).
+ * The rendered audio of a synthesizer player, read by the audio device of the player.
  *
- * Flush and position semantics match the web `PortAudioConsumer`: a flush starts a new epoch; the
- * consumer fades the audio it was about to play over the requested frames (linear,
- * gain = remaining / total), drops the rest of the old epoch and reports the final frame count of
- * the faded epoch followed by the new epoch. Only frames handed to the device by [read] count as
- * played; underruns output silence and do not advance the count.
+ * alphaTab creates the sink with the player, fills it on a synthesis thread and passes it to the
+ * function opening the [ISynthAudioDevice], together with the sample rate. The audio is interleaved
+ * stereo.
  *
- * Device latency: with [outputLatencyFrames] set, a report of the playing epoch is held back until
- * the device has pulled that many further frames (silence included), so the reported count follows
- * what is audible and never decreases within an epoch. The reports of a flush and of a fade are not
- * delayed: a pause or seek resumes after every frame the device was handed.
+ * The device calls [read] on its audio thread for every buffer it plays, also while the player is
+ * paused or stopped. [read] never blocks and never allocates. Where no audio is available it returns
+ * silence, which does not advance the playback position.
  *
- * One-shots ([playOneShot]) are mixed into the output after the ring copy, also while the ring is
- * empty. They are never counted as played, belong to no epoch and are not touched by flushes; a
- * new one replaces the sounding one, which fades out. The producer hands a one-shot over through a
- * single pending slot that [read] swaps out.
- *
- * Threading: [writableFrames], [write], [commit], [flush], [playOneShot] and [tryTakeReport] are
- * called on the synthesis thread only, [read] on the audio thread only. Frame counters are volatile; flushes
- * travel as an ordered linked list of immutable requests allocated by the producer; reports travel
- * in a fixed ring. [read] never blocks and never allocates.
- *
- * @param sampleRate Sample rate of the rendered audio.
- * @param bufferTimeMilliseconds Ring size, rounded up to a multiple of 128 frames.
+ * A device playing the audio noticeably later than it reads it sets [outputLatencyFrames], so the
+ * playback position follows what is audible.
+ * @since 1.10.0
  */
-public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
-    public companion object {
+public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) {
+    // A lock-free single-producer single-consumer ring: read runs on the audio thread, everything
+    // else on the synthesis thread. The buffer time is rounded up to a multiple of 128 frames.
+    //
+    // Flushes and played counts match the web PortAudioConsumer. A flush starts a new epoch: the
+    // consumer fades the audio it was about to play (linear, gain = remaining / total), drops the
+    // rest of the old epoch and reports the final count of the old epoch, then the new epoch. Only
+    // frames handed to the device count as played.
+    //
+    // With an output latency, a report of the playing epoch is held back until the device has pulled
+    // that many further frames, so the count never decreases within an epoch. The reports of a flush
+    // and of a fade are not delayed: a pause or seek resumes after every frame the device was handed.
+    //
+    // One-shots are mixed in after the ring copy, also while the ring is empty. They are never
+    // counted as played, belong to no epoch and survive flushes; a new one replaces the sounding
+    // one, which fades out.
+    //
+    // The frame counters are volatile. Flushes travel as a linked list of immutable requests
+    // allocated by the producer, one-shots in a single slot, reports in a fixed ring.
+
+    internal companion object {
         /** Report slots between the audio thread and the synthesis thread. */
-        public const val REPORT_CAPACITY: Int = 256
+        const val REPORT_CAPACITY: Int = 256
 
         /**
          * Reads whose reports can be held back for [outputLatencyFrames]; beyond it the oldest is
          * reported early.
          */
-        public const val LATENCY_HISTORY_CAPACITY: Int = 256
+        const val LATENCY_HISTORY_CAPACITY: Int = 256
     }
 
     private class FlushRequest(val epoch: Int, val marker: Long, val fadeFrames: Int) {
@@ -65,7 +69,7 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
     private var _fadeOutRemaining = 0
     private var _fadeOutTotal = 0
 
-    /** Ring size in stereo frames (the target buffer fill). */
+    /** The number of stereo frames buffered ahead of the device at most. */
     public val capacityFrames: Int
 
     private val _ring: FloatArray
@@ -132,12 +136,12 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
      * flush: new space and reports are available. Must not block.
      */
     @Volatile
-    public var dataConsumed: (() -> Unit)? = null
+    internal var dataConsumed: (() -> Unit)? = null
 
     /**
-     * Frames the device plays after [read] handed them over (its buffer and output pipeline);
-     * reports of the playing epoch lag by this many pulled frames. Set by the device from any
-     * thread; 0 (the default) reports at once.
+     * The stereo frames between a [read] and their playback (the buffer and the output pipeline of
+     * the device); the playback position lags by this many frames. Set by the device from any
+     * thread. Default: 0.
      */
     @Volatile
     public var outputLatencyFrames: Int = 0
@@ -146,31 +150,31 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
         }
 
     /** Consumer epoch (the last flush the audio thread applied). */
-    public val consumerEpoch: Int
+    internal val consumerEpoch: Int
         get() = _epoch
 
     /** Silent frames output inside an epoch after it had started playing. */
-    public val underrunFrames: Long
+    internal val underrunFrames: Long
         get() = _underrunFrames.get()
 
     /** Frames of audio output, all epochs, including fades. */
-    public val framesPlayedTotal: Long
+    internal val framesPlayedTotal: Long
         get() = _framesPlayedTotal.get()
 
     /** Reports dropped because the synthesis thread did not drain them in time. */
-    public val droppedReports: Long
+    internal val droppedReports: Long
         get() = _droppedReports.get()
 
     /** Frames passed to [write] beyond [writableFrames] and discarded. */
-    public val overflowFrames: Long
+    internal val overflowFrames: Long
         get() = _overflowFrames.get()
 
     // ─── producer (synthesis thread) ─────────────────────────────────
 
-    override val writableFrames: Double
+    internal val writableFrames: Double
         get() = (capacityFrames - (_written - _read)).toDouble()
 
-    override fun write(samples: Float32Array, frames: Double) {
+    internal fun write(samples: Float32Array, frames: Double) {
         var count = frames.toInt()
         val writable = writableFrames.toInt()
         if (count > writable) {
@@ -192,10 +196,10 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
     }
 
     /** No-op: every written frame is visible to the consumer once [write] returns. */
-    override fun commit() {
+    internal fun commit() {
     }
 
-    override fun flush(fadeFrames: Double): Double {
+    internal fun flush(fadeFrames: Double): Double {
         _producerEpoch++
         val request = FlushRequest(_producerEpoch, _written, max(0, fadeFrames.toInt()))
         _flushTail.next = request
@@ -203,7 +207,7 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
         return _producerEpoch.toDouble()
     }
 
-    override fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
+    internal fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
         _pendingOneShot.set(OneShot(samples.data, frames.toInt(), max(0, fadeFrames.toInt())))
     }
 
@@ -212,7 +216,7 @@ public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMi
      * `[epoch, played]`. Reports arrive in the order the consumer produced them; the final count
      * of a faded epoch precedes the first report of the next.
      */
-    public fun tryTakeReport(out: LongArray): Boolean {
+    internal fun tryTakeReport(out: LongArray): Boolean {
         val head = _reportHead
         if (head == _reportTail) {
             return false

@@ -361,7 +361,7 @@ internal class AlphaTabScrollSurface(
         _gestures.onTouchEvent(cancel)
         stopNestedScroll(ViewCompat.TYPE_TOUCH)
         parent?.requestDisallowInterceptTouchEvent(true)
-        _connection.pointerDown(contentX(cancel), contentY(cancel))
+        _connection.pointerDown(contentX(cancel), contentY(cancel), isHold = true)
         cancel.recycle()
     }
 

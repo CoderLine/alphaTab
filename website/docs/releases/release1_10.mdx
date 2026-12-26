@@ -43,7 +43,7 @@ https://github.com/CoderLine/alphaTab/pull/3079
 MusicXML files bring their own systems: which bars share a row, and how wide each bar is. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows them like the printed score:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.layoutMode = alphaTab.LayoutMode.Parchment;
 });
 ```
@@ -280,7 +280,7 @@ https://github.com/CoderLine/alphaTab/pull/3169
 On the web, every color of the score can be a CSS color, such as `var(--ink, #000)`, `currentColor` or `light-dark(#000, #fff)`:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.resources.mainGlyphColor = alphaTab.model.Color.fromJson('var(--ink, #000)');
 });
 ```
@@ -457,16 +457,16 @@ https://github.com/CoderLine/alphaTab/pull/3096
 The new package [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) shows and plays scores in Compose:
 
 ```kotlin
-val state = rememberAlphaTabState()
+val state = rememberAlphaTabComposeState()
 AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.asset("song.gp"))
 ```
 
-The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
+The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. Your view model can own the engine: `AlphaTabComposeState(AlphaTabApi(app))`. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
 
 #### android: the AlphaTabView survives rotations
 https://github.com/CoderLine/alphaTab/pull/3096
 
-An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView`, a `ViewPager2` or on the back stack. The view can be configured in XML (`alphaTab:file`, `tex`, `tracks`, `layoutMode`, `scale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
+An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView` or a `ViewPager2`. On the back stack, it keeps the score and the position. The view can be configured in XML (`alphaTabFile`, `alphaTabTex`, `alphaTabTrackSelection`, `alphaTabLayoutMode`, `alphaTabScale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. A view model can own the engine and set it as the `api` of the view. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
 
 #### dotnet: an Avalonia control
 https://github.com/CoderLine/alphaTab/pull/3101
@@ -502,12 +502,11 @@ Existing code still compiles. New is that a view model or presenter can own the 
 
 ```csharp
 Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
-State = Engine.GetState();
 ```
 
 ```xml
 <wpf:AlphaTab Api="{Binding Engine}" Source="song.gp" TrackSelection="all" />
-<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
 ```
 
 Both controls render only the visible part of the score. The WinForms control now shows the cursors and the selection. See [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
@@ -520,18 +519,20 @@ The new package [`net.alphatab:alphaTab-core`](https://central.sonatype.com/arti
 #### platforms: the same behavior on the web, Android and .NET
 https://github.com/CoderLine/alphaTab/pull/3117
 
-Loading, scrolling, selection and cursors are now written once and work the same in every control. On all platforms, `api.load` accepts an `AlphaTabSource`, and the controls share the types for the source, the tracks and the player state. See [Platforms and packages](/docs/platforms) and [Configuration (.NET)](/docs/getting-started/configuration-net).
+Loading, scrolling, selection and cursors are now written once and work the same in every control. The .NET and Android controls share the types for the source, the tracks and the player state, and `api.load` on these platforms also accepts an `AlphaTabSource`. Their new events `beatClicked` and `noteClicked` report clicks and taps that do not select a range. See [Platforms and packages](/docs/platforms), [Configuration (.NET)](/docs/getting-started/configuration-net) and [Configuration (Android)](/docs/getting-started/configuration-android).
 
 #### api: change settings and render in one call
 https://github.com/CoderLine/alphaTab/pull/3117
 
-[`applySettings`](/docs/reference/api/applysettings) replaces `updateSettings()` followed by `render()`:
+Pass a function to [`updateSettings`](/docs/reference/api/updatesettings) to change settings, apply them and render the loaded score once:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.scale = 1.5;
 });
 ```
+
+Without a function, `updateSettings()` works as before: it applies the settings you changed and does not render.
 
 ### Improvements & Bugfixes
 
@@ -657,7 +658,7 @@ api.applySettings((settings) => {
 
 #### Android and Kotlin
 
-* `api.load` and `api.loadSoundFont` load a `Uri`, a URI string, an `InputStream`, bytes or a `Score`. You no longer read the data yourself ([#3096](https://github.com/CoderLine/alphaTab/pull/3096)).
+* `api.load` and `api.loadSoundFont` load a `Uri`, a URI string, the path of an asset or a file, an `InputStream`, bytes or a `Score`. You no longer read the data yourself ([#3096](https://github.com/CoderLine/alphaTab/pull/3096)).
 * The last system of a score can be scrolled into view. Remove code that sets the size of the view ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * The scroll modes work on screens with a high density, and the score is sharp after a change of the display density ([#3096](https://github.com/CoderLine/alphaTab/pull/3096), [#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
 * The score keeps its scroll position when it is rendered again ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
@@ -739,6 +740,7 @@ Scores look different in several places, so compare your reference images again.
 * A control that is hidden and shown again renders only if its width changed.
 * WPF: a custom control template needs an `AlphaTabSurface` with the name `PART_Surface` inside of `PART_ScrollViewer` (`PART_ScrollView` in 1.9). See [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
 * WinForms: the control has no child controls anymore; it draws the score itself. The designer no longer writes `Settings` into the code.
+* Android: the `AlphaTabView` pauses the playback when the app goes to the background. In 1.9 it went on: to keep that, set `pauseOnBackground` to `false`. See [Audio](/docs/features/extend/alphatabview-android#audio).
 * Android: remove code that reaches the internal class `AlphaTabRenderSurface` through reflection, for example to set the size. The class is gone, and the view has the full size of the score.
 * Android: `api.load` and `api.loadSoundFont` work with URIs, streams and bytes. Remove your workarounds.
 * Kotlin: a `when` over `PlayerMode` without `else` needs the new values `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`.
@@ -753,6 +755,7 @@ Scores look different in several places, so compare your reference images again.
 * Score JSON that 1.9 wrote loses slurs and some links between notes. Store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).
 * alphaTex `\lyrics` belongs to the staff where it is written, not to the first staff of the track. In the beat property `lyrics`, a trailing `-` or `_`, a `~` and a backslash have a meaning, see [Lyric syntax](/docs/features/render/coverage-lyrics#syntax).
 * `Beat.lyrics` returns syllables with a hyphen as `Ve-` in every format. MusicXML lyrics on rests are not loaded.
+* `Lyrics.chunks` is read-only. Assign [`Lyrics.text`](/docs/reference/types/model/lyrics/#text), or change single syllables with [`setSyllable`](/docs/reference/types/model/lyrics/#setsyllable).
 * Assign a new array to [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) or `Tuning.tunings` to change a tuning. Changing a value inside of `tunings` has no effect.
 * You create drum notes in code: a track without `percussionArticulations` uses the ids of the default drum kit in the Guitar Pro export too, such as `36` for the kick. If your app stores positions in the list instead, call `track.registerDefaultPercussionArticulations()` before you add notes.
 * The first beat of a track has no automation that repeats the instrument of the track. Read it from `track.playbackInfo.program`. Drum tracks keep their program, it selects the drum kit ([#3129](https://github.com/CoderLine/alphaTab/pull/3129)).
@@ -767,6 +770,7 @@ Scores look different in several places, so compare your reference images again.
 * MusicXML: cue notes are shown at a small size, and they and the staves for alternate, cue, ossia and editorial notation are silent. To play them, set [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) to `null` and [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular`, and call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore).
 * MusicXML files without a time signature do not show 4/4 anymore. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar, and the bar hides them in its display settings. A Guitar Pro export shows them as time signatures. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
 * MusicXML: remove code that swaps the direction of arpeggios or replaces no-break spaces in titles and names. `Beat.text` can contain several texts, and `Chord.name` the bass note.
+* `IOHelper.iterateCodepoints` is removed. Use [`IOHelper.toCodepoints`](/docs/reference/types/io/iohelper/#tocodepoints), which returns an array.
 
 #### Your own player, canvas or UI {#upgrade-own-code}
 
@@ -776,7 +780,7 @@ Scores look different in several places, so compare your reference images again.
 * You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
 * [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
 * Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
-* You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and a method with the name `applySettings` overrides the new one.
+* You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and an override of [`updateSettings`](/docs/reference/api/updatesettings) must pass the new parameter `change` on.
 * You implement [`ICanvas`](/docs/reference/types/platform/icanvas): `fillText` must support `TextBaseline.Alphabetic`, which lyrics use.
 * `Color.toJson` returns text for CSS colors. Its type is `unknown` in TypeScript, `object?` in C# and `Any?` in Kotlin.
 

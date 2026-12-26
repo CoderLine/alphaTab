@@ -1,4 +1,3 @@
-using System;
 using Microsoft.Maui;
 using Microsoft.Maui.Handlers;
 #if ANDROID
@@ -21,16 +20,15 @@ public partial class AlphaTabViewHandler : ViewHandler<IAlphaTabView, PlatformVi
         new PropertyMapper<IAlphaTabView, AlphaTabViewHandler>(ViewMapper)
         {
             [nameof(IAlphaTabView.Api)] = MapApi,
-            [nameof(IAlphaTabView.BarCursorColor)] = MapCursorColors,
-            [nameof(IAlphaTabView.BeatCursorColor)] = MapCursorColors,
-            [nameof(IAlphaTabView.SelectionColor)] = MapCursorColors
+            [nameof(IAlphaTabView.BarCursorFillColor)] = MapCursorColors,
+            [nameof(IAlphaTabView.BeatCursorFillColor)] = MapCursorColors,
+            [nameof(IAlphaTabView.SelectionFillColor)] = MapCursorColors
         };
 
     /// <summary>The commands of the view; none beyond those of every view.</summary>
     public static CommandMapper<IAlphaTabView, AlphaTabViewHandler> CommandMapper = new(ViewCommandMapper);
 
     private AlphaTabApi? _api;
-    private Action? _unsubscribe;
 
     /// <summary>Creates the handler with <see cref="Mapper"/> and <see cref="CommandMapper"/>.</summary>
     public AlphaTabViewHandler() : base(Mapper, CommandMapper)
@@ -62,32 +60,7 @@ public partial class AlphaTabViewHandler : ViewHandler<IAlphaTabView, PlatformVi
             return;
         }
 
-        _unsubscribe?.Invoke();
-        _unsubscribe = null;
         _api = api;
-        if (api != null)
-        {
-            var offBeat = api.BeatMouseDown.On(beat =>
-            {
-                if (IsClickGesture)
-                {
-                    VirtualView?.OnBeatClicked(beat);
-                }
-            });
-            var offNote = api.NoteMouseDown.On(note =>
-            {
-                if (IsClickGesture)
-                {
-                    VirtualView?.OnNoteClicked(note);
-                }
-            });
-            _unsubscribe = () =>
-            {
-                offBeat();
-                offNote();
-            };
-        }
-
         BindPlatformView(platformView, api);
     }
 

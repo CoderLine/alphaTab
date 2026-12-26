@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
         val api = findViewById<AlphaTabView>(R.id.alphatab_view).api
         if (savedInstanceState == null) {
-            api.load("file:///android_asset/scores/song.gp")
+            api.load("scores/song.gp")
         }
         findViewById<Button>(R.id.output_device).setOnClickListener { pickOutputDevice() }
     }
@@ -70,8 +70,8 @@ An app that plays songs without showing them creates the player with `AlphaSynth
 ```kotlin
 import alphaTab.PlayerMode
 import alphaTab.Settings
-import alphaTab.platform.android.AudioTrackSynthDevice
 import alphaTab.synth.AlphaSynth
+import alphaTab.synth.AudioTrackSynthDevice
 import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.createWithAudioDevice
 import android.content.Context
@@ -91,7 +91,7 @@ fun createPlayer(context: Context): IAlphaSynth {
 
 The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows how to load a SoundFont and a song into this player.
 
-The device is part of the Android library `net.alphatab:alphaTab`. The library for the plain JVM, `net.alphatab:alphaTab-core`, has no audio device: there, write one that implements `alphaTab.platform.jvm.ISynthAudioDevice`. [Your own audio device](./naudio-net#custom-audio-device) explains its duties with a C# example.
+The device is part of the Android library `net.alphatab:alphaTab`. The library for the plain JVM, `net.alphatab:alphaTab-core`, has no audio device: there, write one that implements `alphaTab.synth.ISynthAudioDevice`. [Your own audio device](./naudio-net#custom-audio-device) explains its duties with a C# example.
 
 ## Where to look next
 

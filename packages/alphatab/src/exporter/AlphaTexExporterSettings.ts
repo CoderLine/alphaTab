@@ -3,6 +3,7 @@ import { AlphaTexExporterSettingsSerializer } from '@coderline/alphatab/generate
 
 /**
  * The settings of the {@link AlphaTexExporter}.
+ * @since 1.10.0
  * @json
  * @json_root
  * @json_declaration

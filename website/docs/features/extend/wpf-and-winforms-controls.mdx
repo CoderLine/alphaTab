@@ -103,7 +103,7 @@ Set `Source` again to show another score, and `TrackSelection` to show other tra
 
 ## In a view model
 
-Keep the engine in the view model or presenter when it controls the playback, or when the score must survive navigation. Create it with `CreateApi` on the UI thread, and destroy it when the view model ends. `GetState()` returns the state with the commands for your buttons.
+Keep the engine in the view model or presenter when it controls the playback, or when the score must survive navigation. Create it with `CreateApi` on the UI thread, and destroy it when the view model ends. The `State` of the engine has the commands for your buttons.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="wpf" label="WPF">
@@ -116,19 +116,12 @@ namespace ScoreViewer;
 
 public sealed class SongViewModel : IDisposable
 {
-    public SongViewModel()
-    {
-        Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
-        State = Engine.GetState();
-    }
-
-    public AlphaTabApiBase<WpfAlphaTab> Engine { get; }
-
-    public AlphaTabState State { get; }
+    public AlphaTabApiBase<WpfAlphaTab> Engine { get; } =
+        WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
 
     public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
 
-    public void ZoomIn() => Engine.ApplySettings(s => s.Display.Scale += 0.1);
+    public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
 
     public void Dispose() => Engine.Destroy();
 }
@@ -141,9 +134,9 @@ public sealed class SongViewModel : IDisposable
              xmlns:alphaTab="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-            <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
-            <Button Content="Stop" Command="{Binding State.StopCommand}" />
-            <TextBlock Text="{Binding State.Score.Title}" />
+            <Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+            <Button Content="Stop" Command="{Binding Engine.State.StopCommand}" />
+            <TextBlock Text="{Binding Engine.State.Score.Title}" />
         </StackPanel>
         <alphaTab:AlphaTab Api="{Binding Engine}"
                            Source="{Binding Source}"
@@ -169,15 +162,8 @@ public sealed class SongPresenter : INotifyPropertyChanged, IDisposable
 {
     private AlphaTabSource? _source;
 
-    public SongPresenter()
-    {
-        Engine = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
-        State = Engine.GetState();
-    }
-
-    public AlphaTabApiBase<AlphaTabControl> Engine { get; }
-
-    public AlphaTabState State { get; }
+    public AlphaTabApiBase<AlphaTabControl> Engine { get; } =
+        AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
 
     public AlphaTabSource? Source
     {
@@ -220,7 +206,7 @@ public sealed class SongForm : Form
         {
             Dock = DockStyle.Top,
             Text = "Play / Pause",
-            Command = _presenter.State.PlayPauseCommand
+            Command = _presenter.Engine.State.PlayPauseCommand
         };
 
         Controls.Add(score);
@@ -247,12 +233,12 @@ public sealed class SongForm : Form
 
 ## Settings
 
-The controls start with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `ApplySettings` on the engine. It applies the changes and renders the score once:
+The controls start with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `UpdateSettings` on the engine. It applies the changes and renders the score once:
 
 ```csharp
 using AlphaTab;
 
-api.ApplySettings(s =>
+api.UpdateSettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;
@@ -303,10 +289,10 @@ The score scrolls in both directions and follows the cursor during playback, as 
 To react to a click yourself, subscribe to the events of the engine:
 
 ```csharp
-api.BeatMouseDown.On(beat => api.PlayBeat(beat));
+api.BeatClicked.On(beat => api.PlayBeat(beat));
 ```
 
-`NoteMouseDown` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
+`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
 
 The cursors and the selection lie below the notation. Set their colors on the control:
 

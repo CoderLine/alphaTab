@@ -20,6 +20,7 @@ import alphaTab.platform.worker.AlphaTabWorkerScoreRenderer
 import alphaTab.rendering.IScoreRenderer
 import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.synth.AlphaSynth
+import alphaTab.synth.AudioTrackSynthDevice
 import alphaTab.synth.ExternalMediaSynthOutput
 import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.IAudioExporterWorker

@@ -10,6 +10,7 @@ import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChan
  * The values of an {@link AlphaTabState}, as its {@link AlphaTabState.changed} event names them.
  * @since 1.10.0
  * @public
+ * @internal web
  */
 export enum AlphaTabStateProperty {
     /**
@@ -55,11 +56,11 @@ export enum AlphaTabStateProperty {
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
  * available on the API object.
  *
- * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose) expose it; the web API
- * object does not in 1.x, where the events of the API object carry the same values.
+ * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose) expose it.
  * @since 1.10.0
  * @partial
  * @public
+ * @internal web
  */
 export class AlphaTabState {
     private _score: Score | null;

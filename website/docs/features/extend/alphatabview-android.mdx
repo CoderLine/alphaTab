@@ -55,21 +55,21 @@ Put the view into a layout and give it an id. With an id, the score and the play
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        alphaTab:file="file:///android_asset/scores/song.gp"
-        alphaTab:tracks="all" />
+        alphaTab:alphaTabFile="scores/song.gp"
+        alphaTab:alphaTabTrackSelection="all" />
 
 </LinearLayout>
 ```
 
 | Attribute | Meaning |
 |---|---|
-| `alphaTab:file` | The score: a `content:`, `file:`, `android.resource:` or `http(s):` URI, or `file:///android_asset/<path>` for an asset of the app. |
-| `alphaTab:tex` | alphaTex, shown when no `file` is set. |
-| `alphaTab:tracks` | Track indexes such as `0,1`, or `all`. Default: the first track. |
-| `alphaTab:layoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
-| `alphaTab:scale` | The zoom, see [`display.scale`](/docs/reference/settings/display/scale). |
-| `alphaTab:playerMode` | For example `enabledSynthesizer` or `disabled`, see [`player.playerMode`](/docs/reference/settings/player/playermode). |
-| `alphaTab:barCursorColor`, `alphaTab:beatCursorColor`, `alphaTab:selectionColor` | The colors of the bar cursor, the beat cursor and the selected range. |
+| `alphaTab:alphaTabFile` | The score: the path of a file in the assets of the app, the absolute path of a file, or a `content:`, `file:`, `android.resource:` or `http(s):` URI. |
+| `alphaTab:alphaTabTex` | alphaTex, shown when no `alphaTab:alphaTabFile` is set. |
+| `alphaTab:alphaTabTrackSelection` | Track indexes such as `0,1`, or `all`. Default: the first track. |
+| `alphaTab:alphaTabLayoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
+| `alphaTab:alphaTabScale` | The zoom, see [`display.scale`](/docs/reference/settings/display/scale). |
+| `alphaTab:alphaTabPlayerMode` | For example `enabledSynthesizer` or `disabled`, see [`player.playerMode`](/docs/reference/settings/player/playermode). |
+| `alphaTab:alphaTabBarCursorFillColor`, `alphaTab:alphaTabBeatCursorFillColor`, `alphaTab:alphaTabSelectionFillColor` | The colors of the bar cursor, the beat cursor and the selected range. |
 
 To style all views of the app at once, set the theme attribute `alphaTabViewStyle`.
 
@@ -93,20 +93,20 @@ fun showSong(view: AlphaTabView, uri: Uri) {
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:file`. `http(s):` needs the `INTERNET` permission. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:alphaTabFile`. Without a scheme, it is the path of an asset, or with a leading `/` the path of a file. `http(s):` needs the `INTERNET` permission. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. |
 | `AlphaTabSource.score(score)` | A `Score` you loaded or built yourself. |
 | `AlphaTabSource.tex(tex)` | alphaTex. |
 
-`TrackSelection.first` is the default; `all`, `indexes(…)` and `tracks(…)` select others. Some of these functions are Kotlin extensions, which need an import such as `alphaTab.url` or `alphaTab.indexes`.
+`TrackSelection.first` is the default; `all`, `indexes(…)` and `tracks(…)` select others. Some of these functions are Kotlin extensions, which need an import such as `alphaTab.url` or `alphaTab.indexes`. [Configuration (Android)](/docs/getting-started/configuration-android#source-and-tracks) lists all members of both types.
 
 You can set the same source again, for example after a rotation: the score does not load twice.
 
 ## In a view model
 
-An engine in your own `ViewModel` is useful when the view model controls the playback. Create it with `createApi`, attach it to the view, and destroy it in `onCleared`:
+An engine in your own `ViewModel` is useful when the view model controls the playback. Create it with `createApi`, set it as the `api` of the view, and destroy it in `onCleared`:
 
 ```kotlin
 import alphaTab.AlphaTabSource
@@ -131,20 +131,20 @@ class ScoreActivity : ComponentActivity() {
         setContentView(R.layout.activity_main)
 
         val view = findViewById<AlphaTabView>(R.id.alphatab_view)
-        view.attachApi(viewModel.api)
+        view.api = viewModel.api // before the other properties, which would create an engine of the view
         view.source = AlphaTabSource.asset("scores/song.gp")
     }
 }
 ```
 
-The attributes for the score and the settings are for the engine that the view creates. With an engine of your own, set the source and the settings in code.
+The attributes for the score and the tracks also apply to an engine of your own. The attributes for the settings do not: pass the settings to `createApi`. After a rotation, the song does not load again.
 
 ## Settings
 
-The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `applySettings`. It applies the changes and renders the score once:
+The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `updateSettings`. It applies the changes and renders the score once:
 
 ```kotlin
-view.api.applySettings {
+view.api.updateSettings {
     it.display.scale = 1.2
 }
 ```
@@ -201,9 +201,9 @@ For everything beyond that, use the engine: `playbackSpeed`, `isLooping`, `playb
 
 - With an id, the view keeps its engine across rotations: the score, the playback and the selection stay. The engine ends with the activity or fragment.
 - Without an id, every new view creates an engine and loads the score again.
-- When you remove the view from the window, for example in a `ViewPager2` or on the fragment back stack, playback continues. The view shows the score again when it comes back.
+- When you remove the view from the window, for example in a `ViewPager2`, playback continues. When its fragment goes to the back stack, playback [pauses](#audio). The view shows the score again when it comes back.
 - When Android ended your app in the background, the view restores the song, the tracks, the position, the selected range, the speed and the scroll position. The song is restored for URIs, assets and alphaTex. Set other sources again in `onCreate`. Playback does not start on its own.
-- An engine you pass to `attachApi` is yours: the view never destroys it.
+- An engine [in your view model](#in-a-view-model) is yours: the view never destroys it. After Android ended your app, only its scroll position is restored, not the song, the position, the selected range and the speed.
 
 ## Audio
 
@@ -211,7 +211,7 @@ The view plays with the [default SoundFont](/docs/getting-started/installation-k
 
 Playback pauses when another app starts to play or the headphones are unplugged. After a short interruption, such as a notification sound, it continues. If your app manages the audio focus itself, for example with a `MediaSession`, set `view.handleAudioFocus = false`.
 
-Playback continues when the app goes to the background. To pause it there, set `view.pauseOnBackground = true`.
+Playback also pauses when the app goes to the background, but not on a rotation. To keep playing in the background, set `view.pauseOnBackground = false`.
 
 ## Scrolling, taps and colors
 
@@ -221,11 +221,11 @@ To react to a tap yourself, collect the events of the engine:
 
 ```kotlin
 lifecycleScope.launch {
-    view.api.beatMouseDown.asFlow().collect { beat -> view.api.playBeat(beat) }
+    view.api.beatClicked.asFlow().collect { beat -> view.api.playBeat(beat) }
 }
 ```
 
-`noteMouseDown` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
+`noteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
 
 The cursors and the selection lie below the notation. Set their colors with the attributes above, or in code with `barCursorFillColor`, `beatCursorFillColor` and `selectionFillColor`. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
 

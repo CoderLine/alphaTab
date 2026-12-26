@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Player;
 using AlphaTab.Core.EcmaScript;
+using SynthAudioSink = AlphaTab.Synth.SynthAudioSink;
 
 namespace AlphaTab.AlphaSynth.Platform
 {
@@ -39,7 +40,7 @@ namespace AlphaTab.AlphaSynth.Platform
         public ManagedThreadSynthWorker Worker { get; }
 
         /// <summary>The ring a device output pulls from.</summary>
-        public SpscAudioSink Sink => Worker.Sink;
+        public SynthAudioSink Sink => Worker.Sink;
 
         /// <inheritdoc />
         public double SampleRate { get; }

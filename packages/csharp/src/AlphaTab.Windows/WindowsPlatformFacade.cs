@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 
@@ -22,7 +21,7 @@ namespace AlphaTab
         /// Plays through DirectSound. On machines without audio output (e.g. CI) the player runs silently
         /// in real time; a failing device reaches the <c>Error</c> event.
         /// </summary>
-        protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+        protected override ISynthAudioDevice? OpenSynthAudioDevice(SynthAudioSink sink, int sampleRate)
         {
             try
             {

@@ -386,6 +386,7 @@ export enum NotationElement {
 
     /**
      * The articulation marks on notes: staccato, staccatissimo, tenuto, accent and marcato.
+     * @since 1.10.0
      */
     EffectArticulations = 58
 }

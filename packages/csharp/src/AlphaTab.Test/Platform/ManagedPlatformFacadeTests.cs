@@ -134,7 +134,7 @@ internal sealed class SoundFontTestPlatform : ManagedPlatformFacade<Settings>
             "default.sf2"));
     }
 
-    protected override ISynthAudioDevice OpenSynthAudioDevice(AlphaTab.AlphaSynth.Platform.SpscAudioSink sink,
+    protected override ISynthAudioDevice OpenSynthAudioDevice(SynthAudioSink sink,
         int sampleRate)
     {
         return new NativeSynthHeadlessDevice(sink, sampleRate);
@@ -219,12 +219,12 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
-    public void ApplySettingsAppliesAndRendersOnce()
+    public void UpdateSettingsWithAChangeRendersOnce()
     {
         _api.Tex(Tex);
         AttachAndRender(new FakeHost(800, 600), new RecordingImageAdapter());
         var renders = _rendersStarted;
-        _api.ApplySettings(s => s.Display.Scale = 0.5);
+        _api.UpdateSettings(s => s.Display.Scale = 0.5);
         Idle();
         Assert.AreEqual(0.5, _api.Settings.Display.Scale);
         Assert.AreEqual(renders + 1, _rendersStarted);
@@ -509,15 +509,9 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
-    public void GetStateIsTheStateOfTheApiObject()
-    {
-        Assert.AreSame(_api.State, _api.GetState());
-    }
-
-    [TestMethod]
     public void StateRaisesPropertyChangedWithThePropertyNames()
     {
-        var state = _api.GetState();
+        var state = _api.State;
         var changed = new List<string?>();
         state.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         Assert.IsNull(state.Score);
@@ -633,7 +627,7 @@ public class AlphaTabStateTests
         try
         {
             loop.RunFor(20);
-            var state = api.GetState();
+            var state = api.State;
             var canExecuteChanged = 0;
             state.PlayPauseCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
             var readiness = new List<bool>();

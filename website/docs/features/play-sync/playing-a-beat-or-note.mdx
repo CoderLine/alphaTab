@@ -46,6 +46,8 @@ api.beatMouseDown.on((beat) => {
 });
 ```
 
+On .NET and Android, use `beatClicked` and `noteClicked` instead. They do not fire when the user holds and drags to select a range.
+
 ## Together with a recording {#with-a-recording}
 
 When a recording or video plays the song, alphaTab loads no SoundFont on its own. Load one once, then `playBeat` and `playNote` work as usual:

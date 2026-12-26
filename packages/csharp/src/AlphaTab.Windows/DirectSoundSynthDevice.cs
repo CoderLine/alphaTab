@@ -3,13 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Platform.CSharp;
-using AlphaTab.Synth;
 using NAudio.Wave;
 
-namespace AlphaTab
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// The DirectSound device of the synthesizer player on Windows (NAudio): plays the ring of the
@@ -18,9 +15,10 @@ namespace AlphaTab
     /// <remarks>
     /// The device plays from creation to disposal; pause, stop and seek are handled in the ring. Its
     /// configured latency is the ring's output latency, so reported positions follow the audible audio.
-    /// The WPF and WinForms controls play through it; <see cref="Open(SpscAudioSink, int)"/> gives it to
-    /// <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    /// The WPF and WinForms controls play through it; <see cref="Open(SynthAudioSink, int)"/> gives it to
+    /// <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     /// </remarks>
+    /// <since>1.10.0</since>
     public sealed class DirectSoundSynthDevice : ISynthAudioDevice
     {
         private const int DirectSoundLatency = 40;
@@ -40,12 +38,12 @@ namespace AlphaTab
         /// var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
         /// </code>
         /// </example>
-        public static ISynthAudioDevice Open(SpscAudioSink sink, int sampleRate)
+        public static ISynthAudioDevice Open(SynthAudioSink sink, int sampleRate)
         {
             return new DirectSoundSynthDevice(sink, sampleRate);
         }
 
-        internal DirectSoundSynthDevice(SpscAudioSink sink, int sampleRate)
+        internal DirectSoundSynthDevice(SynthAudioSink sink, int sampleRate)
         {
             _provider = new NAudioSynthAudioProvider(sink, sampleRate, DirectSoundLatency);
             Open(DirectSoundOut.DSDEVID_DefaultPlayback);

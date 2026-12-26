@@ -298,7 +298,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
         if (_touch != null)
         {
             var position = _touch.GetPosition(this);
-            _connection?.PointerDown(position.X, position.Y, _touch);
+            _connection?.PointerDown(position.X, position.Y, _touch, isHold: true);
         }
     }
 

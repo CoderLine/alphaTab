@@ -6,7 +6,7 @@ import alphaTab.TrackSelection
 import alphaTab.compose.Saver
 import alphaTab.indexes
 import alphaTab.url
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.synth.PlayerState
 import android.content.Intent
 import android.os.Bundle
@@ -69,7 +69,7 @@ private val TracksSaver: Saver<TrackSelection, Any> = Saver(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComposeScreen() {
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
         mutableStateOf<AlphaTabSource?>(AlphaTabSource.asset(DEMO_SCORE))
     }

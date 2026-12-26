@@ -314,7 +314,6 @@ public class AlphaTabViewTests
         var api = Engine();
         var view = View();
         view.Api = api;
-        Assert.AreSame(api.State, api.GetState());
         Assert.AreSame(api.State, view.State);
     }
 
@@ -365,25 +364,6 @@ public class AlphaTabViewTests
         other.HandleAudioFocus = false;
         Connect(other);
         Assert.IsFalse(Track(other.Api).HandleAudioFocus);
-    }
-
-    [TestMethod]
-    public void BeatClicksReachTheView()
-    {
-        var api = Engine();
-        var view = View();
-        view.Api = api;
-        Connect(view);
-        view.Source = AlphaTabSource.Tex(Tex);
-        var clicks = new List<Model.Beat>();
-        view.BeatClicked += (_, beat) => clicks.Add(beat);
-        var beat = api.Score!.Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0];
-        ((EventEmitterOfT<Model.Beat>)api.BeatMouseDown).Trigger(beat);
-        CollectionAssert.AreEqual(new[] { beat }, clicks);
-
-        view.Handler = null;
-        ((EventEmitterOfT<Model.Beat>)api.BeatMouseDown).Trigger(beat);
-        Assert.AreEqual(1, clicks.Count, "a view without handler has no input");
     }
 
     private static int[] TrackIndexes(AlphaTabApi api)

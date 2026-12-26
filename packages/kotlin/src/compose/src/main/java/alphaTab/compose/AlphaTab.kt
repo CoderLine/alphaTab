@@ -3,8 +3,6 @@ package alphaTab.compose
 import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
-import alphaTab.model.Beat
-import alphaTab.model.Note
 import alphaTab.platform.android.AndroidRenderImages
 import alphaTab.platform.hosted.AlphaTabSurface
 import alphaTab.platform.hosted.RenderSurfaceChange
@@ -86,7 +84,7 @@ import kotlin.math.ceil
  *
  * Show a state in one [AlphaTab] at a time: a second one displaying the same state takes it over.
  *
- * @param state The engine and its state, from [rememberAlphaTabState].
+ * @param state The engine and its state, from [rememberAlphaTabComposeState] or created by the app.
  * @param modifier The modifier of the score viewport.
  * @param source The score to display, or `null` to keep the displayed one.
  * @param trackSelection The tracks of the score to render.
@@ -94,22 +92,17 @@ import kotlin.math.ceil
  * @param contentPadding Space around the score inside the scrollable area.
  * @param pauseOnBackground Whether playback pauses when the lifecycle stops (the app goes to
  *   the background); configuration changes like a rotation do not pause.
- * @param onBeatClick Called with the beat the user tapped.
- * @param onNoteClick Called with the note the user tapped. alphaTab finds notes only with
- *   `settings.core.includeNoteBounds` enabled.
  * @since 1.10.0
  */
 @Composable
 public fun AlphaTab(
-    state: AlphaTabState,
+    state: AlphaTabComposeState,
     modifier: Modifier = Modifier,
     source: AlphaTabSource? = null,
     trackSelection: TrackSelection = TrackSelection.first,
     colors: AlphaTabColors = AlphaTabDefaults.colors(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    pauseOnBackground: Boolean = true,
-    onBeatClick: ((Beat) -> Unit)? = null,
-    onNoteClick: ((Note) -> Unit)? = null
+    pauseOnBackground: Boolean = true
 ) {
     val api = state.api
     val surface = api.surface
@@ -140,21 +133,6 @@ public fun AlphaTab(
 
     LaunchedEffect(state, source, trackSelection) {
         api.sources.apply(source, trackSelection)
-    }
-
-    val currentOnBeatClick by rememberUpdatedState(onBeatClick)
-    val currentOnNoteClick by rememberUpdatedState(onNoteClick)
-    DisposableEffect(api) {
-        val offBeat = api.beatMouseDown.on { beat ->
-            if (host.isTapping) currentOnBeatClick?.invoke(beat)
-        }
-        val offNote = api.noteMouseDown.on { note ->
-            if (host.isTapping) currentOnNoteClick?.invoke(note)
-        }
-        onDispose {
-            offBeat()
-            offNote()
-        }
     }
 
     val currentPauseOnBackground by rememberUpdatedState(pauseOnBackground)
@@ -306,7 +284,7 @@ private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors, boun
  * input of the surface. A later composable showing the same state takes the surface over; its
  * scroll animations run in [scope].
  */
-private class HostInput(private val state: AlphaTabState, private val scope: CoroutineScope) {
+private class HostInput(private val state: AlphaTabComposeState, private val scope: CoroutineScope) {
     private val _scroller = state.scroller
     private val _connection = SurfaceConnection(_scroller, AndroidRenderImages).also { connection ->
         connection.connected = {
@@ -344,10 +322,6 @@ private class HostInput(private val state: AlphaTabState, private val scope: Cor
     val isAttached: Boolean
         get() = _connection.surface != null
 
-    /** Whether the surface handles the pointer down of a tap; mouse-down events then count as clicks. */
-    var isTapping = false
-        private set
-
     fun attach(density: Float) {
         _scroller.density = density.toDouble()
         _connection.connect(state.api.surface, _scroller.density)
@@ -375,17 +349,12 @@ private class HostInput(private val state: AlphaTabState, private val scope: Cor
     private fun contentY(position: Offset) = (position.y + _scroller.scrollY - _scroller.paddingTop).toDouble()
 
     fun tap(position: Offset) {
-        isTapping = true
-        try {
-            _connection.pointerDown(contentX(position), contentY(position))
-        } finally {
-            isTapping = false
-        }
+        _connection.pointerDown(contentX(position), contentY(position))
         _connection.pointerUp(contentX(position), contentY(position))
     }
 
     fun selectionStart(position: Offset) {
-        _connection.pointerDown(contentX(position), contentY(position))
+        _connection.pointerDown(contentX(position), contentY(position), isHold = true)
     }
 
     fun selectionMove(position: Offset) {

@@ -4,11 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Importer;
 using AlphaTab.Midi;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using Microsoft.Maui.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -90,11 +88,11 @@ public class SoundFontMeasurement
     private sealed class CaptureDevice : ISynthAudioDevice
     {
         private const int QuantumFrames = 512;
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private readonly Thread _thread;
         private volatile bool _stopped;
 
-        public CaptureDevice(SpscAudioSink sink, int sampleRate)
+        public CaptureDevice(SynthAudioSink sink, int sampleRate)
         {
             _sink = sink;
             _thread = new Thread(() => Pull(sampleRate)) { IsBackground = true };

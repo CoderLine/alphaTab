@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using AlphaTab.AlphaSynth.Player;
 using AlphaTab.Core.EcmaScript;
+using SynthAudioSink = AlphaTab.Synth.SynthAudioSink;
 
 namespace AlphaTab.AlphaSynth.Platform
 {
@@ -62,7 +63,7 @@ namespace AlphaTab.AlphaSynth.Platform
             return new Float32Array(data);
         }
 
-        public static void WriteAll(SpscAudioSink sink, Float32Array samples, int frames)
+        public static void WriteAll(SynthAudioSink sink, Float32Array samples, int frames)
         {
             sink.Write(samples, frames);
         }

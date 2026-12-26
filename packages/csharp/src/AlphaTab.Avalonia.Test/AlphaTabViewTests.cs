@@ -195,7 +195,6 @@ public class AlphaTabViewTests
         {
             var api = new AlphaTabApi(SilentSettings());
             var view = new AlphaTabView { Api = api };
-            Assert.AreSame(api.State, api.GetState());
             Assert.AreSame(api.State, view.State);
             api.Destroy();
         });

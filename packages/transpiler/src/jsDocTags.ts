@@ -16,7 +16,10 @@ export const JsDocTag = {
     partial: 'partial',
     /** Forces public visibility regardless of TS export status. */
     public: 'public',
-    /** Forces internal visibility. */
+    /**
+     * Forces internal visibility, unless a type also has `@public`. `@internal web` strips the declaration from the
+     * web typings only: in C# and Kotlin, `@public` of a type and the modifier of a member decide.
+     */
     internal: 'internal',
     /** Marks an interface to be promoted to a record class. */
     record: 'record',

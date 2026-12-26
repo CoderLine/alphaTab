@@ -3,14 +3,11 @@ using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Platform.CSharp;
-using AlphaTab.Synth;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
-namespace AlphaTab
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// The WASAPI device of the synthesizer player on Windows (NAudio): plays the ring of the synthesis
@@ -22,18 +19,19 @@ namespace AlphaTab
     /// selected device it follows the system default: when the user picks another default playback
     /// device, the output moves there. When the selected device disappears, the output falls back to
     /// the default device. The Avalonia control plays through it on Windows; <see cref="Open"/>
-    /// gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    /// gives it to <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     ///
     /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
     /// does not bring in: apps without the Avalonia package reference <c>NAudio.Wasapi</c> 3.
     /// </remarks>
+    /// <since>1.10.0</since>
     [SupportedOSPlatform("windows")]
     public sealed class WasapiSynthDevice : ISynthAudioDevice
     {
         private const int LatencyMilliseconds = 40;
 
         private readonly object _lock = new object();
-        private readonly SpscAudioSink _sink;
+        private readonly SynthAudioSink _sink;
         private readonly int _sampleRate;
         private readonly IWaveProvider _source;
         private readonly MMDeviceEnumerator _enumerator;
@@ -56,12 +54,12 @@ namespace AlphaTab
         /// var player = AlphaSynth.CreateWithAudioDevice(settings, WasapiSynthDevice.Open);
         /// </code>
         /// </example>
-        public static ISynthAudioDevice Open(SpscAudioSink sink, int sampleRate)
+        public static ISynthAudioDevice Open(SynthAudioSink sink, int sampleRate)
         {
             return new WasapiSynthDevice(sink, sampleRate);
         }
 
-        private WasapiSynthDevice(SpscAudioSink sink, int sampleRate)
+        private WasapiSynthDevice(SynthAudioSink sink, int sampleRate)
         {
             _sink = sink;
             _sampleRate = sampleRate;

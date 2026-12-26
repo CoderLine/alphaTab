@@ -5,6 +5,7 @@
 // </auto-generated>
 /**
  * The settings of the {@link Gp7Exporter}.
+ * @since 1.10.0
  * @json
  * @json_root
  * @json_declaration

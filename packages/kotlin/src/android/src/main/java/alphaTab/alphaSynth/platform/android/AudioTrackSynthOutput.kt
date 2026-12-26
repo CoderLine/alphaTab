@@ -1,7 +1,7 @@
 package alphaTab.alphaSynth.platform.android
 
 import alphaTab.alphaSynth.platform.AudioTrackLatency
-import alphaTab.alphaSynth.platform.SpscAudioSink
+import alphaTab.synth.SynthAudioSink
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -13,14 +13,14 @@ import kotlin.math.min
 
 /**
  * Android device output: a streaming float [AudioTrack] fed by a write loop that pulls from a
- * [SpscAudioSink].
+ * [SynthAudioSink].
  *
  * The loop thread (audio priority) reads one quantum from the sink and hands it to
  * `AudioTrack.write(..., WRITE_BLOCKING)`, which paces the loop at the device rate. Keep the
  * track playing for the lifetime of the player: pause, stop and seek are realised by the sink
  * (fade, epoch), and position reports only advance while the loop pulls. After every write the
  * loop sets the frames pulled from the sink but not yet presented by the device as the sink's
- * [SpscAudioSink.outputLatencyFrames] (from `AudioTrack.getTimestamp`; until the track reports one,
+ * [SynthAudioSink.outputLatencyFrames] (from `AudioTrack.getTimestamp`; until the track reports one,
  * its buffer plus one quantum), so reported positions follow the audible audio.
  *
  * @param sink Ring of the synthesis worker.
@@ -28,7 +28,7 @@ import kotlin.math.min
  * @param quantumFrames Frames per write.
  */
 internal class AudioTrackSynthOutput(
-    private val sink: SpscAudioSink,
+    private val sink: SynthAudioSink,
     sampleRate: Int,
     private val quantumFrames: Int = 512
 ) : AutoCloseable {

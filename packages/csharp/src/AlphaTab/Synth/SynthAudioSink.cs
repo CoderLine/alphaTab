@@ -5,50 +5,49 @@ using AlphaTab.Core.EcmaScript;
 using Array = System.Array;
 using Math = System.Math;
 
-namespace AlphaTab.AlphaSynth.Platform
+namespace AlphaTab.Synth
 {
     /// <summary>
-    /// Native <see cref="ISynthAudioSink"/>: a lock-free single-producer single-consumer ring of
-    /// interleaved stereo frames between the synthesis thread (producer, <see cref="SynthWorkerHandler"/>)
-    /// and the audio callback (consumer, <see cref="Read"/>).
+    /// The rendered audio of a synthesizer player, read by the audio device of the player.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Flush and position semantics match the web <c>PortAudioConsumer</c>: a flush starts a new
-    /// epoch; the consumer fades the audio it was about to play over the requested frames (linear,
-    /// gain = remaining / total), drops the rest of the old epoch and reports the final frame count
-    /// of the faded epoch followed by the new epoch. Only frames handed to the device by
-    /// <see cref="Read"/> count as played; underruns output silence and do not advance the count.
+    /// alphaTab creates the sink with the player, fills it on a synthesis thread and passes it to the
+    /// function opening the <see cref="ISynthAudioDevice"/>, together with the sample rate. The audio is
+    /// interleaved stereo.
     /// </para>
     /// <para>
-    /// Device latency: with <see cref="OutputLatencyFrames"/> set, a report of the playing epoch is
-    /// held back until the device has pulled that many further frames (silence included), so the
-    /// reported count follows what is audible and never decreases within an epoch. The reports of
-    /// a flush and of a fade are not delayed: a pause or seek resumes after every frame the device
-    /// was handed.
+    /// The device calls <see cref="Read"/> on its audio thread for every buffer it plays, also while the
+    /// player is paused or stopped. <see cref="Read"/> never blocks and never allocates. Where no audio is
+    /// available it returns silence, which does not advance the playback position.
     /// </para>
     /// <para>
-    /// One-shots (<see cref="PlayOneShot"/>) are mixed into the output after the ring copy, also
-    /// while the ring is empty. They are never counted as played, belong to no epoch and are not
-    /// touched by flushes; a new one replaces the sounding one, which fades out. The producer hands
-    /// a one-shot over through a single pending slot that <see cref="Read"/> swaps out.
-    /// </para>
-    /// <para>
-    /// Threading: <see cref="WritableFrames"/>, <see cref="Write"/>, <see cref="Commit"/>,
-    /// <see cref="Flush"/> and <see cref="PlayOneShot"/> are called on the synthesis thread only,
-    /// <see cref="Read"/> on the audio thread only, <see cref="TryTakeReport"/> on the synthesis
-    /// thread only. The frame counters are published with <see cref="Volatile"/>; flushes travel as
-    /// an ordered linked list of immutable requests allocated by the producer; reports travel in a
-    /// fixed ring. <see cref="Read"/> never blocks and never allocates.
-    /// </para>
-    /// <para>
-    /// An audio device (<see cref="AlphaTab.Platform.CSharp.ISynthAudioDevice"/>) uses <see cref="Read"/>,
-    /// <see cref="OutputLatencyFrames"/> and <see cref="CapacityFrames"/>; the ring is created and fed
-    /// by the synthesis thread host.
+    /// A device playing the audio noticeably later than it reads it sets
+    /// <see cref="OutputLatencyFrames"/>, so the playback position follows what is audible.
     /// </para>
     /// </remarks>
-    public sealed class SpscAudioSink : ISynthAudioSink
+    /// <since>1.10.0</since>
+    public sealed class SynthAudioSink : ISynthAudioSink
     {
+        // A lock-free single-producer single-consumer ring: Read runs on the audio thread, everything
+        // else on the synthesis thread.
+        //
+        // Flushes and played counts match the web PortAudioConsumer. A flush starts a new epoch: the
+        // consumer fades the audio it was about to play (linear, gain = remaining / total), drops the
+        // rest of the old epoch and reports the final count of the old epoch, then the new epoch. Only
+        // frames handed to the device count as played.
+        //
+        // With an output latency, a report of the playing epoch is held back until the device has pulled
+        // that many further frames, so the count never decreases within an epoch. The reports of a flush
+        // and of a fade are not delayed: a pause or seek resumes after every frame the device was handed.
+        //
+        // One-shots are mixed in after the ring copy, also while the ring is empty. They are never
+        // counted as played, belong to no epoch and survive flushes; a new one replaces the sounding
+        // one, which fades out.
+        //
+        // The frame counters are published with Volatile. Flushes travel as a linked list of immutable
+        // requests allocated by the producer, one-shots in a single slot, reports in a fixed ring.
+
         /// <summary>Report slots between the audio thread and the synthesis thread.</summary>
         internal const int ReportCapacity = 256;
 
@@ -146,7 +145,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// Creates a ring holding <paramref name="bufferTimeMilliseconds"/> of audio at
         /// <paramref name="sampleRate"/>, rounded up to a multiple of 128 frames.
         /// </summary>
-        internal SpscAudioSink(double sampleRate, double bufferTimeMilliseconds)
+        internal SynthAudioSink(double sampleRate, double bufferTimeMilliseconds)
         {
             var frames = (int)Math.Ceiling(sampleRate * bufferTimeMilliseconds / 1000.0);
             _capacityFrames = Math.Max(1, (frames + 127) / 128) * 128;
@@ -162,13 +161,13 @@ namespace AlphaTab.AlphaSynth.Platform
         /// </summary>
         internal Action? DataConsumed { get; set; }
 
-        /// <summary>Ring size in stereo frames (the target buffer fill).</summary>
+        /// <summary>The number of stereo frames buffered ahead of the device at most.</summary>
         public int CapacityFrames => _capacityFrames;
 
         /// <summary>
-        /// Frames the device plays after <see cref="Read"/> handed them over (its buffer and output
-        /// pipeline); reports of the playing epoch lag by this many pulled frames. Set by the device
-        /// from any thread; 0 (the default) reports at once.
+        /// The stereo frames between a <see cref="Read"/> and their playback (the buffer and the output
+        /// pipeline of the device); the playback position lags by this many frames. Set by the device
+        /// from any thread. Default: 0.
         /// </summary>
         public int OutputLatencyFrames
         {
@@ -284,7 +283,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// <summary>
         /// Fills <paramref name="frames"/> interleaved stereo frames of <paramref name="buffer"/> from
         /// <paramref name="offset"/> (in floats) with queued audio, silence where none is queued.
-        /// Call from the audio callback only.
+        /// Call from the audio thread only.
         /// </summary>
         public void Read(float[] buffer, int offset, int frames)
         {

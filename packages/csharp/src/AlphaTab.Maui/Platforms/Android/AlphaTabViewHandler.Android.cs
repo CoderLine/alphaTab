@@ -1,13 +1,10 @@
 using AlphaTab.Maui.Platforms.Android;
-using Microsoft.Maui;
 using Microsoft.Maui.Platform;
 
 namespace AlphaTab.Maui;
 
 public partial class AlphaTabViewHandler
 {
-    private bool IsClickGesture => (((IElementHandler)this).PlatformView as AlphaTabAndroidView)?.IsTapping ?? false;
-
     /// <inheritdoc />
     protected override AlphaTabAndroidView CreatePlatformView()
     {
@@ -21,7 +18,7 @@ public partial class AlphaTabViewHandler
 
     partial void ApplyCursorColors(IAlphaTabView view)
     {
-        PlatformView.SetCursorColors(view.BarCursorColor.ToPlatform(), view.BeatCursorColor.ToPlatform(),
-            view.SelectionColor.ToPlatform());
+        PlatformView.SetCursorColors(view.BarCursorFillColor.ToPlatform(), view.BeatCursorFillColor.ToPlatform(),
+            view.SelectionFillColor.ToPlatform());
     }
 }

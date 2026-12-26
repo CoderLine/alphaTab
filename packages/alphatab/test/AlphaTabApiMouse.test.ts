@@ -3,6 +3,7 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import type { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
@@ -211,6 +212,125 @@ describe('AlphaTabApiMouseTests', () => {
         expect(scrollToCursorFromTop(api)).toBeGreaterThan(0);
 
         api.destroy();
+    });
+
+    describe('clicks', () => {
+        function host(api: AlphaTabApiBase<unknown>): SurfaceConnection {
+            return (api.platform as TestPlatformFacade).host.connection;
+        }
+
+        function recordClicks(api: AlphaTabApiBase<unknown>): string[] {
+            const clicks: string[] = [];
+            api.beatMouseUp.on(_ => {
+                clicks.push('up');
+            });
+            api.beatClicked.on(b => {
+                clicks.push(`beat:${b.index}`);
+            });
+            api.noteClicked.on(n => {
+                clicks.push(`note:${n.beat.index}`);
+            });
+            return clicks;
+        }
+
+        it('click', async () => {
+            const api = await createApi();
+            const clicks = recordClicks(api);
+            const args = argsAtBeat(api, beats(api)[1]);
+            host(api).pointerDown(args.x, args.y);
+            expect(clicks.join(',')).toBe('');
+            host(api).pointerMove(args.x + 1, args.y);
+            host(api).pointerUp(args.x + 1, args.y);
+            expect(clicks.join(',')).toBe('up,beat:1');
+            api.destroy();
+        });
+
+        it('press-outside-beats', async () => {
+            const api = await createApi();
+            const clicks = recordClicks(api);
+            const args = argsAtBeat(api, beats(api)[1]);
+            host(api).pointerDown(-100, -100);
+            host(api).pointerUp(args.x, args.y);
+            expect(clicks.join(',')).toBe('');
+            api.destroy();
+        });
+
+        it('drag-selection', async () => {
+            const api = await createApi();
+            const clicks = recordClicks(api);
+            const start = argsAtBeat(api, beats(api)[0]);
+            const end = argsAtBeat(api, beats(api)[2]);
+            host(api).pointerDown(start.x, start.y);
+            host(api).pointerMove(end.x, end.y);
+            host(api).pointerUp(end.x, end.y);
+
+            // also when it ends where it started
+            host(api).pointerDown(start.x, start.y);
+            host(api).pointerMove(end.x, end.y);
+            host(api).pointerMove(start.x, start.y);
+            host(api).pointerUp(start.x, start.y);
+            expect(clicks.join(',')).toBe('up,up');
+            api.destroy();
+        });
+
+        it('hold-without-movement', async () => {
+            const api = await createApi();
+            const clicks = recordClicks(api);
+            const args = argsAtBeat(api, beats(api)[1]);
+            host(api).pointerDown(args.x, args.y, null, true);
+            host(api).pointerUp(args.x, args.y);
+            expect(clicks.join(',')).toBe('up');
+
+            // the next tap is a click again
+            host(api).pointerDown(args.x, args.y);
+            host(api).pointerUp(args.x, args.y);
+            expect(clicks.join(',')).toBe('up,up,beat:1');
+            api.destroy();
+        });
+
+        it('cancel', async () => {
+            const api = await createApi();
+            const clicks = recordClicks(api);
+            const args = argsAtBeat(api, beats(api)[1]);
+            host(api).pointerDown(args.x, args.y);
+            host(api).pointerCancel();
+            expect(clicks.join(',')).toBe('up');
+            api.destroy();
+        });
+
+        it('movement-without-range-selection', async () => {
+            const api = await createApi(s => {
+                s.player.enablePlaybackRangeSelection = false;
+            });
+            const clicks = recordClicks(api);
+            const start = argsAtBeat(api, beats(api)[0]);
+            const end = argsAtBeat(api, beats(api)[2]);
+            host(api).pointerDown(start.x, start.y);
+            host(api).pointerMove(end.x, end.y);
+            host(api).pointerUp(end.x, end.y);
+            expect(clicks.join(',')).toBe('up,beat:0');
+            api.destroy();
+        });
+
+        it('note-click', async () => {
+            const api = await createApi(s => {
+                s.core.includeNoteBounds = true;
+            });
+            const clicks = recordClicks(api);
+            const beat = beats(api)[1];
+            const head = api.boundsLookup!.findBeat(beat)!.notes![0].noteHeadBounds;
+            const x = head.x + head.w / 2;
+            const y = head.y + head.h / 2;
+            host(api).pointerDown(x, y);
+            host(api).pointerUp(x, y);
+            expect(clicks.join(',')).toBe('up,beat:1,note:1');
+
+            clicks.splice(0, clicks.length);
+            host(api).pointerDown(x, y, null, true);
+            host(api).pointerUp(x, y);
+            expect(clicks.join(',')).toBe('up');
+            api.destroy();
+        });
     });
 
     describe('range-highlight', () => {

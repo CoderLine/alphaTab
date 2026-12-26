@@ -404,7 +404,7 @@ export class AlphaTabApiBase<TSettings> {
         });
 
         this._player = new AlphaSynthWrapper();
-        this.state = AlphaTabState.create(this);
+        this._state = AlphaTabState.create(this);
         // before initialize: platforms can subscribe to every event, the player events of the wrapper included
         this._setupPlayerWrapper();
         platform.initialize(this);
@@ -458,12 +458,18 @@ export class AlphaTabApiBase<TSettings> {
         });
     }
 
+    private readonly _state: AlphaTabState;
+
     /**
-     * The observable state of this API object. It subscribes to the events first, so every other handler reads the
-     * state of the event it handles.
-     * @internal
+     * The observable state of this API object, for data binding: the same instance as the state of every control
+     * displaying it. It follows the events first, so every handler of an app reads the state of the event it handles.
+     * @internal web
+     * @category Properties - Core
+     * @since 1.10.0
      */
-    public readonly state: AlphaTabState;
+    public get state(): AlphaTabState {
+        return this._state;
+    }
 
     private _sources: SourceApplier<TSettings> | null = null;
 
@@ -682,16 +688,25 @@ export class AlphaTabApiBase<TSettings> {
         this._currentBeatBounds = null;
         this._previousCursorCache = null;
         this._pressedBeat = undefined;
+        this._pressedNote = undefined;
         this._selection = undefined;
         this._playbackRangeBeats = undefined;
     }
 
     /**
-     * Applies any changes that were done to the settings object.
+     * Applies any changes that were done to the settings object. With `change`, the method makes the changes itself and renders the loaded score again;
+     * without it, nothing is rendered.
+     * @param change Changes the settings object, which is passed to it ({@since 1.10.0}).
      * @remarks
-     * It also informs the {@link renderer} about any new values to consider.
      * By default alphaTab will not trigger any re-rendering or settings update just if the settings object itself was changed. This method must be called
-     * to trigger an update of the settings in all components. Then a re-rendering can be initiated using the {@link render} method.
+     * to trigger an update of the settings in all components, the {@link renderer} and the player included.
+     *
+     * There are two ways to call it:
+     *
+     * * With `change`, the method does everything in one call: it runs `change` on the {@link settings}, applies them and renders the loaded score again,
+     *   once. Without a loaded score nothing is rendered; the next score renders with the new settings.
+     * * Without `change`, the method applies what you already changed on {@link settings} and does not render. Call {@link render} afterwards to see
+     *   changes of the display or the notation. Changes of the player, like its mode or the cursor, need no render.
      *
      * @category Methods - Core
      * @since 0.9.4
@@ -699,6 +714,13 @@ export class AlphaTabApiBase<TSettings> {
      * JavaScript
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     *
+     * // changes, applies and renders
+     * api.updateSettings(settings => {
+     *     settings.display.scale = 2.0;
+     * });
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0;
      * api.updateSettings();
      * api.render();
@@ -709,9 +731,13 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      *
+     * // changes, applies and renders
+     * api.UpdateSettings(settings => settings.Display.Scale = 2.0);
+     *
+     * // the same in single steps
      * api.Settings.Display.Scale = 2.0;
      * api.UpdateSettings();
-     * api.Render()
+     * api.Render();
      * ```
      *
      * @example
@@ -719,12 +745,22 @@ export class AlphaTabApiBase<TSettings> {
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      *
+     * // changes, applies and renders
+     * api.updateSettings { settings ->
+     *     settings.display.scale = 2.0
+     * }
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0
      * api.updateSettings()
      * api.render()
      * ```
      */
-    public updateSettings(): void {
+    public updateSettings(change?: (settings: Settings) => void): void {
+        if (change) {
+            change(this.settings);
+        }
+
         this.settings.handleBackwardsCompatibility();
 
         const score = this.score;
@@ -738,45 +774,8 @@ export class AlphaTabApiBase<TSettings> {
         this._setupOrDestroyPlayer();
 
         this._onSettingsUpdated();
-    }
 
-    /**
-     * Changes the settings and applies them: runs `change` on the {@link settings}, applies them like
-     * {@link updateSettings} and renders the loaded score again, once.
-     * @param change Changes the settings object, which is passed to it.
-     * @remarks
-     * Without a loaded score, the settings are applied without rendering; the next score renders with them.
-     * @category Methods - Core
-     * @since 1.10.0
-     * @example
-     * JavaScript
-     * ```js
-     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
-     * api.applySettings(settings => {
-     *     settings.display.scale = 2.0;
-     * });
-     * ```
-     *
-     * @example
-     * C#
-     * ```cs
-     * var api = new AlphaTabApi<MyControl>(...);
-     * api.ApplySettings(settings => settings.Display.Scale = 2.0);
-     * ```
-     *
-     * @example
-     * Kotlin
-     * ```kotlin
-     * val api = AlphaTabApi<MyControl>(...)
-     * api.applySettings { settings ->
-     *     settings.display.scale = 2.0
-     * }
-     * ```
-     */
-    public applySettings(change: (settings: Settings) => void): void {
-        change(this.settings);
-        this.updateSettings();
-        if (this.score) {
+        if (change && this.score) {
             this.render();
         }
     }
@@ -830,7 +829,6 @@ export class AlphaTabApiBase<TSettings> {
      * * A `alphaTab.model.Score` instance (all platforms)
      * * A `ArrayBuffer` or `Uint8Array` containing one of the supported file formats (all platforms, native byte array or input streams on other platforms)
      * * A url from where to download the binary data of one of the supported file formats (browser only)
-     * * An {@link AlphaTabSource} of any kind; alphaTex sources are parsed like {@link tex} (all platforms) {@since 1.10.0}
      *
      * @param trackIndexes The indexes of the tracks from the song that should be rendered. If not provided, the first track of the
      * song will be shown.
@@ -3675,7 +3673,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     private _isBeatMouseDown: boolean = false;
-    private _isNoteMouseDown: boolean = false;
+    private _pressedNote?: Note;
     /**
      * The beat of a press which is a click until it reaches another beat.
      */
@@ -3929,6 +3927,54 @@ export class AlphaTabApiBase<TSettings> {
      */
     public readonly noteMouseUp: IEventEmitterOfT<Note | null> = new EventEmitterOfT<Note | null>();
 
+    /**
+     * This event is fired when the user clicks or taps a beat: a press and release that did not start a selection of a playback range and was not
+     * cancelled. The beat is the one that was pressed. Holding a finger or pen to select is no click.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.BeatClicked.On(beat => api.PlayBeat(beat));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.beatClicked.on { beat -> api.playBeat(beat) }
+     * ```
+     */
+    public readonly beatClicked: IEventEmitterOfT<Beat> = new EventEmitterOfT<Beat>();
+
+    /**
+     * This event is fired when the user clicks or taps a note, after {@link beatClicked}. The note is the one that was pressed. It is only fired if
+     * {@link CoreSettings.includeNoteBounds} is enabled.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.NoteClicked.On(note => api.PlayNote(note));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.noteClicked.on { note -> api.playNote(note) }
+     * ```
+     */
+    public readonly noteClicked: IEventEmitterOfT<Note> = new EventEmitterOfT<Note>();
+
     private get _hasCursor() {
         return this.settings.player.playerMode !== PlayerMode.Disabled && this.settings.player.enableCursor;
     }
@@ -3949,7 +3995,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        this._isNoteMouseDown = true;
+        this._pressedNote = note;
         (this.noteMouseDown as EventEmitterOfT<Note>).trigger(note);
         this.platform.triggerEvent('noteMouseDown', note, originalEvent.nativeEvent);
     }
@@ -4045,6 +4091,17 @@ export class AlphaTabApiBase<TSettings> {
         this.platform.triggerEvent('noteMouseUp', note, originalEvent.nativeEvent);
     }
 
+    private _onClick(beat: Beat, note: Note | undefined): void {
+        if (this._isDestroyed) {
+            return;
+        }
+
+        (this.beatClicked as EventEmitterOfT<Beat>).trigger(beat);
+        if (note && !this._isDestroyed) {
+            (this.noteClicked as EventEmitterOfT<Note>).trigger(note);
+        }
+    }
+
     private _setupClickHandling(): void {
         const surface = this.surface;
         surface.pointerPressed.on(e => {
@@ -4052,7 +4109,7 @@ export class AlphaTabApiBase<TSettings> {
                 e.preventDefault();
             }
             this._isBeatMouseDown = false;
-            this._isNoteMouseDown = false;
+            this._pressedNote = undefined;
             const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseDown(e, beat);
@@ -4073,7 +4130,7 @@ export class AlphaTabApiBase<TSettings> {
             if (beat) {
                 this._onBeatMouseMove(e, beat);
 
-                if (this._isNoteMouseDown) {
+                if (this._pressedNote) {
                     const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseMove(e, note);
@@ -4089,10 +4146,13 @@ export class AlphaTabApiBase<TSettings> {
                 e.preventDefault();
             }
             const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
+            // a selection started by this press took the pressed beat over
+            const clickedBeat = e.canClick ? this._pressedBeat : undefined;
+            const clickedNote = this._pressedNote;
             try {
                 this._onBeatMouseUp(e, beat);
 
-                if (this._isNoteMouseDown) {
+                if (this._pressedNote) {
                     if (beat) {
                         const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y) ?? null;
                         this._onNoteMouseUp(e, note);
@@ -4100,9 +4160,13 @@ export class AlphaTabApiBase<TSettings> {
                         this._onNoteMouseUp(e, null);
                     }
                 }
+
+                if (clickedBeat) {
+                    this._onClick(clickedBeat, clickedNote);
+                }
             } finally {
                 this._isBeatMouseDown = false;
-                this._isNoteMouseDown = false;
+                this._pressedNote = undefined;
             }
         });
     }

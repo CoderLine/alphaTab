@@ -8,7 +8,6 @@ import alphaTab.PlayerMode
 import alphaTab.Settings
 import alphaTab.TestPlatformPartials
 import alphaTab.alphaSynth.platform.HeadlessAudioOutput
-import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.collections.DoubleDoubleMap
 import alphaTab.core.ecmaScript.Float32Array
 import alphaTab.core.ecmaScript.Uint8Array
@@ -20,6 +19,8 @@ import alphaTab.model.BackingTrack
 import alphaTab.AlphaTabError
 import alphaTab.synth.AlphaSynth
 import alphaTab.synth.AudioExportChunk
+import alphaTab.synth.ISynthAudioDevice
+import alphaTab.synth.SynthAudioSink
 import alphaTab.synth.createWithAudioDevice
 import alphaTab.synth.AudioExportOptions
 import alphaTab.synth.BackingTrackSyncPoint
@@ -95,7 +96,7 @@ internal class NativeSynthTestOutputDevice(
 ) : ISynthOutputDevice
 
 /** An audio device pulling the ring in real time without playing it. */
-internal class NativeSynthHeadlessDevice(sink: SpscAudioSink, sampleRate: Int) : ISynthAudioDevice {
+internal class NativeSynthHeadlessDevice(sink: SynthAudioSink, sampleRate: Int) : ISynthAudioDevice {
     private val _output = HeadlessAudioOutput(sink, sampleRate.toDouble(), 512)
 
     @Volatile

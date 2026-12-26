@@ -4,9 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
 using Android.OS;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Maui.Platforms.Android;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using Application = Android.App.Application;
 
@@ -33,7 +31,7 @@ internal sealed partial class MauiPlatformFacade
         return action => MainHandler.Post(action);
     }
 
-    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate)
+    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         return new AudioTrackSynthDevice(Application.Context, sink, sampleRate);
     }

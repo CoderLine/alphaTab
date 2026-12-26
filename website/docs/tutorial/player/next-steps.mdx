@@ -115,12 +115,12 @@ In Compose, turn the event into a `Flow` with `asFlow()` and collect it in a `La
 
 ```kotlin
 import alphaTab.asFlow
-import alphaTab.compose.AlphaTabState
+import alphaTab.compose.AlphaTabComposeState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 
 @Composable
-fun FinishedLogger(alphaTab: AlphaTabState) {
+fun FinishedLogger(alphaTab: AlphaTabComposeState) {
     LaunchedEffect(alphaTab) {
         alphaTab.api.playerFinished.asFlow().collect {
             println("The song finished")
@@ -129,7 +129,7 @@ fun FinishedLogger(alphaTab: AlphaTabState) {
 }
 ```
 
-Outside of Compose, `alphaTab.api.playerFinished.on { … }` subscribes directly and returns a function that unsubscribes. Events that pass data emit it, for example `alphaTab.api.playerPositionChanged.asFlow()` emits the positions. For state shown in the UI, check the flows of `AlphaTabState` first: `score`, `playerState`, `isReadyForPlayback`, `position` and `error` already follow the most used events.
+Outside of Compose, `alphaTab.api.playerFinished.on { … }` subscribes directly and returns a function that unsubscribes. Events that pass data emit it, for example `alphaTab.api.playerPositionChanged.asFlow()` emits the positions. For state shown in the UI, check the flows of `AlphaTabComposeState` first: `score`, `playerState`, `isReadyForPlayback`, `position` and `error` already follow the most used events.
 
 
 

@@ -1,6 +1,6 @@
 ---
 title: "Jetpack Compose on Android"
-description: "Embed in Compose UIs with rememberAlphaTabState and AlphaTab."
+description: "Embed in Compose UIs with rememberAlphaTabComposeState and AlphaTab."
 sidebar_custom_props:
   feature_chapter: hosting
   feature_order: 5
@@ -11,13 +11,13 @@ keywords:
   - Jetpack Compose
   - Compose
   - Kotlin
-  - rememberAlphaTabState
+  - rememberAlphaTabComposeState
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-You have an Android app with Jetpack Compose and want to show and play scores in it. The `AlphaTab` composable shows the score, the cursors and the selection. `rememberAlphaTabState()` holds the score and the player, also across rotations. For apps with Views and XML layouts, use the [`AlphaTabView`](/docs/features/extend/alphatabview-android).
+You have an Android app with Jetpack Compose and want to show and play scores in it. The `AlphaTab` composable shows the score, the cursors and the selection. `rememberAlphaTabComposeState()` holds the score and the player, also across rotations. For apps with Views and XML layouts, use the [`AlphaTabView`](/docs/features/extend/alphatabview-android).
 
 <AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
 
@@ -39,7 +39,7 @@ The app needs minSdk 26, compileSdk 37.1 or newer (`compileSdk { version = relea
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.indexes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -47,7 +47,7 @@ import androidx.compose.ui.Modifier
 
 @Composable
 fun ScoreScreen() {
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -61,7 +61,7 @@ Pass another `source` to show another score, and another `trackSelection` to sho
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:` (for example from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):`, which needs the `INTERNET` permission. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string: `content:` (for example from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):`, which needs the `INTERNET` permission. Without a scheme, it is the path of an asset, or with a leading `/` the path of a file. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your lambda opens, for example `context.resources.openRawResource(R.raw.song)`. alphaTab closes it. Keep the source in `remember`: a source with a new lambda loads again. |
@@ -70,17 +70,56 @@ Pass another `source` to show another score, and another `trackSelection` to sho
 
 `TrackSelection.first` is the default; `all`, `indexes(…)` and `tracks(…)` select others.
 
-Import the types one by one, as in the example. The packages `alphaTab` and `alphaTab.compose` both contain a class `AlphaTabState`; if you import both packages with `*`, the name is ambiguous. In Compose, you need `alphaTab.compose.AlphaTabState`. Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions of the package `alphaTab` with an import of their own.
+Some functions, such as `indexes` and `url` for a `Uri`, are Kotlin extensions of the package `alphaTab` with an import of their own. [Configuration (Android)](/docs/getting-started/configuration-android#source-and-tracks) lists all members of both types.
+
+## In a view model
+
+An engine in your own `ViewModel` is useful when the view model controls the playback. Create the state with its constructor, pass it to `AlphaTab`, and destroy the engine in `onCleared`:
+
+```kotlin
+import alphaTab.AlphaTabApi
+import alphaTab.AlphaTabSource
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabComposeState
+import android.app.Application
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+class ScoreViewModel(app: Application) : AndroidViewModel(app) {
+    val state = AlphaTabComposeState(AlphaTabApi(app))
+
+    fun playFromStart() {
+        state.stop()
+        state.play()
+    }
+
+    override fun onCleared() = state.api.destroy()
+}
+
+@Composable
+fun ScoreScreen(viewModel: ScoreViewModel = viewModel()) {
+    AlphaTab(
+        state = viewModel.state,
+        modifier = Modifier.fillMaxSize(),
+        source = AlphaTabSource.asset("scores/song.gp"),
+    )
+}
+```
+
+`viewModel()` needs the dependency `androidx.lifecycle:lifecycle-viewmodel-compose`. To start with other settings, pass them as the second argument: `AlphaTabApi(app, ControlDefaults.createSettings().apply { display.scale = 1.2 })`.
 
 ## Settings
 
-A new state starts with the player, the playback cursors, seek by tap and range selection turned on. Change these and other settings in the lambda of `rememberAlphaTabState`:
+A new state starts with the player, the playback cursors, seek by tap and range selection turned on. Change these and other settings in the lambda of `rememberAlphaTabComposeState`:
 
 ```kotlin
 import alphaTab.LayoutMode
 import alphaTab.ScrollMode
 
-val state = rememberAlphaTabState {
+val state = rememberAlphaTabComposeState {
     display.layoutMode = LayoutMode.Horizontal
     player.scrollMode = ScrollMode.Continuous
 }
@@ -96,10 +135,10 @@ The composable draws images; the SVG engine does not work in it.
 
 ## Playback and state
 
-`AlphaTabState` tells your UI what the player does. Its values are `StateFlow`s:
+`AlphaTabComposeState` tells your UI what the player does. Its values are `StateFlow`s:
 
 ```kotlin
-import alphaTab.compose.AlphaTabState
+import alphaTab.compose.AlphaTabComposeState
 import alphaTab.synth.PlayerState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
@@ -109,7 +148,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun PlayerBar(state: AlphaTabState) {
+fun PlayerBar(state: AlphaTabComposeState) {
     val playerState by state.playerState.collectAsStateWithLifecycle()
     val isReady by state.isReadyForPlayback.collectAsStateWithLifecycle()
     val position by state.position.collectAsStateWithLifecycle()
@@ -143,8 +182,9 @@ fun PlayerBar(state: AlphaTabState) {
 - After a rotation, the score, the playback, the selection and the scroll position stay.
 - The state ends with its activity, fragment or navigation destination, for example when the user leaves the screen.
 - When Android ended your app in the background, the position, the selected range, the speed and the scroll position are restored once the score is loaded again. Playback does not start on its own.
+- An engine [in your view model](#in-a-view-model) is yours: `AlphaTab` never destroys it. After Android ended your app, its position and scroll position are not restored.
 - Show a state in one `AlphaTab` at a time. A second one with the same state takes the display over.
-- To keep several states apart, for example one per song, pass a `key` to `rememberAlphaTabState`.
+- To keep several states apart, for example one per song, pass a `key` to `rememberAlphaTabComposeState`.
 
 If the user picks the song, keep the source in `rememberSaveable`, so that it is still there when Android restarts the app. `AlphaTabSource.Saver` saves URIs, assets and alphaTex. For a file from the document picker, also take the persistable permission:
 
@@ -152,7 +192,7 @@ If the user picks the song, keep the source in `rememberSaveable`, so that it is
 import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -170,7 +210,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun SongScreen() {
     val context = LocalContext.current
-    val state = rememberAlphaTabState()
+    val state = rememberAlphaTabComposeState()
     var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
         mutableStateOf<AlphaTabSource?>(AlphaTabSource.asset("scores/song.gp"))
     }
@@ -205,19 +245,21 @@ The score scrolls in both directions and follows the cursor during playback, as 
 
 A tap seeks to the beat, and a long press followed by a drag selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction) and [change the time of the long press](/docs/reference/settings/player/touchholdtimeinmilliseconds).
 
-To react to a tap yourself, pass `onBeatClick`. This example also takes the color of the beat cursor from your theme:
+To react to a tap yourself, collect the events of the engine. This example also takes the color of the beat cursor from your theme:
 
 ```kotlin
+LaunchedEffect(state) {
+    state.api.beatClicked.asFlow().collect { beat -> state.api.playBeat(beat) }
+}
 AlphaTab(
     state = state,
     source = source,
     colors = AlphaTabDefaults.colors(beatCursor = MaterialTheme.colorScheme.primary),
     contentPadding = PaddingValues(16.dp),
-    onBeatClick = { beat -> state.api.playBeat(beat) },
 )
 ```
 
-`onNoteClick` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. `contentPadding` is space around the score that scrolls with it.
+`noteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them. `contentPadding` is space around the score that scrolls with it.
 
 The cursors and the selection lie below the notation. Set their colors with `AlphaTabDefaults.colors()`. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources). Screen readers announce the title and artist of the score.
 

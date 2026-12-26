@@ -114,13 +114,13 @@ internal sealed class ManagedSynthPlayerOutputFactory : ISynthPlayerOutputFactor
     private const double SilentBufferTimeMilliseconds = 100;
 
     private readonly Action<Action> _postToMain;
-    private readonly Func<SpscAudioSink, int, ISynthAudioDevice?> _openDevice;
+    private readonly Func<SynthAudioSink, int, ISynthAudioDevice?> _openDevice;
 
     /// <param name="postToMain">Runs an action on the UI thread, asynchronously.</param>
     /// <param name="openDevice">Opens the audio device pulling from a ring at a sample rate
     /// (<c>null</c>: the player renders but nothing plays).</param>
     public ManagedSynthPlayerOutputFactory(Action<Action> postToMain,
-        Func<SpscAudioSink, int, ISynthAudioDevice?> openDevice)
+        Func<SynthAudioSink, int, ISynthAudioDevice?> openDevice)
     {
         _postToMain = postToMain;
         _openDevice = openDevice;

@@ -20,6 +20,7 @@ import { LayoutConfiguration } from '@coderline/alphatab/importer/LayoutConfigur
 export class Gp7Exporter extends ScoreExporter {
     /**
      * The settings this exporter writes with.
+     * @since 1.10.0
      */
     public readonly exporterSettings: Gp7ExporterSettings;
 

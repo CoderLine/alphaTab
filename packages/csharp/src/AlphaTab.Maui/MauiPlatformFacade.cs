@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using Microsoft.Maui.Storage;
@@ -54,7 +53,7 @@ internal sealed partial class MauiPlatformFacade : ManagedPlatformFacade<Setting
     /// The platform's audio output; without one the player runs silently in real time, so positions,
     /// cursors and the song end behave as with a device.
     /// </summary>
-    protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    protected override ISynthAudioDevice? OpenSynthAudioDevice(SynthAudioSink sink, int sampleRate)
     {
         return OpenPlatformAudioDevice(sink, sampleRate) ?? new SilentSynthDevice(sink, sampleRate);
     }
@@ -81,7 +80,7 @@ internal sealed partial class MauiPlatformFacade : ManagedPlatformFacade<Setting
     /// <summary>Posts to the main thread of the app, whichever thread creates the API object.</summary>
     private static partial Action<Action>? MainThreadPost();
 
-    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate);
+    private partial ISynthAudioDevice? OpenPlatformAudioDevice(SynthAudioSink sink, int sampleRate);
 
     private partial IBackingTrackSynthOutput? CreateBackingTrackOutput();
 

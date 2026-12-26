@@ -29,8 +29,8 @@ import net.alphatab.R
  * playback range selection by long press and drag.
  *
  * The engine behind [api] outlives the view instance. It is resolved on first use:
- * 1. an engine passed to [attachApi] (created with [createApi]) is used as is and never
- *    destroyed by the view;
+ * 1. an engine set as [api] (created with [createApi]) is used as is and never destroyed by the
+ *    view;
  * 2. otherwise, if the view has an id and a `ViewModelStoreOwner` (an activity or fragment), the
  *    engine is kept in a `ViewModel` of that owner, survives configuration changes and is
  *    destroyed when the owner is finally destroyed;
@@ -40,22 +40,26 @@ import net.alphatab.R
  * Detaching the view from the window only detaches it from the engine; playback continues and a
  * view attaching to the same engine later shows the score without reloading it.
  *
- * The score is set through [source] and [trackSelection] (in XML through the `file`, `tex` and
- * `tracks` attributes), or through [tracks]. [state] provides the observable state of the engine.
+ * The score is set through [source] and [trackSelection] (in XML through the `alphaTabFile`,
+ * `alphaTabTex` and `alphaTabTrackSelection` attributes), or through [tracks]. [state] provides the
+ * observable state of the engine.
  *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
  * source while the view displays the score of a URL, asset or alphaTex [source]) is saved with
- * the instance state and restored after a process death. Playback never resumes automatically.
+ * the instance state and restored after a process death, for an engine set as [api] only the scroll
+ * offsets. Playback never resumes automatically.
  */
 public class AlphaTabView : RelativeLayout {
     private var _api: AlphaTabApiBase<AlphaTabView>? = null
     private var _ownsApi = false
+    private var _holder: AlphaTabEngineHolder? = null
     private var _isCreatedHere = false
     private var _lifecycle: Lifecycle? = null
     private val _scrollSurface: AlphaTabScrollSurface
 
     private var _source: AlphaTabSource? = null
-    private var _trackSelection: TrackSelection = TrackSelection.first
+    private var _trackSelection: TrackSelection? = null
+    private var _handleAudioFocus: Boolean? = null
     private var _pendingRestore: SavedState? = null
 
     private var _tracks: Iterable<Track>? = null
@@ -81,7 +85,7 @@ public class AlphaTabView : RelativeLayout {
      * @since 1.10.0
      */
     public var trackSelection: TrackSelection
-        get() = _trackSelection
+        get() = _trackSelection ?: TrackSelection.first
         set(value) {
             _trackSelection = value
             applySource(resolveApi())
@@ -114,7 +118,8 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * The settings of the engine. Setting a new object applies it and re-renders the score. To
-     * change single settings, prefer `api.applySettings { … }`.
+     * change single settings, prefer `api.updateSettings { … }`. An engine set as [api] keeps its
+     * own settings, which replace the ones set here and in XML before.
      */
     public var settings: Settings
         get() = _api?.settings ?: _settings
@@ -156,25 +161,56 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * Whether playback pauses when the lifecycle of the view stops (the app goes to the
-     * background), except for configuration changes like a rotation. Default: `false`.
+     * background, or the fragment of the view to the back stack), except for configuration
+     * changes like a rotation. Default: `true`.
      * @since 1.10.0
      */
-    public var pauseOnBackground: Boolean = false
+    public var pauseOnBackground: Boolean = true
 
     /**
      * Whether the engine holds the audio focus while playing and pauses when another app takes it
-     * or the headphones are unplugged. Default: `true`.
+     * or the headphones are unplugged. Default: `true`. An engine set as [api] keeps its own value,
+     * unless this property was set.
      * @since 1.10.0
      */
     public var handleAudioFocus: Boolean
         get() = facadeOf(resolveApi()).handleAudioFocus
         set(value) {
+            _handleAudioFocus = value
             facadeOf(resolveApi()).handleAudioFocus = value
         }
 
-    /** The engine displayed by this view, see the class documentation for its lifetime. */
-    public val api: AlphaTabApiBase<AlphaTabView>
+    /**
+     * The engine displayed by this view, see the class documentation for its lifetime.
+     *
+     * Setting it displays an engine of the app, created with [createApi], instead of the view's own
+     * engine, which is destroyed. The app owns an engine it sets: the view never destroys it, so it
+     * can live in the app's `ViewModel` and be set on the view of every new activity instance.
+     *
+     * The [source] and [trackSelection] of the view, also the ones from XML, apply to the engine, no
+     * matter if they are set before or after it; an engine already displaying an equal source does
+     * not load it again. Without them the engine keeps its score and tracks. Set the engine before
+     * the other properties, which otherwise create the view's own engine first.
+     */
+    public var api: AlphaTabApiBase<AlphaTabView>
         get() = resolveApi()
+        set(value) {
+            facadeOf(value)
+            if (_api === value) {
+                return
+            }
+            _scrollSurface.bind(null)
+            destroyEngineOfView()
+            _api = value
+            _isCreatedHere = false
+            _settings = value.settings
+            bind(value)
+            if (_source == null && _tracks != null) {
+                renderTracks()
+            } else if (_source != null || _trackSelection != null) {
+                applySource(value)
+            }
+        }
 
     public constructor(context: Context) : this(context, null)
 
@@ -198,59 +234,37 @@ public class AlphaTabView : RelativeLayout {
     private fun readAttributes(context: Context, attrs: AttributeSet?, defStyleAttr: Int) {
         val a = context.obtainStyledAttributes(attrs, R.styleable.AlphaTabView, defStyleAttr, 0)
         try {
-            if (a.hasValue(R.styleable.AlphaTabView_barCursorColor)) {
-                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_barCursorColor, barCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBarCursorFillColor)) {
+                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBarCursorFillColor, barCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_beatCursorColor)) {
-                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_beatCursorColor, beatCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBeatCursorFillColor)) {
+                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBeatCursorFillColor, beatCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_selectionColor)) {
-                selectionFillColor = a.getColor(R.styleable.AlphaTabView_selectionColor, selectionFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabSelectionFillColor)) {
+                selectionFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabSelectionFillColor, selectionFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_layoutMode)) {
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabLayoutMode)) {
                 _settings.display.layoutMode =
-                    LayoutMode.fromValue(a.getInt(R.styleable.AlphaTabView_layoutMode, 0).toDouble())
+                    LayoutMode.fromValue(a.getInt(R.styleable.AlphaTabView_alphaTabLayoutMode, 0).toDouble())
             }
-            if (a.hasValue(R.styleable.AlphaTabView_scale)) {
-                _settings.display.scale = a.getFloat(R.styleable.AlphaTabView_scale, 1f).toDouble()
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabScale)) {
+                _settings.display.scale = a.getFloat(R.styleable.AlphaTabView_alphaTabScale, 1f).toDouble()
             }
-            if (a.hasValue(R.styleable.AlphaTabView_playerMode)) {
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabPlayerMode)) {
                 _settings.player.playerMode =
-                    PlayerMode.fromValue(a.getInt(R.styleable.AlphaTabView_playerMode, 1).toDouble())
+                    PlayerMode.fromValue(a.getInt(R.styleable.AlphaTabView_alphaTabPlayerMode, 1).toDouble())
             }
-            val file = a.getString(R.styleable.AlphaTabView_file)
-            val tex = a.getString(R.styleable.AlphaTabView_tex)
+            val file = a.getString(R.styleable.AlphaTabView_alphaTabFile)
+            val tex = a.getString(R.styleable.AlphaTabView_alphaTabTex)
             _source = when {
                 file != null -> AlphaTabSource.url(file)
                 tex != null -> AlphaTabSource.tex(tex)
                 else -> null
             }
-            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_tracks))
+            _trackSelection = a.getString(R.styleable.AlphaTabView_alphaTabTrackSelection)?.let { parseTracks(it) }
         } finally {
             a.recycle()
         }
-    }
-
-    /**
-     * Displays [api] in this view instead of the view's own engine. The app owns [api]: the view
-     * never destroys it, so it can live in the app's `ViewModel` and be attached to the view of
-     * every new activity instance.
-     */
-    public fun attachApi(api: AlphaTabApiBase<AlphaTabView>) {
-        facadeOf(api)
-        val previous = _api
-        if (previous === api) {
-            return
-        }
-        _scrollSurface.bind(null)
-        if (previous != null && _ownsApi) {
-            previous.destroy()
-        }
-        _api = api
-        _ownsApi = false
-        _isCreatedHere = false
-        _settings = api.settings
-        bind(api)
     }
 
     private fun resolveApi(): AlphaTabApiBase<AlphaTabView> {
@@ -266,6 +280,7 @@ public class AlphaTabView : RelativeLayout {
                 holder.api = it
                 created = true
             }
+            _holder = holder
             _ownsApi = false
         } else {
             api = createOwnApi()
@@ -286,7 +301,18 @@ public class AlphaTabView : RelativeLayout {
         AlphaTabApiBase(PlatformBinding(AndroidPlatformFacade<AlphaTabView>(context)) { it._settings }, this)
 
     private fun bind(api: AlphaTabApiBase<AlphaTabView>) {
+        _handleAudioFocus?.let { facadeOf(api).handleAudioFocus = it }
         _scrollSurface.bind(api.surface)
+    }
+
+    /** Destroys the displayed engine if this view or an earlier instance of it created it. */
+    private fun destroyEngineOfView() {
+        _holder?.destroyApi()
+        _holder = null
+        if (_ownsApi) {
+            _api?.destroy()
+            _ownsApi = false
+        }
     }
 
     /** Applies the source and the saved state to an engine created by this view. */
@@ -317,7 +343,7 @@ public class AlphaTabView : RelativeLayout {
     }
 
     private fun applySource(api: AlphaTabApiBase<AlphaTabView>) {
-        api.sources.apply(_source, _trackSelection)
+        api.sources.apply(_source, trackSelection)
     }
 
     /** Renders [tracks] of their score. */
@@ -487,7 +513,7 @@ public class AlphaTabView : RelativeLayout {
 
     public companion object {
         /**
-         * Creates an engine for [AlphaTabView.attachApi] which the app owns and destroys, e.g. in
+         * Creates an engine for [AlphaTabView.api] which the app owns and destroys, e.g. in
          * `ViewModel.onCleared`. Without [settings], it uses the defaults of the view: cursors,
          * seek by tap and playback range selection enabled, player mode `EnabledAutomatic`.
          * @since 1.10.0
@@ -519,8 +545,8 @@ public class AlphaTabView : RelativeLayout {
             api.platform as? AndroidPlatformFacade<*>
                 ?: throw IllegalArgumentException("The engine was not created for Android, use AlphaTabView.createApi")
 
-        private fun parseTracks(value: String?): TrackSelection {
-            val text = value?.trim() ?: return TrackSelection.first
+        private fun parseTracks(value: String): TrackSelection {
+            val text = value.trim()
             if (text.equals("all", ignoreCase = true)) {
                 return TrackSelection.all
             }

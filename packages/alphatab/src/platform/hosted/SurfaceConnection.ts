@@ -54,6 +54,7 @@ export class SurfaceConnection implements IRenderSurfaceHighlightListener {
     private _unsubscribeCursors: (() => void) | null = null;
     private _unsubscribeHighlights: (() => void) | null = null;
     private _isPointerDown: boolean = false;
+    private _isHold: boolean = false;
     private _lastPointerX: number = 0;
     private _lastPointerY: number = 0;
 
@@ -200,14 +201,17 @@ export class SurfaceConnection implements IRenderSurfaceHighlightListener {
 
     /**
      * A pointer went down at the given score position and starts a gesture.
+     * @param isHold Whether the finger or pen rested there to start a selection. Such a gesture is no click, also when
+     * it ends without a movement.
      * @returns Whether a handler took the gesture, so the host prevents its default.
      */
-    public pointerDown(x: number, y: number, nativeEvent: unknown = null): boolean {
+    public pointerDown(x: number, y: number, nativeEvent: unknown = null, isHold: boolean = false): boolean {
         const surface = this._surface;
         if (surface === null) {
             return false;
         }
         this._isPointerDown = true;
+        this._isHold = isHold;
         this._lastPointerX = x;
         this._lastPointerY = y;
         return surface.pointerDown(x, y, nativeEvent);
@@ -231,20 +235,24 @@ export class SurfaceConnection implements IRenderSurfaceHighlightListener {
      * @returns Whether a handler took the gesture, so the host prevents its default.
      */
     public pointerUp(x: number, y: number, nativeEvent: unknown = null): boolean {
+        return this._endGesture(x, y, nativeEvent, !this._isHold);
+    }
+
+    /**
+     * Ends the current gesture where the pointer was last seen, e.g. when the framework cancelled it or the pointer
+     * capture was lost. It is no click.
+     */
+    public pointerCancel(nativeEvent: unknown = null): void {
+        this._endGesture(this._lastPointerX, this._lastPointerY, nativeEvent, false);
+    }
+
+    private _endGesture(x: number, y: number, nativeEvent: unknown, canClick: boolean): boolean {
         const surface = this._surface;
         if (surface === null || !this._isPointerDown) {
             return false;
         }
         this._isPointerDown = false;
-        return surface.pointerUp(x, y, nativeEvent);
-    }
-
-    /**
-     * Ends the current gesture where the pointer was last seen, e.g. when the framework cancelled it or the pointer
-     * capture was lost.
-     */
-    public pointerCancel(nativeEvent: unknown = null): void {
-        this.pointerUp(this._lastPointerX, this._lastPointerY, nativeEvent);
+        return surface.pointerUp(x, y, nativeEvent, canClick);
     }
 
     /**

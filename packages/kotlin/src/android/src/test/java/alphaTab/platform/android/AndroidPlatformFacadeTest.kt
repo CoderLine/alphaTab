@@ -13,6 +13,7 @@ import alphaTab.exporter.Gp7Exporter
 import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import alphaTab.platform.shim.PlatformBinding
+import android.content.Context
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -146,8 +147,9 @@ class AndroidPlatformFacadeTest {
     @Test
     fun loadRejectsUnsupportedSources() {
         assertFalse(api.load(42))
-        assertFalse(api.load("not a uri"))
+        assertFalse(api.load(""))
         assertFalse(api.load("ftp://example.com/song.gp"))
+        assertFalse(api.load("//example.com/song.gp"))
         assertFalse(api.load(null))
         assertEquals(0, scoresLoaded)
     }
@@ -226,6 +228,34 @@ class AndroidPlatformFacadeTest {
         val asset = AndroidDataSource.assetUri("/a/b c.gp")
         assertEquals("file", asset.scheme)
         assertEquals("/android_asset/a/b c.gp", asset.path)
+    }
+
+    @Test
+    fun urisWithoutSchemeAreReadFromTheAssets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expected = facade.readDefaultSoundFont()!!.length
+        val path = "alphaTab/default.sf3"
+        assertEquals(expected, AndroidDataSource.reader(context, path)!!().length, 0.0)
+        assertEquals(expected, AndroidDataSource.reader(context, Uri.parse(path))!!().length, 0.0)
+
+        val special = AndroidDataSource.resolve(Uri.parse("scores/Song #1, 100%?.gp"))!!
+        assertEquals("file", special.scheme)
+        assertEquals("/android_asset/scores/Song #1, 100%?.gp", special.path)
+
+        assertTrue(api.loadSource(AlphaTabSource.url("missing/song.gp")) { null })
+        idle()
+        assertEquals(1, errors.size)
+        assertEquals(0, scoresLoaded)
+    }
+
+    @Test
+    fun absolutePathsAreReadFromTheFileSystem() {
+        val file = File.createTempFile("Song #1, 100% ", ".gp").apply {
+            writeBytes(scoreBytes())
+            deleteOnExit()
+        }
+        assertTrue(loadAndCount(file.absolutePath))
+        assertEquals(errors.toString(), 0, errors.size)
     }
 
     @Test

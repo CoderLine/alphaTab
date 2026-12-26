@@ -339,7 +339,7 @@ public class WinFormsControlTests
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var state = api.GetState();
+            var state = api.State;
             var control = new AlphaTabControl { Api = api };
             Assert.AreSame(state, control.State);
         }
@@ -397,7 +397,7 @@ public class WinFormsControlTests
             Controls.Add(toolStrip);
 
             Control.ApiChanged += (_, _) => ApiChanged++;
-            Control.Api.ApplySettings(s => s.Display.Scale = 0.9);
+            Control.Api.UpdateSettings(s => s.Display.Scale = 0.9);
             Control.Source = AlphaTabSource.Tex(TestScores.TwoTracks);
             PlayPause.Command = Control.State!.PlayPauseCommand;
             Control.State!.PropertyChanged += (_, e) =>
@@ -486,13 +486,13 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Interactive)]
-    public void ClickOnAPartialReachesBeatMouseDown()
+    public void ClickOnAPartialRaisesBeatClicked()
     {
         var control = CreateControl(TestScores.Tex);
         Show(control, onScreen: true);
         WaitForPartials(control);
         Beat? clicked = null;
-        control.Api.BeatMouseDown.On(b => clicked = b);
+        control.Api.BeatClicked.On(b => clicked = b);
         Ui.PumpForms(() => control.Api.Renderer.BoundsLookup?.IsFinished == true, "bounds");
 
         var beatBounds = control.Api.Renderer.BoundsLookup!.StaffSystems[0].Bars[0].Bars[0].Beats[1];
@@ -504,7 +504,7 @@ public class WinFormsControlTests
         var screen = control.PointToScreen(new Point(x, y));
         Ui.Click(screen.X, screen.Y);
 
-        Ui.PumpForms(() => clicked != null, "beatMouseDown");
+        Ui.PumpForms(() => clicked != null, "beatClicked");
         Assert.AreSame(beatBounds.Beat, clicked);
     }
 }

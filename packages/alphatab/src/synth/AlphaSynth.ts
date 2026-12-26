@@ -286,6 +286,7 @@ export class AlphaSynth implements IAlphaSynth {
     /**
      * Always `true`: the synthesized samples drive the output and the playback position. Setting it has no
      * effect.
+     * @since 1.10.0
      */
     public get isSynthesizerEnabled(): boolean {
         return true;
@@ -304,6 +305,7 @@ export class AlphaSynth implements IAlphaSynth {
 
     /**
      * Has no effect: the player has no media.
+     * @since 1.10.0
      */
     public get isMediaEnabled(): boolean {
         return this._player.isMediaEnabled;
@@ -315,6 +317,7 @@ export class AlphaSynth implements IAlphaSynth {
 
     /**
      * Has no effect: the player has no media.
+     * @since 1.10.0
      */
     public get mediaVolume(): number {
         return this._player.mediaVolume;
@@ -326,6 +329,7 @@ export class AlphaSynth implements IAlphaSynth {
 
     /**
      * The devices of the output given to the constructor.
+     * @since 1.10.0
      */
     public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
         return await this._output.enumerateOutputDevices();
@@ -333,6 +337,7 @@ export class AlphaSynth implements IAlphaSynth {
 
     /**
      * Selects the device of the output given to the constructor.
+     * @since 1.10.0
      */
     public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
         await this._output.setOutputDevice(device);
@@ -340,6 +345,7 @@ export class AlphaSynth implements IAlphaSynth {
 
     /**
      * The device of the output given to the constructor.
+     * @since 1.10.0
      */
     public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
         return await this._output.getOutputDevice();
@@ -348,6 +354,7 @@ export class AlphaSynth implements IAlphaSynth {
     /**
      * Creates an exporter rendering synchronously in the thread calling `render`, like {@link exportAudio}.
      * Without sound fonts in the options of `initialize`, the sound fonts loaded into this player are used.
+     * @since 1.10.0
      */
     public createAudioExporter(): IAudioExporterWorker {
         return new AlphaSynthAudioExporterWorker(this);

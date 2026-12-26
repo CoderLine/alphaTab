@@ -42,13 +42,13 @@ Changing a setting at runtime takes three things: change the value in the settin
 
 <Platform only="js">
 
-On the web, these are three separate steps: change the value in `api.settings`, call [`api.updateSettings()`](/docs/reference/api/updatesettings) to hand the settings to the renderer and the player, then call [`api.render()`](/docs/reference/api/render) to lay out and draw the song with them. `updateSettings()` alone renders nothing. Change all values first and call both methods once, so alphaTab renders once for several changes.
+On the web, these are three separate steps: change the value in `api.settings`, call [`api.updateSettings()`](/docs/reference/api/updatesettings) to hand the settings to the renderer and the player, then call [`api.render()`](/docs/reference/api/render) to lay out and draw the song with them. `updateSettings()` without an argument renders nothing. Change all values first and call both methods once, so alphaTab renders once for several changes.
 
 </Platform>
 
 <Platform only="net">
 
-On .NET, `Api.ApplySettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
+On .NET, `Api.UpdateSettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
 
 </Platform>
 
@@ -149,7 +149,7 @@ public partial int Zoom { get; set; } = 100;
 
 partial void OnZoomChanged(int value)
 {
-    Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
+    Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
 }
 ```
 
@@ -305,7 +305,7 @@ public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
 
 partial void OnLayoutChanged(LayoutMode value)
 {
-    Api.ApplySettings(settings => settings.Display.LayoutMode = value);
+    Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
 }
 ```
 
@@ -454,7 +454,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="js">
 
-- Nothing changes after selecting a zoom level: `api.updateSettings()` applies the settings but does not render. Call `api.render()` after it.
+- Nothing changes after selecting a zoom level: `api.updateSettings()` without an argument applies the settings but does not render. Call `api.render()` after it.
 - The horizontal layout is cut off: the viewport scrolls only vertically. Set `overflow: auto` on the viewport, so it scrolls in both directions.
 - Print opens no window: a pop-up blocker or an extension blocked it. Call `api.print()` only from a click handler, and allow pop-ups for the page if the browser still blocks it.
 
@@ -462,7 +462,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net">
 
-- The zoom changes only after the next file: change settings through `Api.ApplySettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
+- The zoom changes only after the next file: change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
 - The ComboBox shows the type name instead of the percentage: the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
 
 - The display controls sit next to the song title instead of at the right edge: the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
@@ -489,7 +489,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net kotlin">
 
-`Api.ApplySettings(change)` on .NET, and `updateSettings { … }` of the Compose state, which calls `api.applySettings { … }`, are the same as changing the settings of the engine, then calling `updateSettings()` and, while a song is loaded, `render()`. The web version has `applySettings(change)` as well; this tutorial shows the three steps there.
+`Api.UpdateSettings(change)` on .NET, and `updateSettings { … }` of the Compose state, which calls `api.updateSettings { … }`, are the same as changing the settings of the engine, then calling `updateSettings()` without an argument and, while a song is loaded, `render()`. The web version has `updateSettings(change)` as well; this tutorial shows the three steps there.
 
 </Platform>
 
@@ -900,7 +900,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnZoomChanged(int value)
     {
-        Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
+        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
     }
 
     public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
@@ -910,7 +910,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnLayoutChanged(LayoutMode value)
     {
-        Api.ApplySettings(settings => settings.Display.LayoutMode = value);
+        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
     }
 
     public void OpenFile(Uri file)
@@ -1045,7 +1045,7 @@ import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
 import alphaTab.indexes
-import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.rememberAlphaTabComposeState
 import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
@@ -1108,7 +1108,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
-    val alphaTab = rememberAlphaTabState()
+    val alphaTab = rememberAlphaTabComposeState()
     val score by alphaTab.score.collectAsStateWithLifecycle()
     val controls by viewModel.controls.collectAsStateWithLifecycle()
     var showControls by rememberSaveable { mutableStateOf(false) }

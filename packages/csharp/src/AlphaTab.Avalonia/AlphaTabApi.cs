@@ -1,7 +1,6 @@
 using System;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.Platform.Shim;
+using AlphaTab.Synth;
 
 namespace AlphaTab.Avalonia;
 
@@ -34,7 +33,7 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
     /// macOS. The function receives the ring to pull interleaved stereo frames from and the sample rate,
     /// and is called on the UI thread once per player.
     /// </summary>
-    public AlphaTabApi(Settings settings, Func<SpscAudioSink, int, ISynthAudioDevice?> openAudioDevice)
+    public AlphaTabApi(Settings settings, Func<SynthAudioSink, int, ISynthAudioDevice?> openAudioDevice)
         : this(new AvaloniaPlatformFacade(openAudioDevice), settings)
     {
     }
@@ -44,9 +43,6 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
     {
         PlatformFacade = platform;
     }
-
-    /// <summary>The observable state of the engine, for data binding.</summary>
-    public new AlphaTabState State => base.State;
 
     internal AvaloniaPlatformFacade PlatformFacade { get; }
 }

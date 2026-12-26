@@ -1,4 +1,3 @@
-using AlphaTab.Model;
 using Microsoft.Maui;
 using Color = Microsoft.Maui.Graphics.Color;
 
@@ -12,17 +11,11 @@ public interface IAlphaTabView : IView
     AlphaTabApi? Api { get; }
 
     /// <summary>The fill of the bar cursor.</summary>
-    Color BarCursorColor { get; }
+    Color BarCursorFillColor { get; }
 
     /// <summary>The fill of the beat cursor.</summary>
-    Color BeatCursorColor { get; }
+    Color BeatCursorFillColor { get; }
 
     /// <summary>The fill of the playback range selection.</summary>
-    Color SelectionColor { get; }
-
-    /// <summary>Called by the handler when the user tapped or clicked <paramref name="beat"/>.</summary>
-    void OnBeatClicked(Beat beat);
-
-    /// <summary>Called by the handler when the user tapped or clicked <paramref name="note"/>.</summary>
-    void OnNoteClicked(Note note);
+    Color SelectionFillColor { get; }
 }

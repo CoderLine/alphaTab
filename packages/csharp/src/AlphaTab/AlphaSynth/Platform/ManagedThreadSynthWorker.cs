@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using AlphaTab.AlphaSynth.Player;
+using SynthAudioSink = AlphaTab.Synth.SynthAudioSink;
 
 namespace AlphaTab.AlphaSynth.Platform
 {
@@ -12,7 +13,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The thread owns the handler and the producer side of its <see cref="SpscAudioSink"/>. It runs
+    /// The thread owns the handler and the producer side of its <see cref="SynthAudioSink"/>. It runs
     /// an event loop modelled on a Web Worker: control messages from <see cref="Post"/> (any thread)
     /// are tasks; <see cref="SynthWorkerOutput.ScheduleMicrotask"/> callbacks run after the current
     /// task; <see cref="SynthWorkerOutput.ScheduleTimeout"/> callbacks run after pending messages and
@@ -55,7 +56,7 @@ namespace AlphaTab.AlphaSynth.Platform
         {
             _sampleRate = sampleRate;
             _sendToMain = sendToMain;
-            Sink = new SpscAudioSink(sampleRate, bufferTimeMilliseconds);
+            Sink = new SynthAudioSink(sampleRate, bufferTimeMilliseconds);
             Sink.DataConsumed = SignalAudio;
             Handler = new SynthWorkerHandler(new AlphaTab.AlphaSynth.Core.Audio.Ogg.VorbisDecoder())
             {
@@ -70,8 +71,8 @@ namespace AlphaTab.AlphaSynth.Platform
             _thread.Start();
         }
 
-        /// <summary>The ring the device output reads from (<see cref="SpscAudioSink.Read"/>).</summary>
-        public SpscAudioSink Sink { get; }
+        /// <summary>The ring the device output reads from (<see cref="SynthAudioSink.Read"/>).</summary>
+        public SynthAudioSink Sink { get; }
 
         /// <summary>The hosted handler. Only touch it from the worker thread.</summary>
         public SynthWorkerHandler Handler { get; }
