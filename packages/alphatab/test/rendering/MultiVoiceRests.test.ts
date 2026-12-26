@@ -172,7 +172,7 @@ describe('MultiVoiceRestsTests', () => {
 
     it('equal-rests-above-the-note-of-another-voice', () => {
         const layout = new RestLayout(['r.4 E5.4 E5.2', 'r.4 D4.4 D4.2', 'B4.4 A3.4 A3.2']);
-        layout.expectOffset(0, 0, -3);
+        layout.expectOffset(0, 0, -6);
         expect(layout.countSymbol(restQuarter)).toBe(1);
     });
 
