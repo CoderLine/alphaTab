@@ -222,6 +222,7 @@ export class IOHelper {
     /**
      * The code points of the given string: a leading surrogate and the code unit after it form one
      * code point, any other code unit is a code point of its own.
+     * @since 1.10.0
      */
     public static toCodepoints(input: string): number[] {
         const codepoints: number[] = [];

@@ -3,6 +3,7 @@ import { Gp7ExporterSettingsSerializer } from '@coderline/alphatab/generated/exp
 
 /**
  * The settings of the {@link Gp7Exporter}.
+ * @since 1.10.0
  * @json
  * @json_root
  * @json_declaration
