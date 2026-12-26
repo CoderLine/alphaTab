@@ -6,21 +6,21 @@
     <declare-styleable name="AlphaTabView">
         <!-- The score loaded when the view creates its engine: a content:, file:, android.resource:
              or http(s): URI, or file:///android_asset/<path> for an asset of the app. -->
-        <attr name="file" format="string" />
+        <attr name="alphaTabFile" format="string" />
         <!-- alphaTex code rendered when the view creates its engine and no file is set. -->
-        <attr name="tex" format="string" />
+        <attr name="alphaTabTex" format="string" />
         <!-- Comma separated indexes of the tracks to render, or "all"; the first track by default. -->
-        <attr name="tracks" format="string" />
+        <attr name="alphaTabTracks" format="string" />
         <!-- Settings.display.layoutMode -->
-        <attr name="layoutMode" format="enum">
+        <attr name="alphaTabLayoutMode" format="enum">
             <enum name="page" value="0" />
             <enum name="horizontal" value="1" />
             <enum name="parchment" value="2" />
         </attr>
         <!-- Settings.display.scale -->
-        <attr name="scale" format="float" />
+        <attr name="alphaTabScale" format="float" />
         <!-- Settings.player.playerMode -->
-        <attr name="playerMode" format="enum">
+        <attr name="alphaTabPlayerMode" format="enum">
             <enum name="disabled" value="0" />
             <enum name="enabledAutomatic" value="1" />
             <enum name="enabledSynthesizer" value="2" />
@@ -30,10 +30,10 @@
             <enum name="enabledExternalMediaWithSynthesizer" value="6" />
         </attr>
         <!-- The fill color of the cursor highlighting the played bar. -->
-        <attr name="barCursorColor" format="color" />
+        <attr name="alphaTabBarCursorColor" format="color" />
         <!-- The fill color of the cursor marking the played beat. -->
-        <attr name="beatCursorColor" format="color" />
+        <attr name="alphaTabBeatCursorColor" format="color" />
         <!-- The fill color of the playback range selection. -->
-        <attr name="selectionColor" format="color" />
+        <attr name="alphaTabSelectionColor" format="color" />
     </declare-styleable>
 </resources>

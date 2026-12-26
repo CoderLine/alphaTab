@@ -55,21 +55,21 @@ Put the view into a layout and give it an id. With an id, the score and the play
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        alphaTab:file="file:///android_asset/scores/song.gp"
-        alphaTab:tracks="all" />
+        alphaTab:alphaTabFile="file:///android_asset/scores/song.gp"
+        alphaTab:alphaTabTracks="all" />
 
 </LinearLayout>
 ```
 
 | Attribute | Meaning |
 |---|---|
-| `alphaTab:file` | The score: a `content:`, `file:`, `android.resource:` or `http(s):` URI, or `file:///android_asset/<path>` for an asset of the app. |
-| `alphaTab:tex` | alphaTex, shown when no `file` is set. |
-| `alphaTab:tracks` | Track indexes such as `0,1`, or `all`. Default: the first track. |
-| `alphaTab:layoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
-| `alphaTab:scale` | The zoom, see [`display.scale`](/docs/reference/settings/display/scale). |
-| `alphaTab:playerMode` | For example `enabledSynthesizer` or `disabled`, see [`player.playerMode`](/docs/reference/settings/player/playermode). |
-| `alphaTab:barCursorColor`, `alphaTab:beatCursorColor`, `alphaTab:selectionColor` | The colors of the bar cursor, the beat cursor and the selected range. |
+| `alphaTab:alphaTabFile` | The score: a `content:`, `file:`, `android.resource:` or `http(s):` URI, or `file:///android_asset/<path>` for an asset of the app. |
+| `alphaTab:alphaTabTex` | alphaTex, shown when no `alphaTab:alphaTabFile` is set. |
+| `alphaTab:alphaTabTracks` | Track indexes such as `0,1`, or `all`. Default: the first track. |
+| `alphaTab:alphaTabLayoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
+| `alphaTab:alphaTabScale` | The zoom, see [`display.scale`](/docs/reference/settings/display/scale). |
+| `alphaTab:alphaTabPlayerMode` | For example `enabledSynthesizer` or `disabled`, see [`player.playerMode`](/docs/reference/settings/player/playermode). |
+| `alphaTab:alphaTabBarCursorColor`, `alphaTab:alphaTabBeatCursorColor`, `alphaTab:alphaTabSelectionColor` | The colors of the bar cursor, the beat cursor and the selected range. |
 
 To style all views of the app at once, set the theme attribute `alphaTabViewStyle`.
 
@@ -93,7 +93,7 @@ fun showSong(view: AlphaTabView, uri: Uri) {
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:file`. `http(s):` needs the `INTERNET` permission. |
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:alphaTabFile`. `http(s):` needs the `INTERNET` permission. |
 | `AlphaTabSource.asset(path)` | A file in the assets of the app. |
 | `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
 | `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. |

@@ -40,8 +40,9 @@ import net.alphatab.R
  * Detaching the view from the window only detaches it from the engine; playback continues and a
  * view attaching to the same engine later shows the score without reloading it.
  *
- * The score is set through [source] and [trackSelection] (in XML through the `file`, `tex` and
- * `tracks` attributes), or through [tracks]. [state] provides the observable state of the engine.
+ * The score is set through [source] and [trackSelection] (in XML through the `alphaTabFile`,
+ * `alphaTabTex` and `alphaTabTracks` attributes), or through [tracks]. [state] provides the
+ * observable state of the engine.
  *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
  * source while the view displays the score of a URL, asset or alphaTex [source]) is saved with
@@ -198,34 +199,34 @@ public class AlphaTabView : RelativeLayout {
     private fun readAttributes(context: Context, attrs: AttributeSet?, defStyleAttr: Int) {
         val a = context.obtainStyledAttributes(attrs, R.styleable.AlphaTabView, defStyleAttr, 0)
         try {
-            if (a.hasValue(R.styleable.AlphaTabView_barCursorColor)) {
-                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_barCursorColor, barCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBarCursorColor)) {
+                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBarCursorColor, barCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_beatCursorColor)) {
-                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_beatCursorColor, beatCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBeatCursorColor)) {
+                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBeatCursorColor, beatCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_selectionColor)) {
-                selectionFillColor = a.getColor(R.styleable.AlphaTabView_selectionColor, selectionFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabSelectionColor)) {
+                selectionFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabSelectionColor, selectionFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_layoutMode)) {
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabLayoutMode)) {
                 _settings.display.layoutMode =
-                    LayoutMode.fromValue(a.getInt(R.styleable.AlphaTabView_layoutMode, 0).toDouble())
+                    LayoutMode.fromValue(a.getInt(R.styleable.AlphaTabView_alphaTabLayoutMode, 0).toDouble())
             }
-            if (a.hasValue(R.styleable.AlphaTabView_scale)) {
-                _settings.display.scale = a.getFloat(R.styleable.AlphaTabView_scale, 1f).toDouble()
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabScale)) {
+                _settings.display.scale = a.getFloat(R.styleable.AlphaTabView_alphaTabScale, 1f).toDouble()
             }
-            if (a.hasValue(R.styleable.AlphaTabView_playerMode)) {
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabPlayerMode)) {
                 _settings.player.playerMode =
-                    PlayerMode.fromValue(a.getInt(R.styleable.AlphaTabView_playerMode, 1).toDouble())
+                    PlayerMode.fromValue(a.getInt(R.styleable.AlphaTabView_alphaTabPlayerMode, 1).toDouble())
             }
-            val file = a.getString(R.styleable.AlphaTabView_file)
-            val tex = a.getString(R.styleable.AlphaTabView_tex)
+            val file = a.getString(R.styleable.AlphaTabView_alphaTabFile)
+            val tex = a.getString(R.styleable.AlphaTabView_alphaTabTex)
             _source = when {
                 file != null -> AlphaTabSource.url(file)
                 tex != null -> AlphaTabSource.tex(tex)
                 else -> null
             }
-            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_tracks))
+            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_alphaTabTracks))
         } finally {
             a.recycle()
         }
