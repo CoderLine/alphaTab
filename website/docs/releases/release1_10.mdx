@@ -754,6 +754,7 @@ Scores look different in several places, so compare your reference images again.
 * Score JSON that 1.9 wrote loses slurs and some links between notes. Store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).
 * alphaTex `\lyrics` belongs to the staff where it is written, not to the first staff of the track. In the beat property `lyrics`, a trailing `-` or `_`, a `~` and a backslash have a meaning, see [Lyric syntax](/docs/features/render/coverage-lyrics#syntax).
 * `Beat.lyrics` returns syllables with a hyphen as `Ve-` in every format. MusicXML lyrics on rests are not loaded.
+* `Lyrics.chunks` is read-only. Assign [`Lyrics.text`](/docs/reference/types/model/lyrics/#text), or change single syllables with [`setSyllable`](/docs/reference/types/model/lyrics/#setsyllable).
 * Assign a new array to [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) or `Tuning.tunings` to change a tuning. Changing a value inside of `tunings` has no effect.
 * You create drum notes in code: a track without `percussionArticulations` uses the ids of the default drum kit in the Guitar Pro export too, such as `36` for the kick. If your app stores positions in the list instead, call `track.registerDefaultPercussionArticulations()` before you add notes.
 * The first beat of a track has no automation that repeats the instrument of the track. Read it from `track.playbackInfo.program`. Drum tracks keep their program, it selects the drum kit ([#3129](https://github.com/CoderLine/alphaTab/pull/3129)).
@@ -768,6 +769,7 @@ Scores look different in several places, so compare your reference images again.
 * MusicXML: cue notes are shown at a small size, and they and the staves for alternate, cue, ossia and editorial notation are silent. To play them, set [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) to `null` and [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular`, and call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore).
 * MusicXML files without a time signature do not show 4/4 anymore. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar, and the bar hides them in its display settings. A Guitar Pro export shows them as time signatures. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
 * MusicXML: remove code that swaps the direction of arpeggios or replaces no-break spaces in titles and names. `Beat.text` can contain several texts, and `Chord.name` the bass note.
+* `IOHelper.iterateCodepoints` is removed. Use [`IOHelper.toCodepoints`](/docs/reference/types/io/iohelper/#tocodepoints), which returns an array.
 
 #### Your own player, canvas or UI {#upgrade-own-code}
 
