@@ -10,7 +10,7 @@
         <!-- alphaTex code rendered when the view creates its engine and no file is set. -->
         <attr name="alphaTabTex" format="string" />
         <!-- Comma separated indexes of the tracks to render, or "all"; the first track by default. -->
-        <attr name="alphaTabTracks" format="string" />
+        <attr name="alphaTabTrackSelection" format="string" />
         <!-- Settings.display.layoutMode -->
         <attr name="alphaTabLayoutMode" format="enum">
             <enum name="page" value="0" />
@@ -30,10 +30,10 @@
             <enum name="enabledExternalMediaWithSynthesizer" value="6" />
         </attr>
         <!-- The fill color of the cursor highlighting the played bar. -->
-        <attr name="alphaTabBarCursorColor" format="color" />
+        <attr name="alphaTabBarCursorFillColor" format="color" />
         <!-- The fill color of the cursor marking the played beat. -->
-        <attr name="alphaTabBeatCursorColor" format="color" />
+        <attr name="alphaTabBeatCursorFillColor" format="color" />
         <!-- The fill color of the playback range selection. -->
-        <attr name="alphaTabSelectionColor" format="color" />
+        <attr name="alphaTabSelectionFillColor" format="color" />
     </declare-styleable>
 </resources>

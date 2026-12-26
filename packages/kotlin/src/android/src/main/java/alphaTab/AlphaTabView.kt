@@ -41,7 +41,7 @@ import net.alphatab.R
  * view attaching to the same engine later shows the score without reloading it.
  *
  * The score is set through [source] and [trackSelection] (in XML through the `alphaTabFile`,
- * `alphaTabTex` and `alphaTabTracks` attributes), or through [tracks]. [state] provides the
+ * `alphaTabTex` and `alphaTabTrackSelection` attributes), or through [tracks]. [state] provides the
  * observable state of the engine.
  *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
@@ -222,14 +222,14 @@ public class AlphaTabView : RelativeLayout {
     private fun readAttributes(context: Context, attrs: AttributeSet?, defStyleAttr: Int) {
         val a = context.obtainStyledAttributes(attrs, R.styleable.AlphaTabView, defStyleAttr, 0)
         try {
-            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBarCursorColor)) {
-                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBarCursorColor, barCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBarCursorFillColor)) {
+                barCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBarCursorFillColor, barCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBeatCursorColor)) {
-                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBeatCursorColor, beatCursorFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabBeatCursorFillColor)) {
+                beatCursorFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabBeatCursorFillColor, beatCursorFillColor)
             }
-            if (a.hasValue(R.styleable.AlphaTabView_alphaTabSelectionColor)) {
-                selectionFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabSelectionColor, selectionFillColor)
+            if (a.hasValue(R.styleable.AlphaTabView_alphaTabSelectionFillColor)) {
+                selectionFillColor = a.getColor(R.styleable.AlphaTabView_alphaTabSelectionFillColor, selectionFillColor)
             }
             if (a.hasValue(R.styleable.AlphaTabView_alphaTabLayoutMode)) {
                 _settings.display.layoutMode =
@@ -249,7 +249,7 @@ public class AlphaTabView : RelativeLayout {
                 tex != null -> AlphaTabSource.tex(tex)
                 else -> null
             }
-            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_alphaTabTracks))
+            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_alphaTabTrackSelection))
         } finally {
             a.recycle()
         }
