@@ -847,10 +847,8 @@ export abstract class LineBarRenderer extends BarRendererBase {
         const masterBar = this.bar.masterBar;
         const previous = this.previousRenderedMasterBar;
         return (
-            masterBar.hasTimeSignature &&
             StaffDisplayResolver.isPrimaryForElement(this.staff!, this.resolveTimeSignatureDisplay()) &&
             (!previous ||
-                !previous.hasTimeSignature ||
                 masterBar.timeSignatureNumerator !== previous.timeSignatureNumerator ||
                 masterBar.timeSignatureDenominator !== previous.timeSignatureDenominator ||
                 this.startsFreeTime)

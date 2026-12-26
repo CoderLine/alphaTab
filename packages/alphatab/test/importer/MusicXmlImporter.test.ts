@@ -1001,13 +1001,14 @@ describe('MusicXmlImporterTests', () => {
         const starts = (score: Score) => score.masterBars.map(m => m.start / 960);
 
         const senza = '<time><senza-misura/></time>';
-        const hasSignature = (score: Score) => score.masterBars.map(m => m.hasTimeSignature);
+        const isHidden = (score: Score) =>
+            score.tracks[0].staves[0].bars.map(b => b.scoreDisplay?.timeSignature?.isVisible === false);
 
         it('missing-from-content', () => {
             const score = load([[measure(1, note(4.5)), measure(2, note(3)), measure(3, ''), measure(4, note(27))]]);
             expect(signatures(score)).toEqual(['9/8', '3/4', '3/4', '27/4']);
             expect(starts(score)).toEqual([0, 4.5, 7.5, 10.5]);
-            expect(hasSignature(score)).toEqual([false, false, false, false]);
+            expect(isHidden(score)).toEqual([true, true, true, true]);
         });
 
         it('missing-with-pickup', () => {
@@ -1021,11 +1022,28 @@ describe('MusicXmlImporterTests', () => {
         it('missing-until-written', () => {
             const different = load([[measure(1, note(5)), measure(2, note(3), time(3, 4)), measure(3, note(3))]]);
             expect(signatures(different)).toEqual(['5/4', '3/4', '3/4']);
-            expect(hasSignature(different)).toEqual([false, true, true]);
+            expect(isHidden(different)).toEqual([true, false, false]);
 
             const equal = load([[measure(1, note(3)), measure(2, note(3)), measure(3, note(3), time(3, 4))]]);
             expect(signatures(equal)).toEqual(['3/4', '3/4', '3/4']);
-            expect(hasSignature(equal)).toEqual([false, false, true]);
+            expect(isHidden(equal)).toEqual([false, false, false]);
+        });
+
+        it('written-equals-bars-before', () => {
+            const common = '<time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>';
+            const pickup = load([
+                [measure(1, note(1)), measure(2, note(4)), measure(3, note(4)), measure(4, note(4), common)]
+            ]);
+            expect(isHidden(pickup)).toEqual([true, false, false, false]);
+            expect(pickup.masterBars.map(m => m.timeSignatureCommon)).toEqual([false, true, true, true]);
+
+            const hiddenInFile = load([
+                [measure(1, note(3)), measure(2, note(3), time(3, 4, ' print-object="no"')), measure(3, note(3))]
+            ]);
+            expect(isHidden(hiddenInFile)).toEqual([true, true, false]);
+
+            const freeTime = load([[measure(1, note(4), senza), measure(2, note(4)), measure(3, note(4), time(4, 4))]]);
+            expect(isHidden(freeTime)).toEqual([true, true, false]);
         });
 
         it('missing-with-two-tracks', () => {
@@ -1041,7 +1059,7 @@ describe('MusicXmlImporterTests', () => {
                 [measure(1, note(3), time(3, 4)), measure(2, note(3))]
             ]);
             expect(starts(onlySecond)).toEqual([0, 3]);
-            expect(hasSignature(onlySecond)).toEqual([true, false]);
+            expect(isHidden(onlySecond)).toEqual([false, true]);
         });
 
         it('missing-with-tempo-change', () => {
@@ -1066,21 +1084,31 @@ describe('MusicXmlImporterTests', () => {
             ]);
             expect(score.masterBars.map(m => m.isFreeTime)).toEqual([false, true, true, false]);
             expect(starts(score)).toEqual([0, 3, 11, 14]);
-            expect(hasSignature(score)).toEqual([true, false, false, true]);
+            expect(isHidden(score)).toEqual([false, true, true, false]);
         });
 
         it('hidden', () => {
             const visibility = (score: Score) =>
                 score.tracks[0].staves.map(s => s.bars[0].scoreDisplay?.timeSignature?.isVisible);
+            const isHiddenEverywhere = (score: Score) =>
+                score.tracks.every(t =>
+                    t.staves.every(
+                        s =>
+                            s.bars[0].scoreDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].tabDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].slashDisplay?.timeSignature?.isVisible === false &&
+                            s.bars[0].numberedDisplay?.timeSignature?.isVisible === false
+                    )
+                );
+
+            const calculated = load([[measure(1, note(3), '<staves>2</staves>')], [measure(1, note(3))]]);
+            expect(isHiddenEverywhere(calculated)).toBe(true);
 
             // the second staff is declared after the time signature
             const wholeTrack = load([[measure(1, note(3), `${time(3, 4, ' print-object="no"')}<staves>2</staves>`)]]);
             expect(signatures(wholeTrack)).toEqual(['3/4']);
             expect(visibility(wholeTrack)).toEqual([false, false]);
-            expect(wholeTrack.tracks[0].staves.map(s => s.bars[0].tabDisplay?.timeSignature?.isVisible)).toEqual([
-                false,
-                false
-            ]);
+            expect(isHiddenEverywhere(wholeTrack)).toBe(true);
 
             // apps can show the staves separately, so the sign of one staff does not replace the one of another
             const oneStaff = load([

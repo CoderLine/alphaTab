@@ -362,6 +362,10 @@ export class MusicXmlImporter extends ScoreImporter {
      * Per master bar, the length of its longest part in ticks.
      */
     private _contentLengths: number[] = [];
+    /** Per master bar, whether a time signature of the file is in effect. */
+    private _hasTimeSignature: boolean[] = [];
+    /** The indexes of the master bars with a time signature hidden by the file. */
+    private _hiddenTimeSignatures: Set<number> = new Set<number>();
     /**
      * Per master bar, the smallest `default-x` of its notes except whole-measure rests.
      */
@@ -1486,8 +1490,7 @@ export class MusicXmlImporter extends ScoreImporter {
             this._measureWidths.push(Number.NaN);
             this._contentStarts.push(Number.NaN);
             this._contentLengths.push(0);
-            newMasterBar.hasTimeSignature =
-                newMasterBar.index > 0 && newMasterBar.previousMasterBar!.hasTimeSignature;
+            this._hasTimeSignature.push(newMasterBar.index > 0 && this._hasTimeSignature[newMasterBar.index - 1]);
             if (newMasterBar.index > 0) {
                 newMasterBar.timeSignatureDenominator = newMasterBar.previousMasterBar!.timeSignatureDenominator;
                 newMasterBar.timeSignatureNumerator = newMasterBar.previousMasterBar!.timeSignatureNumerator;
@@ -1538,9 +1541,12 @@ export class MusicXmlImporter extends ScoreImporter {
      * numbers of their time signature only give them this length.
      */
     private _applyContentLengths() {
+        if (!this._hasTimeSignature.includes(false)) {
+            return;
+        }
         let eighths = 8;
         for (const masterBar of this._score.masterBars) {
-            if (masterBar.hasTimeSignature) {
+            if (this._hasTimeSignature[masterBar.index]) {
                 continue;
             }
 
@@ -1555,6 +1561,39 @@ export class MusicXmlImporter extends ScoreImporter {
                 tempo.ratioPosition *= nominalLength / masterBar.calculateDuration(false);
             }
         }
+
+        // signatures are drawn where they change: a written one equal to the bars before it shows at the first of them
+        let written: MasterBar | null = null;
+        for (let i = this._score.masterBars.length - 1; i >= 0; i--) {
+            const masterBar = this._score.masterBars[i];
+            if (this._hasTimeSignature[i]) {
+                written = this._hiddenTimeSignatures.has(i) ? null : masterBar;
+            } else if (
+                !masterBar.isFreeTime &&
+                written?.timeSignatureNumerator === masterBar.timeSignatureNumerator &&
+                written?.timeSignatureDenominator === masterBar.timeSignatureDenominator
+            ) {
+                masterBar.timeSignatureCommon = written!.timeSignatureCommon;
+            } else {
+                written = null;
+                for (const track of this._score.tracks) {
+                    for (const staff of track.staves) {
+                        this._hideTimeSignature(staff.bars[i]);
+                    }
+                }
+            }
+        }
+    }
+
+    private _hideTimeSignature(bar: Bar) {
+        bar.scoreDisplay ??= {};
+        bar.scoreDisplay!.timeSignature = { isVisible: false };
+        bar.tabDisplay ??= {};
+        bar.tabDisplay!.timeSignature = { isVisible: false };
+        bar.slashDisplay ??= {};
+        bar.slashDisplay!.timeSignature = { isVisible: false };
+        bar.numberedDisplay ??= {};
+        bar.numberedDisplay!.timeSignature = { isVisible: false };
     }
 
     private _parsePartMeasure(element: XmlNode, masterBar: MasterBar, track: Track, implicit: boolean) {
@@ -2368,12 +2407,9 @@ export class MusicXmlImporter extends ScoreImporter {
             // a sign hidden for one staff only stands on another staff, apps can show the staves separately
             const time = element.findChildElement('time');
             if (time?.getAttribute('print-object') === 'no' && !time!.attributes.has('number')) {
+                this._hiddenTimeSignatures.add(masterBar.index);
                 for (const s of track.staves) {
-                    bar = this._getOrCreateBar(s, masterBar);
-                    bar.scoreDisplay ??= {};
-                    bar.scoreDisplay!.timeSignature = { isVisible: false };
-                    bar.tabDisplay ??= {};
-                    bar.tabDisplay!.timeSignature = { isVisible: false };
+                    this._hideTimeSignature(this._getOrCreateBar(s, masterBar));
                 }
             }
         } else {
@@ -2611,7 +2647,7 @@ export class MusicXmlImporter extends ScoreImporter {
             const v: string = c.innerText;
             switch (c.localName) {
                 case 'beats':
-                    masterBar.hasTimeSignature = true;
+                    this._hasTimeSignature[masterBar.index] = true;
                     masterBar.isFreeTime = false;
                     if (!beatsParsed) {
                         if (v.indexOf('+') === -1) {
@@ -2640,7 +2676,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 // case 'interchangeable': Not supported
                 case 'senza-misura':
-                    masterBar.hasTimeSignature = false;
+                    this._hasTimeSignature[masterBar.index] = false;
                     masterBar.isFreeTime = true;
                     break;
             }

@@ -37,7 +37,6 @@ export class MasterBarSerializer {
         'timesignaturedenominator',
         'timesignaturecommon',
         'beamingrules',
-        'hastimesignature',
         'isfreetime',
         'tripletfeel',
         'section',
@@ -95,15 +94,12 @@ export class MasterBarSerializer {
                     }
                     return true;
                 case 12:
-                    obj.hasTimeSignature = r.readBoolean();
-                    return true;
-                case 13:
                     obj.isFreeTime = r.readBoolean();
                     return true;
-                case 14:
+                case 13:
                     obj.tripletFeel = JsonHelper.parseEnum<TripletFeel>(r.readValue(), TripletFeel)!;
                     return true;
-                case 15:
+                case 14:
                     if (r.isNullish()) {
                         obj.section = null;
                     } else {
@@ -111,28 +107,28 @@ export class MasterBarSerializer {
                         SectionSerializer.read(obj.section, r);
                     }
                     return true;
-                case 16:
+                case 15:
                     MasterBarSerializer._readTempoAutomations(obj, r);
                     return true;
-                case 17:
+                case 16:
                     MasterBarSerializer._readSyncPoints(obj, r);
                     return true;
-                case 18:
+                case 17:
                     MasterBarSerializer._readFermata(obj, r);
                     return true;
-                case 19:
+                case 18:
                     obj.start = r.readNumber();
                     return true;
-                case 20:
+                case 19:
                     obj.isAnacrusis = r.readBoolean();
                     return true;
-                case 21:
+                case 20:
                     obj.displayScale = r.readNumber();
                     return true;
-                case 22:
+                case 21:
                     obj.displayWidth = r.readNumber();
                     return true;
-                case 23:
+                case 22:
                     for (const i of r.readValue() as number[]) {
                         obj.addDirection(JsonHelper.parseEnum<Direction>(i, Direction)!);
                     }
@@ -187,43 +183,42 @@ export class MasterBarSerializer {
             w.field(11);
             BeamingRulesSerializer.write(obj.beamingRules, w);
         }
-        w.booleanField(12, obj.hasTimeSignature);
-        w.booleanField(13, obj.isFreeTime);
-        w.numberField(14, obj.tripletFeel as number);
+        w.booleanField(12, obj.isFreeTime);
+        w.numberField(13, obj.tripletFeel as number);
         if (obj.section) {
-            w.field(15);
+            w.field(14);
             SectionSerializer.write(obj.section, w);
         }
-        w.arrayField(16, obj.tempoAutomations!.length);
+        w.arrayField(15, obj.tempoAutomations!.length);
         for (const i of obj.tempoAutomations!) {
             AutomationSerializer.write(i, w);
         }
         w.endArray();
         if (obj.syncPoints !== undefined) {
-            w.arrayField(17, obj.syncPoints!.length);
+            w.arrayField(16, obj.syncPoints!.length);
             for (const i of obj.syncPoints!) {
                 AutomationSerializer.write(i, w);
             }
             w.endArray();
         }
         if (obj.fermata !== null) {
-            w.mapField(18);
+            w.mapField(17);
             for (const [k, v] of obj.fermata!) {
                 w.prop(k.toString());
                 FermataSerializer.write(v, w);
             }
             w.endMap();
         }
-        w.numberField(19, obj.start);
-        w.booleanField(20, obj.isAnacrusis);
-        w.numberField(21, obj.displayScale);
-        w.numberField(22, obj.displayWidth);
+        w.numberField(18, obj.start);
+        w.booleanField(19, obj.isAnacrusis);
+        w.numberField(20, obj.displayScale);
+        w.numberField(21, obj.displayWidth);
         if (obj.directions !== null) {
             const a: number[] = [];
             for (const v of obj.directions!) {
                 a.push(v as number);
             }
-            w.valueField(23, a);
+            w.valueField(22, a);
         }
         w.endObject();
     }
