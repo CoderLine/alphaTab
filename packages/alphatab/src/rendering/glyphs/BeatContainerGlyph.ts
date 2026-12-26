@@ -786,7 +786,12 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         const preBeatStretch: number = preNotes ? preNotes.computedWidth + this.onNotes.onTimeX : this.onNotes.onTimeX;
 
         const room = Math.max(this._tieRoom, this.graceRoom);
-        layoutings.addBeatSpring(this, preBeatStretch, this.postBeatStretch, room);
+        // fractional tuplet ticks: only the start of the next beat is exact
+        const beat = this.beat;
+        const roomEnd = beat.isLastOfVoice
+            ? beat.absoluteDisplayStart + beat.displayDuration
+            : beat.nextBeat!.absoluteDisplayStart;
+        layoutings.addBeatSpring(this, preBeatStretch, this.postBeatStretch, room, roomEnd);
 
         // store sizes for usages in effects
         // we might have empty content in the individual bar renderers, but need to know

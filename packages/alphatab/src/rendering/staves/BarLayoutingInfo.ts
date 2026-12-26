@@ -123,6 +123,9 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     // per span rod its start time, end time and the distance required between their on-time positions
     private readonly _spanRods: number[] = [];
 
+    // per beat with room its start time, the start time of the next beat in its voice and the room
+    private readonly _roomRods: number[] = [];
+
     // Safety floor preventing overlay items from touching at the minimum-force boundary
     // (rare; in normal layouts justification slack dominates).
     private static readonly _overlayMinPadding: number = 3;
@@ -420,13 +423,15 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     /**
      * @param room The room the beat needs between its post-beat content and the next beat in its voice. A grace beat,
      * standing at a fixed distance from the next one, takes it into its width; any other beat requires it as a minimum
-     * of that distance ({@link Spring.postRoom}).
+     * of that distance ({@link Spring.postRoom}), or over the springs of faster notes in between.
+     * @param roomEnd The start of that next beat, the end of the beat for the last one of the voice.
      */
     public addBeatSpring(
         beat: BeatContainerGlyphBase,
         preBeatSize: number,
         postBeatSize: number,
-        room: number = 0
+        room: number = 0,
+        roomEnd: number = 0
     ): void {
         const start: number = beat.absoluteDisplayStart;
         if (beat.graceType !== GraceType.None) {
@@ -452,7 +457,11 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         } else {
             // the room of the grace beats before it is added in finish
             const spring = this.addSpring(start, beat.displayDuration, 0, preBeatSize, postBeatSize, beat.isEmptyBeat);
-            spring.postRoom = Math.max(spring.postRoom, room);
+            if (room > 0) {
+                this._roomRods.push(start);
+                this._roomRods.push(roomEnd);
+                this._roomRods.push(room);
+            }
             beat.spring = spring;
         }
     }
@@ -576,6 +585,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
         // calculate the force required to have at least the minimum size.
         this.minStretchForce = 0;
+        this._applyRoomRods(sortedSprings);
         for (let i = 0; i < sortedSprings.length; i++) {
             const currentSpring = sortedSprings[i];
             let requiredSpace = 0;
@@ -617,6 +627,23 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         }
 
         this._updateSpringsByStretchForce();
+    }
+
+    /** Requires the room of each beat up to the next beat of its voice, over the springs of faster notes in between. */
+    private _applyRoomRods(sortedSprings: Spring[]): void {
+        const rods = this._roomRods;
+        for (let r = 0; r < rods.length; r += 3) {
+            const spring = this.springs.get(rods[r])!;
+            const roomEnd = rods[r + 1];
+            const room = rods[r + 2];
+            const next = spring.index + 1;
+            if (next < sortedSprings.length && sortedSprings[next].timePosition < roomEnd) {
+                const endSize = this.springs.has(roomEnd) ? this.springs.get(roomEnd)!.preSpringWidth : 0;
+                this._applySpanRod(sortedSprings, rods[r], roomEnd, spring.postSpringWidth + room + endSize);
+            } else {
+                spring.postRoom = Math.max(spring.postRoom, room);
+            }
+        }
     }
 
     /**
