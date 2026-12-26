@@ -7650,15 +7650,10 @@ public final class alphaTab/synth/PositionChangedEventArgs {
 	public final fun setSeek (Z)V
 }
 
-public final class alphaTab/synth/SynthAudioSink : alphaTab/alphaSynth/player/ISynthAudioSink {
-	public fun commit ()V
-	public fun flush (D)D
+public final class alphaTab/synth/SynthAudioSink {
 	public final fun getCapacityFrames ()I
 	public final fun getOutputLatencyFrames ()I
-	public fun getWritableFrames ()D
-	public fun playOneShot (LalphaTab/core/ecmaScript/Float32Array;DD)V
 	public final fun read ([FII)V
 	public final fun setOutputLatencyFrames (I)V
-	public fun write (LalphaTab/core/ecmaScript/Float32Array;D)V
 }
 

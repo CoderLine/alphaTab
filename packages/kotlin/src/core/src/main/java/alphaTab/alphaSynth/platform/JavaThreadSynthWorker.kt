@@ -2,14 +2,36 @@ package alphaTab.alphaSynth.platform
 
 import alphaTab.alphaSynth.core.audio.ogg.VorbisDecoder
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
+import alphaTab.alphaSynth.player.ISynthAudioSink
 import alphaTab.alphaSynth.player.SynthWorkerHandler
 import alphaTab.alphaSynth.player.SynthWorkerOutput
+import alphaTab.core.ecmaScript.Float32Array
 import alphaTab.synth.SynthAudioSink
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.LockSupport
+
+/** The producer side of a [SynthAudioSink] for the [SynthWorkerHandler]. */
+private class SynthAudioSinkProducer(private val _sink: SynthAudioSink) : ISynthAudioSink {
+    override val writableFrames: Double
+        get() = _sink.writableFrames
+
+    override fun write(samples: Float32Array, frames: Double) {
+        _sink.write(samples, frames)
+    }
+
+    override fun commit() {
+        _sink.commit()
+    }
+
+    override fun flush(fadeFrames: Double): Double = _sink.flush(fadeFrames)
+
+    override fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
+        _sink.playOneShot(samples, frames, fadeFrames)
+    }
+}
 
 /**
  * Runs a [SynthWorkerHandler] on a dedicated Java thread, the native counterpart of the web
@@ -110,7 +132,7 @@ internal class JavaThreadSynthWorker(
     }
 
     private fun run() {
-        guard { handler.init(sink, sampleRate, this) }
+        guard { handler.init(SynthAudioSinkProducer(sink), sampleRate, this) }
         runMicrotasks()
         while (!_stopped) {
             var worked = false

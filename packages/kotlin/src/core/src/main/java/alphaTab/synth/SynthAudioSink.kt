@@ -1,6 +1,5 @@
 package alphaTab.synth
 
-import alphaTab.alphaSynth.player.ISynthAudioSink
 import alphaTab.core.ecmaScript.Float32Array
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -9,9 +8,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Native [ISynthAudioSink]: a lock-free single-producer single-consumer ring of interleaved
- * stereo frames between the synthesis thread (producer, `SynthWorkerHandler`) and the audio
- * thread (consumer, [read]).
+ * The rendered audio of a player, pulled by its [ISynthAudioDevice]: a lock-free single-producer
+ * single-consumer ring of interleaved stereo frames between the synthesis thread (producer,
+ * `SynthWorkerHandler`) and the audio thread (consumer, [read]).
  *
  * Flush and position semantics match the web `PortAudioConsumer`: a flush starts a new epoch; the
  * consumer fades the audio it was about to play over the requested frames (linear,
@@ -37,7 +36,7 @@ import kotlin.math.min
  * @param sampleRate Sample rate of the rendered audio.
  * @param bufferTimeMilliseconds Ring size, rounded up to a multiple of 128 frames.
  */
-public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
+public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) {
     internal companion object {
         /** Report slots between the audio thread and the synthesis thread. */
         const val REPORT_CAPACITY: Int = 256
@@ -167,10 +166,10 @@ public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeM
 
     // ─── producer (synthesis thread) ─────────────────────────────────
 
-    override val writableFrames: Double
+    internal val writableFrames: Double
         get() = (capacityFrames - (_written - _read)).toDouble()
 
-    override fun write(samples: Float32Array, frames: Double) {
+    internal fun write(samples: Float32Array, frames: Double) {
         var count = frames.toInt()
         val writable = writableFrames.toInt()
         if (count > writable) {
@@ -192,10 +191,10 @@ public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeM
     }
 
     /** No-op: every written frame is visible to the consumer once [write] returns. */
-    override fun commit() {
+    internal fun commit() {
     }
 
-    override fun flush(fadeFrames: Double): Double {
+    internal fun flush(fadeFrames: Double): Double {
         _producerEpoch++
         val request = FlushRequest(_producerEpoch, _written, max(0, fadeFrames.toInt()))
         _flushTail.next = request
@@ -203,7 +202,7 @@ public class SynthAudioSink internal constructor(sampleRate: Double, bufferTimeM
         return _producerEpoch.toDouble()
     }
 
-    override fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
+    internal fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
         _pendingOneShot.set(OneShot(samples.data, frames.toInt(), max(0, fadeFrames.toInt())))
     }
 

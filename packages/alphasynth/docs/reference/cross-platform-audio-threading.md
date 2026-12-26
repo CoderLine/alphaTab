@@ -60,7 +60,8 @@ seek/stop/pause are ignored.
 
 `SynthAudioSink` (`packages/csharp/src/AlphaTab/Synth/`,
 `packages/kotlin/src/core/src/main/java/alphaTab/synth/`) is the native
-`ISynthAudioSink`: a single-producer single-consumer ring. Only the synthesis
+`ISynthAudioSink` (in Kotlin through a forwarding adapter, which keeps the
+producer side out of the public API): a single-producer single-consumer ring. Only the synthesis
 thread writes; only the audio callback reads. No locks: volatile loads/stores of
 absolute frame counters, plus two lock-free queues.
 
