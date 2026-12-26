@@ -20,6 +20,7 @@ alphaTab opens the `.tef` files of [TablEdit](https://tabledit.com/) 3 like any 
 <AlphaTab tex={false} file="/files/tabledit-effects.tef" />
 
 #### importer: MusicXML files look and sound closer to the original
+https://github.com/CoderLine/alphaTab/pull/3180
 https://github.com/CoderLine/alphaTab/pull/3179
 https://github.com/CoderLine/alphaTab/pull/3169
 https://github.com/CoderLine/alphaTab/pull/3159
@@ -301,6 +302,7 @@ The attribution is the official logo, "♪ αlphαTab". You can move it to the f
 See [Position and label](/docs/attribution#position-and-label).
 
 #### render: minimum distance between staves
+https://github.com/CoderLine/alphaTab/pull/3180
 
 The staves of a system stand only as far apart as their notes and texts need, so the distance differs from system to system. [`display.minStaffDistance`](/docs/reference/settings/display/minstaffdistance) sets a minimum, for example to give piano music more room:
 
@@ -539,7 +541,7 @@ api.applySettings((settings) => {
 * Notes of the same pitch at the same time in one track sound as one note, not several times as loud ([#3107](https://github.com/CoderLine/alphaTab/pull/3107)).
 * Bends and vibrato of the 5th and 13th track of an alphaTex song play with the instrument of the track, not as drums ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Bends and dives that reach their target early and hold it, as in Guitar Pro 3 to 5 files, are played that way instead of rising slowly over the whole note ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
-* [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo.
+* [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play transposed tracks at the right pitch ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * Volume, mute, solo and transposition of a track can be set at any time, also in [`scoreLoaded`](/docs/reference/api/scoreloaded), and stay when the player changes ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * A position or sync points that your app sets in [`midiLoaded`](/docs/reference/api/midiloaded) stay ([#3130](https://github.com/CoderLine/alphaTab/pull/3130), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
@@ -569,11 +571,11 @@ api.applySettings((settings) => {
 
 * Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
-* Rests in bars with several voices no longer overlap the notes of other voices, keep a small gap to them and do not stand in their beams if there is room. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
-* In bars with three or four voices, the stems of the third voice point up.
-* Short beams inside of a group point to the notes they form a beat with, and beams keep clear of grace notes below them.
-* Only written dynamics are drawn: a song without dynamics no longer starts with an `f`. See [Static dynamics](/docs/features/render/coverage-dynamics#static).
-* The line above notes that ring has the label `let ring`, as in Guitar Pro.
+* Rests in bars with several voices no longer overlap the notes of other voices, keep a small gap to them and do not stand in their beams if there is room. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* In bars with three or four voices, the stems of the third voice point up ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Short beams inside of a group point to the notes they form a beat with, and beams keep clear of grace notes below them ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Only written dynamics are drawn: a song without dynamics no longer starts with an `f`. See [Static dynamics](/docs/features/render/coverage-dynamics#static) ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The line above notes that ring has the label `let ring`, as in Guitar Pro ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * Long lyrics and beat texts also widen the bar when the second voice starts before the first ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Texts, chords and hairpins are drawn when all rests of a second voice are hidden ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Multi-bar rests end with the bar line of their last bar, such as a repeat end with its count, a double bar or the final bar line. The horizontal layout does not draw their bars again behind them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
@@ -596,8 +598,8 @@ api.applySettings((settings) => {
 * Guitar Pro 6 to 8 files that use the same bar for several measures load fast and with the right notes ([#3164](https://github.com/CoderLine/alphaTab/pull/3164)).
 * Grace chords and tied drum notes of Guitar Pro 3 to 5 files are read as Guitar Pro shows them ([#3137](https://github.com/CoderLine/alphaTab/pull/3137), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * Drum notes that are not in the drum kit keep their sound and stay on the staff ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
-* Guitar Pro 3 to 5 files show no dynamics, as in Guitar Pro 8.
-* The percussion clef is recognized in more Guitar Pro 6 to 8 files.
+* Guitar Pro 3 to 5 files show no dynamics, as in Guitar Pro 8 ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The percussion clef is recognized in more Guitar Pro 6 to 8 files ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * Volume and balance changes are read from Guitar Pro 6 to 8 files and written on export ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files contain bends with more than four points, the right octave for harmonics, tempo steps that do not glide, and voices that start late in a bar at their place ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Exported Guitar Pro files play the right drums when the score uses the ids of the default drum kit. Guitar Pro no longer crashes on drum sounds without a note head ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -608,7 +610,7 @@ api.applySettings((settings) => {
 * Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
-* Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it.
+* Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * alphaTex: `()` is loaded as an empty beat. It was drawn as a rest ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
@@ -632,10 +634,10 @@ api.applySettings((settings) => {
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * With [lazy loading](/docs/features/interact/lazy-loading), rows are drawn shortly before they scroll into view, so they are not empty for a moment while the score scrolls. This needs Chrome 120, Firefox 141 or Safari 26 ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
-* The score fits between the padding of its container and is not cut off or scrolled sideways.
-* A container in the shadow root of a web component shows the score with the right font, and a selector in [`player.scrollElement`](/docs/reference/settings/player/scrollelement) finds elements in the same shadow root.
-* Settings, files and SoundFonts that come from another window or an iframe are accepted.
-* The console shows fewer messages: no false warnings about fonts that are still loading, and no warnings about details of a file that alphaTab repaired.
+* The score fits between the padding of its container and is not cut off or scrolled sideways ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* A container in the shadow root of a web component shows the score with the right font, and a selector in [`player.scrollElement`](/docs/reference/settings/player/scrollelement) finds elements in the same shadow root ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Settings, files and SoundFonts that come from another window or an iframe are accepted ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The console shows fewer messages: no false warnings about fonts that are still loading, and no warnings about details of a file that alphaTab repaired ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * A slow download no longer replaces a score that you loaded later ([#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
 * The `html5` engine stays sharp when the window moves to a screen with another scaling, and draws all parts of the score in your colors ([#3117](https://github.com/CoderLine/alphaTab/pull/3117), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * You can call [`render()`](/docs/reference/api/render) inside [`renderFinished`](/docs/reference/api/renderfinished), for example to fit the scale ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
