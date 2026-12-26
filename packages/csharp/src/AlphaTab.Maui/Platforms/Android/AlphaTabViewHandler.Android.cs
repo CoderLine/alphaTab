@@ -1,13 +1,10 @@
 using AlphaTab.Maui.Platforms.Android;
-using Microsoft.Maui;
 using Microsoft.Maui.Platform;
 
 namespace AlphaTab.Maui;
 
 public partial class AlphaTabViewHandler
 {
-    private bool IsClickGesture => (((IElementHandler)this).PlatformView as AlphaTabAndroidView)?.IsTapping ?? false;
-
     /// <inheritdoc />
     protected override AlphaTabAndroidView CreatePlatformView()
     {

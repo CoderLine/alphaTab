@@ -180,28 +180,6 @@ public class AlphaTabView : View, IAlphaTabView
     /// <summary>The observable state of the displayed engine, <c>null</c> while there is none.</summary>
     public AlphaTabState? State => (AlphaTabState?)GetValue(StateProperty);
 
-    /// <summary>
-    /// Raised when the user taps or clicks a beat. Not raised for the long press starting a playback
-    /// range selection.
-    /// </summary>
-    public event EventHandler<Beat>? BeatClicked;
-
-    /// <summary>
-    /// Raised when the user taps or clicks a note. Not raised for the long press starting a playback
-    /// range selection.
-    /// </summary>
-    public event EventHandler<Note>? NoteClicked;
-
-    void IAlphaTabView.OnBeatClicked(Beat beat)
-    {
-        BeatClicked?.Invoke(this, beat);
-    }
-
-    void IAlphaTabView.OnNoteClicked(Note note)
-    {
-        NoteClicked?.Invoke(this, note);
-    }
-
     /// <inheritdoc />
     protected override void OnHandlerChanged()
     {

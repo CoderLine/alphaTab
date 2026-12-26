@@ -1,4 +1,3 @@
-using AlphaTab.Model;
 using Microsoft.Maui;
 using Color = Microsoft.Maui.Graphics.Color;
 
@@ -19,10 +18,4 @@ public interface IAlphaTabView : IView
 
     /// <summary>The fill of the playback range selection.</summary>
     Color SelectionFillColor { get; }
-
-    /// <summary>Called by the handler when the user tapped or clicked <paramref name="beat"/>.</summary>
-    void OnBeatClicked(Beat beat);
-
-    /// <summary>Called by the handler when the user tapped or clicked <paramref name="note"/>.</summary>
-    void OnNoteClicked(Note note);
 }

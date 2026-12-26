@@ -245,19 +245,21 @@ The score scrolls in both directions and follows the cursor during playback, as 
 
 A tap seeks to the beat, and a long press followed by a drag selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction) and [change the time of the long press](/docs/reference/settings/player/touchholdtimeinmilliseconds).
 
-To react to a tap yourself, pass `onBeatClick`. This example also takes the color of the beat cursor from your theme:
+To react to a tap yourself, collect the events of the engine. This example also takes the color of the beat cursor from your theme:
 
 ```kotlin
+LaunchedEffect(state) {
+    state.api.beatClicked.asFlow().collect { beat -> state.api.playBeat(beat) }
+}
 AlphaTab(
     state = state,
     source = source,
     colors = AlphaTabDefaults.colors(beatCursor = MaterialTheme.colorScheme.primary),
     contentPadding = PaddingValues(16.dp),
-    onBeatClick = { beat -> state.api.playBeat(beat) },
 )
 ```
 
-`onNoteClick` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. `contentPadding` is space around the score that scrolls with it.
+`noteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them. `contentPadding` is space around the score that scrolls with it.
 
 The cursors and the selection lie below the notation. Set their colors with `AlphaTabDefaults.colors()`. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources). Screen readers announce the title and artist of the score.
 

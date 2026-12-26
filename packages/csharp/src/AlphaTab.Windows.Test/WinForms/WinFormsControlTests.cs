@@ -486,13 +486,13 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Interactive)]
-    public void ClickOnAPartialReachesBeatMouseDown()
+    public void ClickOnAPartialRaisesBeatClicked()
     {
         var control = CreateControl(TestScores.Tex);
         Show(control, onScreen: true);
         WaitForPartials(control);
         Beat? clicked = null;
-        control.Api.BeatMouseDown.On(b => clicked = b);
+        control.Api.BeatClicked.On(b => clicked = b);
         Ui.PumpForms(() => control.Api.Renderer.BoundsLookup?.IsFinished == true, "bounds");
 
         var beatBounds = control.Api.Renderer.BoundsLookup!.StaffSystems[0].Bars[0].Bars[0].Beats[1];
@@ -504,7 +504,7 @@ public class WinFormsControlTests
         var screen = control.PointToScreen(new Point(x, y));
         Ui.Click(screen.X, screen.Y);
 
-        Ui.PumpForms(() => clicked != null, "beatMouseDown");
+        Ui.PumpForms(() => clicked != null, "beatClicked");
         Assert.AreSame(beatBounds.Beat, clicked);
     }
 }

@@ -174,13 +174,13 @@ To keep playing in the background, set `PauseOnBackground="False"`. If your app 
 
 The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. A tap seeks to the beat. A long press followed by a drag, or a drag with the mouse, selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction) and [change the time of the long press](/docs/reference/settings/player/touchholdtimeinmilliseconds).
 
-To react to a tap yourself, use the events of the view:
+To react to a tap yourself, subscribe to the events of the engine:
 
 ```csharp
-score.BeatClicked += (_, beat) => score.Api!.PlayBeat(beat);
+api.BeatClicked.On(beat => api.PlayBeat(beat));
 ```
 
-`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
+`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
 
 The cursors and the selection lie below the notation. Color them with `BarCursorFillColor`, `BeatCursorFillColor` and `SelectionFillColor`, also with `AppThemeBinding` for light and dark themes, as in the page above. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
 

@@ -33,6 +33,8 @@ Beats always resolve. Notes resolve only when `core.includeNoteBounds` is enable
 
 On the web, alphaTab also dispatches these events on its element, named `alphaTab.beatMouseDown` and so on. `event.detail` is the beat or note, and `event.originalEvent` the mouse or pointer event with the position and the pressed keys. If you handle the click yourself, [turn the built-in seek and selection off](./enabling-and-disabling-interaction).
 
+On .NET and Android, two more events, `beatClicked` and `noteClicked`, fire once per click or tap, but not when the user selects a range. Use them instead of the down events, which also fire when a selection starts. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android), [Compose on Android](/docs/features/extend/compose-android) and the [.NET controls](/docs/getting-started/configuration-net#where-next).
+
 ## Taps, swipes and holds
 
 With a finger or pen on the web, a tap fires the down and the up event once the finger lifts. A swipe scrolls the page and fires nothing. Holding and then dragging [selects a range](./range-selection#touch) and fires the down, move and up events like a drag with the mouse, unless range selection is off.

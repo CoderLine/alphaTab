@@ -165,10 +165,10 @@ The score scrolls in both directions and follows the cursor during playback, as 
 To react to a click yourself, subscribe to the events of the engine:
 
 ```csharp
-api.BeatMouseDown.On(beat => api.PlayBeat(beat));
+api.BeatClicked.On(beat => api.PlayBeat(beat));
 ```
 
-`NoteMouseDown` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on.
+`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
 
 The cursors and the selection lie below the notation. Color them with `BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` on the view, or for the whole app with these resources, per theme variant:
 

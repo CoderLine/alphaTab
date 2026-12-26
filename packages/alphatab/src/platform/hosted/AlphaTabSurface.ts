@@ -29,10 +29,16 @@ export class SurfacePointerEventArgs {
      */
     public readonly nativeEvent: unknown;
 
-    public constructor(x: number, y: number, nativeEvent: unknown) {
+    /**
+     * Whether a release can be a click: the gesture was neither cancelled nor started by holding.
+     */
+    public readonly canClick: boolean;
+
+    public constructor(x: number, y: number, nativeEvent: unknown, canClick: boolean) {
         this.x = x;
         this.y = y;
         this.nativeEvent = nativeEvent;
+        this.canClick = canClick;
     }
 
     /**
@@ -339,7 +345,7 @@ export class AlphaTabSurface {
      * @returns Whether a handler took the gesture, so the host prevents its default.
      */
     public pointerDown(x: number, y: number, nativeEvent: unknown = null): boolean {
-        const args = this._pointerArgs(x, y, nativeEvent);
+        const args = this._pointerArgs(x, y, nativeEvent, false);
         this.pointerPressed.trigger(args);
         return args.defaultPrevented;
     }
@@ -348,15 +354,16 @@ export class AlphaTabSurface {
      * The pointer of the current gesture moved to the given score position (port units).
      */
     public pointerMove(x: number, y: number, nativeEvent: unknown = null): void {
-        this.pointerMoved.trigger(this._pointerArgs(x, y, nativeEvent));
+        this.pointerMoved.trigger(this._pointerArgs(x, y, nativeEvent, false));
     }
 
     /**
      * The pointer of the current gesture went up at the given score position (port units).
+     * @param canClick See {@link SurfacePointerEventArgs.canClick}.
      * @returns Whether a handler took the gesture, so the host prevents its default.
      */
-    public pointerUp(x: number, y: number, nativeEvent: unknown = null): boolean {
-        const args = this._pointerArgs(x, y, nativeEvent);
+    public pointerUp(x: number, y: number, nativeEvent: unknown = null, canClick: boolean = true): boolean {
+        const args = this._pointerArgs(x, y, nativeEvent, canClick);
         this.pointerReleased.trigger(args);
         return args.defaultPrevented;
     }
@@ -435,8 +442,8 @@ export class AlphaTabSurface {
         model.setVisibleAt(index, model.intersects(index, area.x, area.y, area.x + area.w, area.y + area.h));
     }
 
-    private _pointerArgs(x: number, y: number, nativeEvent: unknown): SurfacePointerEventArgs {
-        return new SurfacePointerEventArgs(x / this._coordinateScale, y / this._coordinateScale, nativeEvent);
+    private _pointerArgs(x: number, y: number, nativeEvent: unknown, canClick: boolean): SurfacePointerEventArgs {
+        return new SurfacePointerEventArgs(x / this._coordinateScale, y / this._coordinateScale, nativeEvent, canClick);
     }
 
     private _queueRequest(resultId: string): void {

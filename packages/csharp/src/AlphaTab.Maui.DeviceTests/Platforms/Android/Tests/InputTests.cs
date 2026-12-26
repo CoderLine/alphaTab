@@ -17,9 +17,9 @@ public class InputTests
         settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
         var view = new AlphaTabView { Settings = settings, Source = AlphaTabSource.Tex(Tex) };
         var clicks = new List<Model.Beat>();
-        view.BeatClicked += (_, beat) => clicks.Add(beat);
         await Ui.Show(view);
         var api = await Ui.Run(() => view.Api!);
+        await Ui.Run(() => api.BeatClicked.On(beat => clicks.Add(beat)));
         await Ui.WaitFor(() => api, () =>
         {
             return LifecycleTests.VisibleImages(api) > 0 && api.Renderer.BoundsLookup?.IsFinished == true;

@@ -688,6 +688,7 @@ export class AlphaTabApiBase<TSettings> {
         this._currentBeatBounds = null;
         this._previousCursorCache = null;
         this._pressedBeat = undefined;
+        this._pressedNote = undefined;
         this._selection = undefined;
         this._playbackRangeBeats = undefined;
     }
@@ -3672,7 +3673,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     private _isBeatMouseDown: boolean = false;
-    private _isNoteMouseDown: boolean = false;
+    private _pressedNote?: Note;
     /**
      * The beat of a press which is a click until it reaches another beat.
      */
@@ -3926,6 +3927,54 @@ export class AlphaTabApiBase<TSettings> {
      */
     public readonly noteMouseUp: IEventEmitterOfT<Note | null> = new EventEmitterOfT<Note | null>();
 
+    /**
+     * This event is fired when the user clicks or taps a beat: a press and release that did not start a selection of a playback range and was not
+     * cancelled. The beat is the one that was pressed. Holding a finger or pen to select is no click.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.BeatClicked.On(beat => api.PlayBeat(beat));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.beatClicked.on { beat -> api.playBeat(beat) }
+     * ```
+     */
+    public readonly beatClicked: IEventEmitterOfT<Beat> = new EventEmitterOfT<Beat>();
+
+    /**
+     * This event is fired when the user clicks or taps a note, after {@link beatClicked}. The note is the one that was pressed. It is only fired if
+     * {@link CoreSettings.includeNoteBounds} is enabled.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.NoteClicked.On(note => api.PlayNote(note));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.noteClicked.on { note -> api.playNote(note) }
+     * ```
+     */
+    public readonly noteClicked: IEventEmitterOfT<Note> = new EventEmitterOfT<Note>();
+
     private get _hasCursor() {
         return this.settings.player.playerMode !== PlayerMode.Disabled && this.settings.player.enableCursor;
     }
@@ -3946,7 +3995,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        this._isNoteMouseDown = true;
+        this._pressedNote = note;
         (this.noteMouseDown as EventEmitterOfT<Note>).trigger(note);
         this.platform.triggerEvent('noteMouseDown', note, originalEvent.nativeEvent);
     }
@@ -4042,6 +4091,17 @@ export class AlphaTabApiBase<TSettings> {
         this.platform.triggerEvent('noteMouseUp', note, originalEvent.nativeEvent);
     }
 
+    private _onClick(beat: Beat, note: Note | undefined): void {
+        if (this._isDestroyed) {
+            return;
+        }
+
+        (this.beatClicked as EventEmitterOfT<Beat>).trigger(beat);
+        if (note && !this._isDestroyed) {
+            (this.noteClicked as EventEmitterOfT<Note>).trigger(note);
+        }
+    }
+
     private _setupClickHandling(): void {
         const surface = this.surface;
         surface.pointerPressed.on(e => {
@@ -4049,7 +4109,7 @@ export class AlphaTabApiBase<TSettings> {
                 e.preventDefault();
             }
             this._isBeatMouseDown = false;
-            this._isNoteMouseDown = false;
+            this._pressedNote = undefined;
             const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseDown(e, beat);
@@ -4070,7 +4130,7 @@ export class AlphaTabApiBase<TSettings> {
             if (beat) {
                 this._onBeatMouseMove(e, beat);
 
-                if (this._isNoteMouseDown) {
+                if (this._pressedNote) {
                     const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseMove(e, note);
@@ -4086,10 +4146,13 @@ export class AlphaTabApiBase<TSettings> {
                 e.preventDefault();
             }
             const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
+            // a selection started by this press took the pressed beat over
+            const clickedBeat = e.canClick ? this._pressedBeat : undefined;
+            const clickedNote = this._pressedNote;
             try {
                 this._onBeatMouseUp(e, beat);
 
-                if (this._isNoteMouseDown) {
+                if (this._pressedNote) {
                     if (beat) {
                         const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y) ?? null;
                         this._onNoteMouseUp(e, note);
@@ -4097,9 +4160,13 @@ export class AlphaTabApiBase<TSettings> {
                         this._onNoteMouseUp(e, null);
                     }
                 }
+
+                if (clickedBeat) {
+                    this._onClick(clickedBeat, clickedNote);
+                }
             } finally {
                 this._isBeatMouseDown = false;
-                this._isNoteMouseDown = false;
+                this._pressedNote = undefined;
             }
         });
     }

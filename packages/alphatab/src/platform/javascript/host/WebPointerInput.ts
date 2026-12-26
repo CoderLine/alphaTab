@@ -227,7 +227,7 @@ export class WebPointerInput {
             this._edgeTime = 0;
             this._edgeFrame = this._window.requestAnimationFrame(this._onEdgeFrame);
             this._element.setPointerCapture(e.pointerId);
-            this._connection.pointerDown(this._touchX, this._touchY, touch);
+            this._connection.pointerDown(this._touchX, this._touchY, touch, true);
         }
         this._connection.pointerMove(this._x(e), this._y(e), e);
     };

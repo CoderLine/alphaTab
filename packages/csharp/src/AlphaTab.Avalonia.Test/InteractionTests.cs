@@ -80,14 +80,14 @@ public class InteractionTests
     }
 
     [TestMethod]
-    public void AClickOnABeatRaisesBeatMouseDown()
+    public void AClickOnABeatRaisesBeatClicked()
     {
         HeadlessSession.Run(() =>
         {
             var settings = SilentSettings();
             var api = new AlphaTabApi(settings);
             var clicked = new List<Beat>();
-            api.BeatMouseDown.On(b => clicked.Add(b));
+            api.BeatClicked.On(b => clicked.Add(b));
             var view = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             WaitForPartials(api);
@@ -185,6 +185,25 @@ public class InteractionTests
                     string.Join(" | ", log));
                 Assert.AreEqual(0, scrollViewer.Offset.Y);
             }
+        });
+    }
+
+    [TestMethod]
+    public void HoldingWithoutMovingIsNoClick()
+    {
+        WithTouchedScore((window, api, _, _) =>
+        {
+            var canClick = new List<bool>();
+            api.Surface.PointerReleased.On(e => canClick.Add(e.CanClick));
+            foreach (var time in new[] { 750, 0 })
+            {
+                var touch = window.TouchBegin(new Point(400, 200));
+                HeadlessSession.RunFor(time);
+                window.TouchEnd(touch, new Point(400, 200));
+                HeadlessSession.RunFor(600);
+            }
+
+            CollectionAssert.AreEqual(new List<bool> { false, true }, canClick);
         });
     }
 

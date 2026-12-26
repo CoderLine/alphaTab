@@ -70,12 +70,6 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         SetWillNotDraw(false);
     }
 
-    /// <summary>
-    /// Whether the engine handles the pointer down of a tap: mouse-down events of the engine raised now
-    /// count as clicks, those of a long-press selection do not.
-    /// </summary>
-    internal bool IsTapping { get; private set; }
-
     internal void SetCursorColors(Color bar, Color beat, Color selection)
     {
         _barCursorPaint.Color = bar;
@@ -377,16 +371,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
             return;
         }
 
-        IsTapping = true;
-        try
-        {
-            _connection.PointerDown(ContentX(e), ContentY(e));
-        }
-        finally
-        {
-            IsTapping = false;
-        }
-
+        _connection.PointerDown(ContentX(e), ContentY(e));
         _connection.PointerUp(ContentX(e), ContentY(e));
         PerformClick();
     }
@@ -404,7 +389,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         _gestures.OnTouchEvent(cancel);
         StopNestedScroll(ViewCompat.TypeTouch);
         Parent?.RequestDisallowInterceptTouchEvent(true);
-        _connection.PointerDown(ContentX(cancel), ContentY(cancel));
+        _connection.PointerDown(ContentX(cancel), ContentY(cancel), isHold: true);
         cancel.Recycle();
     }
 

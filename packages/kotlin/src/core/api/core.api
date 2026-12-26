@@ -14,6 +14,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun exportAudio (LalphaTab/synth/AudioExportOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getActiveBeatsChanged ()LalphaTab/IEventEmitterOfT;
 	public final fun getActualPlayerMode ()LalphaTab/PlayerMode;
+	public final fun getBeatClicked ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseDown ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseMove ()LalphaTab/IEventEmitterOfT;
 	public final fun getBeatMouseUp ()LalphaTab/IEventEmitterOfT;
@@ -34,6 +35,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun getMidiLoad ()LalphaTab/IEventEmitterOfT;
 	public final fun getMidiLoaded ()LalphaTab/IEventEmitterOfT;
 	public final fun getMidiTickShift ()D
+	public final fun getNoteClicked ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseDown ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseMove ()LalphaTab/IEventEmitterOfT;
 	public final fun getNoteMouseUp ()LalphaTab/IEventEmitterOfT;
@@ -94,6 +96,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun scrollToBeat (LalphaTab/model/Beat;)Z
 	public final fun scrollToCursor ()V
 	public final fun setActiveBeatsChanged (LalphaTab/IEventEmitterOfT;)V
+	public final fun setBeatClicked (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseDown (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseMove (LalphaTab/IEventEmitterOfT;)V
 	public final fun setBeatMouseUp (LalphaTab/IEventEmitterOfT;)V
@@ -111,6 +114,7 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun setMidiEventsPlayedFilter (LalphaTab/collections/List;)V
 	public final fun setMidiLoad (LalphaTab/IEventEmitterOfT;)V
 	public final fun setMidiLoaded (LalphaTab/IEventEmitterOfT;)V
+	public final fun setNoteClicked (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseDown (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseMove (LalphaTab/IEventEmitterOfT;)V
 	public final fun setNoteMouseUp (LalphaTab/IEventEmitterOfT;)V
