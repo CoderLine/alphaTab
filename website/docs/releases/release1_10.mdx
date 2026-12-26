@@ -466,7 +466,7 @@ The song keeps playing when the device rotates. Taps seek, a long press and drag
 #### android: the AlphaTabView survives rotations
 https://github.com/CoderLine/alphaTab/pull/3096
 
-An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView`, a `ViewPager2` or on the back stack. The view can be configured in XML (`alphaTabFile`, `alphaTabTex`, `alphaTabTracks`, `alphaTabLayoutMode`, `alphaTabScale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
+An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView` or a `ViewPager2`. On the back stack, it keeps the score and the position. The view can be configured in XML (`alphaTabFile`, `alphaTabTex`, `alphaTabTracks`, `alphaTabLayoutMode`, `alphaTabScale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
 
 #### dotnet: an Avalonia control
 https://github.com/CoderLine/alphaTab/pull/3101
@@ -739,6 +739,7 @@ Scores look different in several places, so compare your reference images again.
 * A control that is hidden and shown again renders only if its width changed.
 * WPF: a custom control template needs an `AlphaTabSurface` with the name `PART_Surface` inside of `PART_ScrollViewer` (`PART_ScrollView` in 1.9). See [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
 * WinForms: the control has no child controls anymore; it draws the score itself. The designer no longer writes `Settings` into the code.
+* Android: the `AlphaTabView` pauses the playback when the app goes to the background. In 1.9 it went on: to keep that, set `pauseOnBackground` to `false`. See [Audio](/docs/features/extend/alphatabview-android#audio).
 * Android: remove code that reaches the internal class `AlphaTabRenderSurface` through reflection, for example to set the size. The class is gone, and the view has the full size of the score.
 * Android: `api.load` and `api.loadSoundFont` work with URIs, streams and bytes. Remove your workarounds.
 * Kotlin: a `when` over `PlayerMode` without `else` needs the new values `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`.

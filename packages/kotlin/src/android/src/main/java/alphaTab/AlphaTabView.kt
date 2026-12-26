@@ -157,10 +157,11 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * Whether playback pauses when the lifecycle of the view stops (the app goes to the
-     * background), except for configuration changes like a rotation. Default: `false`.
+     * background, or the fragment of the view to the back stack), except for configuration
+     * changes like a rotation. Default: `true`.
      * @since 1.10.0
      */
-    public var pauseOnBackground: Boolean = false
+    public var pauseOnBackground: Boolean = true
 
     /**
      * Whether the engine holds the audio focus while playing and pauses when another app takes it
