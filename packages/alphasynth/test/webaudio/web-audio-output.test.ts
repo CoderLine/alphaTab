@@ -92,7 +92,7 @@ function makeOutput(): { output: WebAudioOutput; worker: FakeWorker; context: Fa
     return { output, worker, context };
 }
 
-// WebAudioOutput.destroy tests the node against AudioWorkletNode, which Node lacks.
+// WebAudioOutput.init loads the worklet module only where AudioWorkletNode exists, which Node lacks.
 (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode ??= class {};
 
 describe('WebAudioOutput connects before init (SEAM-106)', () => {
@@ -449,6 +449,30 @@ describe('WebAudioOutput applies a device chosen before init', () => {
         await output.init();
         expect(context.sinks).toEqual(['speakers']);
         output.destroy();
+    });
+});
+
+describe('WebAudioOutput destroy', () => {
+    it('cleans up completely in a browser without AudioWorkletNode', async () => {
+        vi.stubGlobal('AudioContext', FakeContext);
+        vi.stubGlobal('AudioWorkletNode', undefined);
+        try {
+            const worker = new FakeWorker();
+            const terminate = vi.spyOn(worker, 'terminate');
+            const output = new WebAudioOutput({ createWorker: () => worker as unknown as Worker });
+            await output.init();
+            const context = output.context as unknown as FakeContext;
+            expect(output.mode).toBe(WebOutputMode.ScriptProcessor);
+
+            output.destroy();
+            expect(terminate).toHaveBeenCalledOnce();
+            expect(context.node.targets).toEqual([]);
+            expect(context.node.onaudioprocess).toBeNull();
+            expect(context.state).toBe('closed');
+            expect(output.context).toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
 

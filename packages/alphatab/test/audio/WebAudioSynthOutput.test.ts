@@ -70,7 +70,6 @@ describe('WebAudioSynthOutputTests', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.stubGlobal('AudioContext', FakeAudioContext);
-        vi.stubGlobal('AudioWorkletNode', class {});
         FakeAudioContext.created.length = 0;
         worker = new FakeSynthWorker();
     });

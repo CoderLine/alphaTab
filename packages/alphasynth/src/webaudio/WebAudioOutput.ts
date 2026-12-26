@@ -472,12 +472,10 @@ export class WebAudioOutput implements ISynthRendererOutput {
         this._worker?.terminate();
         this._worker = null;
         this._node?.disconnect();
-        if (this._node instanceof AudioWorkletNode) {
-            this._node.port.close();
-        } else if (this._node !== null) {
+        if (this._mainConsumer !== null) {
             (this._node as ScriptProcessorNode).onaudioprocess = null;
-            this._consumerPort?.close();
         }
+        this._consumerPort?.close();
         this._node = null;
         this._mainConsumer = null;
         if (this._ownsContext && this._context !== null && this._context.state !== 'closed') {
