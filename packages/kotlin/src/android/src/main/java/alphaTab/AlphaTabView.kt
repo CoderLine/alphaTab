@@ -46,7 +46,8 @@ import net.alphatab.R
  *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
  * source while the view displays the score of a URL, asset or alphaTex [source]) is saved with
- * the instance state and restored after a process death. Playback never resumes automatically.
+ * the instance state and restored after a process death, for an engine set as [api] only the scroll
+ * offsets. Playback never resumes automatically.
  */
 public class AlphaTabView : RelativeLayout {
     private var _api: AlphaTabApiBase<AlphaTabView>? = null

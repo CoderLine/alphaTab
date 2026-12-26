@@ -203,7 +203,7 @@ For everything beyond that, use the engine: `playbackSpeed`, `isLooping`, `playb
 - Without an id, every new view creates an engine and loads the score again.
 - When you remove the view from the window, for example in a `ViewPager2`, playback continues. When its fragment goes to the back stack, playback [pauses](#audio). The view shows the score again when it comes back.
 - When Android ended your app in the background, the view restores the song, the tracks, the position, the selected range, the speed and the scroll position. The song is restored for URIs, assets and alphaTex. Set other sources again in `onCreate`. Playback does not start on its own.
-- An engine you set as `api` is yours: the view never destroys it.
+- An engine [in your view model](#in-a-view-model) is yours: the view never destroys it. After Android ended your app, only its scroll position is restored, not the song, the position, the selected range and the speed.
 
 ## Audio
 
