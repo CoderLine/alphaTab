@@ -1,9 +1,6 @@
-package alphaTab.platform.android
+package alphaTab.synth
 
 import alphaTab.alphaSynth.platform.android.AudioTrackSynthOutput
-import alphaTab.synth.ISynthAudioDevice
-import alphaTab.synth.ISynthOutputDevice
-import alphaTab.synth.SynthAudioSink
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager

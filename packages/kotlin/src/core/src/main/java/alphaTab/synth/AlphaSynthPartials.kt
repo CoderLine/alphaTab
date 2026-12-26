@@ -44,7 +44,7 @@ internal class AlphaSynthPartials {
  * @param openAudioDevice Opens the audio device of a player: it pulls interleaved stereo frames from
  * the given ring at the given sample rate (Hz) until it is closed. Called once per synthesizer
  * output, on the creating thread; `null` lets that output render without being heard. On Android,
- * `alphaTab.platform.android.AudioTrackSynthDevice` plays through an `AudioTrack`.
+ * `alphaTab.synth.AudioTrackSynthDevice` plays through an `AudioTrack`.
  * @return The player; it is not an instance of [AlphaSynth].
  * @throws alphaTab.AlphaTabError For `PlayerMode.Disabled` and the backing-track modes, for which
  * the core package has no output.

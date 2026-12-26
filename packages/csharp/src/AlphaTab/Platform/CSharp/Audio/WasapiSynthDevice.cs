@@ -4,11 +4,10 @@ using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Synth;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
-namespace AlphaTab
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// The WASAPI device of the synthesizer player on Windows (NAudio): plays the ring of the synthesis
@@ -20,7 +19,7 @@ namespace AlphaTab
     /// selected device it follows the system default: when the user picks another default playback
     /// device, the output moves there. When the selected device disappears, the output falls back to
     /// the default device. The Avalonia control plays through it on Windows; <see cref="Open"/>
-    /// gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    /// gives it to <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     ///
     /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
     /// does not bring in: apps without the Avalonia package reference <c>NAudio.Wasapi</c> 3.

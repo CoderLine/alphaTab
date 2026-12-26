@@ -5,16 +5,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
 using Android.Media;
-using AlphaTab.Synth;
 using Encoding = Android.Media.Encoding;
 
-namespace AlphaTab.Maui.Platforms.Android;
+namespace AlphaTab.Synth;
 
 /// <summary>
 /// The Android device of the synthesizer player: a float <see cref="AudioTrack"/> (usage media) playing
 /// the ring of the synthesis thread, routable to the output devices of the <see cref="AudioManager"/>.
-/// The <see cref="AlphaTabView"/> plays through it; <see cref="Open"/> gives it to
-/// <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+/// The <see cref="AlphaTab.Maui.AlphaTabView"/> plays through it; <see cref="Open"/> gives it to
+/// <see cref="AlphaSynth.CreateWithAudioDevice"/>.
 /// </summary>
 /// <remarks>
 /// The device plays from creation to disposal: pause, stop and seek are handled in the ring. A writer
@@ -54,7 +53,7 @@ public sealed class AudioTrackSynthDevice : ISynthAudioDevice
     /// Opens a device pulling interleaved stereo frames from <paramref name="sink"/> at
     /// <paramref name="sampleRate"/> (Hz); <paramref name="context"/> lists the output devices.
     /// </summary>
-    public AudioTrackSynthDevice(Context context, SynthAudioSink sink, int sampleRate)
+    internal AudioTrackSynthDevice(Context context, SynthAudioSink sink, int sampleRate)
     {
         _context = context;
         _sink = sink;

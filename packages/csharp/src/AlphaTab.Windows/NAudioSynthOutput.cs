@@ -17,7 +17,7 @@ namespace AlphaTab
     /// <c>new AlphaSynth(new NAudioSynthOutput(), 500)</c>. DirectSound reads on its own thread, which
     /// raises <see cref="SampleRequest"/> and <see cref="SamplesPlayed"/> there.
     /// </remarks>
-    [Obsolete("Use AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open), which synthesizes on a thread of its own and plays through DirectSound.")]
+    [Obsolete("Use AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice(settings, AlphaTab.Synth.DirectSoundSynthDevice.Open), which synthesizes on a thread of its own and plays through DirectSound.")]
     public class NAudioSynthOutput : WaveProvider32, ISynthOutput, IDisposable
     {
         private const int BufferSize = 4096;

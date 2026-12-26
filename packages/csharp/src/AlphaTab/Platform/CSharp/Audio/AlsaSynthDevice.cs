@@ -5,11 +5,10 @@ using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Synth;
 using NAudio.Wave;
 using NAudio.Wave.Alsa;
 
-namespace AlphaTab
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// The ALSA device of the synthesizer player on Linux (NAudio): plays the ring of the synthesis
@@ -20,7 +19,7 @@ namespace AlphaTab
     /// feeds ALSA from a thread of its own with a fixed buffer of 4 × 1024 frames (about 93 ms at
     /// 44.1 kHz), which is the ring's output latency, so reported positions follow the audible audio.
     /// When the PCM fails, the device opens it again. The Avalonia control plays through it on Linux;
-    /// <see cref="Open"/> gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    /// <see cref="Open"/> gives it to <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     /// Requires <c>libasound.so.2</c>.
     ///
     /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package

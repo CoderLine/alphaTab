@@ -4,10 +4,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform.Windows;
-using AlphaTab.Synth;
 using NAudio.Wave;
 
-namespace AlphaTab
+namespace AlphaTab.Synth
 {
     /// <summary>
     /// The DirectSound device of the synthesizer player on Windows (NAudio): plays the ring of the
@@ -17,7 +16,7 @@ namespace AlphaTab
     /// The device plays from creation to disposal; pause, stop and seek are handled in the ring. Its
     /// configured latency is the ring's output latency, so reported positions follow the audible audio.
     /// The WPF and WinForms controls play through it; <see cref="Open(SynthAudioSink, int)"/> gives it to
-    /// <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    /// <see cref="AlphaSynth.CreateWithAudioDevice"/>.
     /// </remarks>
     public sealed class DirectSoundSynthDevice : ISynthAudioDevice
     {
