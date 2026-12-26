@@ -570,6 +570,7 @@ api.applySettings((settings) => {
 * Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
 * Rests in bars with several voices no longer overlap the notes of other voices, keep a small gap to them and do not stand in their beams if there is room. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* In bars with three or four voices, the stems of the third voice point up.
 * Short beams inside of a group point to the notes they form a beat with, and beams keep clear of grace notes below them.
 * Only written dynamics are drawn: a song without dynamics no longer starts with an `f`. See [Static dynamics](/docs/features/render/coverage-dynamics#static).
 * The line above notes that ring has the label `let ring`, as in Guitar Pro.
@@ -696,6 +697,7 @@ Scores look different in several places, so compare your reference images again.
 * alphaTex and Capella songs without dynamics show no `f` at the start. Write `dy f` in alphaTex to show it.
 * A new voice in alphaTex starts with `f`, not with the last `dy` of the voice before it. Write `dy` on its first note to change it.
 * If two voices of a staff have the same dynamics at the same time, the marking is drawn once.
+* The stems of the third voice point up when the first two voices are used. Remove `{beam invert}` from a third voice if you added it for this: it now turns the stems down.
 * Bars without content show no quarter rest on tabs without standard notation. To show a rest there, add one to the score.
 * Scores with several tracks start a little lower, because the tuning keeps more distance from the track name.
 * Notes, dots, grace notes and texts move by small amounts, because tuplets are placed exactly, grace notes keep a space, and SVG text is measured with its real font. Bars can move to another system.
