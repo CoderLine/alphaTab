@@ -50,10 +50,6 @@ export class Gp7Exporter extends ScoreExporter {
         Logger.trace(this.name, 'Writing data entries');
         const gpifWriter: GpifWriter = new GpifWriter();
         const gpifXml = gpifWriter.writeXml(score);
-        // Guitar Pro shows the dynamics of all beats or none: none if no marking is written
-        if (!gpifWriter.hasDynamics) {
-            score.stylesheet.hideDynamics = true;
-        }
         const binaryStylesheet = BinaryStylesheet.writeForScore(score);
         const partConfiguration = PartConfiguration.writeForScore(score);
         const layoutConfiguration = LayoutConfiguration.writeForScore(score);

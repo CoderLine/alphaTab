@@ -201,7 +201,6 @@ describe('DynamicsTests', () => {
         const none = await loadFile('musicxml-testsuite/01a-Pitches-Pitches.xml');
         expect(none.stylesheet.hideDynamics).toBe(false);
         expect(await drawn(none)).toEqual([]);
-        expect(await drawn(exportGp7(none))).toEqual([]);
 
         const twoVoices = await loadFile('musicxml-testsuite/42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml');
         expect(await drawn(twoVoices)).toEqual(['1.1.1 1.2 MF']);
@@ -220,10 +219,5 @@ describe('DynamicsTests', () => {
 
         score.stylesheet.hideDynamics = false;
         expect((await drawn(score)).length).toBeGreaterThan(0);
-    });
-
-    it('guitar-pro-7-export', () => {
-        expect(exportGp7(ScoreLoader.loadAlphaTex('C4 D4 E4 F4')).stylesheet.hideDynamics).toBe(true);
-        expect(exportGp7(ScoreLoader.loadAlphaTex('C4 D4 E4{dy p} F4')).stylesheet.hideDynamics).toBe(false);
     });
 });
