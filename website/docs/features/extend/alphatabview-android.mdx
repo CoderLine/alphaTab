@@ -141,10 +141,10 @@ The attributes for the score and the settings are for the engine that the view c
 
 ## Settings
 
-The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `applySettings`. It applies the changes and renders the score once:
+The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `updateSettings`. It applies the changes and renders the score once:
 
 ```kotlin
-view.api.applySettings {
+view.api.updateSettings {
     it.display.scale = 1.2
 }
 ```

@@ -249,12 +249,12 @@ The WPF and WinForms controls also have a `Tracks` property. It holds the render
 
 ## Settings
 
-The [`Settings`](/docs/reference/settings) class configures layout, display, notation and player. Change them with `ApplySettings`. It applies the changes and renders the score once.
+The [`Settings`](/docs/reference/settings) class configures layout, display, notation and player. Change them with `UpdateSettings`. It applies the changes and renders the score once.
 
 ```csharp
 using AlphaTab;
 
-api.ApplySettings(s =>
+api.UpdateSettings(s =>
 {
     s.Display.Scale = 1.2;
     s.Display.LayoutMode = LayoutMode.Horizontal;

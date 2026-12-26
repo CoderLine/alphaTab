@@ -128,7 +128,7 @@ public class AlphaTabView : View, IAlphaTabView
     /// <summary>
     /// The settings of the engine the view creates, by default <see cref="ControlDefaults.CreateSettings"/>.
     /// Assigning new settings applies them to the displayed engine and renders the score again; to change
-    /// single settings use <see cref="AlphaTabApiBase{TSettings}.ApplySettings"/> on the engine.
+    /// single settings use <see cref="AlphaTabApiBase{TSettings}.UpdateSettings"/> on the engine.
     /// </summary>
     public Settings Settings
     {

@@ -347,7 +347,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(renderer.requested).toEqual(['a', 'b']);
         expect(errors.length).toBe(1);
 
-        api.applySettings(s => {
+        api.updateSettings(s => {
             s.core.engine = 'skia';
         });
         renderer.startLayout();
@@ -358,7 +358,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(errors.length).toBe(2);
         expect(errors[1].message).toContain('"skia"');
 
-        api.applySettings(s => {
+        api.updateSettings(s => {
             s.core.engine = 'svg';
         });
         renderer.startLayout();

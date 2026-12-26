@@ -117,7 +117,7 @@ public class AlphaTabComposeState(
      * ```
      */
     public fun updateSettings(block: Settings.() -> Unit) {
-        api.applySettings { it.block() }
+        api.updateSettings { it.block() }
     }
 
     /** Starts playback, if [isReadyForPlayback]. */

@@ -2,7 +2,6 @@ public class alphaTab/AlphaTabApiBase {
 	public field settings LalphaTab/Settings;
 	public fun <init> (LalphaTab/platform/IUiFacade;Ljava/lang/Object;)V
 	public final fun applyPlaybackRangeFromHighlight ()V
-	public final fun applySettings (Lkotlin/jvm/functions/Function1;)V
 	public final fun changeTrackBalance (LalphaTab/collections/List;Ljava/lang/Double;)V
 	public final fun changeTrackMute (LalphaTab/collections/List;Z)V
 	public final fun changeTrackProgram (LalphaTab/collections/List;Ljava/lang/Double;)V
@@ -136,7 +135,8 @@ public class alphaTab/AlphaTabApiBase {
 	public final fun stop ()V
 	public final fun tex (Ljava/lang/String;LalphaTab/collections/DoubleList;)V
 	public static synthetic fun tex$default (LalphaTab/AlphaTabApiBase;Ljava/lang/String;LalphaTab/collections/DoubleList;ILjava/lang/Object;)V
-	public final fun updateSettings ()V
+	public final fun updateSettings (Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun updateSettings$default (LalphaTab/AlphaTabApiBase;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun updateSyncPoints ()V
 }
 

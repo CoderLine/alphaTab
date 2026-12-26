@@ -90,7 +90,7 @@ public sealed class SongViewModel : IDisposable
 {
     public SongViewModel()
     {
-        ZoomInCommand = new Command(() => Engine.ApplySettings(s => s.Display.Scale += 0.1));
+        ZoomInCommand = new Command(() => Engine.UpdateSettings(s => s.Display.Scale += 0.1));
     }
 
     public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
@@ -129,12 +129,12 @@ public sealed class SongViewModel : IDisposable
 
 ## Settings
 
-The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `ApplySettings` on the engine. It applies the changes and renders the score once:
+The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `UpdateSettings` on the engine. It applies the changes and renders the score once:
 
 ```csharp
 using AlphaTab;
 
-api.ApplySettings(s =>
+api.UpdateSettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = AlphaTab.ScrollMode.Continuous;

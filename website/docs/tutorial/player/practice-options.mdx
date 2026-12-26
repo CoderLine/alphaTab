@@ -1375,7 +1375,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnZoomChanged(int value)
     {
-        Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
+        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
     }
 
     public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
@@ -1385,7 +1385,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnLayoutChanged(LayoutMode value)
     {
-        Api.ApplySettings(settings => settings.Display.LayoutMode = value);
+        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
     }
 
     public void OpenFile(Uri file)

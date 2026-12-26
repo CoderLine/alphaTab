@@ -69,7 +69,7 @@ function showLarger() {
 }
 ```
 
-[`api.applySettings(change)`](/docs/reference/api/applysettings) does both in one call: it runs `change` on the settings, calls `updateSettings()` and renders once while a song is loaded:
+Pass the change to [`api.updateSettings(change)`](/docs/reference/api/updatesettings) to do all of this in one call. It runs `change` on the settings, applies them and renders the loaded song once. Without `change`, it does not render:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -82,7 +82,7 @@ const api = new alphaTab.AlphaTabApi(element, {
 });
 
 function showLarger() {
-    api.applySettings(settings => {
+    api.updateSettings(settings => {
         settings.display.scale = 1.5;
         settings.display.layoutMode = alphaTab.LayoutMode.Horizontal;
     });

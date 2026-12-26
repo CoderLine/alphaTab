@@ -62,7 +62,7 @@ The low E is too low for the guitar. Such a note keeps its string and shows its 
 Transposing does not change the score: the strings and frets in the model stay the same. To transpose while the score is on screen, apply the setting, and load the MIDI again if the score is played:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.notation.transpositionPitches = [-4]; // one value per track
 });
 api.loadMidiForScore();

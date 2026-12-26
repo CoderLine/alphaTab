@@ -115,7 +115,7 @@ public class AlphaTabView : RelativeLayout {
 
     /**
      * The settings of the engine. Setting a new object applies it and re-renders the score. To
-     * change single settings, prefer `api.applySettings { … }`.
+     * change single settings, prefer `api.updateSettings { … }`.
      */
     public var settings: Settings
         get() = _api?.settings ?: _settings

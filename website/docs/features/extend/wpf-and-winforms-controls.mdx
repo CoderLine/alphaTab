@@ -121,7 +121,7 @@ public sealed class SongViewModel : IDisposable
 
     public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
 
-    public void ZoomIn() => Engine.ApplySettings(s => s.Display.Scale += 0.1);
+    public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
 
     public void Dispose() => Engine.Destroy();
 }
@@ -233,12 +233,12 @@ public sealed class SongForm : Form
 
 ## Settings
 
-The controls start with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `ApplySettings` on the engine. It applies the changes and renders the score once:
+The controls start with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `UpdateSettings` on the engine. It applies the changes and renders the score once:
 
 ```csharp
 using AlphaTab;
 
-api.ApplySettings(s =>
+api.UpdateSettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;

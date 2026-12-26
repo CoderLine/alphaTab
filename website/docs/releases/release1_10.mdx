@@ -43,7 +43,7 @@ https://github.com/CoderLine/alphaTab/pull/3079
 MusicXML files bring their own systems: which bars share a row, and how wide each bar is. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows them like the printed score:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.layoutMode = alphaTab.LayoutMode.Parchment;
 });
 ```
@@ -280,7 +280,7 @@ https://github.com/CoderLine/alphaTab/pull/3169
 On the web, every color of the score can be a CSS color, such as `var(--ink, #000)`, `currentColor` or `light-dark(#000, #fff)`:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.resources.mainGlyphColor = alphaTab.model.Color.fromJson('var(--ink, #000)');
 });
 ```
@@ -524,13 +524,15 @@ Loading, scrolling, selection and cursors are now written once and work the same
 #### api: change settings and render in one call
 https://github.com/CoderLine/alphaTab/pull/3117
 
-[`applySettings`](/docs/reference/api/applysettings) replaces `updateSettings()` followed by `render()`:
+Pass a function to [`updateSettings`](/docs/reference/api/updatesettings) to change settings, apply them and render the loaded score once:
 
 ```js
-api.applySettings((settings) => {
+api.updateSettings((settings) => {
   settings.display.scale = 1.5;
 });
 ```
+
+Without a function, `updateSettings()` works as before: it applies the settings you changed and does not render.
 
 ### Improvements & Bugfixes
 
@@ -778,7 +780,7 @@ Scores look different in several places, so compare your reference images again.
 * You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
 * [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
 * Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
-* You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and a method with the name `applySettings` overrides the new one.
+* You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and an override of [`updateSettings`](/docs/reference/api/updatesettings) must pass the new parameter `change` on.
 * You implement [`ICanvas`](/docs/reference/types/platform/icanvas): `fillText` must support `TextBaseline.Alphabetic`, which lyrics use.
 * `Color.toJson` returns text for CSS colors. Its type is `unknown` in TypeScript, `object?` in C# and `Any?` in Kotlin.
 

@@ -72,16 +72,16 @@ The view also has the `tracks` property of alphaTab 1.9, which holds the rendere
 
 ## Settings
 
-Change settings through `api.applySettings { … }`: it applies the changes and renders the loaded score once.
+Change settings through `api.updateSettings { … }`: it applies the changes and renders the loaded score once.
 
 ```kotlin
-alphaTabView.api.applySettings {
+alphaTabView.api.updateSettings {
     it.display.layoutMode = LayoutMode.Page
     it.display.scale = 1.2
 }
 ```
 
-The parameterless `api.updateSettings()` only applies values already changed on `api.settings` and does not render; call `api.render()` after it to see the change.
+Without a block, `api.updateSettings()` only applies values already changed on `api.settings` and does not render. Call `api.render()` after it to see the change.
 
 The common settings can also be set as XML attributes of the view (`alphaTab:alphaTabLayoutMode`, `alphaTab:alphaTabScale`, `alphaTab:alphaTabPlayerMode`, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android#add-the-view-to-a-layout)).
 

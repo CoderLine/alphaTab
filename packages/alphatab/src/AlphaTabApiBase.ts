@@ -693,11 +693,19 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * Applies any changes that were done to the settings object.
+     * Applies any changes that were done to the settings object. With `change`, the method makes the changes itself and renders the loaded score again;
+     * without it, nothing is rendered.
+     * @param change Changes the settings object, which is passed to it ({@since 1.10.0}).
      * @remarks
-     * It also informs the {@link renderer} about any new values to consider.
      * By default alphaTab will not trigger any re-rendering or settings update just if the settings object itself was changed. This method must be called
-     * to trigger an update of the settings in all components. Then a re-rendering can be initiated using the {@link render} method.
+     * to trigger an update of the settings in all components, the {@link renderer} and the player included.
+     *
+     * There are two ways to call it:
+     *
+     * * With `change`, the method does everything in one call: it runs `change` on the {@link settings}, applies them and renders the loaded score again,
+     *   once. Without a loaded score nothing is rendered; the next score renders with the new settings.
+     * * Without `change`, the method applies what you already changed on {@link settings} and does not render. Call {@link render} afterwards to see
+     *   changes of the display or the notation. Changes of the player, like its mode or the cursor, need no render.
      *
      * @category Methods - Core
      * @since 0.9.4
@@ -705,6 +713,13 @@ export class AlphaTabApiBase<TSettings> {
      * JavaScript
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     *
+     * // changes, applies and renders
+     * api.updateSettings(settings => {
+     *     settings.display.scale = 2.0;
+     * });
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0;
      * api.updateSettings();
      * api.render();
@@ -715,9 +730,13 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      *
+     * // changes, applies and renders
+     * api.UpdateSettings(settings => settings.Display.Scale = 2.0);
+     *
+     * // the same in single steps
      * api.Settings.Display.Scale = 2.0;
      * api.UpdateSettings();
-     * api.Render()
+     * api.Render();
      * ```
      *
      * @example
@@ -725,12 +744,22 @@ export class AlphaTabApiBase<TSettings> {
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      *
+     * // changes, applies and renders
+     * api.updateSettings { settings ->
+     *     settings.display.scale = 2.0
+     * }
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0
      * api.updateSettings()
      * api.render()
      * ```
      */
-    public updateSettings(): void {
+    public updateSettings(change?: (settings: Settings) => void): void {
+        if (change) {
+            change(this.settings);
+        }
+
         this.settings.handleBackwardsCompatibility();
 
         const score = this.score;
@@ -744,45 +773,8 @@ export class AlphaTabApiBase<TSettings> {
         this._setupOrDestroyPlayer();
 
         this._onSettingsUpdated();
-    }
 
-    /**
-     * Changes the settings and applies them: runs `change` on the {@link settings}, applies them like
-     * {@link updateSettings} and renders the loaded score again, once.
-     * @param change Changes the settings object, which is passed to it.
-     * @remarks
-     * Without a loaded score, the settings are applied without rendering; the next score renders with them.
-     * @category Methods - Core
-     * @since 1.10.0
-     * @example
-     * JavaScript
-     * ```js
-     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
-     * api.applySettings(settings => {
-     *     settings.display.scale = 2.0;
-     * });
-     * ```
-     *
-     * @example
-     * C#
-     * ```cs
-     * var api = new AlphaTabApi<MyControl>(...);
-     * api.ApplySettings(settings => settings.Display.Scale = 2.0);
-     * ```
-     *
-     * @example
-     * Kotlin
-     * ```kotlin
-     * val api = AlphaTabApi<MyControl>(...)
-     * api.applySettings { settings ->
-     *     settings.display.scale = 2.0
-     * }
-     * ```
-     */
-    public applySettings(change: (settings: Settings) => void): void {
-        change(this.settings);
-        this.updateSettings();
-        if (this.score) {
+        if (change && this.score) {
             this.render();
         }
     }

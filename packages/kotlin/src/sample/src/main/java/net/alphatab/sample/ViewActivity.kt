@@ -62,13 +62,13 @@ class ViewActivity : AppCompatActivity() {
         findViewById<Button>(R.id.open).setOnClickListener { openDocument.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.tracks).setOnClickListener { showTracks(it) }
         findViewById<Button>(R.id.layout).setOnClickListener {
-            api.applySettings { it.display.layoutMode = nextLayout(it.display.layoutMode) }
+            api.updateSettings { it.display.layoutMode = nextLayout(it.display.layoutMode) }
         }
         findViewById<Button>(R.id.zoomOut).setOnClickListener {
-            api.applySettings { it.display.scale = (it.display.scale - 0.1).coerceAtLeast(0.5) }
+            api.updateSettings { it.display.scale = (it.display.scale - 0.1).coerceAtLeast(0.5) }
         }
         findViewById<Button>(R.id.zoomIn).setOnClickListener {
-            api.applySettings { it.display.scale = (it.display.scale + 0.1).coerceAtMost(2.0) }
+            api.updateSettings { it.display.scale = (it.display.scale + 0.1).coerceAtMost(2.0) }
         }
         playPause.setOnClickListener { api.playPause() }
         stop.setOnClickListener { api.stop() }
