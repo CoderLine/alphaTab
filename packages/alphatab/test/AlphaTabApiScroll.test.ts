@@ -1,6 +1,7 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import type {
@@ -214,6 +215,81 @@ describe('AlphaTabApiScrollTests', () => {
         const scrolls = host.scrollOffsets.length;
         expect(host.scrollOffsets[scrolls - 2]).toBe(90 + system.y);
         expect(host.scrollOffsets[scrolls - 1]).toBe(90 + system.y + system.h);
+        api.destroy();
+    });
+
+    async function testSmoothRowDuration(playbackSpeed: number, expectedDuration: number): Promise<void> {
+        const api = await createApi(s => {
+            s.player.scrollMode = ScrollMode.Smooth;
+        });
+        const media = attachMedia(api);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        api.playbackSpeed = playbackSpeed;
+        api.play();
+        media.report(4500);
+        await cursorUpdated(api);
+
+        expect(host.scrollDurations[host.scrollDurations.length - 1]).toBe(expectedDuration);
+        api.destroy();
+    }
+
+    it('smooth-scrolls-row-in-its-time', async () => {
+        await testSmoothRowDuration(1, 2000);
+    });
+
+    it('smooth-scrolls-row-in-its-time-at-half-speed', async () => {
+        await testSmoothRowDuration(0.5, 4000);
+    });
+
+    it('smooth-scrolls-row-in-its-time-at-double-speed', async () => {
+        await testSmoothRowDuration(2, 1000);
+    });
+
+    it('smooth-scrolls-row-in-the-time-of-the-recording', async () => {
+        const api = await createApi(s => {
+            s.player.scrollMode = ScrollMode.Smooth;
+        });
+        const media = attachMedia(api);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        // bar 3 takes 4000 ms and bar 4 takes 1000 ms
+        const syncPoints: FlatSyncPoint[] = [
+            { barIndex: 0, barOccurence: 0, barPosition: 0, millisecondOffset: 0 },
+            { barIndex: 2, barOccurence: 0, barPosition: 0, millisecondOffset: 4000 },
+            { barIndex: 3, barOccurence: 0, barPosition: 0, millisecondOffset: 8000 },
+            { barIndex: 3, barOccurence: 0, barPosition: 1, millisecondOffset: 9000 }
+        ];
+        api.score!.applyFlatSyncPoints(syncPoints);
+        api.updateSyncPoints();
+        api.play();
+        media.report(5000);
+        await cursorUpdated(api);
+        expect(host.scrollDurations[host.scrollDurations.length - 1]).toBeCloseTo(4000, 5);
+
+        media.report(8500);
+        await cursorUpdated(api);
+        expect(host.scrollDurations[host.scrollDurations.length - 1]).toBeCloseTo(1000, 5);
+        api.destroy();
+    });
+
+    it('smooth-scrolls-horizontal-at-half-speed-without-cursor', async () => {
+        const api = await createApi(s => {
+            s.display.layoutMode = LayoutMode.Horizontal;
+            s.player.scrollMode = ScrollMode.Smooth;
+            s.player.enableCursor = false;
+        });
+        const media = attachMedia(api);
+        const host = (api.uiFacade as TestUiFacade).testPlatform.host;
+        api.playbackSpeed = 0.5;
+        api.play();
+        // the second beat of bar 3 takes 500 ms at normal speed
+        media.report(4500);
+        await cursorUpdated(api);
+        expect(host.scrollDurations[host.scrollDurations.length - 1]).toBe(1000);
+
+        api.settings.display.scale = 2;
+        api.updateSettings();
+        await rerender(api);
+        expect(host.scrollDurations[host.scrollDurations.length - 1]).toBe(1000);
         api.destroy();
     });
 
