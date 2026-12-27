@@ -48,6 +48,14 @@ Lower values sharpen the attack — the bend snaps almost instantly to its targe
 
 The two durations only take effect when `notation.notationMode` is set to `SongBook`. In the default `GuitarPro` notation mode, bends and dips render and play as full gestures over the note's duration, and these knobs have no effect. Setting them without switching the notation mode is safe — they wait for the mode to change.
 
+## Switch a loaded song
+
+```js
+api.updateSettings(settings => settings.setSongBookModeSettings());
+```
+
+This changes the notation of the loaded song. Load the file again if the playback should change too, if you render without workers, or to leave the SongBook mode of a song that was loaded with it.
+
 ## Show it in code
 
 ```js

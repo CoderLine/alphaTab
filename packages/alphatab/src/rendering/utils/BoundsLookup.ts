@@ -3,6 +3,7 @@ import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { Voice } from '@coderline/alphatab/model/Voice';
 import { BarBounds } from '@coderline/alphatab/rendering/utils/BarBounds';
 import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
@@ -52,6 +53,7 @@ export class BoundsLookup {
                         bb.set('realBounds', BoundsLookup._boundsToJson(beat.realBounds));
                         bb.set('onNotesX', beat.onNotesX);
                         bb.set('beatIndex', beat.beat.index);
+                        bb.set('bendTargets', ModelUtils.countBendTargets(beat.beat.voice, beat.beat.index));
                         bb.set('voiceIndex', beat.beat.voice.index);
                         bb.set('barIndex', beat.beat.voice.bar.index);
                         bb.set('staffIndex', beat.beat.voice.bar.staff.index);
@@ -123,12 +125,12 @@ export class BoundsLookup {
                         );
                         bb.realBounds = BoundsLookup._boundsFromJson(beat.get('realBounds') as Map<string, unknown>);
                         bb.onNotesX = beat.get('onNotesX') as number;
-                        bb.beat =
-                            score.tracks[beat.get('trackIndex') as number].staves[
-                                beat.get('staffIndex') as number
-                            ].bars[beat.get('barIndex') as number].voices[beat.get('voiceIndex') as number].beats[
-                                beat.get('beatIndex') as number
-                            ];
+                        bb.beat = BoundsLookup.resolveBeat(
+                            score.tracks[beat.get('trackIndex') as number].staves[beat.get('staffIndex') as number]
+                                .bars[beat.get('barIndex') as number].voices[beat.get('voiceIndex') as number],
+                            beat.get('beatIndex') as number,
+                            beat.has('bendTargets') ? (beat.get('bendTargets') as number) : 0
+                        );
                         if (beat.has('notes')) {
                             bb.notes = [];
                             for (const note of beat.get('notes') as Map<string, unknown>[]) {
@@ -146,6 +148,18 @@ export class BoundsLookup {
             }
         }
         return lookup;
+    }
+
+    /**
+     * Finds the beat for its index in the rendered copy of the score, where the given number of bend targets precede it.
+     * If this score has no beat for a bend target, it is the beat with the bend.
+     * @internal
+     */
+    public static resolveBeat(voice: Voice, beatIndex: number, bendTargets: number): Beat {
+        if (bendTargets === 0) {
+            return voice.beats[beatIndex];
+        }
+        return voice.beats[beatIndex - bendTargets + ModelUtils.countBendTargets(voice, beatIndex)];
     }
 
     private static _boundsFromJson(boundsRaw: Map<string, unknown>): Bounds {

@@ -1,9 +1,12 @@
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
 import { Voice } from '@coderline/alphatab/model/Voice';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
+import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
 
 describe('BeatGroupIdTests', () => {
@@ -56,5 +59,17 @@ describe('BeatGroupIdTests', () => {
             }
         }
         expect(ids.size).toBe(count);
+    });
+
+    it('is-the-same-in-every-notation-mode', () => {
+        const tex = ':4 3.3{b (0 4)} 5.3 7.3{b (0 4)} 5.3';
+        const settings = new Settings();
+        const guitarPro = ScoreLoader.loadAlphaTex(tex, settings).tracks[0].staves[0].bars[0].voices[0].beats;
+        settings.notation.notationMode = NotationMode.SongBook;
+        const songBook = ScoreLoader.loadAlphaTex(tex, settings).tracks[0].staves[0].bars[0].voices[0].beats;
+
+        // the target of a bend has the name of the beat with the bend
+        expect(guitarPro.map(b => BeatContainerGlyph.getGroupId(b)).join(' ')).toBe('_0 _1 _2 _3');
+        expect(songBook.map(b => BeatContainerGlyph.getGroupId(b)).join(' ')).toBe('_0 _0 _1 _2 _2 _3');
     });
 });

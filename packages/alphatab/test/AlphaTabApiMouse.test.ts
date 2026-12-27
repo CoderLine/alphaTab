@@ -4,6 +4,7 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import type { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
+import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
@@ -419,6 +420,34 @@ describe('AlphaTabApiMouseTests', () => {
             await load(api, 'C4.1 | D4.1 | E4.1');
             api.playbackRange = range(bar, 2 * bar);
             await expectDrawn(api, '1.0-1.0');
+            api.destroy();
+        });
+
+        it('range-ends-behind-the-target-of-a-bend', async () => {
+            const api = await createApi();
+            await load(api, '\\staff {score tabs} :4 3.3 3.3{b (0 4)} 5.3 5.3');
+            const highlights = trackHighlights(api);
+            const start = beat(api, 0, 0);
+            const end = beat(api, 0, 1);
+            const bend = api.boundsLookup!.findBeat(end)!;
+            const bendEnd = bend.realBounds.x + bend.realBounds.w;
+
+            api.highlightPlaybackRange(start, end);
+            let block = highlights[highlights.length - 1].highlightBlocks![0];
+            expect(block.x + block.w).toBeCloseTo(bendEnd, 6);
+
+            // the worker reports the target as second box of the beat, see WorkerScoreRenderer.test.ts
+            const target = new BeatBounds();
+            target.beat = end;
+            target.visualBounds = new Bounds(bendEnd, bend.realBounds.y, 30, bend.realBounds.h);
+            target.realBounds = new Bounds(bendEnd, bend.realBounds.y, 30, bend.realBounds.h);
+            bend.barBounds.addBeat(target);
+
+            api.highlightPlaybackRange(start, end);
+            const highlight = highlights[highlights.length - 1];
+            block = highlight.highlightBlocks![0];
+            expect(block.x + block.w).toBeCloseTo(bendEnd + 30, 6);
+            expect(highlight.endBeatBounds).toBe(bend);
             api.destroy();
         });
 

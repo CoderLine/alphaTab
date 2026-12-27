@@ -889,7 +889,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
      * into one short number, positions beyond its range list them, so every beat has its own name.
      */
     public static getGroupId(beat: Beat): string {
-        const b = beat.index;
+        const b = beat.index - ModelUtils.countBendTargets(beat.voice, beat.index);
         const v = beat.voice.index;
         const bar = beat.voice.bar;
         const m = bar.index;

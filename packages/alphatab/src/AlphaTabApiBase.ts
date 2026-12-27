@@ -4464,7 +4464,10 @@ export class AlphaTabApiBase<TSettings> {
             startX = startBounds.barBounds.masterBarBounds.realBounds.x;
         }
 
-        let endX: number = endBounds.realBounds.x + endBounds.realBounds.w;
+        // the target of a bend in the SongBook mode is a second box of the beat
+        const endBoxes = endBounds.barBounds.beats.filter(b => b.beat === endBounds.beat);
+        const lastEndBox = endBoxes[endBoxes.length - 1].realBounds;
+        let endX: number = lastEndBox.x + lastEndBox.w;
         if (endBeat.index === endBeat.voice.beats.length - 1) {
             endX = endBounds.barBounds.masterBarBounds.realBounds.x + endBounds.barBounds.masterBarBounds.realBounds.w;
         }

@@ -1,6 +1,7 @@
 /** @target web */
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { BoundsLookupWire } from '@coderline/alphatab/rendering/utils/BoundsLookupWire';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
@@ -206,6 +207,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         data[i++] = voice.bar.index;
         data[i++] = voice.index;
         data[i++] = beat.index;
+        data[i++] = ModelUtils.countBendTargets(voice, beat.index);
         data[i++] = onNotesX;
         data[i++] = visualX;
         data[i++] = barY;
@@ -222,7 +224,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
     public addNote(note: Note, x: number, y: number, w: number, h: number): void {
         let i = this._barsLength;
         const data = this._ensureBars(i + BoundsLookupWire.noteSize);
-        const noteCount = this._beat + 14;
+        const noteCount = this._beat + 15;
         data[noteCount] = data[noteCount] === -1 ? 1 : data[noteCount] + 1;
         data[i++] = note.index;
         data[i++] = x;
@@ -321,7 +323,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         const bars = this._bars;
         let sorted = true;
         for (let k = 1; k < beatCount; k++) {
-            if (bars[beatStarts[k] + 10] < bars[beatStarts[k - 1] + 10]) {
+            if (bars[beatStarts[k] + 11] < bars[beatStarts[k - 1] + 11]) {
                 sorted = false;
                 break;
             }
@@ -332,9 +334,9 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
 
         const order = this._order;
         for (let k = 0; k < beatCount; k++) {
-            const x = bars[beatStarts[k] + 10];
+            const x = bars[beatStarts[k] + 11];
             let j = k;
-            while (j > 0 && bars[beatStarts[order[j - 1]] + 10] > x) {
+            while (j > 0 && bars[beatStarts[order[j - 1]] + 11] > x) {
                 order[j] = order[j - 1];
                 j--;
             }

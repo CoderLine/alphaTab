@@ -5,6 +5,7 @@ import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
@@ -97,6 +98,21 @@ export class ModelUtils {
 
     public static ratioPositionToTick(masterBar: MasterBar, ratioPosition: number): number {
         return masterBar.calculateDuration(false) * ratioPosition;
+    }
+
+    /**
+     * The number of beats before the given index which {@link NotationMode.SongBook} added to the voice as target of a
+     * bend. Copies of a score finished with different notation modes differ by these beats.
+     * @internal
+     */
+    public static countBendTargets(voice: Voice, beatIndex: number): number {
+        let count = 0;
+        for (let i = 0; i < beatIndex && i < voice.beats.length; i++) {
+            if (voice.beats[i].graceType === GraceType.BendGrace) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
