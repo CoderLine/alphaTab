@@ -214,6 +214,7 @@
 .playBtn {
   width: 30px;
   height: 30px;
+  padding: 0;
   border-radius: 50%;
   background: var(--at-accent);
   color: var(--at-accent-ink);
@@ -262,6 +263,7 @@
   justify-content: center;
   width: 26px;
   height: 26px;
+  padding: 0;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -320,6 +322,7 @@
 .mobilePlayBtn {
   width: 34px;
   height: 34px;
+  padding: 0;
   border-radius: 50%;
   background: var(--at-accent);
   color: var(--at-accent-ink);
@@ -339,6 +342,7 @@
 .mobileGearBtn {
   width: 32px;
   height: 32px;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid var(--at-line);
   background: var(--at-surface);
