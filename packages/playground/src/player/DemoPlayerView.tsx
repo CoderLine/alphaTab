@@ -131,7 +131,6 @@ export const DemoPlayerView: React.FC<DemoPlayerViewProps> = ({
             start={panels.tracks && <TrackPanel onClose={() => setPanel('tracks', false)} />}
             end={panels.settings && <SettingsPanel settings={settings} onClose={() => setPanel('settings', false)} />}
             notationMessage={message}
-            notationDimmed={texErrors.length > 0}
             scoreOverlay={scoreOverlay}
             renderingIndicator
             waveform

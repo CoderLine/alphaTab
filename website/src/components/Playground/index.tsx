@@ -119,7 +119,6 @@ const PlaygroundApp: React.FC<{ musicFont: React.ReactNode }> = ({ musicFont }) 
             start={panels.tracks && <TrackPanel onClose={() => closePanel('tracks')} />}
             end={panels.settings && <SettingsPanel settings={settings} onClose={() => closePanel('settings')} quickExtras={musicFont} />}
             notationMessage={message}
-            notationDimmed={texErrors.length > 0}
             notationOverlay={<YouTubeDock />}
             drawer={
                 panels.sync
