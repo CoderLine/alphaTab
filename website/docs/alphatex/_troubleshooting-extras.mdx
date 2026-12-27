@@ -8,7 +8,7 @@ When alphaTab parses your file, it collects diagnostics in three bags — one fr
 - **`AlphaTabApi` at runtime:** subscribe to the [`error`](/docs/reference/api/error) event. The error object exposes `lexerDiagnostics`, `parserDiagnostics`, and `semanticDiagnostics` — each is an `AlphaTexDiagnosticBag`.
 - **Browser console:** with default settings, alphaTab logs every diagnostic through its `Logger`. Set [`logLevel`](/docs/reference/settings/core/loglevel) to `debug` if you want the full trace.
 
-Every message carries an AT-code. The code is the fastest lookup key — search this page for `AT207`, `AT215`, and so on.
+Every message carries an AT-code. The code is the fastest lookup key — search this page for `AT207`, `AT218`, and so on.
 
 ## Top failure modes
 
@@ -30,52 +30,51 @@ The lexer reached the end of the file while still inside a double-quoted string.
 
 Close the quote. If the quote is intentional inside a title, escape it as `\"` or wrap the whole title in a different delimiter.
 
-### Fret note without string (AT207)
+### Dead note or tie without string (AT207)
 
-A number followed by a beat separator has no string number. Fret notation on a guitar staff needs both — write `12.2`, not `12`.
+On a staff with `fret.string` notes, the dead note `x` and the tie `-` need a string number too.
 
 ```plain title="Broken"
-:4 12 14 15
+:4 12.2 14.2 x
 ```
 
 ```plain title="Fixed"
-:4 12.2 14.2 15.2
+:4 12.2 14.2 x.2
 ```
 
-Add `.<string>` after every fret. If you meant [pitched notes](./document-structure#pitched-notes) instead, the file now needs a `\staff` prelude that declares pitched notation.
+A fret number without a string gives other messages, because alphaTab reads a plain number as a percussion articulation. A file with nothing but `:4 12 14 15` fails with "No alphaTex data found". With a tag like `\title` before it, it reports AT209. A single number after fretted notes, like `:4 12.2 14`, reports AT218. Add `.<string>` after every fret, like `12.2`.
 
 ### String number out of range (AT208)
 
 The string number in `fret.string` is higher than the tuning declares. A six-string tuning caps out at `.6`.
 
 ```plain title="Broken"
-\tuning e5 b4 g4 d4 a3 e3
+\tuning (e5 b4 g4 d4 a3 e3)
 :4 5.7
 ```
 
 ```plain title="Fixed"
-\tuning e5 b4 g4 d4 a3 e3
+\tuning (e5 b4 g4 d4 a3 e3)
 :4 5.6
 ```
 
 Check your [`\tuning`](./staff-metadata#tuning) length. Seven strings need seven pitches in `\tuning`; the string index is 1-based.
 
-### Note kind does not match the staff (AT215 / AT216 / AT218)
+### Note kind does not match the staff (AT218)
 
-Pitched note values (`c4`, `g#3`, ...) land on a fretted staff, or `fret.string` values land on a pitched staff, or percussion articulations mix with either.
+All notes of a staff must be of the same kind: `fret.string`, note names like `c4`, or percussion articulations. The first note decides which kind it is. With `instrument percussion` it is a percussion staff from the start.
 
 ```plain title="Broken"
-\track "Guitar"
-:4 c4 e4 g4
+\track "Melody"
+:4 c4 e4 2.3
 ```
 
 ```plain title="Fixed"
-\track "Guitar"
-\staff{ pitched }
-:4 c4 e4 g4
+\track "Melody"
+:4 c4 e4 a3
 ```
 
-Match the note syntax to the staff. Guitar tab uses `fret.string`; pitched staves use note names with octave; percussion uses the articulation name or number.
+Write all notes of a staff in the same way. For another kind of note, start a new [`\staff`](./structural-metadata#staff) or [`\track`](./structural-metadata#track).
 
 ### Bad color format (AT213)
 
