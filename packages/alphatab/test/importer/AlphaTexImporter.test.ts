@@ -2281,6 +2281,16 @@ describe('AlphaTexImporterTest', () => {
         );
     });
 
+    it('time-signature-numerator-range', () => {
+        const score = parseTex('\\ts (41 8) C4 | \\ts (10000 4) C4');
+        expect(score.masterBars.map(m => m.timeSignatureNumerator)).toEqual([41, 10000]);
+        expect(score.masterBars[1].start).toBe(41 * 480);
+        testExportRoundtrip(score);
+
+        expectSemanticError('\\ts (0 4) C4', AlphaTexDiagnosticCode.AT211);
+        expectSemanticError('\\ts (10001 4) C4', AlphaTexDiagnosticCode.AT211);
+    });
+
     describe('note-links', () => {
         function linkNotes(tex: string): Note[] {
             const notes: Note[] = [];

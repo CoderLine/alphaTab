@@ -691,10 +691,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                         bar.masterBar.timeSignatureNumerator =
                             (metaData.arguments!.arguments[0] as AlphaTexNumberLiteral).value | 0;
 
-                        if (bar.masterBar.timeSignatureNumerator < 1 || bar.masterBar.timeSignatureNumerator > 32) {
+                        if (bar.masterBar.timeSignatureNumerator < 1 || bar.masterBar.timeSignatureNumerator > 10000) {
                             importer.addSemanticDiagnostic({
                                 code: AlphaTexDiagnosticCode.AT211,
-                                message: `Value is out of valid range. Allowed range: 1-32, Actual Value: ${bar.masterBar.timeSignatureNumerator}`,
+                                message: `Value is out of valid range. Allowed range: 1-10000, Actual Value: ${bar.masterBar.timeSignatureNumerator}`,
                                 start: metaData.arguments!.arguments[0].start,
                                 end: metaData.arguments!.arguments[0].end,
                                 severity: AlphaTexDiagnosticsSeverity.Error
