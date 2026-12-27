@@ -642,6 +642,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         }
         end.y = inner ? box.centreY : up ? box.top : box.bottom;
         end.x = this.clearTieX(box, end.y, up, inner, toward, x);
+        end.nearX = end.x;
     }
 
     /**

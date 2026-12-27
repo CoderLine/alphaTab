@@ -160,6 +160,8 @@ export class BowEnd {
     public y: number = 0;
     /** The height a slur end beside a stem would have at its heads, which it may float toward; NaN otherwise. */
     public home: number = Number.NaN;
+    /** The {@link x} of a tie end nearest its note, where it no longer keeps off the ledger lines. */
+    public nearX: number = 0;
     /** Where a slur end attaches. */
     public anchor: BowAnchor = BowAnchor.Heads;
 }

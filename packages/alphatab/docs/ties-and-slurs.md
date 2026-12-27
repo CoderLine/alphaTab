@@ -80,7 +80,8 @@ A bow has one direction on all systems. Notes without a stem use the direction t
   stem side it stands at the stem tip, beyond a beam or flag.
 - One slur connects two chords, whichever of their notes carry it. Slurs with different forced directions stay separate.
 - Where a slur meets another slur or a tie at a note, the ends meet with a small gap.
-- Ties within a bar have a minimum length. The bar gets wider for it (`BowEnds.addSpanRods`).
+- Ties within a bar have a short minimum length. The bar gets wider for it (`BowEnds.addSpanRods`). It does not get wider
+  to keep a tie off the ledger lines: a short tie moves closer to its noteheads instead (`BowEnds.place`).
 
 ## How a slur clears obstacles
 

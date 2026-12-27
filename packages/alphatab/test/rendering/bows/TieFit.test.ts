@@ -127,14 +127,42 @@ describe('TieFitTests', () => {
         expect(found).toBeGreaterThan(0);
     });
 
-    it('ties-within-a-bar-span-at-least-one-and-a-half-staff-spaces', async () => {
-        const staff = await render(`\\staff {score} :32 ${'C5 C5{t} '.repeat(16)}`, 900);
-        const sp = staff.barRenderers[0].smuflMetrics.oneStaffSpace;
-        const bows = bowsOf(staff);
-        expect(bows.length).toBe(16);
-        for (const b of bows) {
-            const o = b.pieces[0].outline;
-            expect((o[6] + o[14]) / 2 - (o[0] + o[8]) / 2).toBeGreaterThanOrEqual(1.5 * sp - 0.05 * sp);
+    /** The notes of `chord`, each tied to the previous beat. */
+    function tie(chord: string): string {
+        return `${chord.split(' ').join('{t} ')}{t}`;
+    }
+
+    it('inner-ties-fill-the-gap-between-fast-chords', async () => {
+        // chords below, within and above the staff: each inner tie ends 0.2 staff spaces off the heads, however
+        // little room is left, and also where the notes have ledger lines
+        for (const duration of [8, 32]) {
+            for (const chord of ['0.6 2.5 2.4', '0.3 0.2 0.1', '12.3 12.2 12.1']) {
+                const beats = `(${chord}) (${tie(chord)}) `.repeat(duration / 2);
+                const staff = await render(`\\staff {score} :${duration} ${beats} | r.1`, 5000);
+                const r = staff.barRenderers[0];
+                const sp = r.smuflMetrics.oneStaffSpace;
+                const inner = bowsOf(staff).filter(b => b.startNote === b.startBeat.notes[1]);
+                expect(inner.length).toBe(duration / 2);
+                const o = inner[0].pieces[0].outline;
+                const start = (o[0] + o[8]) / 2 - r.x - r.getNoteX(inner[0].startNote!, NoteXPosition.Right);
+                const end = r.x + r.getNoteX(inner[0].endNote!, NoteXPosition.Left) - (o[6] + o[14]) / 2;
+                expect(start / sp, `${duration} ${chord}`).toBeCloseTo(0.2, 2);
+                expect(end / sp, `${duration} ${chord}`).toBeCloseTo(0.2, 2);
+            }
+        }
+    });
+
+    it('a-tie-between-fast-chords-keeps-the-width-of-the-bar', async () => {
+        for (const chord of ['0.6 2.5 2.4', '0.3 0.2 0.1', '12.3 12.2 12.1', '2.5 2.4', '3.3']) {
+            const tied = tie(chord);
+            const rest = `(${chord}) `.repeat(14);
+            const staff = await render(
+                `\\staff {score} :16 r.1 | :16 (${chord}) (${chord}) ${rest} | (${chord}) (${tied}) ${rest} | r.1`,
+                5000
+            );
+            const plain = staff.barRenderers[1].width;
+            expect(staff.barRenderers[2].width, chord).toBeGreaterThanOrEqual(plain - 1e-6);
+            expect(staff.barRenderers[2].width, chord).toBeLessThan(plain * 1.03);
         }
     });
 
