@@ -10,7 +10,7 @@ import type { Note } from '@coderline/alphatab/model/Note';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import type { TupletGroup } from '@coderline/alphatab/model/TupletGroup';
 import { VoiceSubElement } from '@coderline/alphatab/model/Voice';
-import { NotationElement, NotationMode, TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import { NotationElement, NotationMode } from '@coderline/alphatab/NotationSettings';
 import { CanvasHelper, type ICanvas, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { BarRendererBase, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
@@ -869,10 +869,6 @@ export abstract class LineBarRenderer extends BarRendererBase {
 
     public resolveRestsDisplay(): ElementDisplay {
         return { isVisible: false };
-    }
-
-    public resolveRhythm(): TabRhythmMode {
-        return TabRhythmMode.Hidden;
     }
 
     /**

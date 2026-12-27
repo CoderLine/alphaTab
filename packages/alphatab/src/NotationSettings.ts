@@ -519,6 +519,7 @@ export class NotationSettings {
      * @remarks
      * This setting enables the display of rhythm notation on tab staffs. [Demo](https://alphatab.net/docs/showcase/guitar-tabs)
      * {@since 1.4.0} its automatically detected whether rhythm notation should be shown on tabs (based on the visibility of other staves).
+     * {@since 1.10.0} `Automatic` uses the `rhythm` of the staff ({@link Staff.tabConfig}) or of the score ({@link RenderStylesheet.tabConfig}) if one is set there.
      */
     public rhythmMode: TabRhythmMode = TabRhythmMode.Automatic;
 

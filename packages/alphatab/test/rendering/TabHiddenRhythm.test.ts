@@ -20,7 +20,11 @@ import { VisualTestHelper } from '../visualTests/VisualTestHelper';
  * @internal
  */
 class TabHiddenRhythmHelper {
-    public static async renderTabRenderers(rhythmMode: TabRhythmMode): Promise<TabBarRenderer[]> {
+    public static async renderTabRenderers(
+        rhythmMode: TabRhythmMode,
+        scoreDisplay: string = '',
+        staffDisplay: string = ''
+    ): Promise<TabBarRenderer[]> {
         await VisualTestHelper.prepareAlphaSkia();
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
@@ -29,7 +33,7 @@ class TabHiddenRhythmHelper {
         const importer = new AlphaTexImporter();
         importer.init(
             ByteBuffer.fromString(
-                '\\track \\staff {score tabs} :8 (0.1 2.3) 3.3 {tu 3} 5.3 {tu 3} 7.3 {tu 3} :16 0.6 3.6 5.6 7.6 :4 r'
+                `${scoreDisplay} \\track \\staff {score tabs} ${staffDisplay} :8 (0.1 2.3) 3.3 {tu 3} 5.3 {tu 3} 7.3 {tu 3} :16 0.6 3.6 5.6 7.6 :4 r`
             ),
             new Settings()
         );
@@ -69,6 +73,19 @@ class TabHiddenRhythmHelper {
         return renderers;
     }
 
+    public static async expectRhythmMode(
+        expected: TabRhythmMode,
+        setting: TabRhythmMode,
+        scoreDisplay: string,
+        staffDisplay: string
+    ): Promise<void> {
+        const renderers = await TabHiddenRhythmHelper.renderTabRenderers(setting, scoreDisplay, staffDisplay);
+        expect(renderers.length).toBeGreaterThan(0);
+        for (const r of renderers) {
+            expect(r.rhythmMode).toBe(expected);
+        }
+    }
+
     public static expectDownStems(renderer: TabBarRenderer) {
         for (const v of renderer.bar.voices) {
             for (const b of v.beats) {
@@ -97,5 +114,41 @@ describe('TabHiddenRhythm', () => {
             expect(r.collisionHelper.reservedLayoutAreasByDisplayTime !== null).toBe(true);
             TabHiddenRhythmHelper.expectDownStems(r);
         }
+    });
+
+    it('rhythm-of-score', async () => {
+        await TabHiddenRhythmHelper.expectRhythmMode(
+            TabRhythmMode.ShowWithBeams,
+            TabRhythmMode.Automatic,
+            '\\defaultStaffDisplay tabs { rhythm showWithBeams }',
+            ''
+        );
+    });
+
+    it('rhythm-of-staff-over-score', async () => {
+        await TabHiddenRhythmHelper.expectRhythmMode(
+            TabRhythmMode.ShowWithBars,
+            TabRhythmMode.Automatic,
+            '\\defaultStaffDisplay tabs { rhythm showWithBeams }',
+            '\\staffDisplay tabs { rhythm showWithBars }'
+        );
+    });
+
+    it('automatic-rhythm-of-staff-over-score', async () => {
+        await TabHiddenRhythmHelper.expectRhythmMode(
+            TabRhythmMode.Hidden,
+            TabRhythmMode.Automatic,
+            '\\defaultStaffDisplay tabs { rhythm showWithBeams }',
+            '\\staffDisplay tabs { rhythm automatic }'
+        );
+    });
+
+    it('setting-over-rhythm-of-staff', async () => {
+        await TabHiddenRhythmHelper.expectRhythmMode(
+            TabRhythmMode.Hidden,
+            TabRhythmMode.Hidden,
+            '',
+            '\\staffDisplay tabs { rhythm showWithBeams }'
+        );
     });
 });

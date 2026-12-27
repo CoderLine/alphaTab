@@ -34,7 +34,7 @@ The tab staff in this example has no TAB clef, and it repeats the time signature
 One model staff can render as up to four staff types: standard notation (`score`), tablature (`tabs`), slash notation (`slash`) and numbered notation (`numbered`). Each type has its own configuration with the elements that type can draw:
 
 - Standard notation: clef, key signature, time signature, bar numbers.
-- Tablature: clef, time signature, bar numbers, rests.
+- Tablature: clef, time signature, bar numbers, rests, rhythm.
 - Slash notation: key signature, time signature, bar numbers.
 - Numbered notation: time signature, bar numbers. The "1=X" key designation is part of the effect bands, not of this configuration.
 
@@ -87,7 +87,7 @@ The three alphaTex tags share one syntax and map to the three levels:
 - `barNumber` takes `allBars`, `firstOfSystem` or `hide`.
 - The `rests*` properties are not available on `\barDisplay`.
 
-A property on a staff type that cannot draw the element, such as `ksVisibility` on `tabs`, produces warning AT307. `\defaultStaffDisplay` and `\staffDisplay` also accept `rhythm` for tabs. alphaTab stores that value and writes it back on export, but it has no effect on the rendering yet; use [`notation.rhythmMode`](/docs/reference/settings/notation/rhythmmode) to control tab rhythm.
+A property on a staff type that cannot draw the element, such as `ksVisibility` on `tabs`, produces warning AT307. `\defaultStaffDisplay` and `\staffDisplay` also accept `rhythm` for tabs. It shows or hides the rhythm below the tab with the values of [`notation.rhythmMode`](/docs/reference/settings/notation/rhythmmode). If an app sets `notation.rhythmMode` to anything but `Automatic`, the setting wins.
 
 `\defaultBarNumberDisplay` and `\barNumberDisplay` remain available as shorthands that set the bar number display for all staff types at once. The alphaTex exporter writes all staff display settings, so they survive a round trip.
 
