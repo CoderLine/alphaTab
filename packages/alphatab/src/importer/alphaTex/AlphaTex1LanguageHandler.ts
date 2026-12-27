@@ -1290,10 +1290,26 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     // alphaTex has no drum kits, percussion plays the standard kit
                     track.playbackInfo.program = 0;
                 } else {
-                    track.playbackInfo.program = GeneralMidi.getValue(instrumentName);
+                    track.playbackInfo.program = AlphaTex1LanguageHandler._parseInstrumentName(importer, args);
                 }
                 break;
         }
+    }
+
+    private static _parseInstrumentName(importer: IAlphaTexImporter, args: AlphaTexArgumentList): number {
+        const name = args.arguments[0] as AlphaTexTextNode;
+        const program = GeneralMidi.getValue(name.text);
+        if (program >= 0) {
+            return program;
+        }
+        importer.addSemanticDiagnostic({
+            code: AlphaTexDiagnosticCode.AT209,
+            message: `Unexpected instrument value '${name.text}', expected: a number from 0 to 127, percussion or a General MIDI name like 'acousticguitarsteel'. The acoustic grand piano is used.`,
+            severity: AlphaTexDiagnosticsSeverity.Warning,
+            start: name.start,
+            end: name.end
+        });
+        return 0;
     }
 
     private _chordProperties(importer: IAlphaTexImporter, chord: Chord, metaData: AlphaTexMetaDataNode) {
@@ -1634,7 +1650,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     const knownProps = lookupList.flatMap(l => Array.from(l.keys()));
                     importer.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
-                        message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                        message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                         severity: AlphaTexDiagnosticsSeverity.Error,
                         start: p.start,
                         end: p.end
@@ -2338,7 +2354,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 switch (p.arguments!.arguments[0].nodeType) {
                     case AlphaTexNodeType.Ident:
                     case AlphaTexNodeType.String:
-                        program = GeneralMidi.getValue((p.arguments!.arguments[0] as AlphaTexTextNode).text);
+                        program = AlphaTex1LanguageHandler._parseInstrumentName(importer, p.arguments!);
                         break;
 
                     case AlphaTexNodeType.Number:

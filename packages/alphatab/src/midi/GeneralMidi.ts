@@ -131,15 +131,18 @@ export class GeneralMidi {
         ['telephonering', 124],
         ['helicopter', 125],
         ['applause', 126],
-        ['gunshot', 127]
+        ['gunshot', 127],
+        ['piano', 0],
+        ['percussion', 0]
     ]);
 
+    /** Gets the program with the given name, -1 if the name is unknown. */
     public static getValue(name: string): number {
         if (!GeneralMidi._values) {
             GeneralMidi._values = new Map<string, number>();
         }
         name = name.toLowerCase().replaceAll(' ', '');
-        return GeneralMidi._values.has(name) ? GeneralMidi._values.get(name)! : 0;
+        return GeneralMidi._values.has(name) ? GeneralMidi._values.get(name)! : -1;
     }
 
     public static getName(input: number): string {

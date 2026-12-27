@@ -213,7 +213,7 @@ export const track: MetadataTagDefinition = {
             examples: `
                 \\track { instrument 0 } 
                 C4 C5 r r
-                \\track { instrument "Acoustic Steel Guitar" }
+                \\track { instrument "Acoustic Guitar Steel" }
                 \\tuning (E4 B3 G3 D3 A2 E2)
                 r r 12.1 13.1
                 `

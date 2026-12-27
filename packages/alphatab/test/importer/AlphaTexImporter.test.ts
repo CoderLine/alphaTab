@@ -1,7 +1,11 @@
 import { TestPlatform } from 'test/TestPlatform';
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { TremoloPickingEffectSerializer } from '@coderline/alphatab/generated/model/TremoloPickingEffectSerializer';
-import { AlphaTexDiagnosticCode, AlphaTexStaffNoteKind } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
+import {
+    AlphaTexDiagnosticCode,
+    AlphaTexDiagnosticsSeverity,
+    AlphaTexStaffNoteKind
+} from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
 import { AlphaTexErrorWithDiagnostics, AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
@@ -1371,6 +1375,32 @@ describe('AlphaTexImporterTest', () => {
         score = parseTex('\\instrument acousticpiano . C4');
         expect(score.tracks[0].staves[0].tuning.length).toBe(0);
         expect(score.tracks[0].staves[0].displayTranspositionPitch).toBe(0);
+
+        score = parseTex('\\instrument flute . r r r r | 3.3');
+        expect(score.tracks[0].staves[0].tuning).toEqual([64, 59, 55, 50, 45, 40]);
+        expect(score.tracks[0].staves[0].displayTranspositionPitch).toBe(0);
+    });
+
+    it('unknown-instrument', () => {
+        const importer = new AlphaTexImporter();
+        importer.initFromString(
+            '\\track { instrument acoustic-guitar-steel } 3.3 3.3 { instrument "nix" } \\track { instrument piano } C4 C4 { instrument percussion }',
+            new Settings()
+        );
+        const score = importer.readScore();
+        expect(score.tracks[0].playbackInfo.program).toBe(0);
+        expect(score.tracks[0].staves[0].tuning.length).toBe(6);
+        expect(score.tracks[1].playbackInfo.program).toBe(0);
+
+        const diagnostics = importer.semanticDiagnostics.items;
+        expect(diagnostics.map(d => d.code)).toEqual([AlphaTexDiagnosticCode.AT209, AlphaTexDiagnosticCode.AT209]);
+        expect(diagnostics.map(d => d.severity)).toEqual([
+            AlphaTexDiagnosticsSeverity.Warning,
+            AlphaTexDiagnosticsSeverity.Warning
+        ]);
+        expect(diagnostics[0].message).toContain("'acoustic-guitar-steel'");
+        expect(diagnostics[0].start!.col).toBe(21);
+        expect(diagnostics[1].message).toContain("'nix'");
     });
 
     it('multibyte-encoding', () => {

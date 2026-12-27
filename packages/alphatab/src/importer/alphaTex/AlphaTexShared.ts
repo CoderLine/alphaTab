@@ -160,7 +160,7 @@ export enum AlphaTexDiagnosticCode {
     AT211 = 211,
 
     /**
-     * Unrecogized property '%s', expected one of %s
+     * Unrecognized property '%s', expected one of %s
      */
     AT212 = 212,
 
