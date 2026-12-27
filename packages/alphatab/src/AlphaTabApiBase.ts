@@ -129,7 +129,7 @@ class BoundsLookupVisibilityChecker implements IBeatVisibilityChecker {
 
 /**
  * This class represents the public API of alphaTab and provides all logic to display
- * a music sheet in any UI using the given {@link IUiFacade}
+ * a music sheet.
  * @param <TSettings> The UI object holding the settings.
  * @public
  */
@@ -191,9 +191,7 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * The implementation depends on the platform alphaTab is running in (e.g. the web version in the browser, WPF in .net etc.)
      *
-     * In 1.x a custom scroll handler ({@link customScrollHandler}) scrolls through its scroll members
-     * (`getScrollContainer`, `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`); 2.0 replaces them. Its other
-     * members are deprecated.
+     * A custom scroll handler ({@link customScrollHandler}) scrolls through it.
      * @category Properties - Core
      * @since 0.9.4
      */
@@ -826,7 +824,7 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * Initiates a load of the score using the given data.
      * @returns true if the data object is supported and a load was initiated, otherwise false
-     * @param scoreData The data container supported by {@link IUiFacade}.  The supported types is depending on the platform:
+     * @param scoreData The score data. The supported types depend on the platform:
      *
      * * A `alphaTab.model.Score` instance (all platforms)
      * * A `ArrayBuffer` or `Uint8Array` containing one of the supported file formats (all platforms, native byte array or input streams on other platforms)
@@ -5681,8 +5679,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * See [Audio Export](https://www.alphatab.net/docs/guides/audio-export) for further guidance how to use this feature.
      *
-     * The exporter comes from {@link player} ({@link IAlphaSynth.createAudioExporter}), without a player from the
-     * UI facade; the song is generated from the current score.
+     * The song is generated from the current score.
      *
      * @param options The export options.
      * @category Methods - Player

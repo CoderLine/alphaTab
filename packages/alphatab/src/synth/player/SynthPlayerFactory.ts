@@ -132,7 +132,6 @@ export class SynthPlayerFactory {
      * An audio exporter rendering on the synthesis thread of `synth` when it is an
      * alphasynth player without media (its loaded sound fonts serve exports without own
      * ones), otherwise on a synthesis thread created for and released with the exporter.
-     * The exporter of the UI facades (`IUiFacade.createWorkerAudioExporter`).
      */
     public static createAudioExporter(
         outputs: ISynthPlayerOutputFactory,

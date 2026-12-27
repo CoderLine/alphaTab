@@ -10,7 +10,6 @@ keywords:
   - hosting
   - platform
   - game engine
-  - IUiFacade
 ---
 
 You want to show and play scores in your app, and you are not sure which part of alphaTab fits your UI framework. Use a ready control wherever one exists: it draws the score, plays it, moves the cursor and reacts to clicks. Where none exists, show alphaTab in a web view, or draw and play the score with the classes below the controls.
@@ -40,10 +39,6 @@ These classes need no control. They exist for JavaScript, .NET and the JVM:
 Your app takes care of the rest: scrolling, the cursor, clicks on notes, and rendering again when the width changes.
 
 If you need a control for your framework, describe your case in an [issue on GitHub](https://github.com/CoderLine/alphaTab/issues).
-
-## If you wrote a facade for alphaTab 1.9 {#custom-facade}
-
-alphaTab 1.10 does not accept an `IUiFacade` of your own: `AlphaTabApiBase` throws an error when it gets one. Use one of the ways above. The [upgrade notes](/docs/releases/release1_10#upgrade-own-code) list what else changes. Custom scroll handlers keep working, see [A custom scroll handler](/docs/features/interact/custom-scroll-handler#controls).
 
 ## Where to look next
 
