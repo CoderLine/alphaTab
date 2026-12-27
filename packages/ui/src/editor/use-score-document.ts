@@ -1,3 +1,4 @@
+import { useAlphaTabElements } from '@coderline/alphatab-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayerControls, usePlayerSelector } from '../player/PlayerProvider';
 import type { BackingTrackSource, ScoreSource } from '../state/playback/score-source';
@@ -197,6 +198,7 @@ function documentForTarget(target: ScoreLinkTarget | null, adapter: ScoreDocumen
  */
 export function useScoreDocument(adapter: ScoreDocumentAdapter): ScoreDocumentState {
     const controls = usePlayerControls();
+    const { scrollElement } = useAlphaTabElements();
     const renderedTracks = usePlayerSelector((s) => s.renderedTracks);
     const trackCount = usePlayerSelector((s) => s.tracks.length);
     const [document, setDocument] = useState<ScoreDocument | null>(null);
@@ -276,19 +278,36 @@ export function useScoreDocument(adapter: ScoreDocumentAdapter): ScoreDocumentSt
         return () => clearTimeout(timer);
     }, [controls, document, text]);
 
-    const openSample = useCallback((sample: ScoreSample) => open(documentForSample(sample, 'all')), [open]);
+    const startsAtTop = useRef(false);
+    /** Opens another score, which starts at its beginning. */
+    const openNew = useCallback(
+        (next: ScoreDocument) => {
+            startsAtTop.current = true;
+            // Ends a smooth scroll of the playing song, which would move the new score.
+            scrollElement?.scrollBy(0, 0);
+            open(next);
+        },
+        [open, scrollElement],
+    );
+    useEffect(() => {
+        if (!startsAtTop.current || renderedTracks.length === 0) { return; }
+        startsAtTop.current = false;
+        scrollElement?.scrollTo(0, 0);
+    }, [renderedTracks, scrollElement]);
+
+    const openSample = useCallback((sample: ScoreSample) => openNew(documentForSample(sample, 'all')), [openNew]);
 
     const openFile = useCallback(
         async (file: File) => {
             const base = { id: nextDocumentId++, fileName: file.name, color: 'var(--at-track-green)', initialTracks: 'all' as const };
             if (TEX_EXTENSIONS.test(file.name)) {
-                open({ ...base, kind: 'tex', originalText: await file.text() });
+                openNew({ ...base, kind: 'tex', originalText: await file.text() });
             } else {
                 const bytes = new Uint8Array(await file.arrayBuffer());
-                open({ ...base, kind: 'binary', source: { bytes, name: file.name }, link: null });
+                openNew({ ...base, kind: 'binary', source: { bytes, name: file.name }, link: null });
             }
         },
-        [open],
+        [openNew],
     );
 
     const openTex = useCallback(
