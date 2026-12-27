@@ -123,7 +123,7 @@ Two other setups work with the application builder, each loading the core more o
 | Setup | Core copies |
 | --- | --- |
 | alphaTab external with an import map (above) | 1 |
-| Bundle `@coderline/alphatab` normally and copy `alphaTab.core.mjs`, `alphaTab.worker.mjs` and `alphaTab.worklet.mjs` to the output root (`"output": "/"`); raise the `initial` budget to about 1.5 MB | 2 |
+| Bundle `@coderline/alphatab` normally and copy `alphaTab.core.mjs`, `alphaTab.worker.mjs` and `alphaTab.worklet.mjs` to the output root (`"output": "/"`); raise the `initial` budget to about 2.5 MB | 2 |
 | Own worker entry with `import '@coderline/alphatab/worker'`, the app imports `@coderline/alphatab/core` and calls `Environment.initializeMain`; the worklet loads copied `alphaTab.worklet.mjs` and `alphaTab.core.mjs` | 3 |
 
 ## Webpack builder {#webpack}
@@ -151,7 +151,7 @@ Point the `build` and `serve` targets in `angular.json` to the custom builder:
         },
         "configurations": {
             "production": {
-                "budgets": [{ "type": "initial", "maximumWarning": "1.5MB", "maximumError": "2MB" }],
+                "budgets": [{ "type": "initial", "maximumWarning": "2.5MB", "maximumError": "3MB" }],
                 "outputHashing": "all"
             }
         }
@@ -187,6 +187,6 @@ module.exports = {
 - The browser builder takes `main`, not `browser`, as the entry option.
 - **`alphaTabCore: false` is required.** Angular's browser builder writes only its own named chunks (`runtime`, `polyfills`, `main`, …) into `index.html`. The plugin's shared core chunk would never load, and the app would not start, showing a blank page without an error. Without the chunk, the core is bundled into `main` and once more into a chunk the workers and the worklet share: two copies.
 - The plugin bundles the worker and the worklet although Angular turns webpack's worker parsing off; it re-enables it for alphaTab's modules only, and copies the font to `/font/` and the SoundFont to `/soundfont/`.
-- **Budgets.** `main` contains alphaTab, about 1.4 MB raw and 280 kB transferred, so the `initial` budget is raised.
+- **Budgets.** `main` contains alphaTab, about 1.6 MB of its size, so the `initial` budget is raised.
 
 Use the component from the [application builder](#application-builder) section. Sample: [`angular-22-webpack`](https://github.com/CoderLine/alphaTabSamplesWeb/tree/main/src/angular-22-webpack).

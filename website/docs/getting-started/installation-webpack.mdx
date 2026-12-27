@@ -99,7 +99,7 @@ export default {
 
 The page then contains one copy of the core and the workers and worklet share another. `optimization.splitChunks: false` has the same effect.
 
-alphaTab's core is about 1.2 MiB minified, above webpack's default performance budget of 244 KiB. Raise `performance.maxEntrypointSize` and `performance.maxAssetSize` to about 1.5 MiB to silence the warning, and limit `performance.assetFilter` to JavaScript files; the font and the SoundFonts load on demand.
+alphaTab's core is about 1.6 MiB minified, above webpack's default performance budget of 244 KiB. Raise `performance.maxEntrypointSize` and `performance.maxAssetSize` to 2 MiB to silence the warning, and limit `performance.assetFilter` to JavaScript files; the font and the SoundFonts load on demand.
 
 ## Rspack {#rspack}
 

@@ -69,7 +69,7 @@ Prefix `core.fontDirectory` and `player.soundFont` with `import.meta.env.BASE_UR
 
 ## Chunk size warning {#chunk-size}
 
-`vite build` warns that `alphaTab.core-[hash].js` is larger than 500 kB. That is the whole library, about 300 kB gzipped. Raise the limit to silence the warning:
+`vite build` warns that `alphaTab.core-[hash].js` is larger than 500 kB. That is the whole library, about 420 kB gzipped. Raise the limit to silence the warning:
 
 ```ts
 import { defineConfig } from 'vite';
@@ -78,7 +78,7 @@ import { alphaTab } from '@coderline/alphatab-vite';
 export default defineConfig({
     plugins: [alphaTab()],
     build: {
-        chunkSizeWarningLimit: 1500
+        chunkSizeWarningLimit: 2000
     }
 });
 ```

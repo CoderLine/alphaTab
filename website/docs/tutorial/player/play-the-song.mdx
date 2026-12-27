@@ -133,7 +133,7 @@ To change these defaults, pass a block to `rememberAlphaTabComposeState { player
 
 ## Wait until the player is ready
 
-The player can start only when everything it needs is loaded: the background threads are started, the audio output is open, the SoundFont is loaded, and the MIDI song of the current score is generated. The SoundFont is the largest part: the default one is about 1 MB, other SoundFonts reach hundreds of megabytes.
+The player can start only when everything it needs is loaded: the background threads are started, the audio output is open, the SoundFont is loaded, and the MIDI song of the current score is generated. The SoundFont is the largest part: the default one is about 4 MB, other SoundFonts reach hundreds of megabytes.
 
 alphaTab reports these stages through events: `soundFontLoaded` when the SoundFont is loaded, `midiLoad` and `midiLoaded` when the song is generated for the player, and [`playerReady`](/docs/reference/api/playerready) when everything is ready. The property [`isReadyForPlayback`](/docs/reference/api/isreadyforplayback) answers the same question at any moment. Every new song generates a new MIDI song, so the player is briefly not ready after each file the user opens, and `playerReady` fires again.
 
