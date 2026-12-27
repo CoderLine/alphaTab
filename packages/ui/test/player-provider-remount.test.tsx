@@ -12,7 +12,11 @@ vi.mock('@coderline/alphatab', () => ({
     }
 }));
 
-const snapshot = vi.hoisted(() => ({}));
+const snapshot = vi.hoisted(() => {
+    // Test files share their modules; the mocks need the provider to be loaded again.
+    vi.resetModules();
+    return {};
+});
 
 vi.mock('../src/state/store', () => ({
     initialPlayerStoreState: snapshot,
