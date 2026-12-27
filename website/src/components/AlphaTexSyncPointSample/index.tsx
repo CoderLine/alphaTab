@@ -12,7 +12,6 @@ const RECORDING: BackingTrackSource = {
 };
 const SETTINGS: alphaTab.json.SettingsJson = {
     core: { useWorkers: false },
-    display: { staveProfile: 'Tab' },
     notation: { elements: new Map([['ScoreCopyright', false]]) },
 };
 

@@ -126,7 +126,6 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
 
     const flyoutState: SettingsFlyoutState = {
         layoutMode: view.layoutMode,
-        staveProfile: view.staveProfile,
         zoomPct: Math.round(view.scale * 100),
         masterVolumePct: Math.round(view.masterVolume * 100),
         tempoPct: Math.round(view.playbackSpeed * 100),
@@ -141,7 +140,6 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
 
     const flyoutHandlers: SettingsFlyoutHandlers = {
         setLayoutMode: (m) => controls?.setLayoutMode(m),
-        setStaveProfile: (p) => controls?.setStaveProfile(p),
         setZoomPct: (v) => controls?.setScale(v / 100),
         setMasterVolumePct: (v) => controls?.setMasterVolume(v / 100),
         setTempoPct: (v) => controls?.setPlaybackSpeed(v / 100),

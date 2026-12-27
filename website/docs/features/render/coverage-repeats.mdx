@@ -23,13 +23,23 @@ Repeats, jumps, and section markers drive how a score reads across systems. alph
 
 Repeat barlines are the thick double bars with a dot pattern that tell the player to replay a passage. When the passage repeats more than twice, alphaTab draws the count above the closing barline so the reader knows how many times through — the standard way to notate the four-bar chorus that plays three times.
 
-<AlphaTab file="/files/features/Repeats.gp5" settings={ { staveProfile: 'score' } } />
+<AlphaTab tex={true}>{`
+\\tempo 120 "Moderate"
+\\staff {score}
+\\ro C5.4 E5 G5 E5 | D5 F5 A5 F5 | \\rc 2 C5.1 |
+\\ro C5.4 E5 G5 E5 | D5 F5 A5 F5 | E5 G5 B5 G5 | \\rc 3 C5.1
+`}</AlphaTab>
 
 ## Alternate endings {#alternate-endings}
 
 Alternate endings are the numbered brackets above a repeated section that select a different bar on each pass — the "first time, second time" convention used at the tail of every verse-chorus form. Each ending's numeric label indicates which pass through the repeat plays that bar.
 
-<AlphaTab file="/files/features/AlternateEndings.gp5" settings={ { staveProfile: 'score' } } />
+<AlphaTab tex={true}>{`
+\\tempo 120 "Moderate"
+\\staff {score}
+\\ro C5.4 E5 G5 E5 | D5 F5 A5 F5 |
+\\ae 1 \\rc 2 E5.4 D5 C5.2 | \\ae 2 E5.4 G5 C5.2
+`}</AlphaTab>
 
 ## D.C. and D.S. {#dc-ds}
 

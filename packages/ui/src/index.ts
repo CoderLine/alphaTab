@@ -52,7 +52,6 @@ export {
     type PlayerStoreOptions,
     type PlayerStoreState,
     type PlayerViewSettings,
-    type StaveProfileKey,
     type TexDiagnostic,
     type TexDiagnosticSeverity,
     type TexLoadResult,
