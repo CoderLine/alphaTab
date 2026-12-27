@@ -170,7 +170,8 @@ export class PlaybackController {
 
     private source: ScoreSource | null = null;
     private score: model.Score | null = null;
-    private backingTrackFailed = false;
+    /** Why the synthesizer plays instead of the backing track. */
+    private backingTrackFailure: string | null = null;
     /** False from a score load until its first source is applied. */
     private scorePrepared = false;
     private generation = 0;
@@ -206,6 +207,7 @@ export class PlaybackController {
             // Fired right after alphaTab (re)creates a player for a score, so a player created outside this controller is noticed.
             api.midiLoad.on(() => this.ensurePlayerSubscription()),
             api.playerReady.on(this.onReadyForPlayback),
+            api.error.on(this.onApiError),
             this.preferences.subscribe(() => this.reconcile()),
         );
         if (this.soundFonts) {
@@ -247,7 +249,7 @@ export class PlaybackController {
     setSourceOverride(kind: PlaybackSourceKind | null): void {
         if (this.sourceOverride === kind) { return; }
         this.sourceOverride = kind;
-        this.backingTrackFailed = false;
+        this.backingTrackFailure = null;
         this.patch({ notice: null });
         this.reconcile();
     }
@@ -262,7 +264,7 @@ export class PlaybackController {
         const backingTrack = new alphaTab.model.BackingTrack();
         backingTrack.rawAudioFile = audio;
         score.backingTrack = backingTrack;
-        this.backingTrackFailed = false;
+        this.backingTrackFailure = null;
         this.patch({ notice: null });
         if (this.api.actualPlayerMode === alphaTab.PlayerMode.EnabledBackingTrack) {
             this.api.loadMidiForScore();
@@ -313,12 +315,25 @@ export class PlaybackController {
         const previous = activePlayer;
         activePlayer = this;
         if (previous !== this) { previous?.reconcile(); }
-        if (this.api.isReadyForPlayback) { return false; }
-        this.patch({ isStartPending: true, notice: null });
+        if (this.canPlay) { return false; }
+        this.patch({ isStartPending: true, notice: this.backingTrackFailure });
         this.reconcile();
-        // Browsers allow sound only within the press, and the SoundFont can arrive much later.
-        this.api.player?.output.activate();
+        // Browsers allow sound only within the press, and the SoundFont or the backing track can arrive much later.
+        const output = this.api.player?.output;
+        output?.activate();
+        if (this.effectiveSource() === 'backingTrack') {
+            output?.play();
+            output?.pause();
+        }
         return true;
+    }
+
+    /** While its audio is loading, a backing-track player is ready but silent. */
+    private get canPlay(): boolean {
+        return (
+            this.api.isReadyForPlayback &&
+            (this.effectiveSource() !== 'backingTrack' || !!this.score?.backingTrack?.rawAudioFile)
+        );
     }
 
     /** Drops a pending start, e.g. because the user paused during a switch. Returns whether one was pending. */
@@ -341,11 +356,12 @@ export class PlaybackController {
         return true;
     }
 
-    /** Clears a failure and tries the preferred source again; an `onDemand` player without a source also starts. */
+    /** Clears a failure and tries the preferred source again; an `onDemand` player without a SoundFont also starts. */
     retry(): void {
-        this.backingTrackFailed = false;
+        const isBackingTrack = this.backingTrackFailure !== null;
+        this.backingTrackFailure = null;
         this.patch({ notice: null });
-        if (!this.start()) { this.reconcile(); }
+        if (isBackingTrack || !this.start()) { this.reconcile(); }
     }
 
     destroy(): void {
@@ -370,7 +386,7 @@ export class PlaybackController {
 
     private readonly onScoreLoaded = (score: model.Score): void => {
         this.score = score;
-        this.backingTrackFailed = false;
+        this.backingTrackFailure = null;
         this.scorePrepared = false;
         this.pendingTick = null;
         clearTimeout(this.restoreTimer);
@@ -395,7 +411,7 @@ export class PlaybackController {
     };
 
     private readonly onReadyForPlayback = (): void => {
-        if (this.isWaiting) {
+        if (this.isWaiting && this.effectiveSource() === 'synthesizer') {
             // The SoundFont arrived after another player had started.
             this.reconcile();
             return;
@@ -418,7 +434,7 @@ export class PlaybackController {
             this.api.tickPosition = this.pendingTick;
             this.pendingTick = null;
         }
-        if (this.state.isStartPending) {
+        if (this.state.isStartPending && this.canPlay) {
             this.api.play();
             this.patch({ isStartPending: false });
         }
@@ -433,7 +449,7 @@ export class PlaybackController {
     private holdPosition(): void {
         if (this.pendingTick !== null) { return; }
         this.pendingTick = this.api.tickPosition;
-        this.patch({ isStartPending: this.isPlaying() });
+        this.patch({ isStartPending: this.state.isStartPending || this.isPlaying() });
         const bounds = this.beatBoundsAt(this.pendingTick);
         if (this.hold) {
             this.hold.tick = this.pendingTick;
@@ -497,10 +513,10 @@ export class PlaybackController {
             return this.sourceOverride;
         }
         if (this.sourceOverride === 'backingTrack') {
-            return this.hasBackingTrack() && !this.backingTrackFailed ? 'backingTrack' : 'synthesizer';
+            return this.hasBackingTrack() && !this.backingTrackFailure ? 'backingTrack' : 'synthesizer';
         }
         const preference = this.preferences.getSnapshot().source;
-        if (preference === 'synthesizer' || !this.hasBackingTrack() || this.backingTrackFailed) {
+        if (preference === 'synthesizer' || !this.hasBackingTrack() || this.backingTrackFailure) {
             return 'synthesizer';
         }
         return 'backingTrack';
@@ -527,7 +543,7 @@ export class PlaybackController {
         if (target === 'externalMedia') {
             return PlayerMode.EnabledExternalMedia;
         }
-        if (target === 'backingTrack' && score.backingTrack?.rawAudioFile) {
+        if (target === 'backingTrack' && (this.onDemand || score.backingTrack?.rawAudioFile)) {
             return PlayerMode.EnabledBackingTrack;
         }
         const synthReady =
@@ -553,6 +569,8 @@ export class PlaybackController {
             this.api.pause();
             this.patch({ isStartPending: false });
         }
+        // Takes seeks and a press of play while the source is loading.
+        if (this.onDemand && target && !this.isPlaying()) { this.switchMode(target); }
         if (target === 'synthesizer' && this.isWaiting) {
             this.releaseSynthesizer();
         } else if (target === 'synthesizer') {
@@ -573,24 +591,26 @@ export class PlaybackController {
 
     /** Leaves the player without synthesizer and SoundFont at its position. */
     private releaseSynthesizer(): void {
-        this.switchMode('synthesizer');
         this.api.isSynthesizerEnabled = false;
+        const tick = this.pendingTick ?? this.api.tickPosition;
         if (this.loadedFontId !== null || this.api.isReadyForPlayback) {
             // Unloading the SoundFont stops the song, which moves it to its start.
-            const tick = this.api.tickPosition;
             this.api.resetSoundFonts();
-            this.api.tickPosition = tick;
         }
+        // Without a SoundFont the player never gets ready to restore a pending position.
+        this.pendingTick = null;
+        this.releaseHold();
+        if (this.api.tickPosition !== tick) { this.api.tickPosition = tick; }
         this.fontId = null;
         this.fontBytes = null;
         this.loadedFontId = null;
-        this.patch({ preparing: null, notice: null, soundFontId: null });
+        this.patch({ preparing: null, notice: this.backingTrackFailure, soundFontId: null });
         this.scorePrepared = true;
         this.refresh();
     }
 
     private async applySynthesizer(generation: number): Promise<void> {
-        if (this.onDemand) { this.api.isSynthesizerEnabled = true; }
+        if (this.onDemand && !this.isPlaying()) { this.api.isSynthesizerEnabled = true; }
         const soundFonts = this.soundFonts;
         if (soundFonts) {
             const id = this.preferences.getSnapshot().soundFontId;
@@ -630,18 +650,16 @@ export class PlaybackController {
     private async applyBackingTrack(generation: number): Promise<void> {
         const score = this.score!;
         let attachedNow = false;
+        if (this.onDemand) {
+            this.scorePrepared = true;
+            this.refresh();
+        }
         if (!score.backingTrack?.rawAudioFile) {
             try {
                 await this.attachExternalBackingTrack(score);
                 attachedNow = true;
             } catch (e) {
-                if (score !== this.score) { return; }
-                this.backingTrackFailed = true;
-                this.patch({
-                    preparing: null,
-                    notice: `Backing track unavailable (${errorMessage(e)}), playing the synthesizer.`,
-                });
-                this.reconcile();
+                if (generation === this.generation) { this.onBackingTrackFailed(errorMessage(e)); }
                 return;
             }
         }
@@ -649,10 +667,32 @@ export class PlaybackController {
         this.patch({ preparing: null });
         // A new player picks up audio and sync points via alphaTab's own loadMidiForScore on ready.
         if (!this.switchMode('backingTrack') && attachedNow) {
-            this.api.loadMidiForScore();
+            this.api.updateSyncPoints();
+            this.api.player!.loadBackingTrack(score);
+            this.restorePosition();
         }
         this.scorePrepared = true;
         this.refresh();
+    }
+
+    private readonly onApiError = (e: Error): void => {
+        const { AlphaTabError, AlphaTabErrorType } = alphaTab;
+        if (this.options.fixedSource || !(e instanceof AlphaTabError) || e.type !== AlphaTabErrorType.BackingTrack) {
+            return;
+        }
+        // Nothing plays until the synthesizer has replaced the player.
+        this.patch({ isReadyForPlayback: this.onDemand });
+        this.onBackingTrackFailed('your browser cannot play it');
+    };
+
+    private onBackingTrackFailed(reason: string): void {
+        this.backingTrackFailure = `Backing track unavailable (${reason}), using the synthesizer.`;
+        this.patch({
+            preparing: null,
+            notice: this.backingTrackFailure,
+            isStartPending: this.state.isStartPending && !this.onDemand,
+        });
+        this.reconcile();
     }
 
     private applyExternalMedia(): void {

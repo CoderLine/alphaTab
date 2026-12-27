@@ -31,7 +31,12 @@ export function createFakeApi() {
         settings: new alphaTab.Settings(),
         score: null as alphaTab.model.Score | null,
         tracks: [] as alphaTab.model.Track[],
-        player: { ready: emitter(), isReady: true, output: { activate: vi.fn() } },
+        player: {
+            ready: emitter(),
+            isReady: true,
+            output: { activate: vi.fn(), play: vi.fn(), pause: vi.fn() },
+            loadBackingTrack: vi.fn()
+        },
         actualPlayerMode: alphaTab.PlayerMode.EnabledSynthesizer,
         playerState: alphaTab.synth.PlayerState.Paused,
         isReadyForPlayback: true,
@@ -43,6 +48,7 @@ export function createFakeApi() {
         tickCache: null as alphaTab.midi.MidiTickLookup | null,
         boundsLookup: null,
 
+        error: emitter<Error>(),
         settingsUpdated: emitter(),
         scoreLoaded: emitter<alphaTab.model.Score>(),
         midiLoad: emitter<unknown>(),
@@ -66,6 +72,7 @@ export function createFakeApi() {
         renderScore: vi.fn(),
         renderTracks: vi.fn(),
         loadMidiForScore: vi.fn(),
+        updateSyncPoints: vi.fn(),
         loadSoundFont: vi.fn(),
         resetSoundFonts: vi.fn(),
         play: vi.fn(),

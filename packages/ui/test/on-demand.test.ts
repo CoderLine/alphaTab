@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import * as alphaTab from '@coderline/alphatab';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryPreferences, PlaybackPreferencesStore } from '../src/state/playback/preferences';
+import type { BackingTrackSource } from '../src/state/playback/score-source';
 import type { SoundFontEntry } from '../src/state/playback/soundfont-entry';
 import { SoundFontLibrary } from '../src/state/playback/soundfont-library';
 import { registerForSpacebar } from '../src/state/spacebar-playback';
@@ -46,7 +47,20 @@ function behave(api: FakeApi) {
     api.isReadyForPlayback = false;
     api.actualPlayerMode = PlayerMode.Disabled;
     api.updateSettings.mockImplementation(() => {
+        if (api.actualPlayerMode === api.settings.player.playerMode) {
+            return;
+        }
         api.actualPlayerMode = api.settings.player.playerMode;
+        api.tickPosition = 0;
+        // A backing-track player needs no SoundFont, and does not wait for its audio.
+        api.isReadyForPlayback = api.actualPlayerMode === PlayerMode.EnabledBackingTrack;
+        if (api.isReadyForPlayback) {
+            api.playerReady.trigger();
+        }
+    });
+    api.renderScore.mockImplementation((score: alphaTab.model.Score) => {
+        api.score = score;
+        api.scoreLoaded.trigger(score);
     });
     api.play.mockImplementation(() => {
         if (api.isReadyForPlayback) {
@@ -74,15 +88,14 @@ describe('players on demand', () => {
     let preferences: PlaybackPreferencesStore;
     let players: ReturnType<typeof createPlayer>[];
 
-    function createPlayer(fixedSource = false) {
+    function createPlayer(fixedSource = false, onDemand = true, backingTrack?: BackingTrackSource) {
         const api = createFakeApi();
         const { finishLoading } = behave(api);
         const store = new PlayerStore(asApi(api), {
             base: { theme: 'light', fonts: 'default', suppliedSoundFont: true },
-            playback: { fixedSource, ownSoundFont: false, onDemand: true, soundFonts: fonts, preferences }
+            playback: { fixedSource, ownSoundFont: false, onDemand, soundFonts: fonts, preferences }
         });
-        api.score = scoreFromTex('C4.1 | C4.1 | C4.1');
-        api.scoreLoaded.trigger(api.score);
+        store.loadTex('C4.1 | C4.1 | C4.1 | \\sync 0 0 0', { backingTrack });
         return { api, store, finishLoading };
     }
 
@@ -284,5 +297,231 @@ describe('players on demand', () => {
         expect(fixed.api.isSynthesizerEnabled).toBe(true);
         expect(fixed.api.playPause).toHaveBeenCalledTimes(1);
         fixed.store.destroy();
+    });
+
+    describe('with a recording', () => {
+        let recording: ReturnType<typeof createPlayer>;
+        let requests: { finish: () => void; fail: () => void }[];
+        let recordings = 0;
+
+        /** Finishes the last download of the recording. */
+        async function answer(result: 'finish' | 'fail') {
+            requests[requests.length - 1][result]();
+            await vi.advanceTimersByTimeAsync(0);
+        }
+
+        function createRecordingPlayer(onDemand = true) {
+            const player = createPlayer(false, onDemand, {
+                kind: 'external',
+                // The downloads are shared per address.
+                audioUrl: `/recording-${++recordings}.ogg`,
+                syncPoints: { from: 'score' }
+            });
+            players.push(player);
+            return player;
+        }
+
+        const refused = () =>
+            new alphaTab.AlphaTabError(alphaTab.AlphaTabErrorType.BackingTrack, 'The browser cannot play it');
+        const failure = (reason: string) => `Backing track unavailable (${reason}), using the synthesizer.`;
+
+        beforeEach(() => {
+            requests = [];
+            vi.stubGlobal('fetch', () => {
+                return new Promise<Response>((resolve, reject) => {
+                    requests.push({
+                        finish: () => resolve(new Response(new Uint8Array(8))),
+                        fail: () => reject(new Error('offline'))
+                    });
+                });
+            });
+            recording = createRecordingPlayer();
+        });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+
+        it('add it to the player at its position', async () => {
+            const { api, store } = recording;
+            expect(api.actualPlayerMode).toBe(PlayerMode.EnabledBackingTrack);
+            expect(store.getSnapshot()).toMatchObject({ isPlaying: false, playback: { isReadyForPlayback: true } });
+            api.tickPosition = 1234;
+            await answer('finish');
+            expect(api.player.loadBackingTrack).toHaveBeenCalledWith(api.score);
+            expect(api.score!.backingTrack!.rawAudioFile).toHaveLength(8);
+            expect(api.tickPosition).toBe(1234);
+            expect(api.play).not.toHaveBeenCalled();
+            expect(api.updateSettings).toHaveBeenCalledTimes(1);
+        });
+
+        it('start it within the press and without a SoundFont, also when returning to it', async () => {
+            const [other] = players;
+            const { api, store } = recording;
+            await answer('finish');
+            store.playPause();
+            expect(api.playerState).toBe(PlayerState.Playing);
+            api.tickPosition = 1234;
+            expect(fonts.downloads).toHaveLength(0);
+
+            other.store.playPause();
+            expect(api.playerState).toBe(PlayerState.Paused);
+            store.playPause();
+            expect(api.playerState).toBe(PlayerState.Playing);
+            expect(other.store.getSnapshot().isPlaying).toBe(false);
+            expect(api.tickPosition).toBe(1234);
+            expect(api.player.loadBackingTrack).toHaveBeenCalledTimes(1);
+        });
+
+        it('play it on arrival after an earlier press, which allows its sound', async () => {
+            const { api, store } = recording;
+            api.tickPosition = 1234;
+            store.playPause();
+            expect(api.player.output.play).toHaveBeenCalledTimes(1);
+            expect(api.player.output.pause).toHaveBeenCalledTimes(1);
+            expect(api.play).not.toHaveBeenCalled();
+            expect(store.getSnapshot()).toMatchObject({
+                isPlaying: true,
+                playback: { preparing: { kind: 'backingTrack' } }
+            });
+
+            await answer('finish');
+            expect(api.playerState).toBe(PlayerState.Playing);
+            expect(api.tickPosition).toBe(1234);
+            expect(store.getSnapshot().playback).toMatchObject({ isStartPending: false, preparing: null });
+        });
+
+        it('play nothing on arrival when another one was started meanwhile', async () => {
+            recording.store.playPause();
+            players[0].store.playPause();
+            await answer('finish');
+            expect(recording.api.play).not.toHaveBeenCalled();
+            expect(recording.store.getSnapshot().isPlaying).toBe(false);
+        });
+
+        it('wait with the synthesizer when it cannot be loaded, until a retry', async () => {
+            const { api, store } = recording;
+            api.tickPosition = 1234;
+            await answer('fail');
+            expect(api.tickPosition).toBe(1234);
+            expect(store.getSnapshot()).toMatchObject({
+                isPlaying: false,
+                playback: { notice: failure('offline'), isReadyForPlayback: true, effective: 'synthesizer' }
+            });
+            expect(api.isSynthesizerEnabled).toBe(false);
+            expect(fonts.downloads).toHaveLength(0);
+
+            store.retryPlayback();
+            expect(store.getSnapshot()).toMatchObject({ isPlaying: false, playback: { notice: null } });
+            await answer('finish');
+            expect(store.getSnapshot()).toMatchObject({
+                isPlaying: false,
+                playback: { effective: 'backingTrack', notice: null }
+            });
+            store.playPause();
+            expect(api.playerState).toBe(PlayerState.Playing);
+        });
+
+        it('drop the press when it cannot be loaded, and play the synthesizer after the next one', async () => {
+            const { api, store } = recording;
+            store.playPause();
+            await answer('fail');
+            expect(store.getSnapshot().isPlaying).toBe(false);
+            store.playPause();
+            expect(store.getSnapshot()).toMatchObject({ isPlaying: true, playback: { notice: failure('offline') } });
+            expect(api.isSynthesizerEnabled).toBe(true);
+            await deliverSoundFont(recording);
+            expect(api.playerState).toBe(PlayerState.Playing);
+        });
+
+        it('offer the synthesizer when the browser refuses it', async () => {
+            const { api, store } = recording;
+            await answer('finish');
+            api.error.trigger(refused());
+            expect(store.getSnapshot().playback).toMatchObject({
+                notice: failure('your browser cannot play it'),
+                effective: 'synthesizer',
+                isReadyForPlayback: true
+            });
+            store.playPause();
+            await deliverSoundFont(recording);
+            expect(api.playerState).toBe(PlayerState.Playing);
+        });
+
+        it('offer the synthesizer in a player which is alone on its page, too', async () => {
+            const { api, store, finishLoading } = createRecordingPlayer(false);
+            await answer('finish');
+            expect(store.getSnapshot().playback).toMatchObject({ effective: 'backingTrack', isReadyForPlayback: true });
+            api.error.trigger(refused());
+            // the button waits for the SoundFont
+            expect(store.getSnapshot().playback).toMatchObject({
+                notice: failure('your browser cannot play it'),
+                isReadyForPlayback: false
+            });
+            fonts.lastDownload.finish();
+            await vi.advanceTimersByTimeAsync(0);
+            finishLoading();
+            expect(store.getSnapshot().playback).toMatchObject({ effective: 'synthesizer', isReadyForPlayback: true });
+        });
+
+        it('keep the position when another one starts while the source of the active one changes', async () => {
+            const { api, store } = recording;
+            await answer('finish');
+            store.playPause();
+            store.playPause();
+            api.tickPosition = 1234;
+            preferences.setSource('synthesizer');
+            players[0].store.playPause();
+            expect(api.tickPosition).toBe(1234);
+            expect(api.customCursorHandler).toBeUndefined();
+            store.seekToTick(960);
+            expect(api.tickPosition).toBe(960);
+        });
+
+        it('play the source chosen after the press, whatever happens to the one before', async () => {
+            const { api, store } = recording;
+            store.playPause();
+            preferences.setSource('synthesizer');
+            expect(store.getSnapshot().isPlaying).toBe(true);
+            await answer('fail');
+            expect(store.getSnapshot()).toMatchObject({ isPlaying: true, playback: { notice: null } });
+            await deliverSoundFont(recording);
+            expect(store.getSnapshot().playback.effective).toBe('synthesizer');
+            expect(api.playerState).toBe(PlayerState.Playing);
+        });
+
+        it('play it when it arrives after a retry during the press', async () => {
+            const { api, store } = recording;
+            await answer('fail');
+            store.playPause();
+            store.retryPlayback();
+            expect(store.getSnapshot().isPlaying).toBe(true);
+            await answer('finish');
+            vi.runAllTimers();
+            expect(store.getSnapshot().playback.effective).toBe('backingTrack');
+            expect(api.playerState).toBe(PlayerState.Playing);
+        });
+
+        it('follow the preferred source at the position, waiting and active', async () => {
+            const { api, store } = recording;
+            await answer('finish');
+            api.tickPosition = 1234;
+            preferences.setSource('synthesizer');
+            expect(store.getSnapshot().playback.effective).toBe('synthesizer');
+            expect(api.isSynthesizerEnabled).toBe(false);
+            expect(api.tickPosition).toBe(1234);
+            expect(api.customCursorHandler).toBeUndefined();
+            store.seekToTick(960);
+            expect(api.tickPosition).toBe(960);
+
+            store.playPause();
+            await deliverSoundFont(recording);
+            api.tickPosition = 1234;
+            preferences.setSource('backingTrackWhenAvailable');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(store.getSnapshot().playback.effective).toBe('backingTrack');
+            expect(api.playerState).toBe(PlayerState.Playing);
+            expect(api.tickPosition).toBe(1234);
+        });
     });
 });
