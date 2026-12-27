@@ -50,7 +50,8 @@ export const AlphaTab: React.FC<AlphaTabProps> = ({
       file={file}
       tex={texContent}
       tracks={tracks}
-      settings={settings}
+      // Drawing short scores takes less time and memory than a worker for each of them.
+      settings={{ ...settings, core: { useWorkers: false, ...settings?.core } }}
       player={isPlayer}
       scoreClassName={isPlayer ? 'playing-score' : 'still-score'}
     />

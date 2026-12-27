@@ -29,6 +29,8 @@ A lesson with ten exercises, a songbook, a search result with previews: the page
 
 Every enabled player keeps its own copy of the SoundFont in memory. With many scores on a page, that can be too much for a phone.
 
+If the scores are short, such as single exercises, also set [`core.useWorkers`](/docs/reference/settings/core/useworkers) to `false`. Otherwise every score starts its own worker for the rendering, which takes more memory and time than drawing a few bars in the page. Keep the workers for long scores, which would block the page while they render.
+
 ## Switch the player on and off
 
 Start with the player disabled in every score. When the user starts a song, disable the player of the previous score and enable the one of the new score:
