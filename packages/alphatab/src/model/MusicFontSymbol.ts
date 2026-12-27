@@ -209,7 +209,9 @@ export enum MusicFontSymbol {
     ArticAccentBelow = 0xe4a1,
     ArticStaccatoAbove = 0xe4a2,
     ArticStaccatoBelow = 0xe4a3,
+    /** @since 1.10.0 */
     ArticStaccatissimoAbove = 0xe4a6,
+    /** @since 1.10.0 */
     ArticStaccatissimoBelow = 0xe4a7,
     ArticTenutoAbove = 0xe4a4,
     ArticTenutoBelow = 0xe4a5,
@@ -231,8 +233,11 @@ export enum MusicFontSymbol {
     Rest64th = 0xe4e9,
     Rest128th = 0xe4ea,
     Rest256th = 0xe4eb,
+    /** @since 1.10.0 */
     RestDoubleWholeLegerLine = 0xe4f3,
+    /** @since 1.10.0 */
     RestWholeLegerLine = 0xe4f4,
+    /** @since 1.10.0 */
     RestHalfLegerLine = 0xe4f5,
 
     RestHBarLeft = 0xe4ef,
