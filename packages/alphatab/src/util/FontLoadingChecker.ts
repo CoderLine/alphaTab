@@ -21,6 +21,7 @@ export class FontLoadingChecker {
     private readonly _families: string[];
     private readonly _variants: string[];
 
+    private _loadError: Error | null = null;
     private _isStarted: boolean = false;
     public isFontLoaded: boolean = false;
 
@@ -28,6 +29,11 @@ export class FontLoadingChecker {
      * Fired once with the family of the list whose regular face is available.
      */
     public fontLoaded: IEventEmitterOfT<string> = new EventEmitterOfT<string>();
+
+    /**
+     * Fired once no family of the list can be loaded, also for handlers registered later. A slow font never fires it.
+     */
+    public readonly fontLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>(() => this._loadError);
 
     /**
      * @param document The document whose fonts are checked.
@@ -70,6 +76,8 @@ export class FontLoadingChecker {
                     'Rendering',
                     `Could not load font '${this._families[0]}' within ${failCounter * 5} seconds`
                 );
+                // WebKit tries the next `src` of a face only when it is asked again
+                fonts.load(this._fontStrings(this._families[0])[0], FontLoadingChecker.sampleText).catch(() => {});
                 if (this._families.length > 1) {
                     errorHandler(this._families[0], 'Timeout');
                 }
@@ -93,6 +101,8 @@ export class FontLoadingChecker {
             } else {
                 Logger.error('Font', `[${this._originalFamilies.join(',')}] Loading Failed, rendering cannot start`, e);
                 window.clearInterval(failCounterId);
+                this._loadError = e as Error;
+                (this.fontLoadFailed as EventEmitterOfT<Error>).trigger(this._loadError);
             }
         };
 
@@ -161,7 +171,7 @@ export class FontLoadingChecker {
             ) {
                 successHandler(family);
             } else {
-                errorHandler(family, 'Font not available');
+                errorHandler(family, new Error('Font not available'));
             }
         };
 

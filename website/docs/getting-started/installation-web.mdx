@@ -117,7 +117,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdel
 
 With webpack, the Audio Worklet needs one more entry, see [Installation (webpack)](installation-webpack#csp).
 
-If the policy blocks a worker, alphaTab raises the [`error`](/docs/reference/api/error) event, see [Handling load errors](/docs/features/import-load/handling-load-errors#worker-errors). If it blocks only the Audio Worklet, the audio plays through a ScriptProcessor on the main thread, and alphaTab logs a warning.
+If the policy blocks a worker, the music font or the inline styles, alphaTab raises the [`error`](/docs/reference/api/error) event, see [Handling load errors](/docs/features/import-load/handling-load-errors#worker-errors). If it blocks only the Audio Worklet, the audio plays through a ScriptProcessor on the main thread, and alphaTab logs a warning.
 
 ## Bundlers and frameworks {#bundlers}
 
