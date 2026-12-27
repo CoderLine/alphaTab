@@ -146,6 +146,12 @@
   min-height: 0;
 }
 
+.notationArea,
+.mobileNotation {
+  // Keeps alphaTab's cursor z-indexes below the tooltip of the scrubber.
+  isolation: isolate;
+}
+
 .notationArea {
   position: relative;
   display: flex;
@@ -328,7 +334,6 @@
 .mobileScrubber {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
 }
 
 .mobileGearBtn {

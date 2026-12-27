@@ -44,6 +44,9 @@ declare global {
     }
 }
 
+/** The player reports the old position for a moment after `seekTo`. */
+const SEEK_SETTLE_MS = 600;
+
 const YT_API_URL = 'https://www.youtube.com/player_api';
 let ytApiPromise: Promise<void> | null = null;
 
@@ -76,6 +79,7 @@ function loadYouTubeApi(): Promise<void> {
 export class YoutubeSync {
     private player: YTPlayer | null = null;
     private currentTimeInterval: number | undefined;
+    private seekTarget = { time: 0, until: 0 };
     private disposed = false;
     private readonly unsubscribePlayerReady: () => void;
 
@@ -138,7 +142,10 @@ export class YoutubeSync {
             set masterVolume(value: number) {
                 player.setVolume(value * 100);
             },
-            seekTo: time => player.seekTo(time / 1000),
+            seekTo: time => {
+                player.seekTo(time / 1000);
+                this.seekTarget = { time, until: performance.now() + SEEK_SETTLE_MS };
+            },
             play: () => player.playVideo(),
             pause: () => player.pauseVideo()
         };
@@ -153,7 +160,8 @@ export class YoutubeSync {
                 this.currentTimeInterval = window.setInterval(() => {
                     const output = this.api.player?.output as alphaTab.synth.IExternalMediaSynthOutput | undefined;
                     if (output && this.player) {
-                        output.updatePosition(this.player.getCurrentTime() * 1000);
+                        const { time, until } = this.seekTarget;
+                        output.updatePosition(performance.now() < until ? time : this.player.getCurrentTime() * 1000);
                     }
                 }, 50);
                 this.api.play();

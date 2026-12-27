@@ -25,9 +25,10 @@ export const Transport: React.FC = () => {
     const { playback, view } = state;
     const notReady = !playback.isReadyForPlayback;
     const synthOnly = playback.effective !== null && playback.effective !== 'synthesizer' ? SYNTH_ONLY : null;
-    const loopHint = state.loopRangeBars
-        ? `bars ${state.loopRangeBars.from + 1}–${state.loopRangeBars.to}`
-        : 'whole song; drag-select bars to loop a range';
+    const loopBars = state.loopRangeBars?.bars;
+    const loopHint = !state.loopRangeBars
+        ? 'whole song; drag-select bars to loop a range'
+        : loopBars ? `${loopBars.includes('–') ? 'bars' : 'bar'} ${loopBars}` : 'selected range';
 
     return (
         <div className={styles.transport}>
@@ -47,16 +48,9 @@ export const Transport: React.FC = () => {
                 </IconButton>
                 <span className={styles.time}>{formatTime(state.currentTime)}</span>
                 <div className={styles.scrubber}>
-                    <Scrubber
-                        totalBars={state.totalBars > 0 ? state.totalBars : 64}
-                        currentBar={state.currentBar}
-                        tempoMarkers={state.tempoMarkers}
-                        loopRange={state.loopRangeBars}
-                        onSeek={(f) => controls?.seekToFraction(f)}
-                        onSeekBar={(b) => controls?.seekToBar(b)}
-                    />
+                    <Scrubber />
                 </div>
-                <span className={styles.time}>{formatTime(state.endTime)}</span>
+                <span className={clsx(styles.time, styles.endTime)}>{formatTime(state.endTime)}</span>
                 <span className={styles.divider} />
                 <div className={styles.toggles}>
                     <IconButton

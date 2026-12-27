@@ -1,0 +1,105 @@
+// Children are placed along the line by custom properties, as fractions of the song in percent.
+.scrubber {
+  position: relative;
+  height: 30px;
+  margin: 0 6px;
+  // A vertical swipe scrolls the page.
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+
+  // The pointer area; 7px keep it off controls in a row above.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -6px;
+
+    @media (pointer: coarse) { inset: -7px -6px; }
+  }
+
+  &:not([aria-disabled='true']) { cursor: pointer; }
+}
+
+.rail,
+.played,
+.knob,
+.loop,
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.rail {
+  inset: 14px 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--at-muted) 85%, transparent);
+}
+
+.played {
+  top: 13px;
+  left: 0;
+  width: var(--position);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--at-accent);
+}
+
+.knob {
+  top: 9px;
+  left: var(--position);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--at-accent);
+
+  .scrubber:focus-visible & {
+    outline: 2px solid var(--at-accent);
+    outline-offset: 2px;
+  }
+}
+
+// Bridges the time to the next position report of the player.
+.gliding {
+  .played { transition: width 60ms linear; }
+  .knob { transition: left 60ms linear; }
+}
+
+.dragging .knob {
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--at-accent) 22%, transparent);
+}
+
+.loop {
+  top: 7px;
+  left: var(--loop-start);
+  box-sizing: border-box;
+  width: calc(var(--loop-end) - var(--loop-start) + 2px);
+  height: 16px;
+  margin-left: -1px;
+  padding: 1px 0;
+  border: solid var(--at-accent);
+  border-width: 0 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--at-accent) 30%, transparent) content-box;
+}
+
+.tooltip {
+  --half-width: 46px;
+
+  bottom: 27px;
+  left: clamp(var(--half-width), var(--pointer), 100% - var(--half-width));
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--at-ink);
+  color: var(--at-surface);
+  font: 11px var(--at-font-mono);
+  white-space: nowrap;
+}

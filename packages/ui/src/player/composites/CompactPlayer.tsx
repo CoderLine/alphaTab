@@ -33,14 +33,7 @@ function CompactTransport() {
                 </button>
                 <span className={styles.time}>{formatTime(state.currentTime)}</span>
                 <div className={styles.scrubber}>
-                    <Scrubber
-                        compact
-                        totalBars={state.totalBars > 0 ? state.totalBars : 64}
-                        currentBar={state.currentBar}
-                        loopRange={state.loopRangeBars}
-                        onSeek={f => controls?.seekToFraction(f)}
-                        onSeekBar={b => controls?.seekToBar(b)}
-                    />
+                    <Scrubber />
                 </div>
                 <span className={styles.time}>{formatTime(state.endTime)}</span>
             </div>

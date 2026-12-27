@@ -1,5 +1,5 @@
 import * as alphaTab from '@coderline/alphatab';
-import type { AlphaTabApi, importer, model, Settings } from '@coderline/alphatab';
+import type { AlphaTabApi, importer, midi, model, Settings, synth } from '@coderline/alphatab';
 import { exportWav } from './audio-export';
 import {
     createScoreExportSettings,
@@ -19,14 +19,11 @@ import {
 import type { BackingTrackSource, ScoreSource } from './playback/score-source';
 import { bindExternalMedia, type MediaElementLike } from './external-media';
 
-export interface TempoMarker {
-    atBar: number;
-    bpm: number;
-}
-
 export interface LoopRangeBars {
-    from: number;
-    to: number;
+    /** The bars as numbered in the score, e.g. `2–5`; empty if none of them has a number. */
+    bars: string;
+    startTick: number;
+    endTick: number;
 }
 
 export type StaveProfileKey = 'scoreTab' | 'score' | 'tab';
@@ -117,10 +114,9 @@ export interface PlayerStoreState {
     currentTime: number;
     endTime: number;
 
-    barStartTicks: number[];
+    /** The song as played, with repeats and jumps; `null` until the first song is ready for playback. */
+    tickCache: midi.MidiTickLookup | null;
     totalBars: number;
-    currentBar: number;
-    tempoMarkers: TempoMarker[];
     loopRangeBars: LoopRangeBars | null;
     playback: PlaybackState;
     view: PlayerViewSettings;
@@ -154,10 +150,8 @@ export const initialPlayerStoreState: PlayerStoreState = {
     renderedTracks: [],
     currentTime: 0,
     endTime: 0,
-    barStartTicks: [],
+    tickCache: null,
     totalBars: 0,
-    currentBar: 0,
-    tempoMarkers: [],
     loopRangeBars: null,
     playback: initialPlaybackState,
     view: defaultPlayerView,
@@ -184,7 +178,7 @@ export interface TexLoadResult {
 }
 
 /**
- * The application state of one alphaTab API: player snapshot, bar table, tempo markers, loop range,
+ * The application state of one alphaTab API: player snapshot, loop range,
  * per-track mix and view settings, plus the playback-source management of a {@link PlaybackController}.
  * Attach it right after the API is created and destroy it before the API; it never destroys the API.
  * `subscribe` and `getSnapshot` follow the `useSyncExternalStore` contract.
@@ -211,7 +205,10 @@ export class PlayerStore {
         this.exportDefaults = options.exportSettings;
         this.exportSettings = createScoreExportSettings(options.exportSettings);
         this.playback = new PlaybackController(api, options.playback);
-        this.playback.subscribe(() => this.update({ playback: this.playback.getSnapshot() }));
+        this.playback.subscribe(() => {
+            this.update({ playback: this.playback.getSnapshot() });
+            this.refreshTickCache();
+        });
         this.wireEvents();
         this.snapshot = {
             ...this.snapshot,
@@ -479,42 +476,16 @@ export class PlayerStore {
     }
 
     seekToTick(tick: number): void {
-        if (this.playback.seekWhileSwitching(tick)) { return; }
+        if (this.playback.seekWhileSwitching(tick)) {
+            const { currentTime, tickCache, view } = this.snapshot;
+            this.update({ currentTime: tickCache ? tickCache.tickToTime(tick) / view.playbackSpeed : currentTime });
+            return;
+        }
         this.api.tickPosition = tick;
     }
 
     seekToTime(ms: number): void {
         this.api.timePosition = ms;
-    }
-
-    seekToBar(bar: number): void {
-        const ticks = this.snapshot.barStartTicks;
-        if (ticks.length === 0) { return; }
-        const clamped = Math.max(0, Math.min(bar, ticks.length - 1));
-        this.seekToTick(ticks[clamped]);
-    }
-
-    seekToFraction(f: number): void {
-        const ticks = this.snapshot.barStartTicks;
-        if (ticks.length < 2) { return; }
-        const totalTicks = ticks[ticks.length - 1];
-        this.seekToTick(Math.max(0, Math.min(f, 1)) * totalTicks);
-    }
-
-    setLoopRangeBars(from: number | null, to: number | null): void {
-        const ticks = this.snapshot.barStartTicks;
-        if (from == null || to == null || ticks.length === 0) {
-            this.api.playbackRange = null;
-            this.update({ loopRangeBars: null });
-            return;
-        }
-        const lo = Math.max(0, Math.min(from, to));
-        const hi = Math.min(ticks.length - 1, Math.max(from, to));
-        this.api.playbackRange = {
-            startTick: ticks[lo],
-            endTick: ticks[hi],
-        };
-        this.update({ loopRangeBars: { from: lo, to: hi } });
     }
 
     loadScoreFromUrl(url: string): Promise<void> {
@@ -714,7 +685,6 @@ export class PlayerStore {
         this.unsubscribers.push(this.api.settingsUpdated.on(() => this.refreshView()));
 
         this.unsubscribers.push(this.api.scoreLoaded.on((score) => {
-            const tables = this.deriveBarTables(score);
             // A re-parse of the same piece (e.g. an edited alphaTex) keeps the mix; any other file starts fresh.
             const samePiece = sameTrackLayout(this.snapshot.currentScore, score);
             const trackMix = samePiece ? this.snapshot.trackMix : this.initialTrackMix(score);
@@ -727,12 +697,16 @@ export class PlayerStore {
             this.update({
                 currentScore: score,
                 tracks: [...score.tracks],
-                ...tables,
-                currentBar: 0,
+                totalBars: score.masterBars.length,
+                currentTime: 0,
+                // Without a player there is no MIDI, which would replace the previous song here.
+                tickCache:
+                    this.api.settings.player.playerMode === alphaTab.PlayerMode.Disabled ? null : this.snapshot.tickCache,
                 loopRangeBars: null,
                 trackMix,
             });
         }));
+        this.unsubscribers.push(this.api.midiLoad.on(() => this.refreshTickCache()));
         this.unsubscribers.push(this.api.midiLoaded.on(() => this.applyTrackMix()));
         this.unsubscribers.push(this.api.playerReady.on(() => this.applyTrackMix()));
         this.unsubscribers.push(this.api.renderStarted.on(() => {
@@ -745,29 +719,12 @@ export class PlayerStore {
             // A switch pauses the old player and resumes the new one; the UI keeps showing playback.
             this.update({ isPlaying: e.state === synth.PlayerState.Playing || this.playback.isResumePending });
         }));
-        this.unsubscribers.push(this.api.playerFinished.on(() => {
-            this.update({ isPlaying: false, currentTime: 0, currentBar: 0 });
-        }));
         this.unsubscribers.push(this.api.playerPositionChanged.on((e) => {
             if (!this.playback.acceptPosition(e.currentTick)) { return; }
-            const currentBar = this.findBarForTick(e.currentTick);
-            this.update({
-                currentTime: e.currentTime,
-                endTime: e.endTime,
-                currentBar,
-            });
+            this.update({ currentTime: e.currentTime, endTime: e.endTime });
         }));
-        // alphaTab's built-in user interaction (drag-select on the score) sets
-        // this. Convert ticks back to bar indices so the scrubber overlay and
-        // flyout hint can reflect the user's actual selection.
-        this.unsubscribers.push(this.api.playbackRangeChanged.on((e) => {
-            if (!e.playbackRange) {
-                this.update({ loopRangeBars: null });
-                return;
-            }
-            const from = this.findBarForTick(e.playbackRange.startTick);
-            const to = this.findBarForTick(e.playbackRange.endTick);
-            this.update({ loopRangeBars: { from, to } });
+        this.unsubscribers.push(this.api.playbackRangeChanged.on(({ playbackRange }) => {
+            this.update({ loopRangeBars: playbackRange && this.describeRange(playbackRange) });
         }));
         this.unsubscribers.push(this.api.soundFontLoad.on((e) => {
             const progress = e.total > 0 ? e.loaded / e.total : 0;
@@ -778,39 +735,23 @@ export class PlayerStore {
         }));
     }
 
-    private deriveBarTables(score: model.Score): {
-        barStartTicks: number[];
-        totalBars: number;
-        tempoMarkers: TempoMarker[];
-    } {
-        try {
-            const barStartTicks: number[] = [];
-            const tempoMarkers: TempoMarker[] = [];
-            let tick = 0;
-            let lastBpm = -1;
-            for (let i = 0; i < score.masterBars.length; i++) {
-                const mb = score.masterBars[i];
-                barStartTicks.push(tick);
-                // A bar without a tempo change keeps the tempo of the bars before it.
-                const bpm = mb.tempoAutomations?.[0]?.value ?? (lastBpm < 0 ? score.tempo : lastBpm);
-                if (bpm !== lastBpm) {
-                    tempoMarkers.push({ atBar: i, bpm });
-                    lastBpm = bpm;
-                }
-                tick += mb.calculateDuration();
-            }
-            barStartTicks.push(tick);
-            if (tempoMarkers.length === 0) {
-                tempoMarkers.push({ atBar: 0, bpm: score.tempo });
-            }
-            return { barStartTicks, totalBars: score.masterBars.length, tempoMarkers };
-        } catch {
-            return {
-                barStartTicks: [],
-                totalBars: score.masterBars.length,
-                tempoMarkers: [{ atBar: 0, bpm: score.tempo }],
-            };
+    /** Once a song was playable, a new player or an edited song replaces its tick cache without a gap. */
+    private refreshTickCache(): void {
+        const { tickCache } = this.api;
+        const { playback, tickCache: current } = this.snapshot;
+        if (tickCache && tickCache !== current && (current || playback.isReadyForPlayback)) {
+            this.update({ tickCache });
         }
+    }
+
+    private describeRange({ startTick, endTick }: synth.PlaybackRange): LoopRangeBars {
+        const numbers = (this.api.tickCache?.masterBars ?? [])
+            .filter((b) => b.end > startTick && b.start < endTick)
+            .map((b) => b.masterBar.barNumberText)
+            .filter((text) => text !== '');
+        const from = numbers[0] ?? '';
+        const to = numbers[numbers.length - 1] ?? '';
+        return { bars: from === to ? from : `${from}–${to}`, startTick, endTick };
     }
 
     private toTexDiagnostic(d: importer.alphaTex.AlphaTexDiagnostic): TexDiagnostic {
@@ -826,19 +767,6 @@ export class PlayerStore {
             start: d.start ? { line: d.start.line, col: d.start.col } : undefined,
             end: d.end ? { line: d.end.line, col: d.end.col } : undefined,
         };
-    }
-
-    private findBarForTick(tick: number): number {
-        const ticks = this.snapshot.barStartTicks;
-        if (ticks.length === 0) { return 0; }
-        let lo = 0;
-        let hi = ticks.length - 1;
-        while (lo < hi) {
-            const mid = (lo + hi + 1) >>> 1;
-            if (ticks[mid] <= tick) { lo = mid; }
-            else { hi = mid - 1; }
-        }
-        return lo;
     }
 }
 

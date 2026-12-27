@@ -39,7 +39,7 @@ export function createFakeApi() {
         timePosition: 0,
         playbackRange: null as alphaTab.synth.PlaybackRange | null,
         customCursorHandler: undefined,
-        tickCache: null,
+        tickCache: null as alphaTab.midi.MidiTickLookup | null,
         boundsLookup: null,
 
         settingsUpdated: emitter(),
@@ -85,4 +85,12 @@ export function scoreFromTex(tex: string): alphaTab.model.Score {
     const importer = new alphaTab.importer.AlphaTexImporter();
     importer.initFromString(tex, new alphaTab.Settings());
     return importer.readScore();
+}
+
+/** The bars of a score as played, like the API provides them after the MIDI generation. */
+export function tickCacheFor(score: alphaTab.model.Score): alphaTab.midi.MidiTickLookup {
+    const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(new alphaTab.midi.MidiFile());
+    const generator = new alphaTab.midi.MidiFileGenerator(score, new alphaTab.Settings(), handler);
+    generator.generate();
+    return generator.tickLookup;
 }

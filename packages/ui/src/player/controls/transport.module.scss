@@ -13,11 +13,7 @@
   gap: 12px;
   padding: 10px 16px;
 
-  @include mobile {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px 10px;
-  }
+  @include mobile { padding: 8px 10px; }
 }
 
 .playBtn {
@@ -67,14 +63,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+// The scrubber takes a row of its own; both times stay beside the buttons.
+@mixin wrapped {
+  .row { flex-wrap: wrap; gap: 8px; }
+  .scrubber { order: 10; flex-basis: 100%; }
+  .endTime::before { content: '/ '; }
+  .toggles { margin-left: auto; }
+}
+
 .scrubber {
   flex: 1;
   min-width: 120px;
-
-  @include mobile {
-    order: 10;
-    flex-basis: 100%;
-  }
 }
 
 .divider {
@@ -107,8 +106,11 @@
 }
 
 @container (max-width: 520px) {
-  .row { flex-wrap: wrap; gap: 8px; }
-  .scrubber { order: 10; flex-basis: 100%; }
+  @include wrapped;
+}
+
+@include mobile {
+  @include wrapped;
 }
 
 .status {
