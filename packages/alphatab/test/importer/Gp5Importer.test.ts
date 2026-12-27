@@ -132,6 +132,41 @@ describe('Gp5ImporterTest', () => {
         }
     });
 
+    it('grace-chord-missing-fret', async () => {
+        const file = await TestPlatform.loadFile('test-data/guitarpro5/grace-chord.gp5');
+        // the second note of the slide chord and of the hammer-on chord: flags, note type, dynamic, fret
+        const slideNote = 1462;
+        const hammerNote = 1518;
+        const data = ByteBuffer.empty();
+        data.write(file, 0, slideNote);
+        // stored without note type and fret: flags, dynamic
+        data.write(new Uint8Array([0x18, 5]), 0, 2);
+        data.write(file, slideNote + 4, hammerNote - slideNote - 4);
+        data.write(new Uint8Array([0x18, 5]), 0, 2);
+        data.write(file, hammerNote + 4, file.length - hammerNote - 4);
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data.toArray()).readScore();
+        const check = (s: Score) => {
+            const bars = s.tracks[0].staves[0].bars;
+            const slideGrace = bars[0].voices[0].beats[0].notes;
+            const slideMain = bars[0].voices[0].beats[1].notes;
+            expect(slideMain.length).toBe(1);
+            expect(slideGrace.map(n => n.slideOutType)).toEqual([SlideOutType.Legato, SlideOutType.Legato]);
+            expect(slideGrace[0].slideTarget).toBe(slideMain[0]);
+            expect(slideGrace[1].slideTarget === null).toBe(true);
+
+            const hammerGrace = bars[1].voices[0].beats[0].notes;
+            const hammerMain = bars[1].voices[0].beats[1].notes;
+            expect(hammerMain.length).toBe(1);
+            expect(hammerGrace.map(n => n.isHammerPullOrigin)).toEqual([true, true]);
+            expect(hammerGrace[0].hammerPullDestination).toBe(hammerMain[0]);
+            expect(hammerGrace[1].hammerPullDestination === null).toBe(true);
+            expect(hammerGrace[1].effectSlurDestination === null).toBe(true);
+        };
+        check(score);
+        check(ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(score)));
+    });
+
     it('accentuations', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/accentuations.gp5');
         const score: Score = reader.readScore();
