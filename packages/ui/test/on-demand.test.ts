@@ -267,6 +267,19 @@ describe('players on demand', () => {
         }
     });
 
+    it('report no failed download once another SoundFont is chosen', async () => {
+        const [a] = players;
+        a.store.playPause();
+        fonts.lastDownload.fail();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(a.store.getSnapshot().playback.notice).toBe('SoundFont could not be loaded: offline');
+
+        preferences.setSoundFont('other');
+        expect(a.store.getSnapshot().playback).toMatchObject({ preparing: { kind: 'soundFont' }, notice: null });
+        await deliverSoundFont(a);
+        expect(a.store.getSnapshot().playback).toMatchObject({ preparing: null, notice: null });
+    });
+
     it('load another SoundFont at once only into the active one', async () => {
         const [a, b] = players;
         a.store.playPause();
