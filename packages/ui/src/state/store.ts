@@ -206,7 +206,7 @@ export class PlayerStore {
         this.exportSettings = createScoreExportSettings(options.exportSettings);
         this.playback = new PlaybackController(api, options.playback);
         this.playback.subscribe(() => {
-            this.update({ playback: this.playback.getSnapshot() });
+            this.update({ playback: this.playback.getSnapshot(), isPlaying: this.isPlaying(api.playerState) });
             this.refreshTickCache();
         });
         this.wireEvents();
@@ -227,21 +227,20 @@ export class PlayerStore {
 
     readonly getSnapshot = (): PlayerStoreState => this.snapshot;
 
-    play(): void { this.api.play(); }
+    play(): void {
+        if (!this.playback.start()) { this.api.play(); }
+    }
     pause(): void {
-        if (this.playback.cancelResume()) { this.update({ isPlaying: false }); }
+        this.playback.cancelStart();
         this.api.pause();
     }
     playPause(): void {
-        // During a source switch playback still shows as running, so the toggle means pause.
-        if (this.playback.cancelResume()) {
-            this.update({ isPlaying: false });
-            return;
-        }
-        this.api.playPause();
+        // A pending start already shows as playback, so the toggle means pause.
+        if (this.playback.cancelStart()) { return; }
+        if (this.snapshot.isPlaying || !this.playback.start()) { this.api.playPause(); }
     }
     stop(): void {
-        if (this.playback.cancelResume()) { this.update({ isPlaying: false }); }
+        this.playback.cancelStart();
         this.playback.seekWhileSwitching(0);
         this.api.stop();
     }
@@ -568,7 +567,7 @@ export class PlayerStore {
         return { rendered: true, diagnostics };
     }
 
-    /** Retries the preferred playback source after a backing-track failure. */
+    /** Tries the preferred playback source again after it could not be loaded. */
     retryPlayback(): void {
         this.playback.retry();
     }
@@ -680,8 +679,6 @@ export class PlayerStore {
     }
 
     private wireEvents(): void {
-        const { synth } = alphaTab;
-
         this.unsubscribers.push(this.api.settingsUpdated.on(() => this.refreshView()));
 
         this.unsubscribers.push(this.api.scoreLoaded.on((score) => {
@@ -716,8 +713,7 @@ export class PlayerStore {
             this.update({ isRendering: false, renderedTracks: [...this.api.tracks] });
         }));
         this.unsubscribers.push(this.api.playerStateChanged.on((e) => {
-            // A switch pauses the old player and resumes the new one; the UI keeps showing playback.
-            this.update({ isPlaying: e.state === synth.PlayerState.Playing || this.playback.isResumePending });
+            this.update({ isPlaying: this.isPlaying(e.state) });
         }));
         this.unsubscribers.push(this.api.playerPositionChanged.on((e) => {
             if (!this.playback.acceptPosition(e.currentTick)) { return; }
@@ -733,6 +729,11 @@ export class PlayerStore {
         this.unsubscribers.push(this.api.soundFontLoaded.on(() => {
             this.update({ isSoundFontLoaded: true, soundFontLoadProgress: 1 });
         }));
+    }
+
+    /** A switch pauses the old player and resumes the new one; the UI keeps showing playback. */
+    private isPlaying(state: synth.PlayerState): boolean {
+        return state === alphaTab.synth.PlayerState.Playing || this.playback.getSnapshot().isStartPending;
     }
 
     /** Once a song was playable, a new player or an edited song replaces its tick cache without a gap. */

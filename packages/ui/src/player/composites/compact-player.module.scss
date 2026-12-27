@@ -53,5 +53,20 @@
 }
 
 .status {
-  padding: 0 10px;
+  padding: 6px 10px 0;
+}
+
+// Over the top margin of the score, so the score does not move. Short waits show nothing.
+.preparing {
+  position: absolute;
+  margin: 10px;
+  z-index: 1;
+  pointer-events: none;
+  animation: appear 0s 300ms backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }

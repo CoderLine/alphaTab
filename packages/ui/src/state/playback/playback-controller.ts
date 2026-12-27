@@ -26,7 +26,10 @@ export interface PlaybackState {
     canSwitchSource: boolean;
     preparing: PlaybackPreparation | null;
     notice: string | null;
+    /** A press of play leads to playback, at once or as soon as the source is prepared. */
     isReadyForPlayback: boolean;
+    /** Playback starts, or continues after a source switch, as soon as the source is prepared. */
+    isStartPending: boolean;
     /** SoundFont loaded into the current synthesizer, if any. */
     soundFontId: SoundFontId | null;
 }
@@ -36,6 +39,12 @@ export interface PlaybackControllerOptions {
     fixedSource: boolean;
     /** The instance loads its own SoundFont; implied without `soundFonts`. */
     ownSoundFont: boolean;
+    /**
+     * The player is one of several on a page, of which only the one started last is active. The others
+     * wait: they keep position, range and cursor, but have no synthesizer and load no SoundFont.
+     * Ignored for a fixed source and an own SoundFont.
+     */
+    onDemand: boolean;
     /** Supplies the SoundFont the preferences select. */
     soundFonts: SoundFontProvider | null;
     /** The source and SoundFont preferences of the host. */
@@ -51,6 +60,7 @@ export const initialPlaybackState: PlaybackState = {
     preparing: null,
     notice: null,
     isReadyForPlayback: false,
+    isStartPending: false,
     soundFontId: null,
 };
 
@@ -105,6 +115,9 @@ interface PositionHold {
     cursorHandler: ICursorHandler | undefined;
     timer: ReturnType<typeof setTimeout>;
 }
+
+/** The player started last of those created with `onDemand`. */
+let activePlayer: PlaybackController | null = null;
 
 // Session-scoped: backing-track audio is small and not worth persisting.
 const audioCache = new Map<string, Promise<Uint8Array>>();
@@ -169,8 +182,6 @@ export class PlaybackController {
     private loadedFontId: SoundFontId | null = null;
     /** Position to restore once the player is ready again after a switch, rebuild or SoundFont change. */
     private pendingTick: number | null = null;
-    /** Playback was running when the pending switch started and resumes once the player is ready. */
-    private resumeAfterReady = false;
     private restoreTimer: ReturnType<typeof setTimeout> | undefined;
     private hold: PositionHold | null = null;
     private playerSubscribed = false;
@@ -178,6 +189,7 @@ export class PlaybackController {
     private readonly soundFonts: SoundFontProvider | null;
     private readonly preferences: PlaybackPreferencesStore;
     private readonly ownSoundFont: boolean;
+    private readonly onDemand: boolean;
 
     constructor(
         private readonly api: AlphaTabApi,
@@ -185,6 +197,7 @@ export class PlaybackController {
     ) {
         this.ownSoundFont = options.ownSoundFont || !options.soundFonts;
         this.soundFonts = this.ownSoundFont ? null : options.soundFonts;
+        this.onDemand = options.onDemand && !options.fixedSource && !this.ownSoundFont;
         this.preferences = options.preferences;
         this.state = { ...initialPlaybackState, isFixed: options.fixedSource };
         this.ensurePlayerSubscription();
@@ -287,16 +300,29 @@ export class PlaybackController {
         return true;
     }
 
-    /** Drops a pending resume, e.g. because the user paused during a switch. Returns whether one was pending. */
-    cancelResume(): boolean {
-        const pending = this.resumeAfterReady;
-        this.resumeAfterReady = false;
-        return pending;
+    /**
+     * Makes an `onDemand` player the active one of the page, to be called within the user's press of
+     * play. Returns `true` when playback then starts on its own once the source is prepared, and
+     * `false` when the caller starts it.
+     */
+    start(): boolean {
+        if (!this.onDemand || !this.scorePrepared) { return false; }
+        const previous = activePlayer;
+        activePlayer = this;
+        if (previous !== this) { previous?.reconcile(); }
+        if (this.api.isReadyForPlayback) { return false; }
+        this.patch({ isStartPending: true, notice: null });
+        this.reconcile();
+        // Browsers allow sound only within the press, and the SoundFont can arrive much later.
+        this.api.player?.output.activate();
+        return true;
     }
 
-    /** Playback stopped for a switch and restarts once the new player is ready. */
-    get isResumePending(): boolean {
-        return this.resumeAfterReady;
+    /** Drops a pending start, e.g. because the user paused during a switch. Returns whether one was pending. */
+    cancelStart(): boolean {
+        const pending = this.state.isStartPending;
+        this.patch({ isStartPending: false });
+        return pending;
     }
 
     /**
@@ -312,15 +338,16 @@ export class PlaybackController {
         return true;
     }
 
-    /** Clears a backing-track failure and tries the preferred source again. */
+    /** Clears a failure and tries the preferred source again; an `onDemand` player without a source also starts. */
     retry(): void {
         this.backingTrackFailed = false;
         this.patch({ notice: null });
-        this.reconcile();
+        if (!this.start()) { this.reconcile(); }
     }
 
     destroy(): void {
         this.destroyed = true;
+        if (activePlayer === this) { activePlayer = null; }
         this.generation++;
         clearTimeout(this.restoreTimer);
         this.releaseHold();
@@ -343,10 +370,9 @@ export class PlaybackController {
         this.backingTrackFailed = false;
         this.scorePrepared = false;
         this.pendingTick = null;
-        this.resumeAfterReady = false;
         clearTimeout(this.restoreTimer);
         this.releaseHold();
-        this.patch({ notice: null });
+        this.patch({ notice: null, isStartPending: false });
         // alphaTab sets up the player right after this event, from the current
         // settings, so choosing the mode here avoids a throwaway player.
         if (!this.options.fixedSource) {
@@ -366,8 +392,13 @@ export class PlaybackController {
     };
 
     private readonly onReadyForPlayback = (): void => {
+        if (this.isWaiting) {
+            // The SoundFont arrived after another player had started.
+            this.reconcile();
+            return;
+        }
         this.refresh();
-        if (this.pendingTick === null && !this.resumeAfterReady) { return; }
+        if (this.pendingTick === null && !this.state.isStartPending) { return; }
         // alphaTab reports ready from within its MIDI load and only then attaches the backing-track
         // audio and sync points, which resets the position and interrupts a play() made right now.
         clearTimeout(this.restoreTimer);
@@ -384,9 +415,9 @@ export class PlaybackController {
             this.api.tickPosition = this.pendingTick;
             this.pendingTick = null;
         }
-        if (this.resumeAfterReady) {
-            this.resumeAfterReady = false;
+        if (this.state.isStartPending) {
             this.api.play();
+            this.patch({ isStartPending: false });
         }
         this.refresh();
     };
@@ -399,7 +430,7 @@ export class PlaybackController {
     private holdPosition(): void {
         if (this.pendingTick !== null) { return; }
         this.pendingTick = this.api.tickPosition;
-        this.resumeAfterReady = this.isPlaying();
+        this.patch({ isStartPending: this.isPlaying() });
         const bounds = this.beatBoundsAt(this.pendingTick);
         if (this.hold) {
             this.hold.tick = this.pendingTick;
@@ -498,6 +529,7 @@ export class PlaybackController {
         }
         const synthReady =
             this.ownSoundFont ||
+            this.onDemand ||
             (this.fontBytes !== null && this.fontId === this.preferences.getSnapshot().soundFontId);
         if (target === 'synthesizer' && synthReady) {
             return PlayerMode.EnabledSynthesizer;
@@ -514,7 +546,13 @@ export class PlaybackController {
         const generation = ++this.generation;
         const target = this.resolveTarget();
         this.patch({ target });
-        if (target === 'synthesizer') {
+        if (this.isWaiting) {
+            this.api.pause();
+            this.patch({ isStartPending: false });
+        }
+        if (target === 'synthesizer' && this.isWaiting) {
+            this.releaseSynthesizer();
+        } else if (target === 'synthesizer') {
             void this.applySynthesizer(generation);
         } else if (target === 'backingTrack') {
             void this.applyBackingTrack(generation);
@@ -526,7 +564,30 @@ export class PlaybackController {
         }
     }
 
+    private get isWaiting(): boolean {
+        return this.onDemand && activePlayer !== this;
+    }
+
+    /** Leaves the player without synthesizer and SoundFont at its position. */
+    private releaseSynthesizer(): void {
+        this.switchMode('synthesizer');
+        this.api.isSynthesizerEnabled = false;
+        if (this.loadedFontId !== null || this.api.isReadyForPlayback) {
+            // Unloading the SoundFont stops the song, which moves it to its start.
+            const tick = this.api.tickPosition;
+            this.api.resetSoundFonts();
+            this.api.tickPosition = tick;
+        }
+        this.fontId = null;
+        this.fontBytes = null;
+        this.loadedFontId = null;
+        this.patch({ preparing: null, notice: null, soundFontId: null });
+        this.scorePrepared = true;
+        this.refresh();
+    }
+
     private async applySynthesizer(generation: number): Promise<void> {
+        if (this.onDemand) { this.api.isSynthesizerEnabled = true; }
         const soundFonts = this.soundFonts;
         if (soundFonts) {
             const id = this.preferences.getSnapshot().soundFontId;
@@ -542,7 +603,11 @@ export class PlaybackController {
                     bytes = await soundFonts.load(id);
                 } catch (e) {
                     if (generation !== this.generation) { return; }
-                    this.patch({ preparing: null, notice: `SoundFont could not be loaded: ${errorMessage(e)}` });
+                    this.patch({
+                        preparing: null,
+                        notice: `SoundFont could not be loaded: ${errorMessage(e)}`,
+                        isStartPending: this.state.isStartPending && !this.onDemand,
+                    });
                     return;
                 }
                 if (generation !== this.generation) { return; }
@@ -651,7 +716,7 @@ export class PlaybackController {
         if (this.api.actualPlayerMode !== alphaTab.PlayerMode.EnabledSynthesizer) { return; }
         if (!this.api.player?.isReady) { return; }
         // The synthesizer pauses itself to swap SoundFonts and reports ready again once the presets are loaded.
-        this.resumeAfterReady ||= this.isPlaying();
+        if (this.isPlaying()) { this.patch({ isStartPending: true }); }
         this.api.loadSoundFont(this.fontBytes, false);
         this.loadedFontId = this.fontId;
         this.patch({ soundFontId: this.fontId });
@@ -664,7 +729,7 @@ export class PlaybackController {
             hasBackingTrack,
             canSwitchSource: hasBackingTrack && !this.options.fixedSource && this.sourceOverride === null,
             isReadyForPlayback:
-                this.api.isReadyForPlayback && (this.options.fixedSource || this.scorePrepared),
+                (this.onDemand || this.api.isReadyForPlayback) && (this.options.fixedSource || this.scorePrepared),
         });
     }
 

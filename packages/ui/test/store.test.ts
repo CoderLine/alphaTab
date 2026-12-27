@@ -25,6 +25,7 @@ function createStore(api: FakeApi, exportSettings?: ScoreExportSettingsJson): Pl
         playback: {
             fixedSource: true,
             ownSoundFont: true,
+            onDemand: false,
             soundFonts: null,
             preferences: new PlaybackPreferencesStore(createMemoryPreferences(), null)
         }

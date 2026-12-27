@@ -62,6 +62,8 @@ export interface PlayerProviderProps {
      * apply. Implied when `settings` sets `player.soundFont` or the environment has no SoundFont provider.
      */
     ownSoundFont?: boolean;
+    /** For pages with many players, see `PlaybackControllerOptions.onDemand`. Read when the API is created. */
+    onDemand?: boolean;
     children: ReactNode;
 }
 
@@ -72,6 +74,7 @@ interface LatestProps {
     player: boolean;
     fonts: ScoreFonts;
     ownSoundFont: boolean;
+    onDemand: boolean;
     file: string | undefined;
     tex: string | undefined;
     tracks: number[] | 'all' | undefined;
@@ -123,14 +126,15 @@ export function PlayerProvider({
     player = true,
     fonts = 'default',
     ownSoundFont = false,
+    onDemand = false,
     children
 }: PlayerProviderProps) {
     const env = useUiEnvironment();
     const [store, setStore] = useState<PlayerStore | null>(null);
 
     // The API is created with the props of the render that precedes it.
-    const latest = useRef<LatestProps>({ env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks });
-    latest.current = { env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks };
+    const latest = useRef<LatestProps>(null!);
+    latest.current = { env, settings, exportSettings, player, fonts, ownSoundFont, onDemand, file, tex, tracks };
     const loaded = useRef<{ file?: string; tex?: string }>({});
 
     const configureSettings = useCallback((s: alphaTab.Settings) => {
@@ -145,6 +149,7 @@ export function PlayerProvider({
             playback: {
                 fixedSource: !current.player || playerSettings?.playerMode !== undefined,
                 ownSoundFont: ownsSoundFont(current),
+                onDemand: current.onDemand,
                 soundFonts: current.env.soundFonts,
                 preferences: current.env.playbackPreferences
             },
@@ -207,14 +212,14 @@ export function PlayerProvider({
 
 // Spacebar toggles the most visible player, so pages with many players need no focus target per player.
 function SpacebarPlayback() {
-    const api = useAlphaTabApi();
+    const controls = usePlayerControls();
     const { scrollElement } = useAlphaTabElements();
     useEffect(() => {
-        if (!api || !scrollElement) {
+        if (!controls || !scrollElement) {
             return;
         }
-        return registerForSpacebar(scrollElement, api);
-    }, [api, scrollElement]);
+        return registerForSpacebar(scrollElement, controls);
+    }, [controls, scrollElement]);
     return null;
 }
 

@@ -7,7 +7,7 @@ import { PlayerHost, PlayerProvider, type PlayerProviderProps, usePlayerControls
 import { PlaybackStatusLine } from '../playback-settings/PlaybackStatusLine';
 import styles from './compact-player.module.scss';
 
-export interface CompactPlayerProps extends Omit<PlayerProviderProps, 'children'> {
+export interface CompactPlayerProps extends Omit<PlayerProviderProps, 'children' | 'onDemand'> {
     className?: string;
     /** Class of the element the score renders into, e.g. to bound its height. */
     scoreClassName?: string;
@@ -20,7 +20,7 @@ function CompactTransport() {
     const controls = usePlayerControls();
     const notReady = !state.playback.isReadyForPlayback;
     return (
-        <>
+        <div>
             <div className={styles.transport}>
                 <button
                     type="button"
@@ -37,12 +37,14 @@ function CompactTransport() {
                 </div>
                 <span className={styles.time}>{formatTime(state.endTime)}</span>
             </div>
-            <PlaybackStatusLine
-                playback={state.playback}
-                onRetry={() => controls?.retryPlayback()}
-                className={styles.status}
-            />
-        </>
+            {(state.playback.notice || state.isPlaying) && (
+                <PlaybackStatusLine
+                    playback={state.playback}
+                    onRetry={() => controls?.retryPlayback()}
+                    className={state.playback.notice ? styles.status : styles.preparing}
+                />
+            )}
+        </div>
     );
 }
 
@@ -56,7 +58,7 @@ export const CompactPlayer: React.FC<CompactPlayerProps> = ({
     withSelectionHandles,
     ...playerProps
 }) => (
-    <PlayerProvider {...playerProps}>
+    <PlayerProvider {...playerProps} onDemand>
         <div className={clsx(styles.player, className)}>
             {playerProps.player !== false && <CompactTransport />}
             <PlayerHost className={scoreClassName} withSelectionHandles={withSelectionHandles} />
