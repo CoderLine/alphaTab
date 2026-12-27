@@ -3700,20 +3700,21 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         for (const a of masterBar.tempoAutomations) {
-            const tempo = Atnf.meta(
-                'tempo',
-                Atnf.args([
-                    Atnf.number(a.value),
-                    a.text ? Atnf.string(a.text) : undefined,
-                    a.ratioPosition > 0 ? Atnf.number(a.ratioPosition) : undefined,
-                    !a.isVisible ? Atnf.ident('hide') : undefined
-                ])
+            // without parentheses a percussion note at the start of the bar is read as label
+            nodes.push(
+                Atnf.meta(
+                    'tempo',
+                    Atnf.args(
+                        [
+                            Atnf.number(a.value),
+                            a.text ? Atnf.string(a.text) : undefined,
+                            a.ratioPosition > 0 ? Atnf.number(a.ratioPosition) : undefined,
+                            !a.isVisible ? Atnf.ident('hide') : undefined
+                        ],
+                        true
+                    )
+                )
             );
-            if (tempo.arguments!.arguments.length === 1) {
-                tempo.arguments!.openParenthesis = undefined;
-                tempo.arguments!.closeParenthesis = undefined;
-            }
-            nodes.push(tempo);
         }
 
         if (masterBar.customBarNumber !== undefined) {

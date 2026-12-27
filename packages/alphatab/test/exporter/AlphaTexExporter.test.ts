@@ -771,4 +771,19 @@ describe('AlphaTexExporterTest', () => {
         expect(tracks[0].color.rgba).toBe(score.tracks[0].color.rgba);
         expect(tracks[1].color.rgba).toBe('#C80000');
     });
+
+    it('tempo-before-percussion-note', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track { instrument percussion }
+            \\articulation defaults
+            "Snare (hit)".4 r.4 r.2 | \\tempo (100) "Snare (hit)"@5.4 r.4 r.2
+        `);
+        const bar = ScoreLoader.loadAlphaTex(exportAlphaTex(score)).tracks[0].staves[0].bars[1];
+        const tempo = bar.masterBar.tempoAutomations[0];
+        expect(tempo.value).toBe(100);
+        expect(tempo.text).toBe('');
+        const notes = bar.voices[0].beats[0].notes;
+        expect(notes.length).toBe(1);
+        expect(PercussionMapper.getArticulation(notes[0])!.outputMidiNumber).toBe(38);
+    });
 });
