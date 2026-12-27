@@ -21,9 +21,13 @@ interface ErrorRecord {
 }
 
 const VALID_URL = "/files/features/Chords.gp5";
-const WRONG_URL = "/files/does-not-exist.gp";
-const WRONG_FORMAT_URL = "/files/sonivox_musescore.sf2";
+// no server has a name that ends with .invalid (RFC 2606)
+const WRONG_URL = "https://alphatab.invalid/song.gp";
+const WRONG_FORMAT_URL = "/img/alphaTab.png";
 const BAD_TEX = '\\title unterminated :garbage';
+
+// the production build shortens the names of the classes, but not the names under which alphaTab exports them
+const EXPORTS = Object.entries({ ...alphaTab, ...alphaTab.importer, ...alphaTab.io });
 
 function classifyErrorType(err: unknown): string {
   const type = (err as { type?: unknown } | null)?.type;
@@ -36,12 +40,9 @@ function classifyErrorType(err: unknown): string {
 }
 
 function classifyError(err: unknown): ErrorRecord {
-  const asError = err as {
-    constructor?: { name?: string };
-    message?: string;
-  } | null;
+  const asError = err as { message?: string } | null;
   return {
-    className: asError?.constructor?.name ?? "Error",
+    className: EXPORTS.find(([, value]) => value === asError?.constructor)?.[0] ?? "Error",
     message: asError?.message ?? String(err),
     typeName: classifyErrorType(err),
   };
