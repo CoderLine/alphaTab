@@ -153,6 +153,7 @@ public class alphaTab/AlphaTabError : java/lang/Throwable {
 
 public final class alphaTab/AlphaTabErrorType : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
 	public static final field AlphaTex LalphaTab/AlphaTabErrorType;
+	public static final field BackingTrack LalphaTab/AlphaTabErrorType;
 	public static final field Companion LalphaTab/AlphaTabErrorType$Companion;
 	public static final field Format LalphaTab/AlphaTabErrorType;
 	public static final field General LalphaTab/AlphaTabErrorType;

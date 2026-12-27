@@ -68,6 +68,7 @@ Most errors extend `AlphaTabError`. Its `type` is enough for most messages, the 
 | `OverflowError` | `Format` | The file contains an impossible size, usually because it is damaged. |
 | `FormatError` | `Format` | alphaTab knows the format but cannot read this file, for example a protected TablEdit file. |
 | `AlphaTexErrorWithDiagnostics` | `AlphaTex` | The alphaTex is written correctly but contains something invalid, for example an unknown note name in a tuning. |
+| `AlphaTabError` | `BackingTrack` | The browser cannot play the recording of the score. The score itself is loaded, see [recordings that cannot be played](/docs/features/play-sync/backing-track-audio#formats). |
 | `AlphaTabError` | `General` | Everything else, for example a wrong call of the API. |
 
 Check for the type `Format` to catch every file that cannot be read. The class `FormatError` is only one of them.

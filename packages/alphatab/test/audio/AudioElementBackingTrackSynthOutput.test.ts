@@ -5,17 +5,21 @@
  * @target web
  */
 
+import { type AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { type ILogger, Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { Score } from '@coderline/alphatab/model/Score';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
+import { InProcessSynthOutputFactory, type ManualSynthTime } from 'test/audio/InProcessSynthOutput';
 import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -73,7 +77,7 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
     });
 
     function createOutput(playResult: () => Promise<void>): AudioElementBackingTrackSynthOutput {
-        const output = new AudioElementBackingTrackSynthOutput();
+        const output = new AudioElementBackingTrackSynthOutput(() => {});
         output.audioElement = {
             play: playResult,
             pause: () => {}
@@ -144,11 +148,286 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         });
         const player = AudioElementBackingTrackSynthOutput.createPlayer(
             new InProcessSynthOutputFactory(),
-            new Settings()
+            new Settings(),
+            () => {}
         );
         player.loadMidiFile(songMidi());
         return player;
     }
+
+    /** An audio element which loads nothing on its own: the tests raise its events. */
+    class LoadingAudioElement extends EventTarget {
+        // biome-ignore lint/style/useNamingConvention: the name of the DOM constant
+        public readonly HAVE_CURRENT_DATA = 2;
+        public readonly style = {};
+        public readonly calls: string[] = [];
+        public readonly duration = 16;
+        public readyState = 0;
+        public playbackRate = 1;
+        public volume = 1;
+        public error: { code: number; message: string } | null = null;
+        public playResult: () => Promise<void> = () => Promise.resolve();
+        private _src = '';
+        private _currentTime = 0;
+
+        public get src(): string {
+            return this._src;
+        }
+
+        public set src(value: string) {
+            this._src = value;
+            this.load();
+        }
+
+        public get currentTime(): number {
+            return this._currentTime;
+        }
+
+        public set currentTime(value: number) {
+            this._currentTime = value;
+            this.calls.push(`time ${value}`);
+        }
+
+        public load(): void {
+            this.calls.push('load');
+            this.error = null;
+            this.playbackRate = 1;
+        }
+
+        public play(): Promise<void> {
+            this.calls.push('play');
+            return this.playResult();
+        }
+
+        public pause(): void {}
+
+        public fail(): void {
+            this.error = { code: 4, message: 'unsupported' };
+            this.dispatchEvent(new Event('error'));
+        }
+    }
+
+    function createLoadingPlayer(
+        mode: PlayerMode = PlayerMode.EnabledBackingTrack,
+        errors: AlphaTabError[] = []
+    ): { audio: LoadingAudioElement; player: IAlphaSynth; time: ManualSynthTime } {
+        const audio = new LoadingAudioElement();
+        vi.stubGlobal('document', {
+            createElement: () => audio,
+            body: { appendChild: () => {}, removeChild: () => {} }
+        });
+        const settings = new Settings();
+        settings.player.playerMode = mode;
+        const outputs = new InProcessSynthOutputFactory();
+        const player = AudioElementBackingTrackSynthOutput.createPlayer(outputs, settings, e => errors.push(e));
+        player.loadMidiFile(songMidi());
+        return { audio, player, time: outputs.time };
+    }
+
+    function scoreWithRecording(...file: number[]): Score {
+        const score = new Score();
+        score.backingTrack = new BackingTrack();
+        score.backingTrack.rawAudioFile = new Uint8Array(file);
+        return score;
+    }
+
+    it('start-time-is-set-on-play', () => {
+        const { audio, player } = createLoadingPlayer();
+        player.loadBackingTrack(scoreWithRecording(1));
+        player.timePosition = 4000;
+        audio.dispatchEvent(new Event('timeupdate'));
+
+        expect(player.timePosition).toBe(4000);
+        expect(audio.calls).toEqual(['load']);
+
+        player.play();
+        expect(audio.calls).toEqual(['load', 'time 4', 'play']);
+        player.timePosition = 6000;
+        expect(audio.calls).toEqual(['load', 'time 4', 'play', 'time 6']);
+    });
+
+    it('start-time-chosen-before-the-recording-is-loaded-is-set-on-play', () => {
+        const { audio, player } = createLoadingPlayer();
+        player.timePosition = 4000;
+        player.loadBackingTrack(scoreWithRecording(1));
+        audio.dispatchEvent(new Event('timeupdate'));
+        expect(player.timePosition).toBe(4000);
+        expect(audio.calls).toEqual(['load']);
+
+        player.play();
+        expect(audio.calls).toEqual(['load', 'time 4', 'play']);
+    });
+
+    it('start-time-is-kept-when-playing-before-the-recording-is-loaded', async () => {
+        const { audio, player } = createLoadingPlayer();
+        const requests = new RejectedPlayRequests(new DOMException('no user action', 'NotAllowedError'));
+        player.timePosition = 4000;
+        audio.playResult = requests.play;
+        player.play();
+        await requests.handled();
+        audio.dispatchEvent(new Event('timeupdate'));
+        expect(player.timePosition).toBe(4000);
+
+        audio.playResult = () => Promise.resolve();
+        player.play();
+        player.timePosition = 6000;
+        player.loadBackingTrack(scoreWithRecording(1));
+        expect(audio.calls.filter(c => c.startsWith('time'))).toEqual([]);
+        audio.dispatchEvent(new Event('loadeddata'));
+        expect(audio.calls[audio.calls.length - 1]).toBe('time 6');
+        expect(player.timePosition).toBe(6000);
+    });
+
+    it('start-time-is-set-once-sound-data-is-loaded', () => {
+        const { audio, player } = createLoadingPlayer();
+        player.loadBackingTrack(scoreWithRecording(1));
+        player.timePosition = 4000;
+        audio.dispatchEvent(new Event('loadeddata'));
+        player.play();
+        expect(audio.calls).toEqual(['load', 'time 4', 'play']);
+    });
+
+    it('refused-start-without-sound-data-loads-again', async () => {
+        const { audio, player } = createLoadingPlayer();
+        const requests = new RejectedPlayRequests(new DOMException('no user action', 'NotAllowedError'));
+        player.playbackSpeed = 0.5;
+        player.loadBackingTrack(scoreWithRecording(1));
+        player.timePosition = 4000;
+        audio.playResult = requests.play;
+        player.play();
+        await requests.handled();
+        expect(player.state).toBe(PlayerState.Paused);
+        expect(audio.playbackRate).toBe(0.5);
+
+        audio.playResult = () => Promise.resolve();
+        player.play();
+        const time = audio.calls[1];
+        expect(audio.calls).toEqual(['load', time, 'play', 'load', time, 'play']);
+        expect(player.state).toBe(PlayerState.Playing);
+    });
+
+    it('refused-start-with-sound-data-loads-nothing', async () => {
+        const { audio, player } = createLoadingPlayer();
+        const requests = new RejectedPlayRequests(new DOMException('no user action', 'NotAllowedError'));
+        player.loadBackingTrack(scoreWithRecording(1));
+        audio.readyState = 4;
+        audio.playResult = requests.play;
+        player.play();
+        await requests.handled();
+        expect(audio.calls).toEqual(['load', 'time 0', 'play']);
+    });
+
+    it('recording-gets-the-type-of-its-content', () => {
+        const create = vi.spyOn(URL, 'createObjectURL');
+        try {
+            const { player } = createLoadingPlayer();
+            const text = (value: string) => Array.from(value, c => c.charCodeAt(0));
+            const type = (...file: number[]) => {
+                player.loadBackingTrack(scoreWithRecording(...file));
+                return (create.mock.lastCall![0] as Blob).type;
+            };
+            // a tag of 128 bytes
+            const id3 = [...text('ID3'), 4, 0, 0, 0, 0, 1, 0, ...new Array<number>(128).fill(0)];
+            expect(type(...text('OggS'))).toBe('audio/ogg');
+            expect(type(0xff, 0xfb, 0x90, 0)).toBe('audio/mpeg');
+            expect(type(0xff, 0xf1, 0x50, 0)).toBe('');
+            expect(type(...id3, 0xff, 0xfb, 0x90, 0)).toBe('audio/mpeg');
+            expect(type(...id3, 0, 0, 0, 0)).toBe('audio/mpeg');
+            expect(type(...id3, 0xff, 0xf1, 0x50, 0)).toBe('');
+            expect(type(...id3, ...text('fLaC'))).toBe('audio/flac');
+            expect(type(...text('fLaC'))).toBe('audio/flac');
+            expect(type(0, 0, 0, 32, ...text('ftypM4A '))).toBe('audio/mp4');
+            expect(type(...text('FORM1234AIFF'))).toBe('audio/aiff');
+            expect(type(...text('FORM1234AIFC'))).toBe('audio/aiff');
+            expect(type(...text('RIFF1234WAVE'))).toBe('audio/wav');
+            expect(type(...text('RIFF1234AVI '))).toBe('');
+            expect(type(...text('hello'))).toBe('');
+            expect(type()).toBe('');
+        } finally {
+            create.mockRestore();
+        }
+    });
+
+    it('unplayable-recording-is-reported-once-and-pauses', async () => {
+        const errors: AlphaTabError[] = [];
+        const { audio, player } = createLoadingPlayer(PlayerMode.EnabledBackingTrack, errors);
+        const score = scoreWithRecording(1);
+        const requests = new RejectedPlayRequests(new DOMException('unsupported', 'NotSupportedError'));
+        audio.playResult = requests.play;
+        player.loadBackingTrack(score);
+        player.play();
+        audio.fail();
+        await requests.handled();
+        expect(player.state).toBe(PlayerState.Paused);
+        expect(errors.map(e => e.type)).toEqual([AlphaTabErrorType.BackingTrack]);
+        expect(logger.warnings).toEqual([]);
+
+        const calls = audio.calls.length;
+        player.play();
+        expect(player.state).toBe(PlayerState.Paused);
+        expect(audio.calls.length).toBe(calls);
+
+        player.loadBackingTrack(score);
+        audio.fail();
+        expect(errors.length).toBe(1);
+
+        player.loadBackingTrack(scoreWithRecording(1));
+        audio.fail();
+        expect(errors.length).toBe(2);
+
+        const withoutRecording = new Score();
+        withoutRecording.backingTrack = new BackingTrack();
+        player.loadBackingTrack(withoutRecording);
+        audio.fail();
+        expect(errors.length).toBe(2);
+    });
+
+    it('synthesizer-goes-on-with-unplayable-recording', () => {
+        const { audio, player, time } = createLoadingPlayer(PlayerMode.EnabledBackingTrackWithSynthesizer);
+        player.loadBackingTrack(scoreWithRecording(1));
+        player.play();
+        audio.fail();
+        time.advance(1000);
+        audio.dispatchEvent(new Event('timeupdate'));
+        time.advance(1000);
+        expect(player.timePosition).toBeGreaterThan(1900);
+        expect(player.timePosition).toBeLessThanOrEqual(2000);
+        expect(player.state).toBe(PlayerState.Playing);
+
+        player.isSynthesizerEnabled = false;
+        expect(player.state).toBe(PlayerState.Paused);
+    });
+
+    it('recording-plays-after-an-unplayable-one', () => {
+        const { audio, player } = createLoadingPlayer(PlayerMode.EnabledBackingTrackWithSynthesizer);
+        player.loadBackingTrack(scoreWithRecording(1));
+        audio.fail();
+        player.loadBackingTrack(scoreWithRecording(2));
+        player.play();
+        audio.currentTime = 1;
+        audio.dispatchEvent(new Event('timeupdate'));
+        expect(player.timePosition).toBe(1000);
+
+        player.isSynthesizerEnabled = false;
+        expect(player.state).toBe(PlayerState.Playing);
+        audio.currentTime = 2;
+        audio.dispatchEvent(new Event('timeupdate'));
+        expect(player.timePosition).toBe(2000);
+    });
+
+    it('destroyed-player-ignores-the-audio-element', () => {
+        const errors: AlphaTabError[] = [];
+        const { audio, player } = createLoadingPlayer(PlayerMode.EnabledBackingTrack, errors);
+        player.loadBackingTrack(scoreWithRecording(1));
+        const revoke = vi.spyOn(URL, 'revokeObjectURL');
+        player.destroy();
+        audio.dispatchEvent(new Event('loadeddata'));
+        audio.fail();
+        expect(audio.calls).toEqual(['load']);
+        expect(errors).toEqual([]);
+        expect(revoke).toHaveBeenCalledExactlyOnceWith(audio.src);
+        revoke.mockRestore();
+    });
 
     it('rejected-play-pauses-player', async () => {
         const requests = new RejectedPlayRequests(

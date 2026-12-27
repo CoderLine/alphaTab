@@ -368,7 +368,9 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
     public createBackingTrackPlayer(): IAlphaSynth | null {
         try {
             return this._withSynthesizerSoundFont(
-                AudioElementBackingTrackSynthOutput.createPlayer(this._synthOutputs(), this._api.settings)
+                AudioElementBackingTrackSynthOutput.createPlayer(this._synthOutputs(), this._api.settings, e =>
+                    this._api.onError(e)
+                )
             );
         } catch (e) {
             Logger.error('Player', 'Failed to create the backing track player', e);
