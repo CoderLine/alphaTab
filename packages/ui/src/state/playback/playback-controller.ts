@@ -241,6 +241,14 @@ export class PlaybackController {
         this.source = source;
     }
 
+    /** Forgets the score and its backing track until the next one loads. */
+    closeScore(): void {
+        this.source = null;
+        this.score = null;
+        this.patch({ notice: null });
+        this.reconcile();
+    }
+
     /**
      * Forces a source for this instance regardless of the site-wide preference; `null` returns to the
      * preference. Stays in effect across score loads. Ignored for instances with a fixed source.

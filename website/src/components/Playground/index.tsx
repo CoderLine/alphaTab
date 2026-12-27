@@ -48,7 +48,7 @@ export const Playground: React.FC = () => (
 
 const PlaygroundApp: React.FC<{ musicFont: React.ReactNode }> = ({ musicFont }) => {
     const doc = useScoreDocument(PLAYGROUND_DOCUMENTS);
-    const hasScore = usePlayerSelector((s) => s.currentScore !== null);
+    const isShown = usePlayerSelector((s) => s.renderedTracks.length > 0);
     const settings = useSchemaSettings({ onReload: doc.reload });
     const { resetDocument } = useMediaSync();
     const isPhone = useMediaQuery(PHONE_QUERY);
@@ -86,9 +86,9 @@ const PlaygroundApp: React.FC<{ musicFont: React.ReactNode }> = ({ musicFont }) 
     const texErrors = doc.texResult?.diagnostics.filter((d) => d.severity === 'error') ?? [];
     const message = doc.loadError
         ? `Could not open ${doc.document?.fileName}: ${doc.loadError}`
-        : !hasScore && texErrors.length > 0
-          ? 'The alphaTex has errors, see the editor'
-          : !hasScore
+        : !isShown && texErrors.length > 0
+          ? `Could not open ${doc.document?.fileName}, line ${texErrors[0].start?.line ?? 1}: ${texErrors[0].message}`
+          : !isShown
             ? `Loading ${doc.document?.fileName ?? ''}…`
             : null;
 

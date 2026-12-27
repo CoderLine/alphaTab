@@ -104,6 +104,10 @@
   scrollbar-gutter: stable;
 }
 
+.canvasHidden {
+  visibility: hidden;
+}
+
 .notationMessage {
   position: absolute;
   inset: 0;

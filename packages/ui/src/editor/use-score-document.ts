@@ -250,9 +250,15 @@ export function useScoreDocument(adapter: ScoreDocumentAdapter): ScoreDocumentSt
     // Binary documents load once per open.
     useEffect(() => {
         if (!controls || document?.kind !== 'binary') { return; }
+        let replaced = false;
         controls.loadSource(document.source, { tracks: document.initialTracks }).catch((e: unknown) => {
+            if (replaced) { return; }
+            controls.closeScore();
             setLoadError(e instanceof Error ? e.message : String(e));
         });
+        return () => {
+            replaced = true;
+        };
     }, [controls, document]);
 
     // alphaTex documents re-render on every edit; the first render of a document is immediate.
@@ -265,10 +271,9 @@ export function useScoreDocument(adapter: ScoreDocumentAdapter): ScoreDocumentSt
             const rendered = renderedRef.current.map((t) => t.index);
             const allRendered = rendered.length > 0 && rendered.length === trackCountRef.current;
             const tracks = first || rendered.length === 0 ? document.initialTracks : allRendered ? 'all' : rendered;
-            setTexResult({
-                text,
-                ...controls.loadTex(text, { tracks, backingTrack: document.backingTrack, reuseViewport: !first }),
-            });
+            const result = controls.loadTex(text, { tracks, backingTrack: document.backingTrack, reuseViewport: !first && rendered.length > 0 });
+            if (first && !result.rendered) { controls.closeScore(); }
+            setTexResult({ text, ...result });
         };
         if (first) {
             render();
@@ -329,6 +334,7 @@ export function useScoreDocument(adapter: ScoreDocumentAdapter): ScoreDocumentSt
         if (!controls || !document) { return; }
         const rendered = renderedRef.current.map((t) => t.index);
         const tracks = rendered.length > 0 && rendered.length < trackCountRef.current ? rendered : 'all';
+        setLoadError(null);
         if (document.kind === 'binary') {
             controls.loadSource(document.source, { tracks }).catch((e: unknown) => {
                 setLoadError(e instanceof Error ? e.message : String(e));

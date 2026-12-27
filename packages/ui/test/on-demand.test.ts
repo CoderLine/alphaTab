@@ -422,6 +422,21 @@ describe('players on demand', () => {
             expect(api.playerState).toBe(PlayerState.Playing);
         });
 
+        it('leave no status of it when the score is closed', async () => {
+            const { store } = recording;
+            expect(store.getSnapshot().playback.preparing).toMatchObject({ kind: 'backingTrack' });
+            store.closeScore();
+            expect(store.getSnapshot().playback).toMatchObject({ preparing: null, notice: null });
+            await answer('fail');
+            expect(store.getSnapshot().playback).toMatchObject({ preparing: null, notice: null });
+
+            const failed = createRecordingPlayer();
+            await answer('fail');
+            expect(failed.store.getSnapshot().playback.notice).toBe(failure('offline'));
+            failed.store.closeScore();
+            expect(failed.store.getSnapshot().playback).toMatchObject({ preparing: null, notice: null });
+        });
+
         it('drop the press when it cannot be loaded, and play the synthesizer after the next one', async () => {
             const { api, store } = recording;
             store.playPause();
