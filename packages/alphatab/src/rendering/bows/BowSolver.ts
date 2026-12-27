@@ -34,8 +34,8 @@ export class BowSolver {
     /**
      * Starts a bow whose default outline is `outline` (inner edge from index 8), curving up when `up`. Points up to
      * the x `startColumn` lie over the attached start, or over what stands before the first notes beside a hanging
-     * one, points from `endColumn` on over the attached end (NaN: no such points). `level` makes both ends lift together;
-     * `staffSpace` is the size of a staff space.
+     * one, points from `endColumn` on over the attached end, also where both overlap (NaN: no such points). `level`
+     * makes both ends lift together; `staffSpace` is the size of a staff space.
      */
     public begin(
         outline: number[],
@@ -76,7 +76,7 @@ export class BowSolver {
         if (!(need > 0)) {
             return;
         }
-        const end = x <= this._startColumn ? 0 : x >= this._endColumn ? 3 : -1;
+        const end = x >= this._endColumn ? 3 : x <= this._startColumn ? 0 : -1;
         if (end >= 0) {
             this.u[end] = Math.max(this.u[end], Math.min(need, 1.5 * this._sp));
         }
