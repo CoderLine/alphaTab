@@ -532,7 +532,7 @@ api.updateSettings((settings) => {
 });
 ```
 
-Without a function, `updateSettings()` works as before: it applies the settings you changed and does not render.
+Without a function, `updateSettings()` works as before: it applies the settings you changed and does not render. On the web, you can also pass a settings object; it is applied without rendering ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
 
 ### Improvements & Bugfixes
 
@@ -542,6 +542,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * Notes of the same pitch at the same time in one track sound as one note, not several times as loud ([#3107](https://github.com/CoderLine/alphaTab/pull/3107)).
 * Bends and vibrato of the 5th and 13th track of an alphaTex song play with the instrument of the track, not as drums ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * Bends and dives that reach their target early and hold it, as in Guitar Pro 3 to 5 files, are played that way instead of rising slowly over the whole note ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* Tremolos play at the speed of their marks: on a quarter note or longer, three marks are 32nd notes. Before, long and dotted notes were repeated too slowly, and tremolos between two quarter or shorter notes twice too fast ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
 * [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play transposed tracks at the right pitch ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * Volume, mute, solo and transposition of a track can be set at any time, also in [`scoreLoaded`](/docs/reference/api/scoreloaded), and stay when the player changes ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
@@ -559,7 +560,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 
 #### Scrolling and selection
 
-* A loaded song shows its beginning with the title. Loading, resizing and changing settings keep the scroll position while the song does not play ([#3104](https://github.com/CoderLine/alphaTab/pull/3104)).
+* Loading a song, resizing and changing settings keep the scroll position while nothing plays, so the first song shows its title. To show another song from its beginning, scroll your container to the top when you load it ([#3104](https://github.com/CoderLine/alphaTab/pull/3104)).
 * The `Smooth` scroll mode works in the horizontal layout and leaves no large empty area below the score ([#3105](https://github.com/CoderLine/alphaTab/pull/3105)).
 * All scroll modes reach the right place when the page itself scrolls, when a header stands above the score, and when the page is scaled with CSS ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in [`postRenderFinished`](/docs/reference/api/postrenderfinished) scrolls to the new place of the cursor ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -567,6 +568,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * The cursor moves across [multi-bar rests](/docs/features/render/multi-bar-rests#playback) in time instead of jumping over them. You can click these rests, seek to any of their bars, and select them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Clicks on the digits of numbered staves and on slashes raise the note mouse events ([#3142](https://github.com/CoderLine/alphaTab/pull/3142)).
 * Clicks and the cursor find the right beat after a partial render with [`firstChangedMasterBar`](/docs/reference/types/rendering/renderhints) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* A loaded song with bends can be switched to the [SongBook mode](/docs/features/play-sync/songbook-mode#switch-a-loaded-song): the render finishes, and the cursor, clicks, the selection and the highlight find the right beat ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
 
 #### Notation and layout
 
@@ -633,7 +635,9 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * webpack builds also work when the scripts come from another origin, such as a CDN. The CDN must send an `Access-Control-Allow-Origin` header for the music font and the SoundFont, see [Scripts from a CDN](/docs/getting-started/installation-webpack#cdn) ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
 * `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Playback works in dev mode with `webpack-dev-server` 6 and webpack 5.114 or later ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
 * A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* A music font that cannot be loaded and a browser without Web Audio raise the [`error`](/docs/reference/api/error) event with the likely causes, see [The score stays empty or silent](/docs/features/import-load/handling-load-errors#worker-errors). In Safari, the score also appears when only the `.woff2` file of the font is missing ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
 * When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * The player starts in Safari on sites built with webpack or Rspack ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
 * Recordings play after the first press of play on iPhones, also from a beat chosen before, and they play in Safari 17 and 18. Ogg Vorbis needs Safari 18.4. A recording that the browser cannot play raises the [`error`](/docs/reference/api/error) event with the type `AlphaTabErrorType.BackingTrack`, see [Recordings that cannot be played](/docs/features/play-sync/backing-track-audio#formats) ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
@@ -723,7 +727,7 @@ Scores look different in several places, so compare your reference images again.
 * Your container has a padding or a border and gets its width from its content, for example a flex item without `flex`, an `inline-block` or an absolutely positioned element: it stays empty. Give it a `width` or `flex: 1`, see [Give the container a width](/docs/features/render/responsive-resize#container).
 * `newWidth` of the [`resize`](/docs/reference/api/resize) event and `renderer.width` can have decimals. Round them if you need whole pixels.
 * You show log messages to your users, for example as hints about a file: many of them are now debug messages. Set [`core.logLevel`](/docs/reference/settings/core/loglevel) to `Debug` to get them. Use the [`error`](/docs/reference/api/error) event for files that cannot be loaded.
-* You show a message for every [`error`](/docs/reference/api/error) event: it now also fires for a recording that the browser cannot play. In 1.9 there was only a warning in the console. The score is loaded and can be used, so check for `error.type === alphaTab.AlphaTabErrorType.BackingTrack` and show a [message of its own](/docs/features/play-sync/backing-track-audio#formats).
+* You show a message for every [`error`](/docs/reference/api/error) event: it now also fires for a recording that the browser cannot play. In 1.9 there was only a warning in the console. The score is loaded and can be used, so check for `error.type === alphaTab.AlphaTabErrorType.BackingTrack` and show a [message of its own](/docs/features/play-sync/backing-track-audio#formats). It also fires when the music font does not load. In 1.9 the score stayed empty and only the console said so.
 * The CSS of the page for `letter-spacing`, `word-spacing`, `text-transform` and font features no longer changes the text of the score.
 * The text of the score can no longer be selected in the browser. In 1.9 it could be, for example on pages without a player. Show text that users should copy in your own elements, see [Song details](/docs/guides/song-details).
 * You can remove these workarounds: `min-width: 0`, your own `ResizeObserver` or an extra `render()` for scores in flex and grid panes; an absolute [`core.scriptFile`](/docs/reference/settings/core/scriptfile) or `core.useWorkers: false` for workers that did not start.
@@ -783,7 +787,7 @@ Scores look different in several places, so compare your reference images again.
 * Web: `output.context` is read-only, do not close it. To insert effects, set `output.destination` instead of connecting the inner nodes. `activate()` takes no callback; listen to the `statechange` event of the context. See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
 * You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
 * [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
-* Custom UI facades and subclasses of `ManagedUiFacade` are not supported anymore. Use one of the controls or the low-level APIs, see [alphaTab in another UI framework](/docs/features/extend/custom-ui-facade). Custom scroll handlers keep working.
+* The UI facade (`IUiFacade`) changed: you cannot implement your own anymore. Instead of `api.uiFacade.createWorkerAudioExporter(…)`, call `api.player.createAudioExporter()`. Custom scroll handlers keep working.
 * You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and an override of [`updateSettings`](/docs/reference/api/updatesettings) must pass the new parameter `change` on.
 * You implement [`ICanvas`](/docs/reference/types/platform/icanvas): `fillText` must support `TextBaseline.Alphabetic`, which lyrics use.
 * `Color.toJson` returns text for CSS colors. Its type is `unknown` in TypeScript, `object?` in C# and `Any?` in Kotlin.
@@ -814,7 +818,6 @@ The deprecated members still work, except where the table says that they have no
 | `id` of `Bar`, `Voice`, `Beat`, `Note` and `GraceGroup`, `Score.resetIds()` | the object itself, or its position in the score; ids can repeat |
 | [`settings.exporter`](/docs/reference/settings#exporter) | the [settings of the exporter](/docs/features/export/export-to-alphatex#formatting-knobs) |
 | [`api.container`](/docs/reference/api/container), [`api.canvasElement`](/docs/reference/api/canvaselement) | your own reference to the element or control; removed in 2.0 |
-| [`IUiFacade`](/docs/reference/types/platform/iuifacade), all but the scroll members | none; removed in 2.0 |
 | `NAudioSynthOutput` (.NET) | `DirectSoundSynthDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control) |
 | `sonivox.sf2`, `sonivox.sf3` | `default.sf3`; removed in 2.0 |
 | [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) | none; has no effect |
