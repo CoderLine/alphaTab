@@ -146,6 +146,8 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
           <body></body>
         </html>
         `);
+        // Firefox keeps `document.fonts.ready` of an open document pending
+        preview.document.close();
         const score = this.score;
         if (score) {
             if (score.artist && score.title) {
