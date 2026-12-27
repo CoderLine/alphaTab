@@ -184,7 +184,6 @@ const PlaygroundPlayer: React.FC<PlaygroundPlayerProps> = ({ active, preset, onS
       sidebar={editor}
       sidebarClassName={styles.editorSidebar}
       notationHeader={notationHeader}
-      notationDimmed={errors.length > 0}
       mobileHeader={mobileHeader}
     />
   );

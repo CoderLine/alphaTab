@@ -43,8 +43,6 @@ export interface PlayerShellProps {
     notationHeader?: React.ReactNode;
     /** Centered over the notation, e.g. while a score loads. */
     notationMessage?: React.ReactNode;
-    /** Fades the notation, e.g. while it no longer matches its source. */
-    notationDimmed?: boolean;
     /** Phone layout: inside the card, above the notation. */
     mobileHeader?: React.ReactNode;
     /** Phone layout: below the card; hidden while maximized. */
@@ -66,7 +64,6 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
     sidebarClassName,
     notationHeader,
     notationMessage,
-    notationDimmed = false,
     mobileHeader,
     mobileFooter,
     active = true,
@@ -168,7 +165,7 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
     const notation = (
         <>
             {notationHeader}
-            <div className={clsx(isPhone ? styles.mobileNotation : styles.notationArea, notationDimmed && styles.notationDimmed)}>
+            <div className={isPhone ? styles.mobileNotation : styles.notationArea}>
                 {active && <PlayerHost className={styles.notationCanvas} />}
                 {notationMessage && (
                     <div className={styles.notationMessage} aria-hidden="true">{notationMessage}</div>
