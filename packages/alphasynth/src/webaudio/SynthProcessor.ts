@@ -1,6 +1,7 @@
 /// <reference path="./worklet-globals.d.ts" />
 import { PortAudioConsumer } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
 import type {
+    WebTransportEndMessage,
     WebTransportPortMessage,
     WebTransportSetupMessage,
     WebTransportStatsReply
@@ -25,13 +26,15 @@ export class SynthProcessor {
     static register(name: string): void {
         class Processor extends AudioWorkletProcessor {
             private _consumer: PortAudioConsumer | null = null;
+            private _ended: boolean = false;
 
             constructor() {
                 super();
-                this.port.onmessage = (e: MessageEvent<WebTransportSetupMessage>) => this._onControl(e.data);
+                this.port.onmessage = (e: MessageEvent<WebTransportSetupMessage | WebTransportEndMessage>) =>
+                    this._onControl(e.data);
             }
 
-            private _onControl(msg: WebTransportSetupMessage): void {
+            private _onControl(msg: WebTransportSetupMessage | WebTransportEndMessage): void {
                 if (msg.cmd === 'alphasynth.transport.connect') {
                     const port = msg.port;
                     const consumer = new PortAudioConsumer(
@@ -46,6 +49,9 @@ export class SynthProcessor {
                         stats: this._consumer.snapshot()
                     };
                     this.port.postMessage(reply);
+                } else if (msg.cmd === 'alphasynth.transport.end') {
+                    this._consumer = null;
+                    this._ended = true;
                 }
             }
 
@@ -55,7 +61,10 @@ export class SynthProcessor {
                     const left = out[0];
                     this._consumer.render(left, out.length > 1 ? out[1] : left, left.length);
                 }
-                return true;
+                if (this._ended) {
+                    this.port.postMessage({ cmd: 'alphasynth.transport.end' } satisfies WebTransportEndMessage);
+                }
+                return !this._ended;
             }
         }
         registerProcessor(name, Processor);

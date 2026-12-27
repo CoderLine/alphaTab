@@ -44,6 +44,16 @@ const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   player: { playerMode: alphaTab.PlayerMode.EnabledExternalMedia },
 });
 
+// An iPhone loads the video when it starts. A time set before that blocks the video.
+let startTime = null;
+const applyStartTime = () => {
+  if (startTime !== null) {
+    video.currentTime = startTime;
+    startTime = null;
+  }
+};
+video.addEventListener('loadeddata', applyStartTime);
+
 // alphaTab controls the video.
 api.player.output.handler = {
   get backingTrackDuration() {
@@ -53,8 +63,16 @@ api.player.output.handler = {
   set playbackRate(value) { video.playbackRate = value; },
   get masterVolume() { return video.volume; },
   set masterVolume(value) { video.volume = value; },
-  seekTo(milliseconds) { video.currentTime = milliseconds / 1000; },
-  play() { video.play(); },
+  seekTo(milliseconds) {
+    startTime = milliseconds / 1000;
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      applyStartTime();
+    }
+  },
+  play() {
+    applyStartTime();
+    video.play();
+  },
   pause() { video.pause(); },
 };
 

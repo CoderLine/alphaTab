@@ -138,8 +138,7 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
         metronome: view.metronome,
         highlightCursor: view.highlight,
         loop: view.looping,
-        // `to` is exclusive (alphaTab's endTick = start-of-next-bar), so display it as the last-inclusive musical bar without a +1.
-        loopHint: state.loopRangeBars ? `m.${state.loopRangeBars.from + 1}–${state.loopRangeBars.to}` : null,
+        loopHint: state.loopRangeBars?.bars ? `m.${state.loopRangeBars.bars}` : null,
         playback,
     };
 
@@ -162,11 +161,8 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
         },
     };
 
-    const onSeekFraction = (f: number) => controls?.seekToFraction(f);
-    const onSeekBar = (bar: number) => controls?.seekToBar(bar);
     const playDisabled = !playback.isReadyForPlayback;
     const playLabel = playDisabled ? 'Preparing playback' : state.isPlaying ? 'Pause' : 'Play';
-    const totalBarsForScrubber = state.totalBars > 0 ? state.totalBars : 64;
     const maximizeLabel = maximize.isMaximized ? 'Exit full page' : 'Maximize player';
 
     const notation = (
@@ -250,17 +246,9 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
                                     {playButton}
                                     <span className={styles.timeLabel}>{formatTime(state.currentTime)}</span>
                                     <div className={styles.mobileScrubber}>
-                                        <Scrubber
-                                            totalBars={totalBarsForScrubber}
-                                            currentBar={state.currentBar}
-                                            tempoMarkers={state.tempoMarkers}
-                                            loopRange={state.loopRangeBars}
-                                            onSeek={onSeekFraction}
-                                            onSeekBar={onSeekBar}
-                                            compact
-                                        />
+                                        <Scrubber />
                                     </div>
-                                    <span className={styles.timeLabel}>{formatTime(state.endTime)}</span>
+                                    <span className={clsx(styles.timeLabel, styles.mobileEndTime)}>{formatTime(state.endTime)}</span>
                                     {sourceSwitch && <SourceSwitch playback={playback} compact />}
                                     {toolButtons}
                                 </div>
@@ -281,14 +269,7 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
                                     {playButton}
                                     <span className={styles.timeLabel}>{formatTime(state.currentTime)}</span>
                                     <div className={styles.scrubber}>
-                                        <Scrubber
-                                            totalBars={totalBarsForScrubber}
-                                            currentBar={state.currentBar}
-                                            tempoMarkers={state.tempoMarkers}
-                                            loopRange={state.loopRangeBars}
-                                            onSeek={onSeekFraction}
-                                            onSeekBar={onSeekBar}
-                                        />
+                                        <Scrubber />
                                     </div>
                                     <span className={styles.timeLabel}>{formatTime(state.endTime)}</span>
                                     {sourceSwitch ? (

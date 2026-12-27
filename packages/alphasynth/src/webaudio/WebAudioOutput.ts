@@ -5,6 +5,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
 import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { PortAudioConsumer, type PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
 import type {
+    WebTransportEndMessage,
     WebTransportPortMessage,
     WebTransportSetupMessage,
     WebTransportStatsReply,
@@ -65,7 +66,7 @@ export interface WebTransportStats {
     mainReceived: number;
     /** Worker counters (sink port + main scope); null when the worker did not answer. */
     worker: WebTransportStatsReply | null;
-    /** Consumer counters; null when the consumer did not answer. */
+    /** Consumer counters; null when the consumer did not answer or the context never ran. */
     consumer: PortAudioConsumerStats | null;
 }
 
@@ -88,6 +89,10 @@ interface SinkSelectableContext extends AudioContext {
  * play), on a one-shot request or on {@link activate}. Resuming covers every state
  * except `running` and `closed`, including WebKit's `interrupted`. A context handed out through
  * {@link shareContext} is not suspended any more.
+ *
+ * The node exists from the first moment the context runs. Browsers keep an AudioWorkletNode and its
+ * context in memory until its processor has ended, which it can only do while the context runs, so a
+ * context that never ran must not have one.
  *
  * The node plays into {@link destination}, by default the context's own destination. Every start
  * of a song or one-shot reads the target again, so a page that redefined `context.destination`
@@ -124,6 +129,8 @@ export class WebAudioOutput implements ISynthRendererOutput {
     /** What {@link _node} is connected to. */
     private _target: AudioNode | null = null;
     private _contextShared: boolean = false;
+    /** The consumer's end of the chunk channel, until {@link _createNode} passes it on. */
+    private _chunkPort: MessagePort | null = null;
     private _consumerPort: MessagePort | null = null;
     private _mainConsumer: PortAudioConsumer | null = null;
     private _suspendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -131,7 +138,8 @@ export class WebAudioOutput implements ISynthRendererOutput {
     private _consumerStatsWaiters: Array<(stats: PortAudioConsumerStats | null) => void> = [];
     private _posted: number = 0;
     private _received: number = 0;
-    private _destroyed: boolean = false;
+    /** An object of its own, for handlers which must not hold this output. */
+    private readonly _lifetime = { destroyed: false };
     /** Control messages sent before {@link init} created the worker. */
     private _queued: Array<{ msg: AlphaSynthWorkerMessage; transfer: ArrayBuffer[] }> = [];
     private _mainPlaying: boolean = false;
@@ -144,6 +152,10 @@ export class WebAudioOutput implements ISynthRendererOutput {
     private _sentLatencyMs: number = 0;
     /** The last non-zero `outputLatency` of the context in seconds; 0 before the first. */
     private _knownOutputLatency: number = 0;
+    private readonly _onContextStateChange = () => {
+        this._createNode();
+        this._updateLatency();
+    };
 
     onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
@@ -178,6 +190,10 @@ export class WebAudioOutput implements ISynthRendererOutput {
     }
 
     set destination(value: AudioNode | null) {
+        // the node which would refuse the connection might not exist yet
+        if (value !== null && this._context !== null && value.context !== this._context) {
+            throw new DOMException('The destination belongs to another AudioContext', 'InvalidAccessError');
+        }
         this._connect(value);
         this._destination = value;
     }
@@ -227,7 +243,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
                 await (addModule as (context: AudioContext) => Promise<void>)(context);
             } catch (e) {
                 // closing the context aborts the load
-                if (this._destroyed) {
+                if (this._lifetime.destroyed) {
                     return;
                 }
                 if (requested === WebOutputMode.AudioWorklet) {
@@ -239,9 +255,9 @@ export class WebAudioOutput implements ISynthRendererOutput {
                 );
                 this._mode = WebOutputMode.ScriptProcessor;
             }
-            if (this._destroyed) {
-                return;
-            }
+        }
+        if (this._lifetime.destroyed) {
+            return;
         }
 
         const chunkFrames = WebAudioOutput.ChunkFrames;
@@ -252,37 +268,8 @@ export class WebAudioOutput implements ISynthRendererOutput {
         }
 
         const channel = new MessageChannel();
-        if (this._mode === WebOutputMode.AudioWorklet) {
-            const node = new AudioWorkletNode(context, options.processorName ?? 'alphasynth-processor', {
-                numberOfInputs: 0,
-                numberOfOutputs: 1,
-                outputChannelCount: [2]
-            });
-            node.port.onmessage = (e: MessageEvent<WebTransportStatsReply>) => this._onConsumerControl(e.data);
-            const connect: WebTransportSetupMessage = { cmd: 'alphasynth.transport.connect', port: channel.port2 };
-            node.port.postMessage(connect, [channel.port2]);
-            this._consumerPort = node.port;
-            this._node = node;
-        } else {
-            const port = channel.port2;
-            const consumer = new PortAudioConsumer(
-                (m: WebTransportPortMessage, transfer: Transferable[]) => port.postMessage(m, transfer),
-                () => context.currentTime
-            );
-            port.onmessage = (ev: MessageEvent<WebTransportPortMessage>) => consumer.receive(ev.data);
-            const node = context.createScriptProcessor(WebAudioOutput._scriptProcessorFrames, 0, 2);
-            node.onaudioprocess = (ev: AudioProcessingEvent) => {
-                const b = ev.outputBuffer;
-                consumer.render(b.getChannelData(0), b.getChannelData(1), b.length);
-            };
-            this._consumerPort = port;
-            this._mainConsumer = consumer;
-            this._node = node;
-        }
-        this._connect(this._destination);
-        if (typeof context.addEventListener === 'function') {
-            context.addEventListener('statechange', () => this._updateLatency());
-        }
+        this._chunkPort = channel.port2;
+        context.addEventListener('statechange', this._onContextStateChange);
 
         const worker = options.createWorker();
         worker.onmessage = (e: MessageEvent<WebWorkerOutboundMessage>) => this._onWorkerMessage(e.data);
@@ -302,12 +289,49 @@ export class WebAudioOutput implements ISynthRendererOutput {
         for (const q of queued) {
             this.sendMessage(q.msg, q.transfer);
         }
-        this._updateLatency();
+        this._onContextStateChange();
+    }
+
+    /** Creates the node that plays the audio and connects it, once the context runs. */
+    private _createNode(): void {
+        const context = this._context;
+        const port = this._chunkPort;
+        if (context === null || port === null || context.state !== 'running') {
+            return;
+        }
+        this._chunkPort = null;
+        if (this._mode === WebOutputMode.AudioWorklet) {
+            const node = new AudioWorkletNode(context, this._options.processorName ?? 'alphasynth-processor', {
+                numberOfInputs: 0,
+                numberOfOutputs: 1,
+                outputChannelCount: [2]
+            });
+            node.port.onmessage = (e: MessageEvent<WebTransportStatsReply>) => this._onConsumerControl(e.data);
+            const connect: WebTransportSetupMessage = { cmd: 'alphasynth.transport.connect', port: port };
+            node.port.postMessage(connect, [port]);
+            this._consumerPort = node.port;
+            this._node = node;
+        } else {
+            const consumer = new PortAudioConsumer(
+                (m: WebTransportPortMessage, transfer: Transferable[]) => port.postMessage(m, transfer),
+                () => context.currentTime
+            );
+            port.onmessage = (ev: MessageEvent<WebTransportPortMessage>) => consumer.receive(ev.data);
+            const node = context.createScriptProcessor(WebAudioOutput._scriptProcessorFrames, 0, 2);
+            node.onaudioprocess = (ev: AudioProcessingEvent) => {
+                const b = ev.outputBuffer;
+                consumer.render(b.getChannelData(0), b.getChannelData(1), b.length);
+            };
+            this._consumerPort = port;
+            this._mainConsumer = consumer;
+            this._node = node;
+        }
+        this._connect(this._destination);
     }
 
     sendMessage(msg: AlphaSynthWorkerMessage, transfer: ArrayBuffer[]): void {
         if (this._worker === null) {
-            if (!this._destroyed) {
+            if (!this._lifetime.destroyed) {
                 this._queued.push({ msg: msg, transfer: transfer });
             }
             return;
@@ -448,12 +472,13 @@ export class WebAudioOutput implements ISynthRendererOutput {
             this._post({ cmd: 'alphasynth.transport.stats' }, []);
         });
         let consumer: Promise<PortAudioConsumerStats | null>;
-        if (this._mainConsumer !== null) {
-            consumer = Promise.resolve(this._mainConsumer.snapshot());
+        const port = this._consumerPort;
+        if (this._mainConsumer !== null || port === null) {
+            consumer = Promise.resolve(this._mainConsumer?.snapshot() ?? null);
         } else {
             consumer = new Promise<PortAudioConsumerStats | null>(resolve => {
                 this._consumerStatsWaiters.push(resolve);
-                (this._consumerPort as MessagePort).postMessage({
+                port.postMessage({
                     cmd: 'alphasynth.transport.stats'
                 } satisfies WebTransportSetupMessage);
             });
@@ -462,27 +487,30 @@ export class WebAudioOutput implements ISynthRendererOutput {
         return { mainPosted: this._posted, mainReceived: this._received, worker: w, consumer: c };
     }
 
-    /** Terminates the worker, disconnects the node and closes an owned context. Idempotent. */
+    /** Terminates the worker, disconnects and ends the node, then closes an owned context. Idempotent. */
     destroy(): void {
-        if (this._destroyed) {
+        if (this._lifetime.destroyed) {
             return;
         }
-        this._destroyed = true;
+        this._lifetime.destroyed = true;
         this._clearSuspend();
         this._worker?.terminate();
         this._worker = null;
         this._node?.disconnect();
-        if (this._node instanceof AudioWorkletNode) {
-            this._node.port.close();
-        } else if (this._node !== null) {
+        if (this._mainConsumer !== null) {
             (this._node as ScriptProcessorNode).onaudioprocess = null;
+        }
+        const context = this._context;
+        context?.removeEventListener('statechange', this._onContextStateChange);
+        const ownedContext = this._ownsContext && context !== null && context.state !== 'closed' ? context : null;
+        if (this._consumerPort !== null && this._mainConsumer === null) {
+            WebAudioOutput._endProcessor(this._consumerPort, ownedContext);
+        } else {
             this._consumerPort?.close();
+            void ownedContext?.close();
         }
         this._node = null;
         this._mainConsumer = null;
-        if (this._ownsContext && this._context !== null && this._context.state !== 'closed') {
-            void this._context.close();
-        }
         this._context = null;
         this.onMessage = null;
         this._queued = [];
@@ -494,6 +522,25 @@ export class WebAudioOutput implements ISynthRendererOutput {
         }
         this._statsWaiters = [];
         this._consumerStatsWaiters = [];
+    }
+
+    /** Resumes the owned context for the processor to end, and closes it on the answer of the processor. */
+    private static _endProcessor(port: MessagePort, ownedContext: AudioContext | null): void {
+        const close = () => {
+            port.close();
+            // rejects when the context is closed already
+            ownedContext?.close().catch(() => {});
+        };
+        port.onmessage = (e: MessageEvent<WebTransportStatsReply | WebTransportEndMessage>) => {
+            if (e.data.cmd === 'alphasynth.transport.end') {
+                close();
+            }
+        };
+        port.postMessage({ cmd: 'alphasynth.transport.end' } satisfies WebTransportEndMessage);
+        const resume = () => ownedContext?.resume().catch(close);
+        // a suspend of the page would keep the processor from ending
+        ownedContext?.addEventListener('statechange', () => ownedContext.state === 'suspended' && resume());
+        resume();
     }
 
     private _post(msg: WebWorkerInboundMessage, transfer: Transferable[]): void {
@@ -586,8 +633,11 @@ export class WebAudioOutput implements ISynthRendererOutput {
         this._clearSuspend();
         const ctx = this._context;
         if (ctx !== null && ctx.state !== 'running' && ctx.state !== 'closed') {
+            // stays pending while the browser blocks audio, so the handler must not hold this output;
+            // closing the context rejects it, in some browsers before the state changes
+            const lifetime = this._lifetime;
             ctx.resume().catch((e: Error) => {
-                if (!this._destroyed) {
+                if (!lifetime.destroyed && ctx.state !== 'closed') {
                     Logger.warning('WebAudioOutput', `context resume failed: ${e.message}`);
                 }
             });

@@ -31,17 +31,24 @@ export function createFakeApi() {
         settings: new alphaTab.Settings(),
         score: null as alphaTab.model.Score | null,
         tracks: [] as alphaTab.model.Track[],
-        player: { ready: emitter(), isReady: true, output: {} },
+        player: {
+            ready: emitter(),
+            isReady: true,
+            output: { activate: vi.fn(), play: vi.fn(), pause: vi.fn() },
+            loadBackingTrack: vi.fn()
+        },
         actualPlayerMode: alphaTab.PlayerMode.EnabledSynthesizer,
         playerState: alphaTab.synth.PlayerState.Paused,
         isReadyForPlayback: true,
+        isSynthesizerEnabled: true,
         tickPosition: 0,
         timePosition: 0,
         playbackRange: null as alphaTab.synth.PlaybackRange | null,
         customCursorHandler: undefined,
-        tickCache: null,
+        tickCache: null as alphaTab.midi.MidiTickLookup | null,
         boundsLookup: null,
 
+        error: emitter<Error>(),
         settingsUpdated: emitter(),
         scoreLoaded: emitter<alphaTab.model.Score>(),
         midiLoad: emitter<unknown>(),
@@ -65,6 +72,9 @@ export function createFakeApi() {
         renderScore: vi.fn(),
         renderTracks: vi.fn(),
         loadMidiForScore: vi.fn(),
+        updateSyncPoints: vi.fn(),
+        loadSoundFont: vi.fn(),
+        resetSoundFonts: vi.fn(),
         play: vi.fn(),
         pause: vi.fn(),
         playPause: vi.fn(),
@@ -85,4 +95,12 @@ export function scoreFromTex(tex: string): alphaTab.model.Score {
     const importer = new alphaTab.importer.AlphaTexImporter();
     importer.initFromString(tex, new alphaTab.Settings());
     return importer.readScore();
+}
+
+/** The bars of a score as played, like the API provides them after the MIDI generation. */
+export function tickCacheFor(score: alphaTab.model.Score): alphaTab.midi.MidiTickLookup {
+    const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(new alphaTab.midi.MidiFile());
+    const generator = new alphaTab.midi.MidiFileGenerator(score, new alphaTab.Settings(), handler);
+    generator.generate();
+    return generator.tickLookup;
 }

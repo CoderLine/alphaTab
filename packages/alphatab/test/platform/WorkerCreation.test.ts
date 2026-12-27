@@ -1,6 +1,6 @@
 /**
- * Which address the web entry module starts its workers from, and what the API object reports about a worker
- * that does not start. Uses stubbed browser globals, so web-only.
+ * Which address the web entry module starts its workers from, how it loads the audio worklet, and what the API
+ * object reports about a worker that does not start. Uses stubbed browser globals, so web-only.
  *
  * @target web
  */
@@ -146,6 +146,51 @@ describe('WorkerCreation', () => {
         expect(await workerScript()).toBe(
             `Object.defineProperty(self,'location',{value:new URL("https://cdn.example/assets/736.js")});importScripts=(load=>(...urls)=>load(...urls.map(u=>new URL(u,location))))(importScripts);importScripts("https://cdn.example/assets/736.js")`
         );
+    });
+
+    /**
+     * Loads the audio worklet of a webpack build whose entry shares `chunks` with the page. Like in WebKit, the entry
+     * registers its processor in a task after `addModule` resolved, and the next `addModule` waits for that task.
+     */
+    async function loadWebpackWorklet(chunks: string[]): Promise<{ added: string[]; registered: boolean }> {
+        setPlatform(WebPlatform.BrowserModule);
+        vi.stubGlobal(
+            '__webpack_require__',
+            Object.assign(() => {}, { atwm: () => chunks })
+        );
+        const result = { added: [] as string[], registered: false };
+        let entryStart = Promise.resolve();
+        const audioWorklet = {
+            addModule: async (url: URL | string) => {
+                await entryStart;
+                const name = String(url).replace(/^.*\//, '');
+                result.added.push(String(url).startsWith('blob:') ? 'shim' : name);
+                if (name === 'alphaTab.worklet.ts') {
+                    entryStart = new Promise(resolve => {
+                        setTimeout(() => {
+                            result.registered = true;
+                            resolve();
+                        });
+                    });
+                }
+            }
+        };
+        await WebWorkerFactories.createAlphaSynthAudioWorklet(
+            { audioWorklet } as unknown as AudioContext,
+            new Settings()
+        );
+        return { added: [...result.added], registered: result.registered };
+    }
+
+    it('webpack worklet with shared chunks has registered its processor when it is loaded', async () => {
+        const { added, registered } = await loadWebpackWorklet(['711.js']);
+        expect(registered).toBe(true);
+        expect(added).toEqual(['shim', '711.js', 'alphaTab.worklet.ts', 'alphaTab.worklet.ts']);
+    });
+
+    it('webpack worklet without shared chunks is added once', async () => {
+        const { added } = await loadWebpackWorklet([]);
+        expect(added).toEqual(['alphaTab.worklet.ts']);
     });
 
     /** The errors of an API object whose renderer, player and exporter start their workers. */

@@ -222,6 +222,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _synthesizerVolume = 1;
     private _mediaVolume = 1;
     private _isMediaEnabled = true;
+    private _isMediaFailed = false;
     private _isSynthesizerEnabled = false;
     private _soundFontRequestClaimed = false;
     private _metronomeVolume = 0;
@@ -365,6 +366,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         this._isSynthesizerEnabled = value;
         output.setSynthesizerEnabled(value);
+        if (!value && this._isMediaFailed) {
+            this.onMediaFailed();
+        }
         if (value && this._backingTrackOutput !== null && this._player.numberOfSoundFontsLoaded === 0) {
             (this.soundFontRequested as EventEmitter).trigger();
         }
@@ -818,6 +822,18 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         player.stop();
     }
 
+    /**
+     * The media cannot play its backing track: an enabled synthesizer goes on alone, otherwise the
+     * player pauses. A backing track loaded later is played again.
+     */
+    public onMediaFailed(): void {
+        this._isMediaFailed = true;
+        this._setMediaPresent(false);
+        if (this._isMediaEnabled && !this._isSynthesizerEnabled) {
+            this.pause();
+        }
+    }
+
     // ---- loading ----------------------------------------------------------
 
     /**
@@ -878,6 +894,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         if (output !== null && !(output instanceof ExternalMediaSynthOutput)) {
             this._setMediaPresent(backingTrack !== undefined && backingTrack.rawAudioFile !== undefined);
         }
+        this._isMediaFailed = false;
         if (output && backingTrack) {
             output.loadBackingTrack(backingTrack);
             this._backingTrackDuration = -1;

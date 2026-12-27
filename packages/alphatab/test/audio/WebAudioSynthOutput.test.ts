@@ -3,8 +3,9 @@
  *
  * @target web
  */
-import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
+
 import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
+import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IWebAudioSynthOutput } from '@coderline/alphatab/synth/IWebAudioSynthOutput';
 import type { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
@@ -35,6 +36,10 @@ class FakeAudioContext {
     public constructor() {
         FakeAudioContext.created.push(this);
     }
+
+    public addEventListener(): void {}
+
+    public removeEventListener(): void {}
 
     public createScriptProcessor(): FakeAudioNode {
         return this.node;
@@ -70,7 +75,6 @@ describe('WebAudioSynthOutputTests', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.stubGlobal('AudioContext', FakeAudioContext);
-        vi.stubGlobal('AudioWorkletNode', class {});
         FakeAudioContext.created.length = 0;
         worker = new FakeSynthWorker();
     });
@@ -125,7 +129,7 @@ describe('WebAudioSynthOutputTests', () => {
     it('destination-receives-the-sound', () => {
         const { player, output } = createPlayer();
         const node = FakeAudioContext.created[0].node;
-        const target = {} as AudioNode;
+        const target = { context: output.context } as unknown as AudioNode;
         output.destination = target;
         expect(output.destination).toBe(target);
         expect(node.target).toBe(target);
@@ -136,7 +140,7 @@ describe('WebAudioSynthOutputTests', () => {
 
     it('a-synthesizer-enabled-again-has-a-new-context-and-the-default-destination', () => {
         const { player, output } = createPlayer();
-        output.destination = {} as AudioNode;
+        output.destination = { context: output.context } as unknown as AudioNode;
         worker.reply({ cmd: 'alphasynth.ready' });
         player.isSynthesizerEnabled = false;
         expect(output.context).toBeNull();

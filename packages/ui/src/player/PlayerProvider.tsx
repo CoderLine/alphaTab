@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { type UiEnvironment, useUiEnvironment } from '../environment';
 import type { ScoreExportSettingsJson } from '../state/exports';
-import type { ScoreSource } from '../state/playback/score-source';
+import type { BackingTrackSource, ScoreSource } from '../state/playback/score-source';
 import { applyBaseSettings, type BaseSettingsOptions, type ScoreFonts } from '../state/settings';
 import { registerForSpacebar } from '../state/spacebar-playback';
 import { initialPlayerStoreState, PlayerStore, type PlayerStoreState } from '../state/store';
@@ -38,6 +38,8 @@ export interface PlayerProviderProps {
     file?: string;
     /** alphaTex source. Changing it loads the new source. */
     tex?: string;
+    /** The recording of `file` or `tex`, read when they load. */
+    backingTrack?: BackingTrackSource;
     /** Tracks rendered by the initial score; `'all'` shows every track. */
     tracks?: number[] | 'all';
     /**
@@ -62,6 +64,8 @@ export interface PlayerProviderProps {
      * apply. Implied when `settings` sets `player.soundFont` or the environment has no SoundFont provider.
      */
     ownSoundFont?: boolean;
+    /** For pages with many players, see `PlaybackControllerOptions.onDemand`. Read when the API is created. */
+    onDemand?: boolean;
     children: ReactNode;
 }
 
@@ -72,8 +76,10 @@ interface LatestProps {
     player: boolean;
     fonts: ScoreFonts;
     ownSoundFont: boolean;
+    onDemand: boolean;
     file: string | undefined;
     tex: string | undefined;
+    backingTrack: BackingTrackSource | undefined;
     tracks: number[] | 'all' | undefined;
 }
 
@@ -91,13 +97,13 @@ function baseOptions(p: LatestProps): BaseSettingsOptions {
     };
 }
 
-function sourceOf(file: string | undefined, tex: string | undefined): ScoreSource | null {
-    return file ? { url: file } : tex ? { tex } : null;
+function sourceOf({ file, tex, backingTrack }: LatestProps): ScoreSource | null {
+    return file ? { url: file, backingTrack } : tex ? { tex, backingTrack } : null;
 }
 
 function load(store: PlayerStore, source: ScoreSource, tracks: number[] | 'all' | undefined): void {
     if (source.tex !== undefined) {
-        const result = store.loadTex(source.tex, { tracks });
+        const result = store.loadTex(source.tex, { tracks, backingTrack: source.backingTrack });
         if (!result.rendered) {
             console.error('[alphaTab-ui] The alphaTex has errors', result.diagnostics);
         }
@@ -117,20 +123,34 @@ function load(store: PlayerStore, source: ScoreSource, tracks: number[] | 'all' 
 export function PlayerProvider({
     file,
     tex,
+    backingTrack,
     tracks,
     settings,
     exportSettings,
     player = true,
     fonts = 'default',
     ownSoundFont = false,
+    onDemand = false,
     children
 }: PlayerProviderProps) {
     const env = useUiEnvironment();
     const [store, setStore] = useState<PlayerStore | null>(null);
 
     // The API is created with the props of the render that precedes it.
-    const latest = useRef<LatestProps>({ env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks });
-    latest.current = { env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks };
+    const latest = useRef<LatestProps>(null!);
+    latest.current = {
+        env,
+        settings,
+        exportSettings,
+        player,
+        fonts,
+        ownSoundFont,
+        onDemand,
+        file,
+        tex,
+        backingTrack,
+        tracks
+    };
     const loaded = useRef<{ file?: string; tex?: string }>({});
 
     const configureSettings = useCallback((s: alphaTab.Settings) => {
@@ -145,13 +165,14 @@ export function PlayerProvider({
             playback: {
                 fixedSource: !current.player || playerSettings?.playerMode !== undefined,
                 ownSoundFont: ownsSoundFont(current),
+                onDemand: current.onDemand,
                 soundFonts: current.env.soundFonts,
                 preferences: current.env.playbackPreferences
             },
             exportSettings: current.exportSettings
         });
         loaded.current = { file: current.file, tex: current.tex };
-        const source = sourceOf(current.file, current.tex);
+        const source = sourceOf(current);
         if (source) {
             load(created, source, current.tracks);
         }
@@ -176,7 +197,7 @@ export function PlayerProvider({
             return;
         }
         loaded.current = { file, tex };
-        const source = sourceOf(file, tex);
+        const source = sourceOf(latest.current);
         if (source) {
             load(store, source, latest.current.tracks);
         }
@@ -207,14 +228,14 @@ export function PlayerProvider({
 
 // Spacebar toggles the most visible player, so pages with many players need no focus target per player.
 function SpacebarPlayback() {
-    const api = useAlphaTabApi();
+    const controls = usePlayerControls();
     const { scrollElement } = useAlphaTabElements();
     useEffect(() => {
-        if (!api || !scrollElement) {
+        if (!controls || !scrollElement) {
             return;
         }
-        return registerForSpacebar(scrollElement, api);
-    }, [api, scrollElement]);
+        return registerForSpacebar(scrollElement, controls);
+    }, [controls, scrollElement]);
     return null;
 }
 

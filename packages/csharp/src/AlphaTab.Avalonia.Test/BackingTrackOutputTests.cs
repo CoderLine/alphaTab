@@ -157,6 +157,7 @@ public class BackingTrackOutputTests
     {
         _output.LoadBackingTrack(new BackingTrack { RawAudioFile = new Uint8Array(new byte[] { 1, 2, 3, 4 }) });
         Assert.AreEqual(1, _errors.Count);
+        Assert.AreEqual(AlphaTabErrorType.BackingTrack, ((AlphaTabError)_errors[0]).Type);
         Assert.AreEqual(0, _output.BackingTrackDuration);
     }
 

@@ -273,7 +273,9 @@ export class AlphaSynth implements IAlphaSynth {
         outputs: ISynthPlayerOutputFactory,
         settings: Settings
     ): IAlphaSynth | null {
-        return AudioElementBackingTrackSynthOutput.createPlayer(outputs, settings);
+        return AudioElementBackingTrackSynthOutput.createPlayer(outputs, settings, e =>
+            Logger.error('BackingTrack', e.message, e)
+        );
     }
 
     /**

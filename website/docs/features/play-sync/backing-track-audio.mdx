@@ -22,7 +22,7 @@ The demo plays [Iron Waltz](pathname:///files/iron-waltz-synced.gp), a Guitar Pr
 
 ## What alphaTab needs
 
-- The recording: the bytes of an audio file in `score.backingTrack.rawAudioFile`. MP3 plays in every browser. For other formats, check the browsers and systems you support.
+- The recording: the bytes of an audio file in `score.backingTrack.rawAudioFile`. MP3 plays in every browser, see [formats](#formats) for the others.
 - [Sync points](./sync-points-at-runtime): they tell alphaTab at which time of the recording a bar starts.
 - A player mode that uses the recording. `PlayerMode.EnabledAutomatic` plays the recording when the score has one, and the synthesizer otherwise.
 
@@ -73,6 +73,35 @@ api.scoreLoaded.on((score) => {
   ]);
 });
 ```
+
+## Formats and recordings that cannot be played {#formats}
+
+The browser plays the recording, so the browser decides which formats work. The author of a score chooses the recording, so your users can open files with different formats:
+
+| Format | Plays in |
+| --- | --- |
+| MP3, WAV, FLAC, M4A with AAC | all current browsers |
+| Ogg Vorbis | all current browsers, Safari from version 18.4 |
+| AIFF, M4A with Apple Lossless | Safari |
+
+When the browser cannot play a recording, [`error`](/docs/reference/api/error) fires with an error of the type `AlphaTabErrorType.BackingTrack`, normally right after the score is loaded. The player then stays paused. Tell your user, and let the synthesizer play the song instead:
+
+```js
+api.error.on((error) => {
+  if (error.type === alphaTab.AlphaTabErrorType.BackingTrack) {
+    showMessage('Your browser cannot play this recording.');
+    api.settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+    api.updateSettings();
+  }
+});
+
+// The next score may have a recording that plays.
+api.scoreLoaded.on(() => {
+  api.settings.player.playerMode = alphaTab.PlayerMode.EnabledAutomatic;
+});
+```
+
+The synthesizer needs `player.soundFont`. When it already [plays along with the recording](./synthesizer-with-a-recording), it goes on alone and you only show the message.
 
 ## The recording and the score do not have the same length {#end}
 

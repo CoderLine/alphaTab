@@ -130,7 +130,8 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
                 return;
             }
 
-            _readers.Open(file, OnReaderOpened, _onError);
+            _readers.Open(file, OnReaderOpened, e => _onError(new AlphaTabError(AlphaTabErrorType.BackingTrack,
+                "The backing track cannot be decoded: its audio format is not supported.", e)));
         }
 
         private void OnReaderOpened(WaveStream reader)

@@ -1,6 +1,9 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
+import { SynthProcessor } from '@coderline/alphasynth/webaudio/SynthProcessor';
 import { WebAudioOutput, WebOutputMode } from '@coderline/alphasynth/webaudio/WebAudioOutput';
 import type { WebWorkerInboundMessage } from '@coderline/alphasynth/webaudio/WebTransportProtocol';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,9 +30,6 @@ class FakeNode {
     connects = 0;
 
     connect(target: unknown): void {
-        if (target === FakeNode.foreign) {
-            throw new Error('InvalidAccessError');
-        }
         this.connects++;
         this.targets.push(target);
     }
@@ -37,9 +37,6 @@ class FakeNode {
     disconnect(target?: unknown): void {
         this.targets = target === undefined ? [] : this.targets.filter(t => t !== target);
     }
-
-    /** A node of another context. */
-    static readonly foreign = {};
 }
 
 class FakeContext {
@@ -52,6 +49,22 @@ class FakeContext {
     suspends = 0;
     resumes = 0;
     readonly node = new FakeNode();
+    readonly listeners = new Set<() => void>();
+
+    addEventListener(_type: string, listener: () => void): void {
+        this.listeners.add(listener);
+    }
+
+    removeEventListener(_type: string, listener: () => void): void {
+        this.listeners.delete(listener);
+    }
+
+    private _changeState(state: string): void {
+        this.state = state;
+        for (const listener of this.listeners) {
+            listener();
+        }
+    }
 
     createScriptProcessor(): FakeNode {
         return this.node;
@@ -64,7 +77,7 @@ class FakeContext {
 
     async resume(): Promise<void> {
         this.resumes++;
-        this.state = 'running';
+        this._changeState('running');
     }
 
     async close(): Promise<void> {
@@ -73,7 +86,7 @@ class FakeContext {
 
     async suspend(): Promise<void> {
         this.suspends++;
-        this.state = 'suspended';
+        this._changeState('suspended');
     }
 }
 
@@ -92,7 +105,7 @@ function makeOutput(): { output: WebAudioOutput; worker: FakeWorker; context: Fa
     return { output, worker, context };
 }
 
-// WebAudioOutput.destroy tests the node against AudioWorkletNode, which Node lacks.
+// WebAudioOutput.init loads the worklet module only where AudioWorkletNode exists, which Node lacks.
 (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode ??= class {};
 
 describe('WebAudioOutput connects before init (SEAM-106)', () => {
@@ -452,11 +465,317 @@ describe('WebAudioOutput applies a device chosen before init', () => {
     });
 });
 
+describe('WebAudioOutput destroy', () => {
+    it('cleans up completely in a browser without AudioWorkletNode', async () => {
+        vi.stubGlobal('AudioContext', FakeContext);
+        vi.stubGlobal('AudioWorkletNode', undefined);
+        try {
+            const worker = new FakeWorker();
+            const terminate = vi.spyOn(worker, 'terminate');
+            const output = new WebAudioOutput({ createWorker: () => worker as unknown as Worker });
+            await output.init();
+            const context = output.context as unknown as FakeContext;
+            expect(output.mode).toBe(WebOutputMode.ScriptProcessor);
+
+            output.destroy();
+            expect(terminate).toHaveBeenCalledOnce();
+            expect(context.node.targets).toEqual([]);
+            expect(context.node.onaudioprocess).toBeNull();
+            expect(context.state).toBe('closed');
+            expect(output.context).toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    class FakePort {
+        onmessage: ((e: MessageEvent) => void) | null = null;
+        posted: unknown[] = [];
+        closed = false;
+
+        postMessage(msg: unknown): void {
+            this.posted.push(msg);
+        }
+
+        close(): void {
+            this.closed = true;
+        }
+
+        receive(data: unknown): void {
+            this.onmessage?.({ data } as MessageEvent);
+        }
+    }
+
+    const end = { cmd: 'alphasynth.transport.end' };
+
+    class FakeWorkletContext extends FakeContext {
+        audioWorklet = {};
+    }
+
+    /** A context the browser does not start before the user interacts with the page. */
+    class BlockedWorkletContext extends FakeWorkletContext {
+        override state = 'suspended';
+    }
+
+    /** Runs `test` with an output playing through an AudioWorklet, on its own context or on `handedIn`. */
+    async function withWorklet(
+        handedIn: FakeWorkletContext | null,
+        test: (output: WebAudioOutput, context: FakeWorkletContext, port: FakePort) => void | Promise<void>,
+        ownContext: typeof FakeWorkletContext = FakeWorkletContext
+    ): Promise<void> {
+        const port = new FakePort();
+        vi.stubGlobal('AudioContext', ownContext);
+        vi.stubGlobal(
+            'AudioWorkletNode',
+            class extends FakeNode {
+                port = port;
+            }
+        );
+        try {
+            const output = new WebAudioOutput({
+                createWorker: () => new FakeWorker() as unknown as Worker,
+                addWorkletModule: async () => {},
+                context: handedIn as unknown as AudioContext | null
+            });
+            await output.init();
+            await test(output, output.context as unknown as FakeWorkletContext, port);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    }
+
+    it('closes its suspended context once the AudioWorklet processor has ended', async () => {
+        await withWorklet(null, (output, context, port) => {
+            context.state = 'suspended';
+            output.destroy();
+            expect(port.posted[port.posted.length - 1]).toEqual(end);
+            expect(context.state).toBe('running');
+
+            // the page suspends it before the processor has ended
+            void context.suspend();
+            expect(context.state).toBe('running');
+            expect(context.resumes).toBe(2);
+
+            // a reply that was under way
+            port.receive({ cmd: 'alphasynth.transport.consumerStats', stats: {} });
+            expect(context.state).toBe('running');
+            expect(port.closed).toBe(false);
+
+            port.receive(end);
+            expect(context.state).toBe('closed');
+            expect(port.closed).toBe(true);
+        });
+    });
+
+    it('creates no node, which only a running context could end, before the context runs', async () => {
+        await withWorklet(
+            null,
+            async (output, context, port) => {
+                const connect = vi.spyOn(FakeNode.prototype, 'connect');
+                try {
+                    output.sendMessage({ cmd: 'alphasynth.setMasterVolume', volume: 1000 }, []);
+                    expect(port.posted).toEqual([]);
+
+                    output.activate();
+                    await Promise.resolve();
+                    expect(port.posted.length).toBe(1);
+                    expect(port.posted[0]).toMatchObject({ cmd: 'alphasynth.transport.connect' });
+                    expect(connect).toHaveBeenCalledExactlyOnceWith(context.destination);
+
+                    await context.suspend();
+                    await context.resume();
+                    expect(port.posted.length).toBe(1);
+                    output.destroy();
+                } finally {
+                    connect.mockRestore();
+                }
+            },
+            BlockedWorkletContext
+        );
+    });
+
+    it('closes a context that never ran at once', async () => {
+        await withWorklet(
+            null,
+            async (output, context, port) => {
+                const stats = output.getTransportStats();
+                output.destroy();
+                expect((await stats).consumer).toBeNull();
+                expect(port.posted).toEqual([]);
+                expect(context.resumes).toBe(0);
+                expect(context.state).toBe('closed');
+                expect(context.listeners.size).toBe(0);
+            },
+            BlockedWorkletContext
+        );
+    });
+
+    it('logs nothing when closing the context rejects a pending resume', async () => {
+        const saved = Logger.log;
+        const warning = vi.fn();
+        Logger.log = { debug: vi.fn(), info: vi.fn(), warning, error: vi.fn() };
+        try {
+            await withWorklet(
+                null,
+                async (output, context) => {
+                    const resume = Promise.withResolvers<void>();
+                    context.resume = () => resume.promise;
+                    context.close = async () => {
+                        resume.reject(new Error('Closed before resume completed'));
+                        await new Promise(resolve => setTimeout(resolve));
+                        context.state = 'closed';
+                    };
+                    output.activate();
+                    output.destroy();
+                    await new Promise(resolve => setTimeout(resolve, 1));
+                    expect(warning).not.toHaveBeenCalled();
+                },
+                BlockedWorkletContext
+            );
+        } finally {
+            Logger.log = saved;
+        }
+    });
+
+    it('creates and frees a ScriptProcessor like the AudioWorkletNode', async () => {
+        const { output, context } = makeOutput();
+        const create = vi.spyOn(context, 'createScriptProcessor');
+        context.state = 'suspended';
+        await output.init();
+        expect(create).not.toHaveBeenCalled();
+
+        output.sendMessage({ cmd: 'alphasynth.play' }, []);
+        await Promise.resolve();
+        expect(create).toHaveBeenCalledOnce();
+        expect(context.node.targets).toEqual([context.destination]);
+        expect(context.node.onaudioprocess).not.toBeNull();
+
+        output.destroy();
+        expect(context.node.targets).toEqual([]);
+        expect(context.node.onaudioprocess).toBeNull();
+    });
+
+    it('closes a context that never ran at once without an AudioWorkletNode as well', async () => {
+        vi.stubGlobal(
+            'AudioContext',
+            class extends FakeContext {
+                override state = 'suspended';
+            }
+        );
+        try {
+            const output = new WebAudioOutput({
+                createWorker: () => new FakeWorker() as unknown as Worker,
+                outputMode: WebOutputMode.ScriptProcessor
+            });
+            await output.init();
+            const context = output.context as unknown as FakeContext;
+            const create = vi.spyOn(context, 'createScriptProcessor');
+            output.destroy();
+            expect(create).not.toHaveBeenCalled();
+            expect(context.resumes).toBe(0);
+            expect(context.state).toBe('closed');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('starts no worker when destroyed while the output device is applied', async () => {
+        const createWorker = vi.fn(() => new FakeWorker() as unknown as Worker);
+        const output = new WebAudioOutput({
+            createWorker,
+            context: new FakeContext() as unknown as AudioContext,
+            outputMode: WebOutputMode.ScriptProcessor
+        });
+        await output.setOutputDevice(null);
+        const init = output.init();
+        output.destroy();
+        await init;
+        expect(createWorker).not.toHaveBeenCalled();
+    });
+
+    it('closes its context when it cannot be resumed to end the processor', async () => {
+        await withWorklet(null, async (output, context, port) => {
+            context.resume = () => Promise.reject(new Error('InvalidStateError'));
+            output.destroy();
+            await Promise.resolve();
+            expect(context.state).toBe('closed');
+            expect(port.closed).toBe(true);
+        });
+    });
+
+    it('is not kept in memory by a resume the browser leaves pending', async () => {
+        setFlagsFromString('--expose-gc');
+        const gc = runInNewContext('gc') as () => void;
+        const pending = new Promise<void>(() => {});
+        const context = new FakeContext();
+        context.state = 'suspended';
+        context.resume = () => pending;
+        const createDestroyed = async () => {
+            const output = new WebAudioOutput({
+                createWorker: () => new FakeWorker() as unknown as Worker,
+                context: context as unknown as AudioContext
+            });
+            await output.init();
+            output.activate();
+            output.destroy();
+            return new WeakRef(output);
+        };
+        const ref = await createDestroyed();
+        // a WeakRef keeps its target until the current job has ended
+        await new Promise(resolve => setTimeout(resolve));
+        gc();
+        expect(ref.deref()).toBeUndefined();
+        // the promise lives until here, as in a browser that blocks audio
+        expect(context.resume()).toBe(pending);
+    });
+
+    it('ends the processor on a context handed in and leaves the context as it is', async () => {
+        const handedIn = new FakeWorkletContext();
+        await withWorklet(handedIn, (output, context, port) => {
+            context.state = 'suspended';
+            output.destroy();
+            expect(context.listeners.size).toBe(0);
+            expect(port.posted[port.posted.length - 1]).toEqual(end);
+            port.receive(end);
+            expect(port.closed).toBe(true);
+            expect(context.resumes).toBe(0);
+            expect(context.state).toBe('suspended');
+        });
+    });
+
+    it('the processor runs until it is told to end, and answers when it does', () => {
+        type Processor = { port: FakePort; process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean };
+        let create: (new () => Processor) | null = null;
+        vi.stubGlobal(
+            'AudioWorkletProcessor',
+            class {
+                port = new FakePort();
+            }
+        );
+        vi.stubGlobal('registerProcessor', (_name: string, ctor: new () => Processor) => {
+            create = ctor;
+        });
+        try {
+            SynthProcessor.register('test');
+            const processor = new create!();
+            const outputs = [[new Float32Array(128), new Float32Array(128)]];
+            expect(processor.process([], outputs)).toBe(true);
+
+            processor.port.receive(end);
+            expect(processor.port.posted).toEqual([]);
+            expect(processor.process([], outputs)).toBe(false);
+            expect(processor.port.posted).toEqual([end]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
 describe('WebAudioOutput destination', () => {
     const play = { cmd: 'alphasynth.play' } as const;
 
-    function node(): AudioNode {
-        return {} as AudioNode;
+    function node(context: unknown): AudioNode {
+        return { context } as AudioNode;
     }
 
     it('plays into the assigned node at once and into the context again after null', async () => {
@@ -465,7 +784,7 @@ describe('WebAudioOutput destination', () => {
         expect(output.destination).toBeNull();
         expect(context.node.targets).toEqual([context.destination]);
 
-        const target = node();
+        const target = node(context);
         output.destination = target;
         expect(output.destination).toBe(target);
         expect(context.node.targets.length).toBe(1);
@@ -482,7 +801,7 @@ describe('WebAudioOutput destination', () => {
 
     it('keeps a node assigned before the audio node exists', async () => {
         const { output, context } = makeOutput();
-        const target = node();
+        const target = node(context);
         output.destination = target;
         await output.init();
         expect(context.node.connects).toBe(1);
@@ -498,7 +817,7 @@ describe('WebAudioOutput destination', () => {
         output.sendMessage(play, []);
         expect(context.node.connects).toBe(1);
 
-        const target = node();
+        const target = node(context);
         output.destination = target;
         output.destination = target;
         output.sendMessage(play, []);
@@ -512,7 +831,7 @@ describe('WebAudioOutput destination', () => {
         const read: AudioNode[] = [];
         Object.defineProperty(context, 'destination', {
             get: () => {
-                read.push(node());
+                read.push(node(context));
                 return read[read.length - 1];
             }
         });
@@ -532,23 +851,30 @@ describe('WebAudioOutput destination', () => {
         expect(read.length).toBe(starts.length);
 
         // an assigned destination wins over the redefined one
-        const target = node();
+        const target = node(context);
         output.destination = target;
         output.sendMessage(play, []);
         expect(context.node.targets[0]).toBe(target);
         output.destroy();
     });
 
-    it('keeps the connection when the assigned node cannot be connected', async () => {
-        const { output, context } = makeOutput();
-        await output.init();
-        expect(() => {
-            output.destination = FakeNode.foreign as AudioNode;
-        }).toThrow('InvalidAccessError');
-        expect(output.destination).toBeNull();
-        output.sendMessage(play, []);
-        expect(context.node.targets).toEqual([context.destination]);
-        output.destroy();
+    it('refuses a node of another context, also before the context runs', async () => {
+        for (const state of ['running', 'suspended']) {
+            const { output, context } = makeOutput();
+            context.state = state;
+            await output.init();
+            const target = node(context);
+            output.destination = target;
+            expect(() => {
+                output.destination = node(new FakeContext());
+            }, state).toThrow(expect.objectContaining({ name: 'InvalidAccessError' }));
+            expect(output.destination, state).toBe(target);
+            output.sendMessage(play, []);
+            await Promise.resolve();
+            expect(context.node.targets.length, state).toBe(1);
+            expect(context.node.targets[0], state).toBe(target);
+            output.destroy();
+        }
     });
 });
 

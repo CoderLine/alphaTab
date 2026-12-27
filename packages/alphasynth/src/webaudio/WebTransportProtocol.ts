@@ -28,6 +28,15 @@ export type WebTransportSetupMessage =
       };
 
 /**
+ * main → AudioWorklet consumer: end the processor, answered with the same message when it ends.
+ *
+ * @internal
+ */
+export type WebTransportEndMessage = {
+    cmd: 'alphasynth.transport.end';
+};
+
+/**
  * Transport counters, answered to `alphasynth.transport.stats`.
  *
  * @internal

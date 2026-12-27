@@ -635,6 +635,8 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The player starts in Safari on sites built with webpack or Rspack ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
+* Recordings play after the first press of play on iPhones, also from a beat chosen before, and they play in Safari 17 and 18. Ogg Vorbis needs Safari 18.4. A recording that the browser cannot play raises the [`error`](/docs/reference/api/error) event with the type `AlphaTabErrorType.BackingTrack`, see [Recordings that cannot be played](/docs/features/play-sync/backing-track-audio#formats) ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
 * A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * With [lazy loading](/docs/features/interact/lazy-loading), rows are drawn shortly before they scroll into view, so they are not empty for a moment while the score scrolls. This needs Chrome 120, Firefox 141 or Safari 26 ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
@@ -721,6 +723,7 @@ Scores look different in several places, so compare your reference images again.
 * Your container has a padding or a border and gets its width from its content, for example a flex item without `flex`, an `inline-block` or an absolutely positioned element: it stays empty. Give it a `width` or `flex: 1`, see [Give the container a width](/docs/features/render/responsive-resize#container).
 * `newWidth` of the [`resize`](/docs/reference/api/resize) event and `renderer.width` can have decimals. Round them if you need whole pixels.
 * You show log messages to your users, for example as hints about a file: many of them are now debug messages. Set [`core.logLevel`](/docs/reference/settings/core/loglevel) to `Debug` to get them. Use the [`error`](/docs/reference/api/error) event for files that cannot be loaded.
+* You show a message for every [`error`](/docs/reference/api/error) event: it now also fires for a recording that the browser cannot play. In 1.9 there was only a warning in the console. The score is loaded and can be used, so check for `error.type === alphaTab.AlphaTabErrorType.BackingTrack` and show a [message of its own](/docs/features/play-sync/backing-track-audio#formats).
 * The CSS of the page for `letter-spacing`, `word-spacing`, `text-transform` and font features no longer changes the text of the score.
 * The text of the score can no longer be selected in the browser. In 1.9 it could be, for example on pages without a player. Show text that users should copy in your own elements, see [Song details](/docs/guides/song-details).
 * You can remove these workarounds: `min-width: 0`, your own `ResizeObserver` or an extra `render()` for scores in flex and grid panes; an absolute [`core.scriptFile`](/docs/reference/settings/core/scriptfile) or `core.useWorkers: false` for workers that did not start.
@@ -744,6 +747,7 @@ Scores look different in several places, so compare your reference images again.
 * Android: remove code that reaches the internal class `AlphaTabRenderSurface` through reflection, for example to set the size. The class is gone, and the view has the full size of the score.
 * Android: `api.load` and `api.loadSoundFont` work with URIs, streams and bytes. Remove your workarounds.
 * Kotlin: a `when` over `PlayerMode` without `else` needs the new values `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`.
+* Kotlin: a `when` over `AlphaTabErrorType` without `else` needs the new value `BackingTrack`.
 
 #### Apps that create or change scores {#upgrade-scores}
 

@@ -100,7 +100,7 @@ namespace AlphaTab
                 return;
             }
 
-            _readers.Open(file, OnReaderOpened, e => _onError(new AlphaTabError(AlphaTabErrorType.General,
+            _readers.Open(file, OnReaderOpened, e => _onError(new AlphaTabError(AlphaTabErrorType.BackingTrack,
                 "The backing track cannot be decoded: it is neither Ogg Vorbis nor in a format Media Foundation has a codec for.", e)));
         }
 

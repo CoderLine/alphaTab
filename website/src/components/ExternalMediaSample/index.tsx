@@ -102,6 +102,15 @@ const ExternalMediaBridge: React.FC<{
         // alphaTab works in milliseconds while HTML5 media elements work in seconds.
         // Both directions use the media's own time, whatever its playback rate.
 
+        // An iPhone loads the media when it starts. A time set before that blocks it.
+        let startTime: number | null = null;
+        const applyStartTime = () => {
+            if (startTime !== null) {
+                el.currentTime = startTime;
+                startTime = null;
+            }
+        };
+
         // handler for alphaTab -> media element updates
         const handler: alphaTab.synth.IExternalMediaHandler = {
             get backingTrackDuration() {
@@ -121,9 +130,13 @@ const ExternalMediaBridge: React.FC<{
                 el.volume = value;
             },
             seekTo(time) {
-                el.currentTime = time / 1000;
+                startTime = time / 1000;
+                if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+                    applyStartTime();
+                }
             },
             play() {
+                applyStartTime();
                 el.play();
             },
             pause() {
@@ -159,6 +172,7 @@ const ExternalMediaBridge: React.FC<{
             api.playbackSpeed = el.playbackRate;
         };
 
+        el.addEventListener('loadeddata', applyStartTime);
         el.addEventListener('timeupdate', onTimeUpdate);
         el.addEventListener('seeked', onSeeked);
         el.addEventListener('play', onPlay);
@@ -171,6 +185,7 @@ const ExternalMediaBridge: React.FC<{
 
         return () => {
             window.clearInterval(updateTimer.current);
+            el.removeEventListener('loadeddata', applyStartTime);
             el.removeEventListener('timeupdate', onTimeUpdate);
             el.removeEventListener('seeked', onSeeked);
             el.removeEventListener('play', onPlay);
@@ -231,6 +246,16 @@ export const ExternalMediaSample: React.FC<ExternalMediaSampleProps> = ({
                     "// Note: alphaTab works in milliseconds while HTML5 media elements work in seconds.",
                     "// Both directions use the media's own time, whatever its playback rate.",
                     "",
+                    "// An iPhone loads the media when it starts. A time set before that blocks it.",
+                    "let startTime: number | null = null;",
+                    "const applyStartTime = () => {",
+                    "    if (startTime !== null) {",
+                    "        media.currentTime = startTime;",
+                    "        startTime = null;",
+                    "    }",
+                    "};",
+                    "media.addEventListener('loadeddata', applyStartTime);",
+                    "",
                     "// handler for alphaTab -> media element updates",
                     "const handler: alphaTab.synth.IExternalMediaHandler = {",
                     "    get backingTrackDuration() {",
@@ -242,9 +267,15 @@ export const ExternalMediaSample: React.FC<ExternalMediaSampleProps> = ({
                     "    get masterVolume() { return media.volume; },",
                     "    set masterVolume(value) { media.volume = value; },",
                     "    seekTo(time) {",
-                    "        media.currentTime = time / 1000;",
+                    "        startTime = time / 1000;",
+                    "        if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {",
+                    "            applyStartTime();",
+                    "        }",
                     "    },",
-                    "    play() { media.play(); },",
+                    "    play() {",
+                    "        applyStartTime();",
+                    "        media.play();",
+                    "    },",
                     "    pause() { media.pause(); },",
                     "};",
                     "(api.player!.output as alphaTab.synth.IExternalMediaSynthOutput).handler = handler;",

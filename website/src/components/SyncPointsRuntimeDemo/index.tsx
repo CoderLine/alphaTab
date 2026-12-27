@@ -90,6 +90,14 @@ const InnerBridge: React.FC<{
     useEffect(() => {
         if (!api || !audio.current) { return; }
         const el = audio.current;
+        // An iPhone loads the audio when it starts. A time set before that blocks it.
+        let startTime: number | null = null;
+        const applyStartTime = () => {
+            if (startTime !== null) {
+                el.currentTime = startTime;
+                startTime = null;
+            }
+        };
         const handler: alphaTab.synth.IExternalMediaHandler = {
             get backingTrackDuration() {
                 const d = el.duration ?? 0;
@@ -99,8 +107,11 @@ const InnerBridge: React.FC<{
             set playbackRate(v) { el.playbackRate = v; },
             get masterVolume() { return el.volume ?? 1; },
             set masterVolume(v) { el.volume = v; },
-            seekTo(t) { el.currentTime = t / 1000; },
-            play() { el.play(); },
+            seekTo(t) {
+                startTime = t / 1000;
+                if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) { applyStartTime(); }
+            },
+            play() { applyStartTime(); el.play(); },
             pause() { el.pause(); },
         };
         const onTimeUpdate = () => {
@@ -122,6 +133,7 @@ const InnerBridge: React.FC<{
             }
         };
         onLoadedMeta();
+        el.addEventListener('loadeddata', applyStartTime);
         el.addEventListener('timeupdate', onTimeUpdate);
         el.addEventListener('seeked', onSeeked);
         el.addEventListener('play', onPlay);
@@ -132,6 +144,7 @@ const InnerBridge: React.FC<{
         (api.player!.output as alphaTab.synth.IExternalMediaSynthOutput).handler = handler;
         return () => {
             window.clearInterval(updateTimer.current);
+            el.removeEventListener('loadeddata', applyStartTime);
             el.removeEventListener('timeupdate', onTimeUpdate);
             el.removeEventListener('seeked', onSeeked);
             el.removeEventListener('play', onPlay);

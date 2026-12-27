@@ -1,144 +1,234 @@
+import type * as alphaTab from '@coderline/alphatab';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Scrubber, type ScrubberProps } from '../src/player/controls/scrubber';
+import { Scrubber } from '../src/player/controls/scrubber';
+import { initialPlayerStoreState, type PlayerStoreState } from '../src/state/store';
+import { scoreFromTex, tickCacheFor } from './fake-api';
+
+const seekToTick = vi.fn<(tick: number) => void>();
+let state: PlayerStoreState;
+
+vi.mock('../src/player/PlayerProvider', () => ({
+    usePlayerState: () => state,
+    usePlayerControls: () => ({ seekToTick })
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let width = 0;
-const observers: (() => void)[] = [];
+/** Ticks of a 4/4 bar, 2 s at the 120 bpm of the songs here. */
+const BAR = 3840;
+/** Four bars, 1 to 3 repeated: 14 s played as 1 2 3 1 2 3 4. */
+const REPEAT = '\\tempo 120 \\ro C4.1 | C4.1 | \\rc 2 C4.1 | C4.1';
+/** The scrubber is 1400 px wide: 100 px per second of the song with the repeat. */
+const WIDTH = 1400;
 
-class FakeResizeObserver {
-    public constructor(private readonly callback: () => void) {}
-    public observe() {
-        observers.push(this.callback);
-    }
-    public disconnect() {
-        observers.splice(observers.indexOf(this.callback), 1);
-    }
-}
-
-let root: Root | null = null;
+let root: Root;
 let host: HTMLDivElement;
 
 beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    seekToTick.mockClear();
+    HTMLElement.prototype.setPointerCapture = () => {};
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-        () => ({ left: 0, top: 0, width, height: 38, right: width, bottom: 38, x: 0, y: 0 }) as DOMRect
+        () => ({ left: 0, top: 0, width: WIDTH, height: 30, right: WIDTH, bottom: 30, x: 0, y: 0 }) as DOMRect
     );
     host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
 });
 
 afterEach(() => {
-    act(() => root?.unmount());
-    root = null;
-    vi.unstubAllGlobals();
+    act(() => root.unmount());
+    host.remove();
     vi.restoreAllMocks();
 });
 
-function mount(atWidth: number, props: ScrubberProps): SVGSVGElement {
-    width = atWidth;
-    root = createRoot(host);
-    act(() => root!.render(<Scrubber {...props} />));
-    return host.querySelector('svg')!;
+function show(next: Partial<PlayerStoreState>): HTMLElement {
+    state = { ...state, ...next };
+    act(() => root.render(<Scrubber />));
+    return host.querySelector<HTMLElement>('[role=slider]')!;
 }
 
-function resize(toWidth: number) {
-    width = toWidth;
+function open(tex: string, next: Partial<PlayerStoreState> = {}): HTMLElement {
+    const tickCache: alphaTab.midi.MidiTickLookup = tickCacheFor(scoreFromTex(tex));
+    const bars = tickCache.masterBars;
+    state = initialPlayerStoreState;
+    return show({ tickCache, endTime: bars[bars.length - 1].endTime, ...next });
+}
+
+function pointer(type: string, clientX: number, clientY = 15, pointerType = 'mouse'): void {
+    const target = host.querySelector('[role=slider]')!;
     act(() => {
-        for (const o of [...observers]) {
-            o();
-        }
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY, pointerType, pointerId: 1 }));
     });
 }
 
-const barLabels = (svg: SVGSVGElement) => [...svg.querySelectorAll(':scope > text')].map(t => t.textContent);
-const tickCount = (svg: SVGSVGElement) =>
-    [...svg.querySelectorAll(':scope > line')].filter(l => l.getAttribute('stroke') === 'var(--at-muted)').length;
-const tempoLabels = (svg: SVGSVGElement) =>
-    [...svg.querySelectorAll(':scope > g > g')].map(g => ({
-        transform: g.getAttribute('transform'),
-        text: g.textContent
-    }));
+function press(key: string, modifiers: KeyboardEventInit = {}): void {
+    const target = host.querySelector('[role=slider]')!;
+    act(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, ...modifiers }));
+    });
+}
+
+const position = () => host.querySelector<HTMLElement>('[role=slider]')!.style.getPropertyValue('--position');
+const isGliding = () => /gliding/.test(host.querySelector('[role=slider]')!.className);
+const tooltip = () => host.querySelector('[class*=tooltip]')?.textContent;
 
 describe('Scrubber', () => {
-    it('draws at its rendered width without stretching', () => {
-        const svg = mount(1234, { totalBars: 64, currentBar: 16 });
-        expect(svg.getAttribute('viewBox')).toBe('0 0 1234 38');
-        const knob = svg.querySelector('circle')!;
-        expect(knob.getAttribute('cx')).toBe(String(1234 / 4));
-        expect(knob.getAttribute('r')).toBe('5');
-
-        resize(3000);
-        expect(svg.getAttribute('viewBox')).toBe('0 0 3000 38');
+    it('stands at the share of the playing time', () => {
+        open(REPEAT, { currentTime: 7000 });
+        expect(position()).toBe('50%');
+        // half speed doubles both times
+        show({ currentTime: 14000, endTime: 28000 });
+        expect(position()).toBe('50%');
     });
 
-    it('labels bars one-based at the start of the bar', () => {
-        // 600px over 64 bars: 9.375px per bar, a label every 8 bars keeps them 75px apart.
-        const svg = mount(600, { totalBars: 64 });
-        expect(barLabels(svg)).toEqual(['1', '9', '17', '25', '33', '41', '49', '57']);
-        const nine = svg.querySelectorAll(':scope > text')[1];
-        expect(nine.getAttribute('x')).toBe(String((8 / 64) * 600));
+    it('glides over the small steps of the playback only', () => {
+        open(REPEAT, { currentTime: 1000, isPlaying: true });
+        expect(isGliding()).toBe(false);
+        show({ currentTime: 1060 });
+        expect(isGliding()).toBe(true);
+        show({ currentTime: 9000 });
+        expect(isGliding()).toBe(false);
+        show({ currentTime: 8990 });
+        expect(isGliding()).toBe(false);
     });
 
-    it('adds labels and ticks as the scrubber widens and drops them as it narrows', () => {
-        const svg = mount(600, { totalBars: 64 });
-        expect(tickCount(svg)).toBe(65);
-
-        // 50px per bar: room for a label on every bar.
-        resize(3200);
-        expect(barLabels(svg)).toEqual(Array.from({ length: 64 }, (_, i) => String(i + 1)));
-        expect(tickCount(svg)).toBe(65);
-
-        resize(200);
-        expect(barLabels(svg)).toEqual(['1', '17', '33', '49']);
-        // 3.125px per bar: a tick every second bar.
-        expect(tickCount(svg)).toBe(33);
+    it('names and seeks the place in the repeat', () => {
+        open(REPEAT);
+        pointer('pointermove', 700);
+        expect(tooltip()).toBe('00:07 · Bar 1');
+        expect(seekToTick).not.toHaveBeenCalled();
+        pointer('pointerdown', 700);
+        pointer('pointerup', 700);
+        expect(seekToTick.mock.calls).toEqual([[3.5 * BAR]]);
+        pointer('pointermove', 850);
+        expect(tooltip()).toBe('00:08 · Bar 2');
+        pointer('pointerout', 850);
+        expect(tooltip()).toBeUndefined();
     });
 
-    it('keeps ticks apart on long songs', () => {
-        // 0.6px per bar: a tick every 8 bars, a label every 128.
-        const svg = mount(600, { totalBars: 1000 });
-        expect(tickCount(svg)).toBe(126);
-        expect(barLabels(svg)).toEqual(['1', '129', '257', '385', '513', '641', '769', '897']);
+    it('shows the time at the playback speed', () => {
+        open(REPEAT, { endTime: 28000 });
+        pointer('pointerdown', 700);
+        expect(tooltip()).toBe('00:14 · Bar 1');
+        expect(seekToTick).toHaveBeenLastCalledWith(3.5 * BAR);
     });
 
-    it('keeps the bar labels at the ends inside the scrubber', () => {
-        const half = (digits: number) => (digits * 8 * 0.6) / 2;
-        const svg = mount(3200, { totalBars: 64 });
-        const labels = svg.querySelectorAll(':scope > text');
-        expect(Number(labels[0].getAttribute('x'))).toBeCloseTo(half(1));
-        expect(Number(labels[63].getAttribute('x'))).toBeCloseTo((63 / 64) * 3200);
-
-        // Bar 65 starts at 88.6px of 90px; its label is pulled in to end at the right edge.
-        resize(90);
-        act(() => root!.render(<Scrubber totalBars={65} />));
-        expect(barLabels(svg)).toEqual(['1', '65']);
-        expect(Number(svg.querySelectorAll(':scope > text')[1].getAttribute('x'))).toBeCloseTo(90 - half(2));
+    it('names a bar without a number by its time only', () => {
+        open('\\tempo 120 \\ac C4.4 | C4.1 | C4.1');
+        pointer('pointermove', 10);
+        expect(tooltip()).toBe('00:00');
+        pointer('pointermove', 1390);
+        expect(tooltip()).toBe('00:04 · Bar 2');
     });
 
-    it('places tempo labels left of a marker near the end and drops colliding ones', () => {
-        const tempoMarkers = [
-            { atBar: 0, bpm: 120 },
-            { atBar: 1, bpm: 90 },
-            { atBar: 32, bpm: 140 },
-            { atBar: 63, bpm: 100 }
+    it('stays inside the loop range', () => {
+        open(REPEAT, { loopRangeBars: { bars: '2–3', startTick: BAR, endTick: 3 * BAR - 50 } });
+        pointer('pointerdown', 50);
+        expect(tooltip()).toBe('00:02 · Bar 2');
+        expect(seekToTick).toHaveBeenLastCalledWith(BAR);
+        pointer('pointermove', 1300);
+        expect(tooltip()).toBe('00:05 · Bar 3');
+        expect(seekToTick).toHaveBeenLastCalledWith(3 * BAR - 50);
+
+        show({ loopRangeBars: { bars: '2', startTick: BAR, endTick: 2 * BAR } });
+        pointer('pointermove', 1300);
+        expect(tooltip()).toBe('00:04 · Bar 2');
+        expect(seekToTick).toHaveBeenLastCalledWith(2 * BAR);
+    });
+
+    it('ends a drag when the browser cancels the pointer', () => {
+        open(REPEAT);
+        const isDragging = () => /dragging/.test(host.querySelector('[role=slider]')!.className);
+        pointer('pointerdown', 700, 15, 'touch');
+        pointer('pointermove', 800, 20, 'touch');
+        expect(isDragging()).toBe(true);
+        pointer('pointercancel', 800, 20, 'touch');
+        pointer('pointerout', 800, 20, 'touch');
+        expect(isDragging()).toBe(false);
+        expect(tooltip()).toBeUndefined();
+        pointer('pointermove', 900, 20, 'touch');
+        pointer('pointerup', 900, 20, 'touch');
+        expect(seekToTick.mock.calls).toEqual([[4 * BAR]]);
+    });
+
+    it('seeks with a finger on a tap or a sideways move, not on a vertical swipe', () => {
+        open(REPEAT);
+        pointer('pointerdown', 700, 15, 'touch');
+        pointer('pointermove', 702, 40, 'touch');
+        pointer('pointercancel', 702, 40, 'touch');
+        pointer('pointerdown', 700, 15, 'touch');
+        pointer('pointermove', 702, 40, 'touch');
+        pointer('pointerup', 702, 90, 'touch');
+        expect(seekToTick).not.toHaveBeenCalled();
+
+        pointer('pointerdown', 700, 15, 'touch');
+        expect(seekToTick).not.toHaveBeenCalled();
+        pointer('pointerup', 700, 15, 'touch');
+        expect(seekToTick.mock.calls).toEqual([[3.5 * BAR]]);
+
+        pointer('pointerdown', 700, 15, 'touch');
+        pointer('pointermove', 800, 20, 'touch');
+        expect(seekToTick).toHaveBeenLastCalledWith(4 * BAR);
+        expect(tooltip()).toBe('00:08 · Bar 2');
+        pointer('pointerup', 800, 20, 'touch');
+        expect(seekToTick).toHaveBeenCalledTimes(2);
+    });
+
+    it('moves by 5 s with the arrow keys, and by a tenth of a short song', () => {
+        const long = `\\tempo 120 ${Array.from({ length: 50 }, () => 'C4.1').join(' | ')}`;
+        open(long, { currentTime: 50000 });
+        const steps: [string, number][] = [
+            ['ArrowRight', 55000],
+            ['ArrowLeft', 45000],
+            ['PageUp', 70000],
+            ['PageDown', 30000],
+            ['Home', 0],
+            ['End', 95000]
         ];
-        const svg = mount(640, { totalBars: 64, tempoMarkers });
-        // "= 100" is 6px + 5 × 4.8px wide; right of bar 63 at 630px it would end beyond 640px.
-        expect(tempoLabels(svg)).toEqual([
-            { transform: 'translate(4, 8)', text: '♪= 120' },
-            { transform: 'translate(324, 8)', text: '♪= 140' },
-            { transform: 'translate(596, 8)', text: '♪= 100' }
-        ]);
+        for (const [key, time] of steps) {
+            press(key);
+            expect(seekToTick, key).toHaveBeenLastCalledWith((time / 2000) * BAR);
+        }
 
-        resize(6400);
-        expect(tempoLabels(svg).map(t => t.text)).toEqual(['♪= 120', '♪= 90', '♪= 140', '♪= 100']);
+        open(REPEAT, { currentTime: 7000 });
+        press('ArrowRight');
+        expect(seekToTick).toHaveBeenLastCalledWith(4.2 * BAR);
+        show({ currentTime: 13500 });
+        press('ArrowRight');
+        expect(seekToTick).toHaveBeenLastCalledWith(6.75 * BAR);
     });
 
-    it('hides tempo markers when compact', () => {
-        const svg = mount(400, { totalBars: 64, compact: true, tempoMarkers: [{ atBar: 0, bpm: 120 }] });
-        expect(svg.getAttribute('viewBox')).toBe('0 0 400 22');
-        expect(tempoLabels(svg)).toEqual([]);
+    it('leaves keys with a modifier to the browser', () => {
+        open(REPEAT, { currentTime: 7000 });
+        press('ArrowLeft', { altKey: true });
+        press('ArrowLeft', { metaKey: true });
+        press('Home', { ctrlKey: true });
+        expect(seekToTick).not.toHaveBeenCalled();
+    });
+
+    it('announces only seeks while the song plays with the slider focused', () => {
+        const slider = open(REPEAT, { currentTime: 1000 });
+        expect(slider.getAttribute('aria-valuetext')).toBe('00:01 of 00:14');
+        slider.focus();
+        show({ isPlaying: true });
+        show({ currentTime: 4000 });
+        expect(slider.getAttribute('aria-valuetext')).toBe('00:01 of 00:14');
+        press('Home');
+        show({ currentTime: 60 });
+        expect(slider.getAttribute('aria-valuetext')).toBe('00:00 of 00:14');
+        show({ currentTime: 3000, isPlaying: false });
+        expect(slider.getAttribute('aria-valuetext')).toBe('00:03 of 00:14');
+    });
+
+    it('is inactive without a song to play', () => {
+        const slider = open(REPEAT, { tickCache: null });
+        pointer('pointermove', 700);
+        pointer('pointerdown', 700);
+        expect(seekToTick).not.toHaveBeenCalled();
+        expect(tooltip()).toBeUndefined();
+        expect(host.querySelector('[class*=knob]')).toBeNull();
+        expect(slider.getAttribute('aria-disabled')).toBe('true');
     });
 });

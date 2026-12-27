@@ -186,4 +186,9 @@ async function addAudioWorkletModule(context: AudioContext, moduleUrl: URL | str
     }
 
     await context.audioWorklet.addModule(moduleUrl);
+    if (preload.length > 0) {
+        // The bundler runtime registers the processor in a promise callback, which WebKit does not await.
+        // Adding the entry again does not run it twice, but resolves only after that callback.
+        await context.audioWorklet.addModule(moduleUrl);
+    }
 }
