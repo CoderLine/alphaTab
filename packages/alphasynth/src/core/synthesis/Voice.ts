@@ -1059,13 +1059,13 @@ export class Voice {
             } else {
                 x = samples[i];
             }
+            // State-variable filter, as BiQuadFilter.processBlock.
+            const v3 = inGain * x - ic2eq;
+            const v1 = c1 * ic1eq + c2 * v3;
+            const v2 = ic2eq + c2 * ic1eq + c3 * v3;
+            ic1eq = 2 * v1 - ic1eq;
+            ic2eq = 2 * v2 - ic2eq;
             if (filtered) {
-                // State-variable filter, as BiQuadFilter.processBlock.
-                const v3 = inGain * x - ic2eq;
-                const v1 = c1 * ic1eq + c2 * v3;
-                const v2 = ic2eq + c2 * ic1eq + c3 * v3;
-                ic1eq = 2 * v1 - ic1eq;
-                ic2eq = 2 * v2 - ic2eq;
                 x = v2;
             }
 
@@ -1110,10 +1110,9 @@ export class Voice {
             osc._wrapped = wrapped;
             osc._increment = inc;
         }
-        if (filtered) {
-            filter._s1 = ic1eq;
-            filter._s2 = ic2eq;
-        }
+        // On silence the states would stay denormal numbers, which are many times slower to calculate with.
+        filter._s1 = Math.abs(ic1eq) < 1e-20 ? 0 : ic1eq;
+        filter._s2 = Math.abs(ic2eq) < 1e-20 ? 0 : ic2eq;
     }
 
     /**

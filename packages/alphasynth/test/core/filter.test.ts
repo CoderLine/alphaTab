@@ -155,6 +155,22 @@ describe('BiQuadFilterTests', () => {
             expect(Math.abs(afterUpdate - refSample)).toBeLessThan(0.01);
         });
 
+        it('a cutoff falling below the bypass threshold continues the waveform, also after an earlier filtered stretch', () => {
+            const f = new BiQuadFilter();
+            f.setup(5000, 0, Sr);
+            for (let i = 0; i < 64; i++) {
+                f.processSample(-0.8);
+            }
+            f.updateCoefficients(13500, 0, Sr);
+            for (let i = 0; i < 128; i++) {
+                expect(f.processSample(0.5)).toBe(0.5);
+            }
+            f.updateCoefficients(5000, 0, Sr);
+            for (let i = 0; i < 64; i++) {
+                expect(f.processSample(0.5)).toBeCloseTo(0.5, 9);
+            }
+        });
+
         it('setup DOES reset state (sanity check for the above)', () => {
             const f = new BiQuadFilter();
             f.setup(4000, 0, Sr);

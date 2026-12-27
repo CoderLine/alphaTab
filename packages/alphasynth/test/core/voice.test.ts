@@ -1672,6 +1672,18 @@ describe('Voice', () => {
     // ========================================================================
 
     describe('filter modulation via updateCoefficients', () => {
+        it('a filter that starts inside a sound adds no step', () => {
+            const ch = new Channel(0);
+            const v = new Voice();
+            v.noteOn(0, 60, 127, makeLoopingRegion(), Sr, ch);
+            const open = renderBlocks(v, 256);
+            ch.handleControlChange(74, 32);
+            const filtered = renderBlocks(v, 256);
+            for (let i = 0; i < filtered.length; i++) {
+                expect(filtered[i]).toBeCloseTo(open[255], 6);
+            }
+        });
+
         it('velocity modulator darkens filter at low velocity (gen InitialFilterFc offset)', () => {
             // Modulator #2: velocity→InitialFilterFc, linear negative, amount=-2400
             // At low velocity the filter cutoff decreases by up to 2400 cents.

@@ -129,7 +129,7 @@ inGain = resonanceCB > 0 ? 10^(-resonanceCB / 400) : 1      (SF2 §8.1.3 gen 9 D
 Process: v3 = inGain*x - s2; v1 = c1*s1 + c2*v3; v2 = s2 + c2*s1 + c3*v3
          s1 = 2*v1 - s1; s2 = 2*v2 - s2; y = v2
 ```
-Bypass when fc >= sampleRate * 0.45.
+fc is clamped to sampleRate * 0.45. At or above it with resonanceCB <= 0 the output is x (bypass); s1 and s2 keep running.
 
 ### LFO Triangle Wave
 ```

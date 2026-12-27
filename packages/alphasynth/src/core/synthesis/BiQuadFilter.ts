@@ -13,9 +13,10 @@ import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
  * a TDF2) lack this property; under per-block cutoff jumps from about 30 dB of resonance their output
  * diverges although every coefficient set is stable on its own.
  *
- * The filter is bypassed when the cutoff is at or above 45 % of the sample rate and the resonance is
- * not positive; a resonant filter clamps its cutoff to 45 % of the sample rate instead. For
- * resonance Q > 0 the input is scaled so the DC gain is −Q/2 dB (SF2 §8.1.3 gen 9).
+ * The cutoff is clamped to 45 % of the sample rate. At or above that limit and without a positive
+ * resonance the filter is bypassed: the input passes unchanged, but the states keep running so that the
+ * filter can start inside a sound without a step. For resonance Q > 0 the input is scaled so the DC gain
+ * is −Q/2 dB (SF2 §8.1.3 gen 9).
  *
  * Coefficient formula (from docs/reference/formulas.md):
  * ```
@@ -119,10 +120,6 @@ export class BiQuadFilter {
      * @returns Filtered sample, or the unmodified input when bypassed.
      */
     processSample(x: number): number {
-        if (this._bypassed) {
-            return x;
-        }
-
         const s1 = this._s1;
         const s2 = this._s2;
         const v3 = this._inGain * x - s2;
@@ -130,7 +127,7 @@ export class BiQuadFilter {
         const v2 = s2 + this._c2 * s1 + this._c3 * v3;
         this._s1 = 2 * v1 - s1;
         this._s2 = 2 * v2 - s2;
-        return v2;
+        return this._bypassed ? x : v2;
     }
 
     /**
@@ -140,9 +137,7 @@ export class BiQuadFilter {
      * @param count  Number of samples.
      */
     processBlock(buffer: Float64Array, count: int32): void {
-        if (this._bypassed) {
-            return;
-        }
+        const bypassed = this._bypassed;
         const inGain = this._inGain;
         const c1 = this._c1;
         const c2 = this._c2;
@@ -155,7 +150,9 @@ export class BiQuadFilter {
             const v2 = s2 + c2 * s1 + c3 * v3;
             s1 = 2 * v1 - s1;
             s2 = 2 * v2 - s2;
-            buffer[i] = v2;
+            if (!bypassed) {
+                buffer[i] = v2;
+            }
         }
         this._s1 = s1;
         this._s2 = s2;
@@ -202,16 +199,11 @@ export class BiQuadFilter {
             fc = 5.0;
         }
 
-        // Flat and unity only when Q ≤ 0 and the cutoff is open (SF2 §8.1.3 gen 9); a resonant filter keeps
-        // running with its cutoff clamped to 0.45 × sampleRate (FluidSynth `fluid_iir_filter_impl.cpp:322-336`).
+        // The output is flat only when Q ≤ 0 and the cutoff is open (SF2 §8.1.3 gen 9); the filter itself always
+        // runs with its cutoff clamped to 0.45 × sampleRate (FluidSynth `fluid_iir_filter_impl.cpp:322-336`).
         const maxFc = sampleRate * 0.45;
-        if (fc >= maxFc) {
-            if (resonanceCB <= 0) {
-                this._bypassed = true;
-                return;
-            }
-            fc = maxFc;
-        }
+        this._bypassed = fc >= maxFc && resonanceCB <= 0;
+        fc = Math.min(fc, maxFc);
 
         // FluidSynth `fluid_iir_filter.c:62-93` (`fluid_iir_filter_q_from_dB`): Q is the resonance in dB
         // minus 3.01 dB so that 0 cB yields the Butterworth Q of 1/sqrt(2) (no hump). Generator 9 is
@@ -230,6 +222,5 @@ export class BiQuadFilter {
         // SF2 §8.1.3 gen 9: the DC gain is reduced by half the resonance, 10^(−Q_dB / 40) = sqrt(10^(−cB / 200)),
         // so the peak stays Q dB above the DC level. Unity for Q ≤ 0.
         this._inGain = resonanceCB > 0 ? Math.sqrt(resonanceLinear) : 1.0;
-        this._bypassed = false;
     }
 }
