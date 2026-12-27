@@ -333,6 +333,8 @@ In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/pla
 
 #### player: a new synthesizer
 https://github.com/CoderLine/alphaTab/pull/3078
+https://github.com/CoderLine/alphaTab/pull/3152
+https://github.com/CoderLine/alphaTab/pull/3170
 
 alphaSynth, written for alphaTab, replaces the synthesizer of 1.9 on all platforms. The same SoundFont sounds closer to what its author intended:
 
@@ -546,6 +548,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play transposed tracks at the right pitch ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * Volume, mute, solo and transposition of a track can be set at any time, also in [`scoreLoaded`](/docs/reference/api/scoreloaded), and stay when the player changes ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* Muting a track, playing it solo and changing the [`masterVolume`](/docs/reference/api/mastervolume) while a note sounds no longer clicks ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * A position or sync points that your app sets in [`midiLoaded`](/docs/reference/api/midiloaded) stay ([#3130](https://github.com/CoderLine/alphaTab/pull/3130), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * [`pause()`](/docs/reference/api/pause) in a repeated section stays in the pass that plays, and pausing inside [`playerStateChanged`](/docs/reference/api/playerstatechanged) pauses a backing track too ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * [`midiLoaded`](/docs/reference/api/midiloaded) and [`playerReady`](/docs/reference/api/playerready) fire once for the first song, not twice ([#3130](https://github.com/CoderLine/alphaTab/pull/3130)).
@@ -554,6 +557,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * The new event [`soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) tells you that a SoundFont could not be loaded, for example to [load another one](/docs/features/play-sync/custom-soundfonts#fallback). A failed download keeps the loaded SoundFont ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
 * [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) also fires with a backing track or a video ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
 * An [audio export](/docs/reference/api/exportaudio) with a backing track or a video uses the SoundFont you loaded into the player ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
+* An [audio export](/docs/guides/audio-export) that is running when the player is destroyed ends with an error your app can catch. Before, it could wait forever ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * A volume above `1` plays a backing track at full volume instead of failing with an error ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * Listing the output devices with [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) no longer keeps the microphone on ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export) applies all its options, also the track volumes, the transposition, the playback range and the SoundFonts ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
@@ -562,6 +566,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 
 * Loading a song, resizing and changing settings keep the scroll position while nothing plays, so the first song shows its title. To show another song from its beginning, scroll your container to the top when you load it ([#3104](https://github.com/CoderLine/alphaTab/pull/3104)).
 * The `Smooth` scroll mode works in the horizontal layout and leaves no large empty area below the score ([#3105](https://github.com/CoderLine/alphaTab/pull/3105)).
+* The `Smooth` scroll mode moves at the speed you hear. In a slowed down song or with a slower recording, the played row no longer scrolls away too early ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * All scroll modes reach the right place when the page itself scrolls, when a header stands above the score, and when the page is scaled with CSS ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in [`postRenderFinished`](/docs/reference/api/postrenderfinished) scrolls to the new place of the cursor ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * The highlight of the playback range stays right after a resize, after a render and when other tracks are shown ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
@@ -588,7 +593,9 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * Bars without content show no quarter rest on tabs without standard notation ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * Tabs with a single string show the string, the clef and the numbers ([#3136](https://github.com/CoderLine/alphaTab/pull/3136)).
 * Dots in the rhythm of tabs are visible above beams and flags ([#3073](https://github.com/CoderLine/alphaTab/pull/3073)).
+* The `rhythm` option of [`\staffDisplay`](/docs/alphatex/staff-metadata#staffdisplay) and [`\defaultStaffDisplay`](/docs/alphatex/score-metadata#defaultstaffdisplay) shows and hides the rhythm on tabs. It works when [`notation.rhythmMode`](/docs/reference/settings/notation/rhythmmode) is `Automatic`, the default ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * Drum tabs show the number of a drum tied over a bar line instead of `NaN` ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Drum notes without a string stand on a line of the [drum tab](/docs/features/render/drum-tabs#drum-tablature). Their numbers were cut off at the top edge of the row ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * The duration lines of numbered staves join only the notes that share them, and rests get their own lines ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
 * Eighth notes in 2/2 are beamed per half note ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
 * Segno, coda and jump texts push up only what stands below them, so scores get a little shorter ([#3161](https://github.com/CoderLine/alphaTab/pull/3161)).
@@ -600,7 +607,7 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 
 * Guitar Pro 5 files with an empty second voice load completely, also those written by TuxGuitar ([#3150](https://github.com/CoderLine/alphaTab/pull/3150)).
 * Guitar Pro 6 to 8 files that use the same bar for several measures load fast and with the right notes ([#3164](https://github.com/CoderLine/alphaTab/pull/3164)).
-* Grace chords and tied drum notes of Guitar Pro 3 to 5 files are read as Guitar Pro shows them ([#3137](https://github.com/CoderLine/alphaTab/pull/3137), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Grace chords and tied drum notes of Guitar Pro 3 to 5 files are read as Guitar Pro shows them ([#3137](https://github.com/CoderLine/alphaTab/pull/3137), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * Drum notes that are not in the drum kit keep their sound and stay on the staff ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
 * Guitar Pro 3 to 5 files show no dynamics, as in Guitar Pro 8 ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
 * The percussion clef is recognized in more Guitar Pro 6 to 8 files ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
@@ -615,10 +622,14 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
 * The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
 * Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* alphaTex: fretted notes such as `3.3` load with every instrument except percussion. Instruments without strings, such as `flute`, get the strings of a guitar ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* alphaTex: an unknown instrument name gives a warning in the editor and in the diagnostics of the importer. The score still plays with the piano ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 * alphaTex: `()` is loaded as an empty beat. It was drawn as a rest ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * A bend or whammy with a type but too few points, in alphaTex or created in code, no longer stops rendering or MIDI generation. Dips and bend releases get their full shape: `{tb (dip 4)}` is the same as `(dip 0 4 0)`, and `{b (bendrelease 4)}` the same as `(bendrelease 0 4 0)`. Other types hold the last point to the end ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
 * The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The alphaTex export of a drum track with a tempo change before a drum note can be loaded again. Every tempo is now written in parentheses, as `\tempo (100)` ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* alphaTex: the first number of `\ts` can be up to 10000, for example `\ts (41 8)` for a cadenza in one bar. The limit was 32, so the alphaTex export of such scores could not be loaded ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 
 #### Scores in code
 
@@ -677,6 +688,7 @@ The notes are grouped by what you use. The first two groups concern everybody.
 #### Sound and playback {#upgrade-playback}
 
 * Playback and exported audio sound different and are quieter, because the new synthesizer leaves room for songs with many tracks. Listen to your songs, and raise [`masterVolume`](/docs/reference/api/mastervolume) (up to `3`) if they are too quiet.
+* An [audio export](/docs/reference/api/exportaudio) takes longer than in 1.9: 3 to 4 times as long with the Sonivox SoundFont, about 10 times with the new `default.sf3`. Show your users the progress: every chunk has `currentTime` and `endTime`. See [Add a download button](/docs/features/export/export-audio-to-wav#add-a-download-button).
 * You changed a SoundFont so that it sounds right in alphaTab: use the original file again. The new synthesizer reads SoundFonts as their authors intend, so your corrections would be applied twice. Files converted to mono keep working.
 * Your app has volume sliders for tracks: start them at `1`, not at `playbackInfo.volume / 16`. `1` stands for the volume written in the song. Tracks that are not at full volume play louder than in 1.9. Volume, mute, solo and transposition stay when the same song is loaded again, and a new song starts fresh. See [Per-track mixing](/docs/features/play-sync/per-track-mixing) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
 * Songs with sync points follow the timing of the recording also in `EnabledSynthesizer`, for example Guitar Pro 8 files with an audio track. Set [`api.useSyncPoints = false`](/docs/reference/api/usesyncpoints) to play them at the tempo of the score.
