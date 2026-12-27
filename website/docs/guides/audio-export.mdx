@@ -41,6 +41,8 @@ To export the audio you follow tree main steps:
 2. You call [`exporter.render(<milliseconds>)`](/docs/reference/types/synth/iaudioexporter#render) to produce a chunk of audio which you can then process further. (repeated until end is reached).
 3. You cleanup the exporter via [`exporter.destroy()`](/docs/reference/types/synth/iaudioexporter#destroy). The exporter also implements `Disposable` (`IDisposable` for C#, `AutoCloseable` for `Kotlin`) which allows easy cleanup via language features if supported.
 
+Destroying the player or switching its synthesizer off ends an export that uses this synthesizer: the running `exportAudio()` or `render()` call is rejected with an error.
+
 > [!WARNING]
 > The raw audio samples for a whole song can consume quite a huge amount of memory: A calculation example:
 >

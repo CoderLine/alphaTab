@@ -791,6 +791,23 @@ export class SynthPlayer {
         this._send({ cmd: 'alphasynth.destroy' });
         output.onMessage = null;
         this._output = null;
+        this.destroyAudioExporters();
+    }
+
+    /**
+     * Ends all exports with an error: the ones being created, running renders and later ones. Call it when
+     * the synthesis thread they render on is gone.
+     */
+    destroyAudioExporters(): void {
+        // a copy, as destroying an exporter removes it
+        for (const exporter of Array.from(this._exporters.values())) {
+            this._handleMessage({
+                cmd: 'alphasynth.exporter.error',
+                exporterId: exporter.exporterId,
+                message: 'exporter destroyed'
+            });
+            exporter.destroy();
+        }
     }
 
     // ─── Audio exporter ──────────────────────────────────────────────
@@ -878,6 +895,9 @@ export class SynthPlayer {
         ticksPerBeat: number,
         durationTicks: number
     ): Promise<AudioExporter> {
+        if (this._destroyed) {
+            return Promise.reject(new Error('player destroyed'));
+        }
         return new Promise<AudioExporter>(
             (resolve: (exporter: AudioExporter) => void, reject: (err: Error) => void) => {
                 // Registered before the request goes out: a transport that
