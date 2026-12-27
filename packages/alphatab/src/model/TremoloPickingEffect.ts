@@ -54,7 +54,7 @@ export class TremoloPickingEffect {
         if (marks < 1) {
             marks = 1;
         }
-        const baseDuration = beatDuration as number;
+        const baseDuration = Math.max(beatDuration as number, Duration.Quarter as number);
         const actualDuration = baseDuration * Math.pow(2, marks);
         if (actualDuration <= Duration.TwoHundredFiftySixth) {
             return actualDuration as Duration;
@@ -65,14 +65,15 @@ export class TremoloPickingEffect {
 
     /**
      * Gets the duration of a single tremolo note played in a beat of the given duration
-     * based on the configured marks.
+     * based on the configured marks. Flags and beams count in addition to the marks,
+     * notes without them count as a quarter.
      */
     public getDurationAsTicks(beatDuration: Duration): number {
         let marks = this.marks;
         if (marks < 1) {
             marks = 1;
         }
-        const baseDuration = beatDuration as number;
+        const baseDuration = Math.max(beatDuration as number, Duration.Quarter as number);
         const actualDuration = baseDuration * Math.pow(2, marks);
         return MidiUtils.valueToTicks(actualDuration);
     }

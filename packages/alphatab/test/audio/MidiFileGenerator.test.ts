@@ -3125,6 +3125,26 @@ describe('MidiFileGeneratorTest', () => {
             it('tremolo-3', () => test(tex, b => addTremolo(b, 3)));
         });
 
+        it('tremolo-speed', () => {
+            const speed = (tex: string) => {
+                const handler = new FlatMidiEventGenerator();
+                new MidiFileGenerator(ScoreLoader.loadAlphaTex(tex), null, handler).generate();
+                const notes = handler.midiEvents.filter(e => e instanceof FlatNoteEvent).map(e => e as FlatNoteEvent);
+                return `${notes.length} x ${notes[0].length}`;
+            };
+            expect(speed('\\ts 8 4 5.3.-2{tp 3}')).toBe('64 x 120');
+            expect(speed('5.3.1{tp 1}')).toBe('8 x 480');
+            expect(speed('5.3.1{tp 3}')).toBe('32 x 120');
+            expect(speed('5.3.2{tp 2}')).toBe('8 x 240');
+            expect(speed('5.3.2{d tp 3}')).toBe('24 x 120');
+            expect(speed('5.3.4{tp 3}')).toBe('8 x 120');
+            expect(speed('5.3.8{tp 3}')).toBe('8 x 60');
+            // tremolos between two notes, the last one in a triplet
+            expect(speed('5.3.2{tu (2 1) tp 3} 7.3.2{tu (2 1) tp 3}')).toBe('16 x 120');
+            expect(speed('5.3.4{tu (2 1) tp 3} 7.3.4{tu (2 1) tp 3}')).toBe('8 x 120');
+            expect(speed('5.3.2{tu (12 4) tp 3} 7.3.2{tu (12 4) tp 3}')).toBe('16 x 80');
+        });
+
         // NOTE: there might be more affected effects which we assume are "good enough" with the
         // current behavior. combining these effects are rather unlikely like:
         // * brush-strokes combined with trills or tremolos
