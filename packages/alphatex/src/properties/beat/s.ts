@@ -12,6 +12,6 @@ export const s: PropertyDefinition = {
     ],
     examples: `
         \\track {instrument "Electric Bass Finger"}
-        (3 4) 3.4.8 {s} (5.1 5.2).4 {p}  3.4.8 {s} (5.1 5.2).4 {p}
+        \\ts (3 4) 3.4.8 {s} (5.1 5.2).4 {p}  3.4.8 {s} (5.1 5.2).4 {p}
         `
 };

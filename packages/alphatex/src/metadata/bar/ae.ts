@@ -19,6 +19,6 @@ export const ae: MetadataTagDefinition = {
         }
     ],
     examples: `
-        \\ro 1.3 2.3 3.3 4.3 | \\ae (1 2 3) 5.3 6.3 7.3 8.3 | \\ae 4 \rc 4 5.3 8.3 7.3 6.3
+        \\ro 1.3 2.3 3.3 4.3 | \\ae (1 2 3) \\rc 4 5.3 6.3 7.3 8.3 | \\ae 4 5.3 8.3 7.3 6.3
         `
 };

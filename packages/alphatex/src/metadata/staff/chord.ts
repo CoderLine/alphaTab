@@ -142,7 +142,8 @@ export const chord: MetadataTagDefinition = {
         {
             property: 'showFingering',
             snippet: 'showFingering',
-            shortDescription: `Set the finger position visibility.`,
+            shortDescription: `Sets whether the finger numbers are shown below the diagram.`,
+            longDescription: `Sets whether the finger numbers are shown below the diagram. alphaTab does not show them, the setting is kept for Guitar Pro files.`,
             signatures: [
                 {
                     parameters: []
@@ -191,7 +192,7 @@ export const chord: MetadataTagDefinition = {
                 }
             ],
             examples: `
-                \\chord ("E" 0 0 1 2 2 0) {showfingers false}
+                \\chord ("E" 0 0 1 2 2 0) {showfingering false}
                 (0.1 0.2 1.3 2.4 2.5 0.6){ch "E"}
                 `
         },
