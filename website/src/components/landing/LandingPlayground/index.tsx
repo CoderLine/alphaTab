@@ -95,7 +95,7 @@ const PlaygroundPlayer: React.FC<PlaygroundPlayerProps> = ({ active, preset, onS
 
   useEffect(() => {
     if (!controls) { return; }
-    const timer = setTimeout(() => setLoaded({ tex: text, ...controls.loadTex(text) }), RENDER_DELAY_MS);
+    const timer = setTimeout(() => setLoaded({ tex: text, ...controls.loadTex(text, { reuseViewport: true }) }), RENDER_DELAY_MS);
     return () => clearTimeout(timer);
   }, [controls, text]);
 
