@@ -248,7 +248,7 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
                                     <div className={styles.mobileScrubber}>
                                         <Scrubber />
                                     </div>
-                                    <span className={styles.timeLabel}>{formatTime(state.endTime)}</span>
+                                    <span className={clsx(styles.timeLabel, styles.mobileEndTime)}>{formatTime(state.endTime)}</span>
                                     {sourceSwitch && <SourceSwitch playback={playback} compact />}
                                     {toolButtons}
                                 </div>

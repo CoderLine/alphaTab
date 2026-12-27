@@ -315,8 +315,9 @@
   background: var(--at-surface-alt);
   padding: 10px 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mobilePlayBtn {
@@ -334,9 +335,16 @@
   flex-shrink: 0;
 }
 
+// The scrubber takes a row of its own; both times stay beside the play button.
 .mobileScrubber {
-  flex: 1;
-  min-width: 0;
+  order: 10;
+  flex-basis: 100%;
+}
+
+.mobileEndTime {
+  margin-right: auto;
+
+  &::before { content: '/ '; }
 }
 
 .mobileGearBtn {
@@ -363,7 +371,7 @@
 // Opens upward from the play bar at the bottom of the card.
 .mobileFlyoutWrap {
   position: absolute;
-  bottom: 64px;
+  bottom: 102px;
   left: 0;
   right: 0;
   z-index: 50;
