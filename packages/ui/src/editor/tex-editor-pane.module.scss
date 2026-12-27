@@ -93,7 +93,9 @@
 }
 
 .meta {
-  flex-shrink: 0;
+  flex-shrink: 1000000;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 
   @include not-desktop { display: none; }
