@@ -68,8 +68,9 @@ export class Voice {
     sostenuto: boolean = false;
 
     /**
-     * When true the voice advances all internal state (oscillator, envelopes, LFOs)
-     * but skips the filter and does not accumulate output into the L/R buffers.
+     * When true the voice fades out within one block. From then on it advances all
+     * internal state (oscillator, envelopes, LFOs) but skips the filter and does not
+     * accumulate output into the L/R buffers.
      *
      * Set by the owning `Synthesizer` each control block based on the channel's
      * mute/solo status so that unmuting resumes seamlessly without a pitch or
@@ -773,7 +774,7 @@ export class Voice {
      * loop for oscillator, filter, gain, pan and the dry/send bus accumulation (non-linear
      * interpolation modes render the oscillator into a buffer first). Sets `isActive = false`
      * when the volume envelope or oscillator finishes.
-     * In `silentMode` all state advances but nothing is filtered or written.
+     * In `silentMode` the gain ramps to 0; then all state advances but nothing is filtered or written.
      *
      * @param left        Left-channel dry accumulation buffer.
      * @param right       Right-channel dry accumulation buffer.
@@ -825,8 +826,9 @@ export class Voice {
         // unchanged (continuous with the previous block), as in FluidSynth.
         const cbTable = MathTables.centibelsToLinear;
         const attCB = this._initialAttCB;
-        const targetGain =
-            (attCB <= 0 ? cbTable[0] : attCB >= 1440 ? cbTable[1440] : cbTable[(attCB + 0.5) | 0]) * this._mixVolume;
+        const targetGain = this.silentMode
+            ? 0
+            : (attCB <= 0 ? cbTable[0] : attCB >= 1440 ? cbTable[1440] : cbTable[(attCB + 0.5) | 0]) * this._mixVolume;
         this._gainInc = count > 0 ? (targetGain - this._prevGain) / count : 0;
 
         // Without portamento or LFO/modEnv pitch depth the pitch is constant for the whole
@@ -866,8 +868,7 @@ export class Voice {
         }
 
         // After an audible call the accumulator reaches `targetGain` up to rounding;
-        // snapping prevents drift, and in silentMode (no accumulation) keeps the ramp
-        // seamless for a later unmute.
+        // snapping prevents drift, and brings a fading voice in silentMode to exactly 0.
         this._prevGain = targetGain;
 
         if (this._volEnv.finished || this._oscillator.finished) {
@@ -930,7 +931,7 @@ export class Voice {
         }
         const osc = this._oscillator;
         const pitchPerSample = !blockPitch;
-        if (this.silentMode) {
+        if (this.silentMode && this._prevGain === 0) {
             osc.render(samples, buffers.pitch, count, pitchPerSample);
             return;
         }

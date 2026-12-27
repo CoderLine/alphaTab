@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import type { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 
 /**
@@ -62,6 +63,13 @@ export class FingeringAssigner {
         this._sortedIdx = new Int32Array(16);
     }
 
+    /**
+     * The string (1 = lowest) for a drum without one, by the height of its note head on the staff.
+     */
+    public static getPercussionString(articulation: InstrumentArticulation): number {
+        return Math.max(1, Math.min(6, 7 - articulation.staffLine));
+    }
+
     /** Reset the hand-position anchor and per-pitch continuity memory. */
     public reset(): void {
         this._handPosition = this._options.preferredHandPosition;
@@ -94,7 +102,7 @@ export class FingeringAssigner {
                 const art = PercussionMapper.getArticulation(note);
                 if (art !== null) {
                     if (Number.isNaN(note.string)) {
-                        note.string = Math.max(1, Math.min(6, 7 - art.staffLine));
+                        note.string = FingeringAssigner.getPercussionString(art);
                         beat.noteStringLookup.set(note.string, note);
                     }
                     if (Number.isNaN(note.fret)) {

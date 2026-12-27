@@ -69,6 +69,28 @@ class FacadeHelpers {
         });
     }
 
+    static createRejected(created: Promise<AudioExporter>, message: string): Promise<void> {
+        return created.then(
+            () => {
+                expect.fail('the exporter must be rejected');
+            },
+            (err: Error) => {
+                expect(err.message).toBe(message);
+            }
+        );
+    }
+
+    static renderRejected(render: Promise<AudioExportChunk | null>, message: string): Promise<void> {
+        return render.then(
+            () => {
+                expect.fail('the render must be rejected');
+            },
+            (err: Error) => {
+                expect(err.message).toBe(message);
+            }
+        );
+    }
+
     /** A player on a recording output with an exporter whose creation was acknowledged. */
     static acknowledged(): FacadeSetup {
         const player = new SynthPlayer();
@@ -77,7 +99,7 @@ class FacadeHelpers {
         const created = FacadeHelpers.create(player, [new ArrayBuffer(8)]);
         const exporterId = out.lastExporterId();
         out.reply({ cmd: 'alphasynth.exporter.created', exporterId: exporterId });
-        return new FacadeSetup(out, exporterId, created);
+        return new FacadeSetup(player, out, exporterId, created);
     }
 }
 
@@ -85,11 +107,13 @@ class FacadeHelpers {
  * @internal
  */
 class FacadeSetup {
+    readonly player: SynthPlayer;
     readonly out: RecordingOutput;
     readonly exporterId: number;
     readonly created: Promise<AudioExporter>;
 
-    constructor(out: RecordingOutput, exporterId: number, created: Promise<AudioExporter>) {
+    constructor(player: SynthPlayer, out: RecordingOutput, exporterId: number, created: Promise<AudioExporter>) {
+        this.player = player;
         this.out = out;
         this.exporterId = exporterId;
         this.created = created;
@@ -219,6 +243,47 @@ describe('AudioExporter facade through SynthPlayer (PAR-120)', () => {
                     exporter.destroy();
                     expect(setup.out.count('alphasynth.exporter.dispose')).toBe(1);
                 });
+        });
+    });
+
+    it('destroying the player rejects an exporter being created', () => {
+        const player = new SynthPlayer();
+        player.connect(new RecordingOutput());
+        const created = FacadeHelpers.create(player, []);
+        player.destroy();
+        return FacadeHelpers.createRejected(created, 'exporter destroyed');
+    });
+
+    it('destroying the player rejects the running render and later ones', () => {
+        const setup = FacadeHelpers.acknowledged();
+        return setup.created.then((exporter: AudioExporter) => {
+            const running = exporter.render(100);
+            setup.player.destroy();
+            return FacadeHelpers.renderRejected(running, 'exporter destroyed').then(() =>
+                FacadeHelpers.renderRejected(exporter.render(100), 'exporter destroyed')
+            );
+        });
+    });
+
+    it('rejects an exporter created on a destroyed player', () => {
+        const player = new SynthPlayer();
+        player.connect(new RecordingOutput());
+        player.destroy();
+        return FacadeHelpers.createRejected(FacadeHelpers.create(player, []), 'player destroyed');
+    });
+
+    it('exporters are created again after the running ones were destroyed', () => {
+        const setup = FacadeHelpers.acknowledged();
+        return setup.created.then(() => {
+            const pending = FacadeHelpers.create(setup.player, []);
+            setup.player.destroyAudioExporters();
+            const created = FacadeHelpers.create(setup.player, []);
+            const exporterId = setup.out.lastExporterId();
+            setup.out.reply({ cmd: 'alphasynth.exporter.created', exporterId: exporterId });
+            return created.then((exporter: AudioExporter) => {
+                expect(exporter.exporterId).toBe(exporterId);
+                return FacadeHelpers.createRejected(pending, 'exporter destroyed');
+            });
         });
     });
 });

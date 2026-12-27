@@ -72,7 +72,7 @@
     \voice /* Voice 1 */
       // Masterbar 1 Metadata
       \ts (4 4)
-      \tempo 60
+      \tempo (60)
       // Bar 1 Metadata
       \accidentals auto
       \clef g2
@@ -519,7 +519,7 @@
         7.5.8{dec beam Up}
       |
       // Masterbar 82 Metadata
-      \tempo 164
+      \tempo (164)
         // Bar 82 / Voice 1 contents
         7.5.8{beam Up}
         7.5.8{beam Up}
@@ -542,7 +542,7 @@
       // Masterbar 84 Metadata
       \ts (4 4)
       \beaming (8 2 2 2 2)
-      \tempo 60
+      \tempo (60)
         // Bar 84 / Voice 1 contents
         7.5.8{beam Up}
         7.5.8{beam Up}

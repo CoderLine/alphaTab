@@ -245,7 +245,7 @@ export class PlaybackController {
     closeScore(): void {
         this.source = null;
         this.score = null;
-        this.patch({ notice: null });
+        this.backingTrackFailure = null;
         this.reconcile();
     }
 
@@ -573,7 +573,7 @@ export class PlaybackController {
         if (this.destroyed) { return; }
         const generation = ++this.generation;
         const target = this.resolveTarget();
-        this.patch({ target });
+        this.patch({ target, notice: this.backingTrackFailure });
         if (this.isWaiting) {
             this.api.pause();
             this.patch({ isStartPending: false });

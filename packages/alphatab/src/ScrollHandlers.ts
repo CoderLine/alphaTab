@@ -240,10 +240,10 @@ export class VerticalSmoothScrollHandler<TSettings> implements IScrollHandler {
         const masterBars = this._api.score!.masterBars;
         for (const bar of systemBars) {
             const mbInfo = tickCache.getMasterBar(masterBars[bar.index]);
-            duration += mbInfo.endTime - mbInfo.startTime;
+            duration += mbInfo.endSyncTime - mbInfo.startSyncTime;
         }
 
-        return duration;
+        return duration / this._api.playbackSpeed;
     }
 }
 

@@ -669,7 +669,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                     const knownProps = Array.from(this._handler.knownBeatProperties).join(',');
                     this.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
-                        message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                        message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                         severity: AlphaTexDiagnosticsSeverity.Error,
                         start: p.start,
                         end: p.end
@@ -700,7 +700,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         const knownProps = Array.from(this._handler.knownBeatDurationProperties).join(',');
                         this.addSemanticDiagnostic({
                             code: AlphaTexDiagnosticCode.AT212,
-                            message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                            message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                             severity: AlphaTexDiagnosticsSeverity.Error,
                             start: p.start,
                             end: p.end
@@ -1020,7 +1020,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         .join(',');
                     this.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
-                        message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                        message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                         severity: AlphaTexDiagnosticsSeverity.Error,
                         start: p.start,
                         end: p.end
@@ -1104,10 +1104,12 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                 staff.stringTuning.tunings = [64, 57, 50, 43];
             } else {
                 // any non-guitar instrument -> use guitar 6 string tuning
-                if (
-                    this._state.staffNoteKind.has(staff) &&
-                    this._state.staffNoteKind.get(staff)! === AlphaTexStaffNoteKind.Fretted
-                ) {
+                const staffNoteKind = this.getStaffNoteKind(staff);
+                if (staffNoteKind === undefined) {
+                    // decided by the first note
+                    return;
+                }
+                if (staffNoteKind === AlphaTexStaffNoteKind.Fretted) {
                     staff.stringTuning = Tuning.getDefaultTuningFor(6)!;
                 }
             }

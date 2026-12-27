@@ -1713,12 +1713,14 @@ export class Gp3To5Importer extends ScoreImporter {
             case 1:
                 graceNote.slideOutType = SlideOutType.Legato;
                 graceNote.slideTarget = note;
+                note.slideOrigin = graceNote;
                 break;
             case 2:
                 break;
             case 3:
                 graceNote.isHammerPullOrigin = true;
                 graceNote.hammerPullDestination = note;
+                note.hammerPullOrigin = graceNote;
                 break;
         }
         graceNote.dynamics = dynamics;

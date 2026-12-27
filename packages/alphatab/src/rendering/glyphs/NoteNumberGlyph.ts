@@ -78,7 +78,7 @@ export class NoteNumberGlyph extends Glyph {
         } else {
             const articulation = PercussionMapper.getArticulation(n);
             if (articulation) {
-                fret = articulation.id;
+                fret = Number.isNaN(articulation.id) ? articulation.outputMidiNumber : articulation.id;
             } else {
                 fret = n.percussionArticulation;
             }

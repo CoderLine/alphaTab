@@ -17,7 +17,6 @@ const MINOR_KEY_NAMES: Record<number, string> = {
     0: 'A',
     1: 'E', 2: 'B', 3: 'F#', 4: 'C#', 5: 'G#', 6: 'D#', 7: 'A#',
 };
-const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 export function formatKey(score: model.Score | null): string {
     const mb = score?.masterBars[0];
@@ -31,9 +30,9 @@ export function formatKey(score: model.Score | null): string {
 }
 
 export function formatTuning(track: model.Track | undefined): string {
-    const tuning = track?.staves[0]?.tuning;
-    if (!tuning || tuning.length === 0) { return '—'; }
-    return tuning.slice().reverse().map((p) => PITCH_CLASSES[((p % 12) + 12) % 12]).join(' ');
+    const pitches = track?.staves[0]?.stringTuning.pitches;
+    if (!pitches || pitches.length === 0) { return '—'; }
+    return pitches.slice().reverse().map((p) => p.toNameString()).join(' ');
 }
 
 export function formatCapo(track: model.Track | undefined): string {

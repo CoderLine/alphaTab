@@ -9,7 +9,7 @@ import type {
 
 export const generalMidiInstruments = [
     'Acoustic Grand Piano',
-    'Bright Grand Piano',
+    'Bright Acoustic Piano',
     'Electric Grand Piano',
     'Honky tonk Piano',
     'Electric Piano 1',

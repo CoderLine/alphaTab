@@ -89,7 +89,7 @@ The NPM package ships a module you can spawn as a Web Worker:
 const lspWorker = new Worker(new URL('@coderline/alphatab-monaco/dist/worker.mjs', import.meta.url));
 ```
 
-You can also create your own worker file in the project and start the language server from there:
+You can also create your own worker file in the project and start the language server from there. With Vite, use this way and keep `{ type: 'module' }`: Vite's dev server cannot start the worker of the package.
 
 ```ts title="lsp.worker.ts"
 // Variant 1
@@ -102,7 +102,7 @@ startWebWorkerLanguageServer(workerGlobalThis, workerGlobalThis);
 ```
 
 ```ts title="monaco.ts"
-const lspWorker = new Worker(new URL('./lsp.worker.ts', import.meta.url));
+const lspWorker = new Worker(new URL('./lsp.worker.ts', import.meta.url), { type: 'module' });
 ```
 
 ## Setup the Monaco LSP Integration
@@ -155,6 +155,3 @@ export * from 'monaco-editor/editor';
 ```
 
 Point the bare `monaco-editor` import to this module with an alias that matches only that specifier, such as `monaco-editor$` in webpack, so the integration and your app use the same slim build. The website of alphaTab does this in [`website/src/monaco-slim.ts`](https://github.com/CoderLine/alphaTab/blob/develop/website/src/monaco-slim.ts).
-
-> [!WARNING]
-> Vite behaves oddly when spawning workers inside the alphaTab [development playground](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatex-editor.ts). It does not bundle the dependencies included in the worker, so the language server fails to start. The workaround is an extra [wrapper script](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatexLanguageServerWrap.ts) that imports the [worker](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatexLanguageServer.ts).

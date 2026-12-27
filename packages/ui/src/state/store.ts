@@ -26,13 +26,11 @@ export interface LoopRangeBars {
     endTick: number;
 }
 
-export type StaveProfileKey = 'scoreTab' | 'score' | 'tab';
 export type LayoutModeKey = 'page' | 'parchment' | 'scroll';
 
 /** The player settings exposed by the quick-settings UI; mirrors what the store last applied. */
 export interface PlayerViewSettings {
     layoutMode: LayoutModeKey;
-    staveProfile: StaveProfileKey;
     /** Render scale, 1 = 100%. */
     scale: number;
     /** 0..1 */
@@ -128,7 +126,6 @@ export interface PlayerStoreState {
 
 export const defaultPlayerView: PlayerViewSettings = {
     layoutMode: 'page',
-    staveProfile: 'scoreTab',
     scale: 1,
     masterVolume: 1,
     playbackSpeed: 1,
@@ -355,16 +352,6 @@ export class PlayerStore {
         this.scheduleApply();
     }
 
-    setStaveProfile(profile: StaveProfileKey): void {
-        const { StaveProfile } = alphaTab;
-        this.api.settings.display.staveProfile =
-            profile === 'score' ? StaveProfile.Score :
-            profile === 'tab'   ? StaveProfile.Tab :
-                                  StaveProfile.ScoreTab;
-        this.updateView({ staveProfile: profile });
-        this.scheduleApply();
-    }
-
     setScale(scale: number): void {
         this.api.settings.display.scale = scale;
         this.updateView({ scale });
@@ -447,7 +434,6 @@ export class PlayerStore {
         applyBaseSettings(this.api.settings, this.base);
         const defaults = this.createDefaultSettings();
         this.api.settings.display.scale = defaults.display.scale;
-        this.api.settings.display.staveProfile = defaults.display.staveProfile;
         this.api.settings.player.playerMode = playerMode;
         this.api.settings.player.soundFont = soundFont;
         for (const layer of this.settingsLayers) { layer(this.api.settings); }
@@ -624,18 +610,14 @@ export class PlayerStore {
         }
     }
 
-    private readView(): Pick<PlayerViewSettings, 'layoutMode' | 'staveProfile' | 'scale' | 'highlight'> {
+    private readView(): Pick<PlayerViewSettings, 'layoutMode' | 'scale' | 'highlight'> {
         const { display, player } = this.api.settings;
-        const { StaveProfile, LayoutMode } = alphaTab;
+        const { LayoutMode } = alphaTab;
         return {
             layoutMode:
                 display.layoutMode === LayoutMode.Horizontal ? 'scroll' :
                 display.layoutMode === LayoutMode.Parchment ? 'parchment' :
                                                               'page',
-            staveProfile:
-                display.staveProfile === StaveProfile.Score ? 'score' :
-                display.staveProfile === StaveProfile.Tab ? 'tab' :
-                                                            'scoreTab',
             scale: display.scale,
             highlight: player.enableElementHighlighting,
         };

@@ -230,7 +230,7 @@ function staffEnum(config: StaffConfigKey, key: 'barNumber' | 'rhythm', label: s
     };
 }
 
-/** Layout and stave profile, shown in the quick section. */
+/** The layout, shown in the quick section. */
 export function buildQuickEntries(module: AlphaTabModule): SettingsEntry[] {
     return [
         enumSegmented('display.layoutMode', 'Layout', module.LayoutMode as unknown as EnumObject, [
@@ -238,17 +238,6 @@ export function buildQuickEntries(module: AlphaTabModule): SettingsEntry[] {
             ['Parchment', 'Parchment'],
             ['Horizontal', 'Horizontal'],
         ]),
-        {
-            ...plain('display.staveProfile', 'Staves', {
-                type: 'enum',
-                options: enumOptions(module.StaveProfile as unknown as EnumObject, {
-                    Default: 'As in the file',
-                    ScoreTab: 'Score and tab',
-                    TabMixed: 'Tab (score for others)',
-                }),
-            }),
-            description: '"As in the file" keeps the per-staff notation choices of the Tracks panel.',
-        },
     ];
 }
 

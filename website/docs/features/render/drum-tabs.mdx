@@ -92,7 +92,7 @@ Add a drum tablature for readers who know it from Guitar Pro or TuxGuitar. It ha
 - For a loaded file, set [`Staff.showTablature`](/docs/reference/types/model/staff#showtablature) to `true` in `scoreLoaded`. In alphaTex, write `\staff { score tabs }`, or `\staff { tabs }` for the tablature alone.
 - In alphaTex, `@` sets the line, counted from the top: `SnareHit@3` places the snare on line 3. A note without `@` takes the first free line from the top.
 - Guitar Pro 7 and 8 files contain the line of every drum note, and the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7) keeps it. In Guitar Pro 3–5 files the same drum can stand on different lines.
-- Drum notes without a line, for example from MusicXML files, are missing in the tablature. Set [`Note.string`](/docs/reference/types/model/note#string) to give each drum its line; there, `1` is the bottom line and `6` the top line.
+- Drum notes without a line, for example from MusicXML files, get one by the place of the drum on the staff. [`Note.string`](/docs/reference/types/model/note#string) stays `NaN` for them. To choose the line yourself, set it; there, `1` is the bottom line and `6` the top line.
 
 ## Names of the drum sounds *(new in 1.10)* {#articulation-names}
 

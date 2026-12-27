@@ -181,6 +181,28 @@ describe('AudioExporterCore — happy path', () => {
         core.destroy();
     });
 
+    it('starts at the master volume of the options', () => {
+        ensureLoaded();
+        const midi = AudioExporterCoreTestHelpers.makeOneNoteMidi();
+        const chunks: Array<Float32Array> = [];
+        for (const masterVolume of [16383, 16383 * 2]) {
+            const options = AudioExporterCoreTestHelpers.defaultOptions();
+            options.masterVolume = masterVolume;
+            const core = new AudioExporterCore(options, null);
+            core.loadSoundBanks([sf2.slice(0)]);
+            core.loadMidi(midi.events, midi.tempoMap, midi.timeSigMap, midi.ticksPerBeat, midi.durationTicks);
+            core.applyOptions();
+            chunks.push(core.render(1024)!.samples);
+            core.destroy();
+        }
+        let peak = 0;
+        for (let i = 0; i < 128; i++) {
+            peak = Math.max(peak, Math.abs(chunks[0][i]));
+            expect(chunks[1][i]).toBeCloseTo(chunks[0][i] * 2, 8);
+        }
+        expect(peak).toBeGreaterThan(0);
+    });
+
     it('playback range seeks to startTick and clamps endTick', () => {
         ensureLoaded();
         const midi = AudioExporterCoreTestHelpers.makeOneNoteMidi();

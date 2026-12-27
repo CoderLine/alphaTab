@@ -176,6 +176,8 @@ export class Synthesizer implements ISynthesizer {
      * boost path matching alphaTab's `masterVolume` range.
      */
     private _sysexMasterVolume: number = 1.0;
+    /** Master volume at the end of the last rendered block; negative when the next block starts without a glide. */
+    private _renderedMasterVolume: number = -1;
     /**
      * Global master tuning offset in cents from GS SysEx (address 40 00 00/01).
      * Added to every voice's pitch via `perNoteBendCents` each render block.
@@ -912,6 +914,7 @@ export class Synthesizer implements ISynthesizer {
         // Restore metronome channel to the regular metronome volume since count-in is now idle.
         this._channels[this._metronomeChannelIndex].mixVolume = this._metronomeVolume;
         this._effectsChain.reset();
+        this._renderedMasterVolume = -1;
     }
 
     startMasterRamp(target: number, durationSamples: number): void {
@@ -936,9 +939,10 @@ export class Synthesizer implements ISynthesizer {
      * Each `ControlBlockSize` (64-sample) iteration:
      * 1. Scratch L/R buffers are zeroed.
      * 2. Every active voice renders into the scratch buffers (silent-mode voices
-     *    advance state but write no output).
+     *    fade out within one block, then only advance their state).
      * 3. Effects are processed and mixed into the dry output.
-     * 4. Scratch is interleaved into `output` with master-gain ramp applied.
+     * 4. Scratch is interleaved into `output` with the master volume, gliding over one
+     *    block when it changed, and the master-gain ramp applied.
      *
      * @param output Interleaved stereo output buffer (`length = frames × 2`).
      */
@@ -986,8 +990,12 @@ export class Synthesizer implements ISynthesizer {
             // Interleave scratch L/R into the output buffer, applying the output gain, the
             // master volume and the master-gain ramp.
             let outIdx: int32 = frameOffset * 2;
-            const mv = this._sysexMasterVolume * SynthConstants.OutputGain;
-            if (this._masterGainSamplesLeft === 0) {
+            const targetVolume = this._sysexMasterVolume;
+            const lastVolume = this._renderedMasterVolume < 0 ? targetVolume : this._renderedMasterVolume;
+            this._renderedMasterVolume = targetVolume;
+            let mv = lastVolume * SynthConstants.OutputGain;
+            const mvStep = ((targetVolume - lastVolume) * SynthConstants.OutputGain) / count;
+            if (this._masterGainSamplesLeft === 0 && mvStep === 0) {
                 const g = this._masterGain * mv;
                 for (let j = 0; j < count; j++) {
                     output[outIdx++] = this._scratchLeft[j] * g;
@@ -998,6 +1006,7 @@ export class Synthesizer implements ISynthesizer {
                     const g = this._masterGain * mv;
                     output[outIdx++] = this._scratchLeft[j] * g;
                     output[outIdx++] = this._scratchRight[j] * g;
+                    mv += mvStep;
                     if (this._masterGainSamplesLeft > 0) {
                         this._masterGain += this._masterGainStep;
                         this._masterGainSamplesLeft--;
@@ -1054,6 +1063,7 @@ export class Synthesizer implements ISynthesizer {
             this._programs[i] = 0;
         }
         this._effectsChain.reset();
+        this._renderedMasterVolume = -1;
     }
 
     /**

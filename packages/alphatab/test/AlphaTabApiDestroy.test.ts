@@ -1,6 +1,6 @@
 /**
  * Pins that a destroyed API object no longer keeps the loaded model alive and ignores late events
- * of the components it destroyed.
+ * of the components it destroyed, and that an audio export does not wait for a synthesizer that is gone.
  *
  * @target web
  */
@@ -14,6 +14,7 @@ import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRe
 import { Settings } from '@coderline/alphatab/Settings';
 import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import { AudioExportOptions, type IAudioExporter } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
@@ -188,5 +189,69 @@ describe('AlphaTabApiDestroyTests', () => {
 
     it('alphasynth-ignores-late-component-events', async () => {
         await testLateComponentEvents(true);
+    });
+
+    /** The ways the synthesizer an export uses goes away. */
+    const synthesizerEnds: Map<string, (api: AlphaTabApiBase<unknown>) => void> = new Map([
+        ['destroy', api => api.destroy()],
+        [
+            'synthesizer off',
+            api => {
+                api.isSynthesizerEnabled = false;
+            }
+        ],
+        [
+            'player mode',
+            api => {
+                api.settings.player.playerMode = PlayerMode.EnabledExternalMedia;
+                api.updateSettings();
+            }
+        ]
+    ]);
+
+    it('ends-an-export-being-created-with-its-synthesizer', async () => {
+        for (const [name, end] of synthesizerEnds) {
+            const { api, facade } = await createLoadedApi([]);
+            facade.synthOutputs.last.deferReplies = true;
+            const created = api.exportAudio(new AudioExportOptions());
+            end(api);
+            await expect(created, name).rejects.toThrow('exporter destroyed');
+            api.destroy();
+        }
+    });
+
+    it('ends-a-running-export-with-its-synthesizer', async () => {
+        for (const [name, end] of synthesizerEnds) {
+            const { api, facade } = await createLoadedApi([]);
+            const exporter = await api.exportAudio(new AudioExportOptions());
+            facade.synthOutputs.last.deferReplies = true;
+            const running = exporter.render(100);
+            end(api);
+            await expect(running, name).rejects.toThrow('exporter destroyed');
+            await expect(exporter.render(100), name).rejects.toThrow('exporter destroyed');
+            api.destroy();
+        }
+    });
+
+    it('ends-an-idle-export-without-an-error', async () => {
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => {
+            unhandled.push(reason);
+        };
+        process.on('unhandledRejection', onUnhandled);
+        try {
+            for (const end of synthesizerEnds.values()) {
+                const { api } = await createLoadedApi([]);
+                const exporter: IAudioExporter = await api.exportAudio(new AudioExportOptions());
+                await exporter.render(100);
+                end(api);
+                await flush();
+                exporter.destroy();
+                api.destroy();
+            }
+        } finally {
+            process.off('unhandledRejection', onUnhandled);
+        }
+        expect(unhandled).toEqual([]);
     });
 });

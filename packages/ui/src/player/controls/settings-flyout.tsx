@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LayoutModeKey, StaveProfileKey } from '../../state/store';
+import type { LayoutModeKey } from '../../state/store';
 import type { PlaybackState } from '../../state/playback';
 import { PlaybackSettingsPanel } from '../playback-settings';
 import { IconSettings, IconClose } from '../icons';
@@ -9,7 +9,6 @@ import styles from './settings-flyout.module.scss';
 
 export interface SettingsFlyoutState {
     layoutMode: LayoutModeKey;
-    staveProfile: StaveProfileKey;
     zoomPct: number;
     masterVolumePct: number;
     tempoPct: number;
@@ -24,7 +23,6 @@ export interface SettingsFlyoutState {
 
 export interface SettingsFlyoutHandlers {
     setLayoutMode: (v: LayoutModeKey) => void;
-    setStaveProfile: (v: StaveProfileKey) => void;
     setZoomPct: (v: number) => void;
     setMasterVolumePct: (v: number) => void;
     setTempoPct: (v: number) => void;
@@ -74,17 +72,6 @@ export const SettingsFlyout = React.forwardRef<HTMLDivElement, SettingsFlyoutPro
                                 { v: 'page', l: 'Page' },
                                 { v: 'parchment', l: 'Parchment' },
                                 { v: 'scroll', l: 'Scroll' },
-                            ]}
-                        />
-                    </FlyoutRow>
-                    <FlyoutRow label="Stave">
-                        <Segmented<StaveProfileKey>
-                            value={state.staveProfile}
-                            onChange={handlers.setStaveProfile}
-                            options={[
-                                { v: 'scoreTab', l: 'Score+Tab' },
-                                { v: 'score', l: 'Score' },
-                                { v: 'tab', l: 'Tab' },
                             ]}
                         />
                     </FlyoutRow>

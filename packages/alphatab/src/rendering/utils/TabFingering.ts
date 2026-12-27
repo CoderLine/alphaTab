@@ -1,3 +1,4 @@
+import { FingeringAssigner } from '@coderline/alphatab/model/FingeringAssigner';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
@@ -32,6 +33,25 @@ export class TabFingering {
     }
 
     /**
+     * The string for a drum note without one: by the place of the drum on the staff, or the nearest string which no
+     * other note of the beat uses.
+     */
+    private static _findPercussionString(note: Note, glyphs: NoteNumberGlyph[]): number {
+        const articulation = note.getPercussionArticulation();
+        const preferred = articulation !== null ? FingeringAssigner.getPercussionString(articulation) : 1;
+        let bestString = preferred;
+        let bestDistance = Number.POSITIVE_INFINITY;
+        for (let str = 1; str <= note.beat.voice.bar.staff.tuning.length; str++) {
+            const distance = Math.abs(str - preferred);
+            if (distance < bestDistance && !glyphs.some(g => g.displayString === str || g.note.string === str)) {
+                bestString = str;
+                bestDistance = distance;
+            }
+        }
+        return bestString;
+    }
+
+    /**
      * Sets the displayed string and fret of the note glyphs of one beat.
      */
     public static assign(renderer: TabBarRenderer, glyphs: NoteNumberGlyph[]): void {
@@ -43,7 +63,8 @@ export class TabFingering {
             for (let i = 0; i < glyphs.length; i++) {
                 const g = glyphs[i];
                 const n = g.note;
-                g.setDisplay(n.string, TabFingering._modelFret(n), false, false);
+                const str = Number.isNaN(n.string) ? TabFingering._findPercussionString(n, glyphs) : n.string;
+                g.setDisplay(str, TabFingering._modelFret(n), false, false);
             }
             return;
         }

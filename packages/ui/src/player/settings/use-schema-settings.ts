@@ -30,7 +30,7 @@ export interface SchemaSettingsOptions {
 
 export interface SchemaSettings {
     groups: SchemaGroup[];
-    /** Layout and stave profile, for the quick section. */
+    /** The layout, for the quick section. */
     quick: SettingsEntry[];
     valueOf: (entry: SchemaEntry) => SettingValue | undefined;
     isOverridden: (entry: SchemaEntry) => boolean;

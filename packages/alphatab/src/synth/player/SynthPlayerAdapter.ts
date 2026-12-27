@@ -366,6 +366,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         this._isSynthesizerEnabled = value;
         output.setSynthesizerEnabled(value);
+        if (!value) {
+            this._player.destroyAudioExporters();
+        }
         if (!value && this._isMediaFailed) {
             this.onMediaFailed();
         }

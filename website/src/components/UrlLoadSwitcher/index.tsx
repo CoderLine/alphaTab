@@ -8,12 +8,12 @@ export interface UrlLoadSwitcherProps {
   showCode?: boolean;
 }
 
-const CHORDS_URL = "/files/features/Chords.gp5";
-const RHYTHM_URL = "/files/features/Rhythm.gp5";
+const FUR_ELISE_URL = "/files/features/Piano.gpx";
+const ODE_TO_JOY_URL = "/files/features/ode-to-joy.gp5";
 
 const SONGS: [string, string][] = [
-  [CHORDS_URL, "Chord progression"],
-  [RHYTHM_URL, "Rhythm groove"],
+  [FUR_ELISE_URL, "Für Elise"],
+  [ODE_TO_JOY_URL, "Ode to Joy"],
 ];
 
 interface InnerProps {
@@ -51,18 +51,18 @@ const Inner: React.FC<InnerProps> = ({ currentUrl, setCurrentUrl }) => {
 export const UrlLoadSwitcher: React.FC<UrlLoadSwitcherProps> = ({
   showCode = true,
 }) => {
-  const [currentUrl, setCurrentUrl] = useState(CHORDS_URL);
+  const [currentUrl, setCurrentUrl] = useState(FUR_ELISE_URL);
   const site = useSiteAlphaTabSettings();
 
   const code = `const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/chords.gp5' },
+  core: { file: '/scores/fur-elise.gpx' },
 });
 
-document.getElementById('load-chords').addEventListener('click', () => {
-  api.load('/scores/chords.gp5');
+document.getElementById('load-fur-elise').addEventListener('click', () => {
+  api.load('/scores/fur-elise.gpx');
 });
-document.getElementById('load-rhythm').addEventListener('click', () => {
-  api.load('/scores/rhythm.gp5');
+document.getElementById('load-ode-to-joy').addEventListener('click', () => {
+  api.load('/scores/ode-to-joy.gp5');
 });`;
 
   return (

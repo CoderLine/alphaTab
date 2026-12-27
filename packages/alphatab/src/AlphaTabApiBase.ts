@@ -3169,7 +3169,7 @@ export class AlphaTabApiBase<TSettings> {
 
         const currentBeat = this._currentBeat;
         if (currentBeat) {
-            this._cursorUpdateBeat(currentBeat, false, this._previousTick > 10, 1, true);
+            this._cursorUpdateBeat(currentBeat, false, this._previousTick > 10, this.playbackSpeed, true);
         }
     }
 
@@ -3459,7 +3459,8 @@ export class AlphaTabApiBase<TSettings> {
     ) {
         const beat = lookupResult.beat;
         const nextBeat = lookupResult.nextBeat?.beat;
-        let duration = lookupResult.duration;
+        // respect speed
+        let duration = lookupResult.duration / cursorSpeed;
         const beatsToHighlight = lookupResult.beatLookup.highlightedBeats;
         const cursorMode = lookupResult.cursorMode;
         const placement = this._customCursorPlacement ?? this._defaultCursorPlacement!;
@@ -3504,9 +3505,6 @@ export class AlphaTabApiBase<TSettings> {
             }
             startBeatX = beatBoundings.onNotesX + animationWidth * ratioPosition;
             duration -= duration * ratioPosition;
-
-            // respect speed
-            duration = duration / cursorSpeed;
 
             if (isPlayingUpdate) {
                 // we do not "reset" the cursor if we are smoothly moving from left to right.
@@ -4811,7 +4809,7 @@ export class AlphaTabApiBase<TSettings> {
         this._beatVisibilityChecker.bounds = this.boundsLookup;
 
         this._currentBeat = null;
-        this._cursorUpdateTick(this._previousTick, false, 1, false, true);
+        this._cursorUpdateTick(this._previousTick, false, this.playbackSpeed, false, true);
         this._updateRangeHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();

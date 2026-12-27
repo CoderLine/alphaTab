@@ -62,10 +62,6 @@ export class TabBarRenderer extends LineBarRenderer {
         );
     }
 
-    public override resolveRhythm(): TabRhythmMode {
-        return this.bar.staff.tabConfig?.rhythm ?? this.bar.staff.track.score.stylesheet.tabConfig.rhythm!;
-    }
-
     protected override resolveBarNumberDisplay(): BarNumberDisplay {
         return (
             this.bar.tabDisplay?.barNumber ??
@@ -163,10 +159,14 @@ export class TabBarRenderer extends LineBarRenderer {
         return this.bar.staff.tuning.length;
     }
 
-    public get rhythmMode() {
+    public get rhythmMode(): TabRhythmMode {
+        const staff = this.bar.staff;
         let mode = this.settings.notation.rhythmMode;
         if (mode === TabRhythmMode.Automatic) {
-            mode = this.bar.staff.showStandardNotation ? TabRhythmMode.Hidden : TabRhythmMode.ShowWithBars;
+            mode = staff.tabConfig?.rhythm ?? staff.track.score.stylesheet.tabConfig.rhythm ?? TabRhythmMode.Automatic;
+        }
+        if (mode === TabRhythmMode.Automatic) {
+            mode = staff.showStandardNotation ? TabRhythmMode.Hidden : TabRhythmMode.ShowWithBars;
         }
         return mode;
     }

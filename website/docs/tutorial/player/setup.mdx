@@ -145,12 +145,12 @@ import { alphaTab } from '@coderline/alphatab-vite';
 export default defineConfig({
     plugins: [alphaTab()],
     build: {
-        chunkSizeWarningLimit: 1500
+        chunkSizeWarningLimit: 2000
     }
 });
 ```
 
-`chunkSizeWarningLimit` silences a warning of `npm run build`: the alphaTab core is one script of about 1.4 MB (about 300 kB compressed), above the 500 kB Vite warns about. [Chunk size warning](/docs/getting-started/installation-vite#chunk-size) explains it.
+`chunkSizeWarningLimit` silences a warning of `npm run build`: the alphaTab core is one script of about 1.6 MB (about 420 kB compressed), above the 500 kB Vite warns about. [Chunk size warning](/docs/getting-started/installation-vite#chunk-size) explains it.
 
 The plugin copies the font to `public/font/` and the SoundFonts to `public/soundfont/` each time the development server or a build starts. The files are generated, so keep them out of version control and add the two folders to the `.gitignore` of the template:
 
@@ -415,7 +415,7 @@ import { alphaTab } from '@coderline/alphatab-vite';
 export default defineConfig({
     plugins: [alphaTab()],
     build: {
-        chunkSizeWarningLimit: 1500
+        chunkSizeWarningLimit: 2000
     }
 });
 ```

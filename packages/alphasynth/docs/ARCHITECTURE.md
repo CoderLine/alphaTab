@@ -580,7 +580,7 @@ The ramp is used by `SynthWorkerHandler` in several `GenerationPhase` transition
 
 **Play**: snap to 1.0 immediately (duration 0).
 
-Without a ramp in progress the block is multiplied by one constant gain (output gain × master volume × ramp level).
+A changed master volume glides from its last value to the new one over one block; the first block after a reset starts at the set volume. Without a ramp or glide in progress the block is multiplied by one constant gain (output gain × master volume × ramp level).
 
 ### Voice DSP (`Voice.processBlock`)
 
@@ -593,7 +593,7 @@ The samples are then rendered in chunks of at most `ControlBlockSize`. Envelopes
 4. **BiQuad filter** (as `BiQuadFilter.processBlock`) filters each sample inside the mix loop. The transfer function is the Audio EQ Cookbook low-pass; the structure is a trapezoidal state-variable filter (Simper 2013), whose zero-input step is a contraction of its two integrator states for every cutoff and Q, so cutoff or resonance jumps between blocks (CC74/CC71 storms at Q up to 96 dB) cannot pump energy into the states. A direct-form biquad (TDF2, FluidSynth's DF2) diverges under such jumps from Q ≈ 30 dB although every coefficient set is stable; with fixed coefficients both structures agree to 1e-12. Auto-bypass when cutoff ≥ 0.45 × sample rate and Q ≤ 0: the input passes unchanged while the states keep running with the cutoff clamped to 0.45 × sample rate, so that the filter can start inside a sound without a step (a resonant filter clamps its cutoff in the same way and stays audible). Coefficients are recomputed at block rate when cutoff or resonance changed, with exact `Math.tan` of π·fc/fs (no table quantisation), a 5 Hz cutoff floor (FluidSynth `fluid_iir_filter_impl.cpp:338`), and Q = 10^((cB/10 − 3.01)/20) (FluidSynth `fluid_iir_filter.c:62-93`): 0 cB is a Butterworth without hump, requests up to 960 cB resolve peaks of ≈ 93 dB. For Q > 0 the input is scaled by 10^(−Q_dB/40) so the DC gain is −Q/2 dB (SF2 §8.1.3 gen 9: 100 cB → −5 dB) and the peak stays Q dB above DC; at Q = 0 the passband is unity as the spec requires. FluidSynth always runs its filter and scales the DC gain by 1/sqrt(q) (`fluid_iir_filter_impl.cpp:88-102`), which is +1.505 dB at Q = 0, 0 dB at 30 cB and −Q/20 dB per cB beyond; single notes therefore render ≈ 1.5 dB below FluidSynth `-g 1.0` at every Q by design (the +1.505 dB offset is FluidSynth's, the Q/2 slope matches) (pinned by `packages/comparison/test/renderers/effects-off-unity.test.ts`).
 5. **Gain and mix.** Sample × volume envelope × ramped base gain (× per-sample tremolo when mod-LFO → volume ≠ 0), equal-power pan, accumulated into scratch L/R and into the reverb/chorus/delay send buses. A send bus is skipped while its send is 0 or (reverb, chorus) while that effect unit is disabled (`Voice.reverbBusActive/chorusBusActive`, set by the `Synthesizer` each block).
 
-In `silentMode` all state advances (envelopes, LFOs, oscillator) but the filter and mix stages are skipped.
+In `silentMode` (channel muted, or another one solo) the base gain ramps to 0 over one block; from then on all state advances (envelopes, LFOs, oscillator) but the filter and mix stages are skipped.
 
 ### Pitch Increment (`Oscillator`)
 
@@ -854,7 +854,7 @@ Each channel has DAW-level controls independent of the MIDI data; controller res
 - `mixVolume` — linear gain applied on top of CC7/CC11 (1.0 = unity, 0.0 = silence)
 - `programOverride` — MIDI program played from the next note on instead of the channel's bank and program (-1 = none): bank 0 on melodic channels, the kit of bank 128 on percussion channels. The synthesizer keeps tracking the channel's own program and bank. A change queues the decode of the SF3 samples the song's notes need with it
 - `panOverride` — CC10 value replacing the channel's own (-1 = none). `ccValues[10]` holds the override, so voices read it like any CC10; the channel's own value is tracked beside it
-- `muted` — when true, voices advance DSP state normally but output nothing (seamless unmute)
+- `muted` — when true, voices fade out over one block, then advance their DSP state without output (seamless unmute)
 - `solo` — when any channel is soloed, only soloed channels are audible
 
 Solo state is propagated via `updateSoloState()` after every `setSolo` call. The synthesizer maintains an `anySolo` flag; each channel's `isAudible` is `!muted && (!anySolo || solo)`.
