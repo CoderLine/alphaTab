@@ -158,8 +158,7 @@ export default function Showcase(): React.ReactElement {
               on GitHub: a link, a screenshot and a few words on what it does and how it uses alphaTab.
             </li>
             <li>
-              Keep the &ldquo;rendered by alphaTab&rdquo; notice visible, or agree on an alternative credit with us
-              in your post.
+              Keep the alphaTab logo in your scores visible, or agree on an alternative credit with us in your post.
             </li>
             <li>We pick projects from Show and tell for this page and the landing page, and reply on your post when we do.</li>
           </ol>
