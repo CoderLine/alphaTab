@@ -1021,6 +1021,25 @@ describe('Gp7ImporterTest', () => {
         }
     });
 
+    it('velocity-with-fraction', () => {
+        const source = ScoreLoader.loadAlphaTex(
+            ':4 0.6{playbackVelocity 60} 1.6{playbackVelocity 60} 2.6{playbackVelocity 60} 3.6{playbackVelocity 60}'
+        );
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const written = ['0.992188', '1.0', '1', '0'];
+        const notes = doc.firstElement!.findChildElement('Notes')!.getElementsByTagName('Note');
+        expect(notes.length).toBe(written.length);
+        for (let i = 0; i < notes.length; i++) {
+            notes[i].findChildElement('Velocity')!.innerText = written[i];
+        }
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+
+        const beats = parser.score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.notes[0].playbackVelocity)).toEqual([null, null, 1, 0]);
+    });
+
     it('track-mixer-roundtrip', () => {
         const score = ScoreLoader.loadAlphaTex(`
             \\track "Full Left" { volume 16 balance 0 } 3.1.4 5.1.4 | 7.1.2
