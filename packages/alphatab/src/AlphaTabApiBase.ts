@@ -708,6 +708,8 @@ export class AlphaTabApiBase<TSettings> {
      * * Without `change`, the method applies what you already changed on {@link settings} and does not render. Call {@link render} afterwards to see
      *   changes of the display or the notation. Changes of the player, like its mode or the cursor, need no render.
      *
+     * On the web, `change` can also be a settings object; it is applied without rendering.
+     *
      * @category Methods - Core
      * @since 0.9.4
      * @example

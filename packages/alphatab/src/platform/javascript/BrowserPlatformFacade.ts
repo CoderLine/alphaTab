@@ -697,8 +697,9 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
         // SmuFl Font Specific style
 
-        const smuflFontSources =
-            settings.core.smuflFontSources ?? CoreSettings.buildDefaultSmuflFontSources(settings.core.fontDirectory);
+        const smuflFontSources = settings.core.smuflFontSources?.size
+            ? settings.core.smuflFontSources
+            : CoreSettings.buildDefaultSmuflFontSources(settings.core.fontDirectory);
 
         // create a simple unique hash for the font source definition
         // as data urls might be used we don't want to just use the plain strings.
