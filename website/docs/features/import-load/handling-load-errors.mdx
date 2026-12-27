@@ -12,13 +12,14 @@ keywords:
 
 import { LoadErrorDemo } from '@site/src/components/LoadErrorDemo';
 
-A user uploads a photo instead of a score, a link is outdated, or the connection drops. Without a message, the user sees only an empty page. alphaTab reports every failure through one event, [`error`](/docs/reference/api/error). Handle it once and tell the user what to do next.
+A user uploads a photo instead of a score, a link is outdated, or the connection drops. Without a message, the user sees only an empty page. alphaTab reports failures through one event, [`error`](/docs/reference/api/error). Handle it once and tell the user what to do next.
 
 <LoadErrorDemo showCode={false} />
 
 ## Show a helpful message
 
 ```html
+<p id="fileMessage" role="alert"></p>
 <p id="message" role="alert"></p>
 <div id="alphaTab"></div>
 ```
@@ -26,6 +27,7 @@ A user uploads a photo instead of a score, a link is outdated, or the connection
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
+const fileMessage = document.getElementById('fileMessage');
 const message = document.getElementById('message');
 const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
@@ -33,22 +35,25 @@ const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
 
 api.error.on((error) => {
   if (error instanceof alphaTab.FileLoadError) {
-    message.textContent = 'The download failed. Check your connection and try again.';
+    fileMessage.textContent = 'The download failed. Check your connection and try again.';
   } else if (error.type === alphaTab.AlphaTabErrorType.Format) {
-    message.textContent = 'This file cannot be opened. Choose a Guitar Pro or MusicXML file.';
-  } else {
+    fileMessage.textContent = 'This file cannot be opened. Choose a Guitar Pro or MusicXML file.';
+  } else if (error.type === alphaTab.AlphaTabErrorType.General) {
     message.textContent = 'Something went wrong. Reload the page and try again.';
+  } else {
+    fileMessage.textContent = 'This score cannot be shown or played completely.';
   }
 });
 
+// a new score replaces a file that failed, but it does not repair the page
 api.scoreLoaded.on(() => {
-  message.textContent = '';
+  fileMessage.textContent = '';
 });
 ```
 
 Write your own text for the user. `error.message` is meant for developers: send it to your log. If a score was already open, it stays on the screen when the next one does not load.
 
-The event also reports errors of the rendering and the player, so keep the last branch.
+The event also reports errors of the rendering and the player, so keep the last two branches.
 
 :::tip
 
@@ -83,10 +88,22 @@ On .NET, an error while alphaTab reads the stream you pass to `LoadSoundFont` do
 
 ## The score stays empty or silent {#worker-errors}
 
-In the browser, alphaTab uses Web Workers. If one does not start, `error` fires with a message that names it: without `alphaTab Renderer` the score stays empty, without `alphaSynth Worker` there is no playback. This is a mistake in the setup of the page. Check these two:
+In the browser, alphaTab needs its Web Workers, its music font and the Web Audio API. If one of them is missing, `error` fires with the type `General` and a message that names it:
 
-- The address of the script. Set [`core.scriptFile`](/docs/reference/settings/core/scriptfile), or check the setup of [your bundler](/docs/getting-started/installation-web-projects).
-- The [Content Security Policy](/docs/getting-started/installation-web#csp) of your server.
+| Message | What the user sees | What to check |
+| --- | --- | --- |
+| The web worker 'alphaTab Renderer' did not start | The score stays empty. | The address of the script and `worker-src` |
+| The web worker 'alphaSynth Worker' did not start | The score, without playback. | The address of the script and `worker-src` |
+| The music font did not load | The score stays empty. | [`core.fontDirectory`](/docs/reference/settings/core/fontdirectory) and `font-src` |
+| The Content Security Policy of the page blocks the inline styles | The score without note heads and other symbols. | `style-src` |
+| The browser does not support the Web Audio API or web workers | The score, without playback. | Use another browser. |
+
+Except for the last one, this is a mistake in the setup of the page:
+
+- The address of the script: set [`core.scriptFile`](/docs/reference/settings/core/scriptfile), or check the setup of [your bundler](/docs/getting-started/installation-web-projects).
+- `worker-src`, `font-src` and `style-src` belong to the [Content Security Policy](/docs/getting-started/installation-web#csp) of your server.
+
+A music font that loads slowly is no error: the score appears when the font arrives.
 
 ## Where to look next
 

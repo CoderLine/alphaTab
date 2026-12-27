@@ -5,10 +5,7 @@ import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 /**
  * The UI services of an alphaTab API object, as `AlphaTabApiBase.uiFacade` provides them.
  * @remarks
- * Since 1.10 alphaTab creates the UI facade of its controls itself: custom implementations of this interface are
- * not supported. The remaining members are kept for code calling them. The scroll members (`getScrollContainer`,
- * `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`) are how a custom scroll handler scrolls in 1.x; 2.0
- * replaces them. The other members are deprecated.
+ * Custom implementations are not supported.
  * @param <TSettings> The type of that holds the settings passed from the UI layer.
  * @public
  */

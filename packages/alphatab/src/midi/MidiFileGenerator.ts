@@ -55,7 +55,7 @@ class MidiNoteDuration {
     public letRingEnd: number = 0;
     /**
      * A factor indicating how much longer/shorter the beat is in its playback respecting
-     * effects like tuplets, triplet feels, dots, grace beats stealing parts etc.
+     * effects like tuplets, triplet feels, grace beats stealing parts etc.
      *
      * This factor can be used to relatively adjust durations in effects like trills or tremolos.
      */
@@ -1366,7 +1366,10 @@ export class MidiFileGenerator {
     private _getNoteDuration(note: Note, beatPlayDuration: number, tempoOnBeatStart: number): MidiNoteDuration {
         const durationWithEffects: MidiNoteDuration = new MidiNoteDuration();
 
-        const defaultBeatDuration = MidiUtils.toTicks(note.beat.duration);
+        let defaultBeatDuration = MidiUtils.toTicks(note.beat.duration);
+        if (note.beat.dots > 0) {
+            defaultBeatDuration = MidiUtils.applyDot(defaultBeatDuration, note.beat.dots === 2);
+        }
         durationWithEffects.beatDurationFactor = beatPlayDuration / defaultBeatDuration;
 
         const shortDuration = this._getShortArticulationDuration(note, beatPlayDuration, tempoOnBeatStart);
@@ -2242,6 +2245,12 @@ export class MidiFileGenerator {
         // the marks represent the duration
         let tpLength =
             note.beat.tremoloPicking!.getDurationAsTicks(note.beat.duration) * noteDuration.beatDurationFactor;
+
+        // both notes of a tremolo between two notes are written with the value of the pair (2:1, in triplets 12:4)
+        const beat = note.beat;
+        if (beat.hasTuplet && beat.tupletNumerator >= beat.tupletDenominator * 2) {
+            tpLength *= 2;
+        }
 
         let tick: number = noteStart;
         const end: number = noteStart + noteDuration.untilTieOrSlideEnd;

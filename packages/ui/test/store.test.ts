@@ -225,6 +225,22 @@ describe('PlayerStore', () => {
         expect(api.renderScore).toHaveBeenCalledWith(expect.anything(), undefined, { reuseViewport: true });
     });
 
+    it('shows nothing of a closed score, also when its player and renderer still report', () => {
+        store.closeScore();
+        position(QUARTER_BAR, 1000, 9000);
+        api.midiLoad.trigger({});
+        api.postRenderFinished.trigger();
+        store.playPause();
+        expect(store.getSnapshot()).toMatchObject({
+            currentScore: null,
+            tracks: [],
+            renderedTracks: [],
+            currentTime: 0,
+            endTime: 0
+        });
+        expect(api.playPause).not.toHaveBeenCalled();
+    });
+
     it('maps every layout mode to the display settings and back', () => {
         const { LayoutMode } = alphaTab;
         const modes = [

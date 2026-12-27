@@ -357,6 +357,29 @@ describe('BowRenderedTests', () => {
         expect(Math.abs(flat.endHeight(flat.bow, false) - natural.endHeight(natural.bow, false))).toBeLessThan(0.05);
     });
 
+    /**
+     * How far a slur from a first system, given by its bar `start`, reaches beyond the outer one of its two ends at
+     * its end `note` on the next system, in relation to its width there.
+     */
+    async function endPieceRise(start: string, note: string): Promise<number> {
+        const d = await DrawnBows.draw(`:4 ${start} | ${note} r r r`, BowKind.Slur, 'score', 1);
+        const piece = d.bow.endPiece!;
+        const o = piece.outline;
+        const rise = d.bow.up ? Math.min(o[1], o[7]) - piece.top : piece.bottom - Math.max(o[1], o[7]);
+        return rise / (piece.right - piece.left);
+    }
+
+    it('an-end-piece-is-as-flat-before-an-accidental-as-without', async () => {
+        const up = 'C5 D5 E5 F5{slur s}';
+        const plain = await endPieceRise(up, 'C5{slur s}');
+        for (const note of ['C#5{slur s}', 'Bb4{slur s}', '(Ab4 C#5 Eb5{slur s})']) {
+            expect(await endPieceRise(up, note), note).toBeLessThan(plain + 0.1);
+        }
+        const down = 'G4 F4 E4 D4{slur s}';
+        const plainBelow = await endPieceRise(down, 'F4{slur s}');
+        expect(await endPieceRise(down, 'F#4{slur s}')).toBeLessThan(plainBelow + 0.1);
+    });
+
     it('other-voices-at-the-ends-lift-the-ends', async () => {
         // voice 2's A5 at both beats stands in the columns of the ends of the voice-1 slur
         const d = await slurs('\\voice :2 C5{slur (s up)} C5{slur s} \\voice :2 A5 A5');

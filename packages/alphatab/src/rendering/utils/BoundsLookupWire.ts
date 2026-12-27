@@ -1,5 +1,6 @@
 /** @target web */
 import { Environment } from '@coderline/alphatab/Environment';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { BarBounds } from '@coderline/alphatab/rendering/utils/BarBounds';
 import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
@@ -20,8 +21,8 @@ import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSyst
  * masterBar := index, isFirstOfLine, lineAligned, visual, real, barCount, bar*
  * bar       := trackIndex, staffIndex, barIndex, visual, real, staffKind, firstLineY, lineSpacing,
  *              beatCount, beat*
- * beat      := trackIndex, staffIndex, barIndex, voiceIndex, beatIndex, onNotesX, visual, real,
- *              noteCount (-1 without note bounds), note*
+ * beat      := trackIndex, staffIndex, barIndex, voiceIndex, beatIndex, bendTargets, onNotesX,
+ *              visual, real, noteCount (-1 without note bounds), note*
  * note      := noteIndex, noteHead
  * ```
  * `blockLength` counts all numbers of the block including itself. `staffKind` is the index of the
@@ -34,7 +35,7 @@ export class BoundsLookupWire {
     public static readonly systemSize = 10;
     public static readonly masterBarSize = 15;
     public static readonly barSize = 15;
-    public static readonly beatSize = 15;
+    public static readonly beatSize = 16;
     public static readonly noteSize = 5;
 
     public static encode(lookup: BoundsLookup): Float64Array {
@@ -71,6 +72,7 @@ export class BoundsLookupWire {
                         data[i++] = voice.bar.index;
                         data[i++] = voice.index;
                         data[i++] = model.index;
+                        data[i++] = ModelUtils.countBendTargets(voice, model.index);
                         data[i++] = beat.onNotesX;
                         i = BoundsLookupWire._writeBounds(data, i, beat.visualBounds);
                         i = BoundsLookupWire._writeBounds(data, i, beat.realBounds);
@@ -127,14 +129,15 @@ export class BoundsLookupWire {
                     const beatCount = data[i++];
                     for (let k = 0; k < beatCount; k++) {
                         const beat = new BeatBounds();
-                        beat.beat =
-                            tracks[data[i]].staves[data[i + 1]].bars[data[i + 2]].voices[data[i + 3]].beats[
-                                data[i + 4]
-                            ];
-                        beat.onNotesX = data[i + 5];
-                        beat.visualBounds = BoundsLookupWire._readBounds(data, i + 6);
-                        beat.realBounds = BoundsLookupWire._readBounds(data, i + 10);
-                        i += 14;
+                        beat.beat = BoundsLookup.resolveBeat(
+                            tracks[data[i]].staves[data[i + 1]].bars[data[i + 2]].voices[data[i + 3]],
+                            data[i + 4],
+                            data[i + 5]
+                        );
+                        beat.onNotesX = data[i + 6];
+                        beat.visualBounds = BoundsLookupWire._readBounds(data, i + 7);
+                        beat.realBounds = BoundsLookupWire._readBounds(data, i + 11);
+                        i += 15;
                         const noteCount = data[i++];
                         if (noteCount >= 0) {
                             beat.notes = [];

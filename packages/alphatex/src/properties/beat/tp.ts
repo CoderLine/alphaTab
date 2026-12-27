@@ -6,7 +6,7 @@ export const tp: PropertyDefinition = {
     property: 'tp',
     snippet: 'tp $1$0',
     shortDescription: 'Tremolo Picking',
-    longDescription: `Add a tremolo picking to the beat.`,
+    longDescription: `Add a tremolo picking to the beat. Flags and beams count in addition to the marks: three marks are 32nd notes on a quarter note or longer, and 64th notes on an 8th note.`,
     signatures: [
         {
             parameters: [

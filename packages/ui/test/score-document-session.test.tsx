@@ -14,6 +14,8 @@ vi.mock('../src/player/PlayerProvider', () => ({
         select({ renderedTracks: [], tracks: [] })
 }));
 
+vi.mock('@coderline/alphatab-react', () => ({ useAlphaTabElements: () => ({ scrollElement: null }) }));
+
 const KEY = 'test.score-document';
 
 const adapter: ScoreDocumentAdapter = {

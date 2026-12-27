@@ -20,6 +20,7 @@ interface TrackInfo {
 }
 
 const NO_TRACKS: alphaTab.model.Track[] = [];
+const BAR_RANGE_SETTINGS: alphaTab.json.SettingsJson = { display: { startBar: 29, barCount: 4 } };
 
 const Inner: React.FC = () => {
   const api = useAlphaTabApi();
@@ -124,7 +125,7 @@ const Inner: React.FC = () => {
 export const TrackSwitcher: React.FC<TrackSwitcherProps> = ({
   showCode = true,
 }) => {
-  const site = useSiteAlphaTabSettings();
+  const site = useSiteAlphaTabSettings({ settings: BAR_RANGE_SETTINGS });
   const code = `const api = new alphaTab.AlphaTabApi(container, {
   core: {
     file: '/scores/song.gp5',
@@ -141,9 +142,8 @@ api.renderTracks([api.score.tracks[0], api.score.tracks[1]]);`;
 
   return (
     <div>
-      {/* Bach Prelude BWV 999 — PD single/multi-staff piece already shipped in the repo. */}
       <AlphaTabProvider
-        file="/files/Bach_Prelude_BWV999.gp"
+        file="/files/iron-waltz-band.gp"
         tracks={[0]}
         configureSettings={site.configureSettings}
         settings={site.settings}

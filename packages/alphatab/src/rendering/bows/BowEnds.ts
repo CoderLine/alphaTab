@@ -18,7 +18,8 @@ export class BowEnds {
      * x and renderer-local y, and into {@link Bow.start} and {@link Bow.end}.
      * `start` and `end` are the containers of the ends attached to the staff being placed, `null` for an end hanging
      * at the staff edge: its x is NaN and its y that of the other end, or of the start note when both hang. With
-     * `level`, both ends take the outer of their two heights.
+     * `level`, both ends take the outer of their two heights. A tie shorter than 1.5 staff spaces gives up as much of its
+     * distance to the ledger lines as it lacks.
      */
     public static place(
         bow: Bow,
@@ -43,6 +44,13 @@ export class BowEnds {
         c[1] = y0;
         c[6] = end !== null ? BowEnds.originX(end) + bow.end.x : Number.NaN;
         c[7] = y3;
+        if (bow.kind === BowKind.Tie && start !== null && end !== null) {
+            const missing = 1.5 * start.renderer.smuflMetrics.oneStaffSpace - (c[6] - c[0]);
+            if (missing > 0) {
+                c[0] = Math.max(c[0] - missing / 2, BowEnds.originX(start) + bow.start.nearX);
+                c[6] = Math.min(c[6] + missing / 2, BowEnds.originX(end) + bow.end.nearX);
+            }
+        }
     }
 
     /**
@@ -159,16 +167,16 @@ export class BowEnds {
     }
 
     /**
-     * Requires each tie created on `renderer` that starts and ends in its bar, at no grace beat, to leave 1.5 staff
-     * spaces between its ends, as a span rod on the bar's layouting info; the ends stand where {@link place} puts
-     * them. Called once per bar measure.
+     * Requires each tie created on `renderer` that starts and ends in its bar, at no grace beat, to leave half a
+     * staff space between its ends, as a span rod on the bar's layouting info; the ends stand at their
+     * {@link BowEnd.nearX}. Called once per bar measure.
      */
     public static addSpanRods(renderer: BarRendererBase): void {
         const groups = renderer.bowGroupsOrNull;
         if (groups === null) {
             return;
         }
-        const min = 1.5 * renderer.smuflMetrics.oneStaffSpace;
+        const min = 0.5 * renderer.smuflMetrics.oneStaffSpace;
         for (let i = 0; i < groups.length; i++) {
             const bows = groups[i];
             for (let j = 0; j < bows.length; j++) {
@@ -187,7 +195,7 @@ export class BowEnds {
                     renderer.layoutingInfo.addSpanRod(
                         startBeat.absoluteDisplayStart,
                         endBeat.absoluteDisplayStart,
-                        min + BowEnds._onTimeOffset(start, bow.start.x) - BowEnds._onTimeOffset(end, bow.end.x)
+                        min + BowEnds._onTimeOffset(start, bow.start.nearX) - BowEnds._onTimeOffset(end, bow.end.nearX)
                     );
                 }
             }

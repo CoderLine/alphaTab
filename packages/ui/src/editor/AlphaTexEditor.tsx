@@ -163,7 +163,16 @@ export const AlphaTexEditor = React.forwardRef<AlphaTexEditorHandle, AlphaTexEdi
                         aria-label={ariaLabel}
                     />
                 )}
-                <div ref={hostRef} className={clsx(styles.host, !ready && styles.hostLoading)} />
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: a "/" shortcut of the page (site search) does not recognize Monaco's EditContext element as a text field */}
+                <div
+                    ref={hostRef}
+                    className={clsx(styles.host, !ready && styles.hostLoading)}
+                    onKeyDown={(e) => {
+                        if (e.key === '/') {
+                            e.stopPropagation();
+                        }
+                    }}
+                />
             </div>
         );
     },

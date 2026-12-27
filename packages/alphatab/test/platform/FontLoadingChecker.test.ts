@@ -188,12 +188,16 @@ describe('FontLoadingCheckerTests', () => {
         await vi.advanceTimersByTimeAsync(5000);
         await next();
         expect(log.warnings).toEqual(["Could not load font 'Web Font' within 5 seconds"]);
-        expect(loads.map(l => l.font)).toEqual(['normal normal 1em "Web Font"', 'normal normal 1em "Second Font"']);
+        expect(loads.map(l => l.font)).toEqual([
+            'normal normal 1em "Web Font"',
+            'normal normal 1em "Web Font"',
+            'normal normal 1em "Second Font"'
+        ]);
 
         // the abandoned family settles late without effect
         loads[0].reject(new Error('timeout'));
         await next();
-        expect(loads.length).toBe(2);
+        expect(loads.length).toBe(3);
 
         await vi.advanceTimersByTimeAsync(10000);
         expect(log.warnings).toEqual([
@@ -202,7 +206,7 @@ describe('FontLoadingCheckerTests', () => {
             "Could not load font 'Second Font' within 10 seconds"
         ]);
 
-        loads[1].resolve([]);
+        loads[2].resolve([]);
         await next();
         expect(loaded).toEqual(['Second Font']);
         await vi.advanceTimersByTimeAsync(10000);
@@ -241,6 +245,43 @@ describe('FontLoadingCheckerTests', () => {
         await next();
         expect(loaded).toEqual(['Web Font']);
         expect(log.warnings).toEqual([]);
+    });
+
+    it('reports-a-failed-font-once-and-to-later-handlers', async () => {
+        const { checker, loads } = start(['Web Font'], ['normal normal']);
+        const failures: Error[] = [];
+        checker.fontLoadFailed.on(e => failures.push(e));
+        await next();
+        expect(failures).toEqual([]);
+
+        const error = new Error('404');
+        loads[0].reject(error);
+        await next();
+        await vi.advanceTimersByTimeAsync(20000);
+        expect(failures).toEqual([error]);
+        expect(loads.length).toBe(1);
+
+        checker.fontLoadFailed.on(e => failures.push(e));
+        expect(failures).toEqual([error, error]);
+        expect(checker.isFontLoaded).toBe(false);
+    });
+
+    it('asks-again-for-a-slow-font-without-reporting-it', async () => {
+        const { checker, loaded, loads } = start(['Web Font'], ['normal normal']);
+        const failures: Error[] = [];
+        checker.fontLoadFailed.on(e => failures.push(e));
+        await next();
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(loads.map(l => l.font)).toEqual([
+            'normal normal 1em "Web Font"',
+            'normal normal 1em "Web Font"',
+            'normal normal 1em "Web Font"'
+        ]);
+
+        loads[0].resolve([]);
+        await next();
+        expect(loaded).toEqual(['Web Font']);
+        expect(failures).toEqual([]);
     });
 
     it('waits-5-seconds-for-the-next-family-after-a-failure', async () => {

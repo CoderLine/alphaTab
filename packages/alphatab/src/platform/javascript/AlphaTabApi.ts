@@ -61,6 +61,21 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
     }
 
     /**
+     * @inheritdoc
+     */
+    public override updateSettings(change?: ((settings: Settings) => void) | SettingsJson | Settings): void {
+        if (typeof change === 'object') {
+            const resources = this.settings.display.resources;
+            const musicFont = resources.smuflFontFamilyName;
+            SettingsSerializer.fromJson(this.settings, change);
+            // names the music font loaded for this API object, which other settings objects do not know
+            resources.smuflFontFamilyName = musicFont;
+            change = undefined;
+        }
+        super.updateSettings(change);
+    }
+
+    /**
      * Opens a popup window with the rendered music notation for printing.
      * @param width An optional custom width as CSS width that should be used. Best is to use a CSS width that is suitable for your preferred page size.
      * @param additionalSettings An optional parameter to specify additional setting values which should be respected during printing ({@since 1.2.0})
@@ -131,6 +146,8 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
           <body></body>
         </html>
         `);
+        // Firefox keeps `document.fonts.ready` of an open document pending
+        preview.document.close();
         const score = this.score;
         if (score) {
             if (score.artist && score.title) {

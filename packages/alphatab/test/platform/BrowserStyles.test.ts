@@ -24,13 +24,12 @@ describe('BrowserStylesTests', () => {
         vi.unstubAllGlobals();
     });
 
-    function createFacade(element: FakeElement): BrowserPlatformFacade {
+    function createFacade(element: FakeElement, settings: Settings = new Settings()): BrowserPlatformFacade {
         // the constructor requires a browser
         const facade = Object.create(BrowserPlatformFacade.prototype) as BrowserPlatformFacade;
         const state = facade as unknown as Record<string, unknown>;
         state.rootElement = element;
         state._fontCheckers = new Map<string, FontLoadingChecker>();
-        const settings = new Settings();
         settings.core.useWorkers = false;
         const surface = new AlphaTabSurface(
             () => 0,
@@ -53,6 +52,21 @@ describe('BrowserStylesTests', () => {
         expect(styleIds(element)).toEqual([]);
         facade.destroy();
         expect(styleIds(document.head)).toEqual(['alphaTabStyleShared']);
+    });
+
+    it('an-empty-font-list-uses-the-default-music-font', () => {
+        const document = new FakeWindow().document;
+        const element = document.createElement('div');
+        const other = document.createElement('div');
+        document.body.appendChild(element);
+        document.body.appendChild(other);
+        const settings = new Settings();
+        settings.fillFromJson({ core: { smuflFontSources: null as never } });
+        const facade = createFacade(element);
+        const otherFacade = createFacade(other, settings);
+        expect(styleIds(document.head)).toEqual(['alphaTabStyleShared', 'alphaTabStyle']);
+        facade.destroy();
+        otherFacade.destroy();
     });
 
     it('a-container-in-a-shadow-root-holds-copies-until-destroy', () => {

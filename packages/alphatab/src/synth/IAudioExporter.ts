@@ -60,7 +60,7 @@ export class AudioExportOptions {
      * No values from the currently active synthesizer are applied.
      *
      * The key is the MIDI channel instead of the track index when the options are passed to
-     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * {@link IAudioExporterWorker.initialize} directly.
      */
     public trackVolume: Map<number, number> = new Map<number, number>();
 
@@ -71,7 +71,7 @@ export class AudioExportOptions {
      * No values from the currently active synthesizer are applied.
      *
      * The key is the MIDI channel instead of the track index when the options are passed to
-     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * {@link IAudioExporterWorker.initialize} directly.
      * @since 1.10.0
      */
     public trackProgram: Map<number, number> = new Map<number, number>();
@@ -83,7 +83,7 @@ export class AudioExportOptions {
      * No values from the currently active synthesizer are applied.
      *
      * The key is the MIDI channel instead of the track index when the options are passed to
-     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * {@link IAudioExporterWorker.initialize} directly.
      * @since 1.10.0
      */
     public trackBalance: Map<number, number> = new Map<number, number>();
@@ -95,7 +95,7 @@ export class AudioExportOptions {
      * No values from the currently active synthesizer are applied.
      *
      * The key is the MIDI channel instead of the track index when the options are passed to
-     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
+     * {@link IAudioExporterWorker.initialize} directly.
      */
     public trackTranspositionPitches: Map<number, number> = new Map<number, number>();
 }

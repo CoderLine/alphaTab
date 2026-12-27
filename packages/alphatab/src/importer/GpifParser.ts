@@ -2557,7 +2557,8 @@ export class GpifParser {
                     this._parseNoteProperties(c, note, beat);
                     break;
                 case 'Velocity': {
-                    const velocity = GpifParser._parseIntSafe(c.innerText, -1);
+                    // a MIDI velocity is a whole number, other values say nothing about the volume
+                    const velocity = c.innerText.includes('.') ? -1 : GpifParser._parseIntSafe(c.innerText, -1);
                     if (velocity >= 0 && velocity <= 127) {
                         note.playbackVelocity = velocity;
                     }

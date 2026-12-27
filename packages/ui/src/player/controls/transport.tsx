@@ -23,7 +23,8 @@ export const Transport: React.FC = () => {
     const state = usePlayerState();
     const controls = usePlayerControls();
     const { playback, view } = state;
-    const notReady = !playback.isReadyForPlayback;
+    const preparing = !!state.currentScore && !playback.isReadyForPlayback;
+    const disabled = !state.currentScore || preparing;
     const synthOnly = playback.effective !== null && playback.effective !== 'synthesizer' ? SYNTH_ONLY : null;
     const loopBars = state.loopRangeBars?.bars;
     const loopHint = !state.loopRangeBars
@@ -35,15 +36,15 @@ export const Transport: React.FC = () => {
             <div className={styles.row}>
                 <button
                     type="button"
-                    className={clsx(styles.playBtn, notReady && styles.playBtnPreparing)}
+                    className={clsx(styles.playBtn, preparing && styles.playBtnPreparing)}
                     onClick={() => controls?.playPause()}
-                    disabled={notReady}
-                    aria-busy={notReady}
-                    aria-label={notReady ? 'Preparing playback' : state.isPlaying ? 'Pause' : 'Play'}
+                    disabled={disabled}
+                    aria-busy={preparing}
+                    aria-label={preparing ? 'Preparing playback' : state.isPlaying ? 'Pause' : 'Play'}
                 >
                     {state.isPlaying ? <IconPause size={13} aria-hidden="true" /> : <IconPlay size={13} aria-hidden="true" />}
                 </button>
-                <IconButton label="Stop" onClick={() => controls?.stop()} disabled={notReady}>
+                <IconButton label="Stop" onClick={() => controls?.stop()} disabled={disabled}>
                     <IconStop size={12} aria-hidden="true" />
                 </IconButton>
                 <span className={styles.time}>{formatTime(state.currentTime)}</span>

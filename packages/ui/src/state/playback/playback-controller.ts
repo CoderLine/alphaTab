@@ -241,6 +241,14 @@ export class PlaybackController {
         this.source = source;
     }
 
+    /** Forgets the score and its backing track until the next one loads. */
+    closeScore(): void {
+        this.source = null;
+        this.score = null;
+        this.patch({ notice: null });
+        this.reconcile();
+    }
+
     /**
      * Forces a source for this instance regardless of the site-wide preference; `null` returns to the
      * preference. Stays in effect across score loads. Ignored for instances with a fixed source.
@@ -275,8 +283,8 @@ export class PlaybackController {
     /** Destroys and recreates the player in its current mode, keeping the position and resuming playback. */
     rebuildPlayer(): void {
         const { PlayerMode } = alphaTab;
-        const mode = this.api.actualPlayerMode;
-        if (mode === PlayerMode.Disabled) { return; }
+        const mode = this.api.settings.player.playerMode;
+        if (this.api.actualPlayerMode === PlayerMode.Disabled) { return; }
         this.holdPosition();
         this.api.pause();
         this.api.settings.player.playerMode = PlayerMode.Disabled;
@@ -507,19 +515,20 @@ export class PlaybackController {
     }
 
     private resolveTarget(): PlaybackSourceKind | null {
-        if (this.options.fixedSource) { return this.effectiveSource(); }
+        const canPlayBackingTrack = this.hasBackingTrack() && !this.backingTrackFailure;
+        if (this.options.fixedSource) {
+            const source = this.effectiveSource();
+            return source === 'backingTrack' && !canPlayBackingTrack ? null : source;
+        }
         if (!this.score) { return null; }
         if (this.sourceOverride === 'externalMedia' || this.sourceOverride === 'synthesizer') {
             return this.sourceOverride;
         }
         if (this.sourceOverride === 'backingTrack') {
-            return this.hasBackingTrack() && !this.backingTrackFailure ? 'backingTrack' : 'synthesizer';
+            return canPlayBackingTrack ? 'backingTrack' : 'synthesizer';
         }
         const preference = this.preferences.getSnapshot().source;
-        if (preference === 'synthesizer' || !this.hasBackingTrack() || this.backingTrackFailure) {
-            return 'synthesizer';
-        }
-        return 'backingTrack';
+        return preference === 'synthesizer' || !canPlayBackingTrack ? 'synthesizer' : 'backingTrack';
     }
 
     private effectiveSource(): PlaybackSourceKind | null {
@@ -639,9 +648,7 @@ export class PlaybackController {
             }
         }
         this.patch({ preparing: null });
-        if (!this.options.fixedSource) {
-            this.switchMode('synthesizer');
-        }
+        this.switchMode('synthesizer');
         this.feedSoundFont();
         this.scorePrepared = true;
         this.refresh();
@@ -697,9 +704,7 @@ export class PlaybackController {
 
     private applyExternalMedia(): void {
         this.patch({ preparing: null });
-        if (!this.options.fixedSource) {
-            this.switchMode('externalMedia');
-        }
+        this.switchMode('externalMedia');
         this.scorePrepared = true;
         this.refresh();
     }
@@ -734,6 +739,7 @@ export class PlaybackController {
 
     /** Switches alphaTab to the given source, keeping the position. Returns whether a new player was requested. */
     private switchMode(kind: PlaybackSourceKind): boolean {
+        if (this.options.fixedSource) { return false; }
         const { PlayerMode } = alphaTab;
         const mode =
             kind === 'synthesizer' ? PlayerMode.EnabledSynthesizer :

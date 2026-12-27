@@ -83,7 +83,7 @@ export class BowObstacles {
         this._lo = Math.min(o[8], o[14]) + thickness;
         this._hi = Math.max(o[8], o[14]) - thickness;
         const near = start === null ? staff.edgeBeat(bow.endBeat.voice.index, true) : null;
-        const startColumn = near !== null && near !== end ? BowEnds.originX(near) : this._column(start, false);
+        const startColumn = near !== null ? BowEnds.originX(near) : this._column(start, false);
         this._solver.begin(o, bow.up, startColumn, this._column(end, true), level, sp);
         // one notation per staff: where its slurs clear nothing, its bars trace nothing
         if (first.tracesContent) {

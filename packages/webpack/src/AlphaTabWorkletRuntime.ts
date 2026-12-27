@@ -117,6 +117,19 @@ export function registerWorkletRuntime(pluginName: string, compiler: webpackType
     }
 
     compiler.hooks.thisCompilation.tap(pluginName, compilation => {
+        if (compiler.webpack.dependencies?.WorkerAndWorkletPlugin) {
+            compilation.hooks.succeedModule.tap(pluginName, module => {
+                for (const block of module.blocks) {
+                    // Entries added for every worker, like the client of webpack-dev-server, cannot run in a worklet.
+                    const entry = block.dependencies.find(d =>
+                        workletEntryPattern.test((d as webpackTypes.dependencies.ModuleDependency).request)
+                    );
+                    if (entry) {
+                        block.dependencies = [entry];
+                    }
+                }
+            });
+        }
         compilation.hooks.additionalTreeRuntimeRequirements.tap(pluginName, (chunk, runtimeRequirements) => {
             if (isWorkletEntryChunk(compilation, chunk)) {
                 compilation.addRuntimeModule(chunk, new WorkletChunkInstallRuntimeModule());

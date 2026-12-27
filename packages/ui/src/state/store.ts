@@ -235,6 +235,7 @@ export class PlayerStore {
         this.api.pause();
     }
     playPause(): void {
+        if (!this.snapshot.currentScore) { return; }
         // A pending start already shows as playback, so the toggle means pause.
         if (this.playback.cancelStart()) { return; }
         if (this.snapshot.isPlaying || !this.playback.start()) { this.api.playPause(); }
@@ -567,6 +568,14 @@ export class PlayerStore {
         return { rendered: true, diagnostics };
     }
 
+    /** Takes the score off the page; the API keeps it until the next one loads. */
+    closeScore(): void {
+        this.stop();
+        this.playback.closeScore();
+        const { currentScore, tracks, renderedTracks, currentTime, endTime, totalBars, loopRangeBars } = initialPlayerStoreState;
+        this.update({ currentScore, tracks, renderedTracks, currentTime, endTime, totalBars, loopRangeBars });
+    }
+
     /** Tries the preferred playback source again after it could not be loaded. */
     retryPlayback(): void {
         this.playback.retry();
@@ -710,13 +719,13 @@ export class PlayerStore {
             this.update({ isRendering: true });
         }));
         this.unsubscribers.push(this.api.postRenderFinished.on(() => {
-            this.update({ isRendering: false, renderedTracks: [...this.api.tracks] });
+            this.update({ isRendering: false, renderedTracks: this.snapshot.currentScore ? [...this.api.tracks] : [] });
         }));
         this.unsubscribers.push(this.api.playerStateChanged.on((e) => {
             this.update({ isPlaying: this.isPlaying(e.state) });
         }));
         this.unsubscribers.push(this.api.playerPositionChanged.on((e) => {
-            if (!this.playback.acceptPosition(e.currentTick)) { return; }
+            if (!this.snapshot.currentScore || !this.playback.acceptPosition(e.currentTick)) { return; }
             this.update({ currentTime: e.currentTime, endTime: e.endTime });
         }));
         this.unsubscribers.push(this.api.playbackRangeChanged.on(({ playbackRange }) => {

@@ -163,6 +163,11 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             }
         }
         settings.display.resources.smuflFontFamilyName = this._webFont.familyName;
+        if (this._webFont.elements.get(this._styleDocument)!.element.sheet === null) {
+            this._reportError(
+                "The Content Security Policy of the page blocks the inline styles of alphaTab, so the score has no note heads and other symbols (allow 'unsafe-inline' in style-src)."
+            );
+        }
         this._file = settings.core.file;
         if (this._isWorkerTextMeasurement(settings)) {
             this._prepareFontCollection(true);
@@ -349,7 +354,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
      */
     public createWorkerPlayer(): IAlphaSynth | null {
         if (!('AudioContext' in window) || !WebWorkerFactories.createAlphaSynthWebWorker) {
-            Logger.error('Player', 'Player requires webworkers and web audio api, browser unsupported');
+            this._reportError('The browser does not support the Web Audio API or web workers, so there is no player.');
             return null;
         }
 
@@ -697,8 +702,9 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
         // SmuFl Font Specific style
 
-        const smuflFontSources =
-            settings.core.smuflFontSources ?? CoreSettings.buildDefaultSmuflFontSources(settings.core.fontDirectory);
+        const smuflFontSources = settings.core.smuflFontSources?.size
+            ? settings.core.smuflFontSources
+            : CoreSettings.buildDefaultSmuflFontSources(settings.core.fontDirectory);
 
         // create a simple unique hash for the font source definition
         // as data urls might be used we don't want to just use the plain strings.
@@ -709,7 +715,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         if (registeredWebFonts.has(hash)) {
             const webFont = registeredWebFonts.get(hash)!;
             this._fontCheckers.set(webFont.familyName, webFont.checker);
-            this._unsubscribeMusicFont = webFont.checker.fontLoaded.on(() => this._updateCanRender());
+            this._subscribeMusicFont(webFont.checker);
             this._createStyleElement(webFont, root);
             this._webFont = webFont;
             return;
@@ -746,7 +752,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
             }`;
 
         const checker = new FontLoadingChecker(root, [familyName]);
-        this._unsubscribeMusicFont = checker.fontLoaded.on(() => this._updateCanRender());
+        this._subscribeMusicFont(checker);
         this._fontCheckers.set(familyName, checker);
         checker.checkForFontAvailability();
 
@@ -763,6 +769,28 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
 
         registeredWebFonts.set(hash, webFont);
         this._webFont = webFont;
+    }
+
+    private _subscribeMusicFont(checker: FontLoadingChecker): void {
+        const unsubscribeLoaded = checker.fontLoaded.on(() => this._updateCanRender());
+        const unsubscribeFailed = checker.fontLoadFailed.on(e =>
+            this._reportError(
+                'The music font did not load, so the score stays empty. Its files could not be downloaded (check core.fontDirectory or core.smuflFontSources) or the Content Security Policy of the page blocks them (check font-src).',
+                e
+            )
+        );
+        this._unsubscribeMusicFont = () => {
+            unsubscribeLoaded();
+            unsubscribeFailed();
+        };
+    }
+
+    /**
+     * Raises the `error` event once the app had the chance to subscribe, for errors found while the API object is
+     * created.
+     */
+    private _reportError(message: string, cause?: Error): void {
+        this.beginInvoke(() => this._api.onError(new AlphaTabError(AlphaTabErrorType.General, message, cause)));
     }
 
     private _createStyleElement(webFont: RegisteredWebFont, root: Document) {
