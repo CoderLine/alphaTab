@@ -263,3 +263,32 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         expect(warnings.some(w => w.includes("Set it to 'global'"))).toBe(true);
     });
 });
+
+it('keeps-additional-worker-entries-out-of-the-worklet', { timeout: 60000 }, async () => {
+    const { errors, stats } = await bundle('webpack', {
+        mode: 'development',
+        context: path.resolve('./test-data/project'),
+        entry: './src/app.mjs',
+        output: {
+            path: path.resolve('./test-data/project/out/additional-worker-entries')
+        },
+        plugins: [
+            new AlphaTabWebPackPlugin({ assetOutputDir: false }),
+            // webpack-dev-server adds its client to every worker like this
+            (compiler: webpack.Compiler) => {
+                compiler.hooks.thisCompilation.tap('test', compilation => {
+                    webpack.dependencies.WorkerAndWorkletPlugin.getCompilationHooks(compilation).additionalEntries.tap(
+                        'test',
+                        requests => [...requests, 'data:text/javascript,globalThis.devClient = true;']
+                    );
+                });
+            }
+        ]
+    });
+    expect(errors).toEqual([]);
+
+    const [worker] = chunksWithModule(stats!, /[\\/]alphaTab\.worker\.mjs$/);
+    const [worklet] = chunksWithModule(stats!, /[\\/]alphaTab\.worklet\.mjs$/);
+    expect(readChunk(stats!, worker)).toContain('devClient');
+    expect(readChunk(stats!, worklet)).not.toContain('devClient');
+});
