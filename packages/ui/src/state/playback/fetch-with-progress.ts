@@ -6,7 +6,8 @@ export interface DownloadProgress {
 /**
  * Downloads `url` completely. `onProgress` receives the bytes read so far and
  * the expected size (`Content-Length`, else `expectedBytes`, else 0).
- * Rejects on HTTP errors and on a body shorter than its declared length.
+ * Rejects on HTTP errors, on an HTML page, which some servers answer for missing files, and on a
+ * body shorter than its declared length.
  */
 export async function fetchWithProgress(
     url: string,
@@ -16,6 +17,9 @@ export async function fetchWithProgress(
     const response = await fetch(url);
     if (!response.ok) {
         throw new Error(`${url}: HTTP ${response.status}`);
+    }
+    if (response.headers.get('content-type')?.startsWith('text/html')) {
+        throw new Error(`${url}: not found`);
     }
     // With a content-encoding the header counts compressed bytes, not what the reader yields.
     const encoded = !!response.headers.get('content-encoding');

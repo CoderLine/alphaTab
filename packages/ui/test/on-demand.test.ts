@@ -15,6 +15,7 @@ const FONTS = [{ id: 'default' }, { id: 'other' }] as SoundFontEntry[];
 
 /** A SoundFont library whose downloads the test finishes. */
 class ManualLibrary extends SoundFontLibrary {
+    override prefetch = vi.fn();
     downloads: { id: string; finish: () => void; fail: () => void }[] = [];
 
     constructor() {
@@ -178,6 +179,14 @@ describe('players on demand', () => {
         for (const { api } of players) {
             expect(api.play).not.toHaveBeenCalled();
         }
+    });
+
+    it('prefetch the SoundFont unless the user chose another one', () => {
+        expect(fonts.prefetch).toHaveBeenCalled();
+        fonts.prefetch.mockClear();
+        preferences.setSoundFont('other');
+        createPlayer().store.destroy();
+        expect(fonts.prefetch).not.toHaveBeenCalled();
     });
 
     it('are released from memory once destroyed', async () => {

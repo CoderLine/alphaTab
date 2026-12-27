@@ -210,6 +210,9 @@ export class PlaybackController {
         );
         if (this.soundFonts) {
             this.unsubscribers.push(this.soundFonts.subscribe(this.onLibraryChanged));
+            if (this.onDemand && this.preferences.getSnapshot().soundFontId === this.soundFonts.find(null).id) {
+                this.soundFonts.prefetch();
+            }
         }
         this.reconcile();
     }
