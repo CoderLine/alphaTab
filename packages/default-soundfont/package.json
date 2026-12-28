@@ -1,6 +1,6 @@
 {
     "name": "@coderline/alphatab-default-soundfont",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "private": true,
     "type": "module",
     "license": "MPL-2.0",
@@ -11,7 +11,7 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "@coderline/alphasynth": "^1.10.0"
+        "@coderline/alphasynth": "^1.11.0"
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.11",
