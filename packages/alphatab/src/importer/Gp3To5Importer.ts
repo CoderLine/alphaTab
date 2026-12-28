@@ -525,7 +525,12 @@ export class Gp3To5Importer extends ScoreImporter {
             let existentAlternatives: number = 0;
             while (currentMasterBar) {
                 // found another repeat ending?
-                if (currentMasterBar.isRepeatEnd && currentMasterBar !== previousMasterBar) {
+                // an ending right after it still belongs to the same repeat
+                if (
+                    currentMasterBar.isRepeatEnd &&
+                    currentMasterBar !== previousMasterBar &&
+                    currentMasterBar.nextMasterBar!.alternateEndings === 0
+                ) {
                     break;
                 }
                 // found the opening?

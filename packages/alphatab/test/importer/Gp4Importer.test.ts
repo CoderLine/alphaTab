@@ -2,6 +2,7 @@ import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { TestPlatform } from 'test/TestPlatform';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 describe('Gp4ImporterTest', () => {
@@ -88,6 +89,65 @@ describe('Gp4ImporterTest', () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro4/vibrato.gp4');
         const score: Score = reader.readScore();
         GpImporterTestHelper.checkVibrato(score, true);
+    });
+
+    async function testAlternateEndings(bars: number[][], expected: number[]): Promise<void> {
+        const data = await TestPlatform.loadFile('test-data/guitarpro4/effects.gp4');
+        // the master bars 14 to 20 of the file, all without repeats
+        const offsets = [1047, 1063, 1064, 1081, 1097, 1113, 1114];
+        const patched: number[] = [];
+        let end = 0;
+        for (let i = 0; i < offsets.length; i++) {
+            for (let k = end; k < offsets[i]; k++) {
+                patched.push(data[k]);
+            }
+            // start, repeats, highest pass of the ending
+            const bar = i < bars.length ? bars[i] : [0, 0, 0];
+            patched.push(
+                data[offsets[i]] | (bar[0] > 0 ? 0x04 : 0) | (bar[1] > 0 ? 0x08 : 0) | (bar[2] > 0 ? 0x10 : 0)
+            );
+            if (bar[1] > 0) {
+                patched.push(bar[1]);
+            }
+            if (bar[2] > 0) {
+                patched.push(bar[2]);
+            }
+            end = offsets[i] + 1;
+        }
+        for (let k = end; k < data.length; k++) {
+            patched.push(data[k]);
+        }
+
+        const score = GpImporterTestHelper.prepareImporterWithBytes(new Uint8Array(patched)).readScore();
+        expect(score.masterBars.length).toBe(32);
+        expect(score.masterBars.slice(13, 20).map(m => m.alternateEndings)).toEqual(expected);
+    }
+
+    it('alternate-endings', async () => {
+        // passes 1-3, 4, 5-8
+        await testAlternateEndings(
+            [
+                [1, 0, 0],
+                [0, 1, 3],
+                [0, 1, 4],
+                [0, 0, 8]
+            ],
+            [0, 0x07, 0x08, 0xf0, 0, 0, 0]
+        );
+    });
+
+    it('alternate-endings-second-repeat-without-start', async () => {
+        await testAlternateEndings(
+            [
+                [1, 0, 0],
+                [0, 1, 1],
+                [0, 1, 2],
+                [0, 0, 0],
+                [0, 1, 1],
+                [0, 0, 2]
+            ],
+            [0, 1, 2, 0, 1, 2, 0]
+        );
     });
 
     it('trills', async () => {
