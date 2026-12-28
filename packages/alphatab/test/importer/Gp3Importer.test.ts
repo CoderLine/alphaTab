@@ -4,6 +4,7 @@ import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 describe('Gp3ImporterTest', () => {
@@ -99,7 +100,14 @@ describe('Gp3ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro3/vibrato.gp3');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, false);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.notes[0].vibrato)).toEqual([
+            VibratoType.Slight,
+            VibratoType.Slight,
+            VibratoType.Slight,
+            VibratoType.Slight
+        ]);
+        expect(beats.every(b => b.vibrato === VibratoType.None)).toBe(true);
     });
 
     it('other-effects', async () => {
@@ -148,6 +156,20 @@ describe('Gp3ImporterTest', () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro3/effects.gp3');
         const score: Score = reader.readScore();
         GpImporterTestHelper.checkEffects(score);
+        // finger vibrato on beat 1 and 2, tremolo bar vibrato on beat 3 and 4
+        const beats = score.tracks[0].staves[0].bars[15].voices[0].beats;
+        expect(beats.map(b => b.notes[0].vibrato)).toEqual([
+            VibratoType.Slight,
+            VibratoType.Slight,
+            VibratoType.None,
+            VibratoType.None
+        ]);
+        expect(beats.map(b => b.vibrato)).toEqual([
+            VibratoType.None,
+            VibratoType.None,
+            VibratoType.Wide,
+            VibratoType.Wide
+        ]);
     });
 
     it('strings', async () => {

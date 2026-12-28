@@ -671,7 +671,7 @@ describe('Gp7ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/vibrato.gp');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Slight);
     });
 
     it('trills', async () => {

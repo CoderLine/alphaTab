@@ -23,6 +23,7 @@ import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { TestPlatform } from 'test/TestPlatform';
@@ -206,7 +207,7 @@ describe('Gp5ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/vibrato.gp5');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Wide);
     });
 
     it('trills', async () => {

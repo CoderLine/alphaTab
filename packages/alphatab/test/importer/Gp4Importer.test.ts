@@ -2,6 +2,7 @@ import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { TestPlatform } from 'test/TestPlatform';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
@@ -88,7 +89,7 @@ describe('Gp4ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro4/vibrato.gp4');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Wide);
     });
 
     async function testAlternateEndings(bars: number[][], expected: number[]): Promise<void> {
