@@ -182,8 +182,8 @@ export class AlphaSynth implements IAlphaSynth {
      * the web; the core packages of .NET and the JVM have no audio device, there the player renders but
      * nothing is heard: use `createWithAudioDevice` with a device (for example the NAudio device of
      * `AlphaTab.Windows` or the AudioTrack device of the Android package) instead. On .NET the events are
-     * raised through the `SynchronizationContext` current at creation (directly on the synthesis threads
-     * without one); on the JVM they are raised on the synthesis threads.
+     * raised through the `SynchronizationContext` current at creation. Without one, and on the JVM, they are
+     * raised on the synthesis threads or in the thread that calls the player.
      *
      * `player.playerMode` decides what the player plays:
      * * `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song.

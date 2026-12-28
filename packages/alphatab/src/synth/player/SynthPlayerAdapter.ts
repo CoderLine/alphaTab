@@ -12,6 +12,7 @@ import {
     type PlaybackRange as SynthPlaybackRange,
     SynthPlayer
 } from '@coderline/alphasynth/player/SynthPlayer';
+import { ThreadLock } from '@coderline/alphasynth/player/ThreadLock';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
@@ -863,10 +864,14 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     private _removeSoundBanks(): void {
-        for (const id of this._bankIds) {
+        const bankIds = ThreadLock.run(this, () => {
+            const ids = this._bankIds;
+            this._bankIds = [];
+            return ids;
+        });
+        for (const id of bankIds) {
             this._player.removeSoundBank(id);
         }
-        this._bankIds = [];
     }
 
     public loadMidiFile(midi: MidiFile): void {
@@ -989,7 +994,10 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         });
 
         player.bankInfo.on(e => {
-            this._bankIds.push(e.bankId);
+            ThreadLock.run(this, () => {
+                this._bankIds.push(e.bankId);
+                return true;
+            });
         });
 
         player.bankLoaded.on(() => {

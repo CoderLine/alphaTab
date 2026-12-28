@@ -17,14 +17,17 @@ namespace AlphaTab.AlphaSynth.Platform
     /// with the <c>postToMain</c> callback given to the constructor (e.g. a WPF
     /// <c>Dispatcher.BeginInvoke</c>), so <see cref="OnMessage"/> and therefore every
     /// <see cref="SynthPlayer"/> event run on the thread that callback targets. Replies that arrive
-    /// before <see cref="OnMessage"/> is assigned are kept and delivered on assignment.
+    /// before <see cref="OnMessage"/> is assigned the first time are kept and delivered on assignment.
     /// The audio device reads <see cref="Sink"/>; this class does not open a device.
     /// </remarks>
     internal sealed class ManagedThreadSynthOutput : ISynthOutput, ISynthOutputDevices, IDisposable
     {
         private readonly Action<Action> _postToMain;
-        private readonly List<AlphaSynthWorkerMessage> _pending = new();
-        private Action<AlphaSynthWorkerMessage>? _onMessage;
+        /// <summary>
+        /// Keeps the replies until <see cref="OnMessage"/> is assigned and delivers them in order, never in parallel.
+        /// </summary>
+        private readonly InProcessWorkQueue _replies = new();
+        private volatile Action<AlphaSynthWorkerMessage>? _onMessage;
 
         /// <param name="sampleRate">Device sample rate the engine renders at.</param>
         /// <param name="bufferTimeMilliseconds">Audio buffered ahead of the device (ring size).</param>
@@ -52,16 +55,9 @@ namespace AlphaTab.AlphaSynth.Platform
             set
             {
                 _onMessage = value;
-                if (value == null)
+                if (value != null)
                 {
-                    return;
-                }
-
-                while (_pending.Count > 0 && _onMessage == value)
-                {
-                    var msg = _pending[0];
-                    _pending.RemoveAt(0);
-                    value(msg);
+                    _replies.Start(() => { });
                 }
             }
         }
@@ -110,14 +106,7 @@ namespace AlphaTab.AlphaSynth.Platform
 
         private void Deliver(AlphaSynthWorkerMessage msg)
         {
-            var handler = _onMessage;
-            if (handler == null || _pending.Count > 0)
-            {
-                _pending.Add(msg);
-                return;
-            }
-
-            handler(msg);
+            _replies.Enqueue(() => _onMessage?.Invoke(msg));
         }
     }
 }

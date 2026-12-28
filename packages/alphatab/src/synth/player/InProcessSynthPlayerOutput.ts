@@ -126,7 +126,7 @@ export class InProcessSynthPlayerOutput implements ISynthPlayerOutput, SynthWork
     public destroy(): void {
         this._destroyed = true;
         this._onMessage = null;
-        this._queue.destroy();
+        this._queue.destroy(() => {});
     }
 
     public sendToMain(msg: AlphaSynthWorkerMessage): void {

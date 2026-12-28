@@ -65,8 +65,10 @@ export class EventEmitter implements IEventEmitter {
     }
 
     public trigger(): void {
-        for (const l of this._listeners) {
-            l();
+        // by index: a listener can be added meanwhile, here or on another thread
+        const listeners = this._listeners;
+        for (let i = 0; i < listeners.length; i++) {
+            listeners[i]();
         }
     }
 }
@@ -100,8 +102,9 @@ export class EventEmitterOfT<T> implements IEventEmitterOfT<T> {
     }
 
     public trigger(arg: T): void {
-        for (const l of this._listeners) {
-            l(arg);
+        const listeners = this._listeners;
+        for (let i = 0; i < listeners.length; i++) {
+            listeners[i](arg);
         }
     }
 }
