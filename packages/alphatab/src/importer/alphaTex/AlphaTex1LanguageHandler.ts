@@ -3538,9 +3538,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             nodes.push(Atnf.numberMeta('transpose', -staff.transpositionPitch));
         }
 
-        const defaultTransposition = ModelUtils.displayTranspositionPitches.has(staff.track.playbackInfo.program)
-            ? ModelUtils.displayTranspositionPitches.get(staff.track.playbackInfo.program)!
-            : 0;
+        const defaultTransposition =
+            staff.isStringed && ModelUtils.displayTranspositionPitches.has(staff.track.playbackInfo.program)
+                ? ModelUtils.displayTranspositionPitches.get(staff.track.playbackInfo.program)!
+                : 0;
         if (staff.displayTranspositionPitch !== defaultTransposition) {
             nodes.push(Atnf.numberMeta('displaytranspose', -staff.displayTranspositionPitch));
         }

@@ -912,6 +912,80 @@ public class NativeSynthPlayerTests
     }
 
     [TestMethod]
+    public void CreateWithPlatformOutputWorksWithoutUiThread()
+    {
+        // the events are raised on the synthesis threads; the loop only waits
+        var loop = new NativeSynthTestLoop();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            var settings = new Settings();
+            settings.Player.PlayerMode = PlayerMode.EnabledAutomatic;
+            var player = AlphaTab.Synth.AlphaSynth.CreateWithPlatformOutput(settings);
+            try
+            {
+                Assert.IsTrue(loop.RunUntil(() => player.IsReady), "player not ready");
+                player.LoadSoundFont(NativeSynthTestRig.SoundFont(), false);
+                player.LoadMidiFile(NativeSynthTestRig.Midi(OneShortBar));
+                Assert.IsTrue(loop.RunUntil(() => player.IsReadyForPlayback), "not ready for playback");
+
+                var exporter = player.CreateAudioExporter();
+                AssertExport(loop, exporter, new AudioExportOptions());
+                exporter.Destroy();
+            }
+            finally
+            {
+                player.Destroy();
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [TestMethod]
+    public void HandlerWithoutUiThreadLoadsThenThrows()
+    {
+        var loop = new NativeSynthTestLoop();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            var settings = new Settings();
+            settings.Player.PlayerMode = PlayerMode.EnabledAutomatic;
+            var player = AlphaTab.Synth.AlphaSynth.CreateWithPlatformOutput(settings);
+            try
+            {
+                try
+                {
+                    player.Ready.On(() =>
+                    {
+                        player.LoadSoundFont(NativeSynthTestRig.SoundFont(), false);
+                        player.LoadMidiFile(NativeSynthTestRig.Midi(OneShortBar));
+                        throw new InvalidOperationException("handler failed");
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // the player was ready already, so the handler ran here
+                }
+
+                Assert.IsTrue(loop.RunUntil(() => player.IsReadyForPlayback), "not ready for playback");
+            }
+            finally
+            {
+                player.Destroy();
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [TestMethod]
     public void CreateWithPlatformOutputRejectsModesWithoutOutput()
     {
         var settings = new Settings();

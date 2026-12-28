@@ -806,6 +806,28 @@ class NativeSynthPlayerTests {
     }
 
     @Test
+    fun handlerWithoutUiThreadLoadsThenThrows() {
+        val loop = NativeSynthTestLoop()
+        val settings = Settings()
+        settings.player.playerMode = PlayerMode.EnabledAutomatic
+        val player = AlphaSynth.createWithPlatformOutput(settings)
+        try {
+            try {
+                player.ready.on {
+                    player.loadSoundFont(NativeSynthTestRig.soundFont(), false)
+                    player.loadMidiFile(NativeSynthTestRig.midi(ONE_SHORT_BAR))
+                    throw IllegalStateException("handler failed")
+                }
+            } catch (_: IllegalStateException) {
+                // the player was ready already, so the handler ran here
+            }
+            assertTrue("not ready for playback", loop.runUntil { player.isReadyForPlayback })
+        } finally {
+            player.destroy()
+        }
+    }
+
+    @Test
     fun createWithPlatformOutputRejectsModesWithoutOutput() {
         val settings = Settings()
         settings.player.playerMode = PlayerMode.EnabledBackingTrack

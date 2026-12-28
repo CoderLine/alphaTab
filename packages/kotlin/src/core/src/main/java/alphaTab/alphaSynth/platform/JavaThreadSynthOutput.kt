@@ -5,6 +5,7 @@ package alphaTab.alphaSynth.platform
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.ISynthOutput
 import alphaTab.alphaSynth.player.ISynthOutputDevices
+import alphaTab.alphaSynth.player.InProcessWorkQueue
 import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.core.ecmaScript.ArrayBuffer
 import alphaTab.synth.SynthAudioSink
@@ -17,7 +18,7 @@ import alphaTab.synth.SynthAudioSink
  * buffers passes to the worker, nothing is copied). Worker replies are marshalled with
  * [postToMain] (e.g. `Handler(Looper.getMainLooper())::post`), so [onMessage] and therefore every
  * `SynthPlayer` event run on the thread that callback targets. Replies that arrive before
- * [onMessage] is assigned are kept and delivered on assignment. The audio device reads [sink];
+ * [onMessage] is assigned the first time are kept and delivered on assignment. The audio device reads [sink];
  * this class does not open a device.
  *
  * @param sampleRate Device sample rate the engine renders at.
@@ -29,7 +30,10 @@ internal class JavaThreadSynthOutput(
     bufferTimeMilliseconds: Double,
     private val postToMain: (() -> Unit) -> Unit
 ) : ISynthOutput, ISynthOutputDevices, AutoCloseable {
-    private val _pending = ArrayList<AlphaSynthWorkerMessage>()
+    /** Keeps the replies until [onMessage] is assigned and delivers them in order, never in parallel. */
+    private val _replies = InProcessWorkQueue()
+
+    @Volatile
     private var _onMessage: ((AlphaSynthWorkerMessage) -> Unit)? = null
 
     /** The synthesis thread host. */
@@ -44,11 +48,8 @@ internal class JavaThreadSynthOutput(
         get() = _onMessage
         set(value) {
             _onMessage = value
-            if (value == null) {
-                return
-            }
-            while (_pending.isNotEmpty() && _onMessage === value) {
-                value(_pending.removeAt(0))
+            if (value != null) {
+                _replies.start { }
             }
         }
 
@@ -80,11 +81,6 @@ internal class JavaThreadSynthOutput(
     }
 
     private fun deliver(msg: AlphaSynthWorkerMessage) {
-        val handler = _onMessage
-        if (handler == null || _pending.isNotEmpty()) {
-            _pending.add(msg)
-            return
-        }
-        handler(msg)
+        _replies.enqueue { _onMessage?.invoke(msg) }
     }
 }

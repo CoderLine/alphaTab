@@ -1144,7 +1144,11 @@ export class PercussionMapper {
     }
 
     public static getArticulationName(n: Note): string {
-        const articulation = PercussionMapper.getArticulation(n);
+        let articulation = PercussionMapper.getArticulation(n);
+        if (articulation && !PercussionMapper.getInstrumentArticulationByUniqueId(articulation.uniqueId)) {
+            // not from the default kit, whose IDs are the MIDI keys for the General MIDI drums
+            articulation = PercussionMapper.getArticulationById(articulation.outputMidiNumber);
+        }
 
         // no efficient lookup for now, mainly used by exporter
         if (articulation) {
@@ -1154,16 +1158,9 @@ export class PercussionMapper {
                     return name;
                 }
             }
-        } else {
-            const uniqueId = `.${n.percussionArticulation}`;
-            for (const [name, value] of PercussionMapper.instrumentArticulationNames) {
-                if (value.endsWith(uniqueId)) {
-                    return name;
-                }
-            }
         }
 
-        // unknown combination, should not happen, fallback to some default value (Snare hit)
+        // no name for this drum, fallback to some default value (Snare hit)
         return 'Snare (hit)';
     }
 

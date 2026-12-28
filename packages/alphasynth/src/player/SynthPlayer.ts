@@ -23,6 +23,7 @@ import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alp
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { ThreadLock } from '@coderline/alphasynth/player/ThreadLock';
 
 /**
  * Playback position data sent from the worker via positionUpdate messages.
@@ -800,7 +801,7 @@ export class SynthPlayer {
      */
     destroyAudioExporters(): void {
         // a copy, as destroying an exporter removes it
-        for (const exporter of Array.from(this._exporters.values())) {
+        for (const exporter of ThreadLock.run(this, () => Array.from(this._exporters.values()))) {
             this._handleMessage({
                 cmd: 'alphasynth.exporter.error',
                 exporterId: exporter.exporterId,
@@ -905,9 +906,12 @@ export class SynthPlayer {
                 const id = this._nextExporterId++;
                 const transport: AudioExporterTransport = new SynthPlayerExporterTransport(this, id);
                 const exporter = new AudioExporter(id, transport);
-                this._exporters.set(id, exporter);
                 const pending: PendingCreate = { resolve: resolve, reject: reject };
-                this._pendingCreates.set(id, pending);
+                ThreadLock.run(this, () => {
+                    this._exporters.set(id, exporter);
+                    this._pendingCreates.set(id, pending);
+                    return true;
+                });
                 this._sendExporterCreate(id, options, events, tempoMap, timeSigMap, ticksPerBeat, durationTicks);
             }
         );
@@ -917,8 +921,9 @@ export class SynthPlayer {
         if (transfer === undefined) {
             transfer = [];
         }
-        if (this._output !== null) {
-            this._output.sendMessage(msg, transfer);
+        const output = this._output;
+        if (output !== null) {
+            output.sendMessage(msg, transfer);
         } else if (!this._destroyed) {
             this._queued.push({ msg: msg, transfer: transfer });
         }
@@ -1019,11 +1024,10 @@ export class SynthPlayer {
                 break;
             }
             case 'alphasynth.exporter.created': {
-                const pending = this._pendingCreates.get(msg.exporterId);
-                if (pending !== undefined) {
-                    this._pendingCreates.delete(msg.exporterId);
-                    const exporter = this._exporters.get(msg.exporterId);
-                    if (exporter !== undefined) {
+                const pending = this._takePendingCreate(msg.exporterId);
+                if (pending !== null) {
+                    const exporter = this._findExporter(msg.exporterId);
+                    if (exporter !== null) {
                         pending.resolve(exporter);
                     } else {
                         pending.reject(new Error(`exporter ${msg.exporterId} missing from local map`));
@@ -1032,20 +1036,19 @@ export class SynthPlayer {
                 break;
             }
             case 'alphasynth.exporter.rendered': {
-                const exporter = this._exporters.get(msg.exporterId);
-                if (exporter !== undefined) {
+                const exporter = this._findExporter(msg.exporterId);
+                if (exporter !== null) {
                     exporter.deliverChunk(msg.chunk);
                 }
                 break;
             }
             case 'alphasynth.exporter.error': {
-                const pending = this._pendingCreates.get(msg.exporterId);
-                if (pending !== undefined) {
-                    this._pendingCreates.delete(msg.exporterId);
+                const pending = this._takePendingCreate(msg.exporterId);
+                if (pending !== null) {
                     pending.reject(new Error(msg.message));
                 }
-                const exporter = this._exporters.get(msg.exporterId);
-                if (exporter !== undefined) {
+                const exporter = this._findExporter(msg.exporterId);
+                if (exporter !== null) {
                     exporter.deliverError(msg.message);
                 }
                 break;
@@ -1067,7 +1070,22 @@ export class SynthPlayer {
      */
     _sendExporterDispose(exporterId: number): void {
         this.disposeAudioExporter(exporterId);
-        this._exporters.delete(exporterId);
+        ThreadLock.run(this, () => {
+            this._exporters.delete(exporterId);
+            return true;
+        });
+    }
+
+    private _findExporter(exporterId: number): AudioExporter | null {
+        return ThreadLock.run<AudioExporter | null>(this, () => this._exporters.get(exporterId) ?? null);
+    }
+
+    private _takePendingCreate(exporterId: number): PendingCreate | null {
+        return ThreadLock.run<PendingCreate | null>(this, () => {
+            const pending = this._pendingCreates.get(exporterId) ?? null;
+            this._pendingCreates.delete(exporterId);
+            return pending;
+        });
     }
 }
 

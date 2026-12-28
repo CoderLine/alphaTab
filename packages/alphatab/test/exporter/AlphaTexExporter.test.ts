@@ -786,4 +786,62 @@ describe('AlphaTexExporterTest', () => {
         expect(notes.length).toBe(1);
         expect(PercussionMapper.getArticulation(notes[0])!.outputMidiNumber).toBe(38);
     });
+
+    it('musicxml-drums', () => {
+        // the MIDI keys of the drums, alphaTex has no name for the last one
+        const keys: number[] = [42, 46, 51, 36, 38, 27];
+        const instruments = keys
+            .map(k => `<score-instrument id="I${k}"><instrument-name>Drum</instrument-name></score-instrument>`)
+            .join('');
+        const sounds = keys
+            .map(k => `<midi-instrument id="I${k}"><midi-unpitched>${k + 1}</midi-unpitched></midi-instrument>`)
+            .join('');
+        const notes = keys
+            .map(k => `<note><unpitched/><duration>1</duration><instrument id="I${k}"/><type>quarter</type></note>`)
+            .join('');
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Drums</part-name>${instruments}${sounds}</score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>1</divisions><time><beats>6</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+        ${notes}
+    </measure></part>
+</score-partwise>`;
+        const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(xml));
+        const drums = (s: Score) =>
+            s.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0].getPercussionArticulation()!);
+        expect(drums(score).map(a => a.outputMidiNumber)).toEqual(keys);
+
+        const reimported = drums(ScoreLoader.loadAlphaTex(exportAlphaTex(score)));
+        expect(reimported.map(a => a.outputMidiNumber)).toEqual([42, 46, 51, 36, 38, 38]);
+        expect(reimported.map(a => a.name)).toEqual([
+            'Hi-Hat (closed)',
+            'Hi-Hat (open)',
+            'Ride (middle)',
+            'Kick (hit)',
+            'Snare (hit)',
+            'Snare (hit)'
+        ]);
+    });
+
+    it('transposed-note-names', () => {
+        const check = (metadata: string, expected: number[][]) => {
+            let score = ScoreLoader.loadAlphaTex(`${metadata} C4 F#4 Bb3`);
+            for (let i = 0; i < 4; i++) {
+                const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+                expect(beats.map(b => [b.notes[0].realValue, b.notes[0].displayValue] as number[])).toEqual(expected);
+                score = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
+            }
+        };
+        check('\\transpose 2', [
+            [62, 62],
+            [68, 68],
+            [60, 60]
+        ]);
+        check('\\transpose 2 \\displaytranspose 12', [
+            [62, 74],
+            [68, 80],
+            [60, 72]
+        ]);
+    });
 });

@@ -103,8 +103,8 @@ export class AudioExporter {
             return;
         }
         this._destroyed = true;
-        if (this._pendingReject !== null) {
-            const reject = this._pendingReject;
+        const reject = this._pendingReject;
+        if (reject !== null) {
             this._pendingResolve = null;
             this._pendingReject = null;
             reject(new Error('exporter destroyed'));
@@ -120,10 +120,10 @@ export class AudioExporter {
      * arriving post-dispose are silently dropped.
      */
     deliverChunk(chunk: AudioExportChunk | null): void {
-        if (this._pendingResolve === null) {
+        const resolve = this._pendingResolve;
+        if (resolve === null) {
             return;
         }
-        const resolve = this._pendingResolve;
         this._pendingResolve = null;
         this._pendingReject = null;
         resolve(chunk);
@@ -136,8 +136,8 @@ export class AudioExporter {
      */
     deliverError(message: string): void {
         const err = new Error(message);
-        if (this._pendingReject !== null) {
-            const reject = this._pendingReject;
+        const reject = this._pendingReject;
+        if (reject !== null) {
             this._pendingResolve = null;
             this._pendingReject = null;
             reject(err);

@@ -347,9 +347,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         this._destroyed = true;
         this._onMessage = null;
         this.onFramesPlayed = null;
-        this._clock?.stopTicking();
-        this._timeline.destroy();
-        this._queue.destroy();
+        this._queue.destroy(() => {
+            this._clock?.stopTicking();
+            this._timeline.destroy();
+        });
         this._destroyRenderer();
     }
 
@@ -395,7 +396,8 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
      * renderer, the renderer is ready.
      */
     private _tryStart(): void {
-        if (this._onMessage === null || this._queue.isStarted || this._destroyed) {
+        // first, as it synchronizes with the other thread: the player connects on one, its renderer gets ready on another
+        if (this._queue.isStarted || this._onMessage === null || this._destroyed) {
             return;
         }
         const renderer = this._renderer;
