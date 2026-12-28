@@ -66,6 +66,7 @@ The player, the cursor and MIDI export follow repeats, alternate endings and jum
 - Each D.C. and D.S. direction is taken once. When playback reaches it a second time, it continues with the next bar.
 - After a jump, repeats play as their final pass: the passage plays once, and of its alternate endings only the last one, the same way MuseScore plays it.
 - Repeat passes are counted per repeat group. A repeat sign in several alternate endings plays every ending once, as in Guitar Pro 8.
+- Since 1.10.0 the alternate endings decide how often the passage repeats, not the counts on their repeat signs: with the endings 1, 2 and 3, it plays three times. A higher count on the last ending adds a final pass that skips the endings.
 - A jump inside a repeat, or on its closing bar, is taken on the final pass, after all repeats have played, as in Guitar Pro 8 and MuseScore.
 - A jump on an alternate ending that playback skips is not taken.
 - MusicXML files that write D.C., D.S., To Coda, Coda, Segno and Fine as attributes of a `<sound>` element inside a `<direction>` (the way MuseScore exports them) play these jumps instead of only showing the text.
