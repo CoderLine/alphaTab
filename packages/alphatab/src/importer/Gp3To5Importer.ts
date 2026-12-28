@@ -1431,7 +1431,8 @@ export class Gp3To5Importer extends ScoreImporter {
             const wahType = IOHelper.readSInt8(this.data);
             // const showWahWah = (mixTableFlags & 0x80) !== 0;
             // -1 Off (when there is a mixtable but no wah-wah)
-            if (wahType >= 100) {
+            // 0-100 pedal position, Guitar Pro 5 shows the upper half as closed
+            if (wahType > 50) {
                 beat.wahPedal = WahPedal.Closed;
             } else if (wahType >= 0) {
                 beat.wahPedal = WahPedal.Open;
