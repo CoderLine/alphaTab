@@ -90,9 +90,14 @@ jobs:
     with:
       affected: ${{ needs.changes.outputs.affected }}
 
+  python:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.affected), 'packages/python')
+    uses: ./.github/workflows/~python.yml
+
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, web, dotnet, kotlin]
+    needs: [changes, lint, web, dotnet, kotlin, python]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
