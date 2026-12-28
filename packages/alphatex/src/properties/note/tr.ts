@@ -22,6 +22,9 @@ export const tr: PropertyDefinition = {
                     parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Optional,
                     defaultValue: '16',
                     values: [
+                        { name: '2', snippet: '2', shortDescription: 'Half Note' },
+                        { name: '4', snippet: '4', shortDescription: 'Quarter Note' },
+                        { name: '8', snippet: '8', shortDescription: '8th Note' },
                         { name: '16', snippet: '16', shortDescription: '16th Note' },
                         { name: '32', snippet: '32', shortDescription: '32nd Note' },
                         { name: '64', snippet: '64', shortDescription: '64th Note' }

@@ -5223,7 +5223,7 @@ exports[`AlphaTexImporterTest > errors > at209 > trill > semantic-diagnostics 1`
   Map {
     "code" => 209,
     "severity" => 2,
-    "message" => "Unexpected trill duration value '0', expected: 16, 32 or 64",
+    "message" => "Unexpected trill duration value '0', expected: 2, 4, 8, 16, 32 or 64",
     "start" => Map {
       "col" => 14,
       "line" => 1,

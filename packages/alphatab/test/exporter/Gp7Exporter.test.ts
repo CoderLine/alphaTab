@@ -1865,6 +1865,39 @@ describe('Gp7ExporterTest', () => {
         testWhammy('0 -4 30 -4 60 -4', WhammyType.Predive, '0:-4 60:-4', '0:-100 50:-100 50:-100 100:-100');
     });
 
+    it('trill-speed', () => {
+        for (const speed of [
+            Duration.Half,
+            Duration.Quarter,
+            Duration.Eighth,
+            Duration.Sixteenth,
+            Duration.ThirtySecond,
+            Duration.SixtyFourth
+        ]) {
+            const score = ScoreLoader.loadAlphaTex(`:1 3.3{tr 5 ${speed as number}}`);
+            const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            const note = actual.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+            expect(note.trillFret).toBe(5);
+            expect(note.trillSpeed).toBe(speed);
+        }
+    });
+
+    it('trill-speed-between-note-values', () => {
+        const gpif = GpImporterTestHelper.extractGpif(exportGp7(ScoreLoader.loadAlphaTex(':1 3.3{tr 5 16}')));
+        const read = (speed: string) => {
+            const parser = new GpifParser();
+            parser.parseXml(gpif.replace('<Int>120</Int>', speed), new Settings());
+            return parser.score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].trillSpeed;
+        };
+        expect(read('<Int>960</Int>')).toBe(Duration.Half);
+        expect(read('<Int>479</Int>')).toBe(Duration.Quarter);
+        expect(read('<Int>239</Int>')).toBe(Duration.Eighth);
+        expect(read('<Int>119</Int>')).toBe(Duration.Sixteenth);
+        expect(read('<Int>61</Int>')).toBe(Duration.ThirtySecond);
+        expect(read('<Int>30</Int>')).toBe(Duration.SixtyFourth);
+        expect(read('')).toBe(Duration.Sixteenth);
+    });
+
     it('all-alternate-endings', () => {
         const score = ScoreLoader.loadAlphaTex('3.3.1 | 3.3.1 | 3.3.1');
         score.masterBars[1].alternateEndings = (1 << 31) | 1;

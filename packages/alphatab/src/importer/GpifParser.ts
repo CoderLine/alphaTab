@@ -2279,6 +2279,30 @@ export class GpifParser {
         }
     }
 
+    /**
+     * Guitar Pro has a slider for the trill speed and stores any length between the note values, often one or two
+     * ticks off. The closest note value is used.
+     */
+    private static _parseTrillSpeed(xProperties: XmlNode | null): Duration {
+        // the length of one trill note, with 480 ticks per quarter note
+        let ticks = 0;
+        if (xProperties) {
+            for (const c of xProperties.childElements()) {
+                if (c.getAttribute('id') === '688062467') {
+                    ticks = GpifParser._parseIntSafe(c.findChildElement('Int')?.innerText, 0);
+                }
+            }
+        }
+        if (ticks <= 0) {
+            return Duration.Sixteenth;
+        }
+        let speed = Duration.Half as number;
+        while (speed < (Duration.SixtyFourth as number) && speed * ticks * Math.SQRT2 < 480 * 4) {
+            speed *= 2;
+        }
+        return speed as Duration;
+    }
+
     private _parseBarXProperties(node: XmlNode, bar: Bar) {
         for (const c of node.childElements()) {
             switch (c.localName) {
@@ -2595,7 +2619,7 @@ export class GpifParser {
                     break;
                 case 'Trill':
                     note.trillValue = GpifParser._parseIntSafe(c.innerText, -1);
-                    note.trillSpeed = Duration.Sixteenth;
+                    note.trillSpeed = GpifParser._parseTrillSpeed(node.findChildElement('XProperties'));
                     break;
                 case 'Accent':
                     const accentFlags: number = GpifParser._parseIntSafe(c.innerText, 0);

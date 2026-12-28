@@ -380,7 +380,7 @@
         9.5.2{tp 3 beam Up}
       |
         // Bar 59 / Voice 1 contents
-        7.3{tr (9 16)}.1{beam Down}
+        7.3{tr (9 64)}.1{beam Down}
       |
         // Bar 60 / Voice 1 contents
         7.5{x}.8{beam Up}

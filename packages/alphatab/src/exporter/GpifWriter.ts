@@ -483,6 +483,12 @@ export class GpifWriter {
         if (note.ornament !== NoteOrnament.None) {
             noteNode.addElement('Ornament').innerText = NoteOrnament[note.ornament];
         }
+
+        if (note.isTrill) {
+            // Guitar Pro plays a trill without speed as 64th notes
+            const ticks = Math.round((MidiUtils.toTicks(note.trillSpeed) * 480) / MidiUtils.QuarterTime);
+            this._writeSimpleXPropertyNode(noteNode.addElement('XProperties'), '688062467', 'Int', ticks.toString());
+        }
     }
 
     /**
