@@ -1,0 +1,34 @@
+# Builds the Python packages and tests the built wheels. publish.yml uploads them.
+on:
+  workflow_call:
+
+jobs:
+  python:
+    name: Build and test Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          workspaces: -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      # the only system library of the Qt wheels the runner lacks
+      - run: sudo apt-get update && sudo apt-get install -y libegl1
+      - run: pip install build twine pytest PySide6 PyQt6 PyQt6-WebEngine
+      - run: npm run build
+      - run: npm run build -w packages/python
+      - run: twine check --strict packages/python/dist/*
+      # the wheels, so the tests run against what is uploaded
+      - run: pip install packages/python/dist/*.whl
+      - run: npm test -w packages/python
+        env:
+          # the runner does not allow the user namespaces of the Chromium sandbox
+          QTWEBENGINE_DISABLE_SANDBOX: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-packages
+          path: packages/python/dist/
+          if-no-files-found: error
+          retention-days: 1

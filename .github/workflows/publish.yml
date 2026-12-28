@@ -1,5 +1,6 @@
 # The nightly: builds, tests and publishes the platforms that changed since the last successful nightly, with the
-# same jobs as CI. Each upload needs the platform workflow whose packages it publishes.
+# same jobs as CI. Each upload needs the platform workflow whose packages it publishes. The Python packages are published
+# only by a manual run that selects them.
 name: Publish
 
 on:
@@ -23,6 +24,10 @@ on:
         type: boolean
         description: Deploy the website (next.alphatab.net) after the web packages
         default: true
+      python:
+        type: boolean
+        description: Publish the Python packages
+        default: false
       all:
         type: boolean
         description: Build and publish every platform, not only what changed since the last nightly
@@ -143,3 +148,23 @@ jobs:
       signing_key_id: ${{ secrets.SONATYPE_SIGNING_KEY_ID }}
       signing_password: ${{ secrets.SONATYPE_SIGNING_PASSWORD }}
       signing_key: ${{ secrets.SONATYPE_SIGNING_KEY }}
+
+  python:
+    if: inputs.python
+    uses: ./.github/workflows/~python.yml
+
+  # not a reusable workflow: PyPI accepts no trusted publishing from those
+  publish_python:
+    name: Publish Python packages
+    needs: python
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    environment: pypi-nightly
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-packages
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
