@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+  This page contains alphaTab (MPL-2.0, https://alphatab.net), the music font Bravura (SIL Open Font License 1.1,
+  Copyright (C) 2015 Steinberg Media Technologies GmbH) and a subset of the SoundFont GeneralUser GS
+  (GeneralUser GS License v2.0, Copyright (C) 1997-2025 S. Christian Collins).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>alphaTab</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px sans-serif; color: #222; background: #fff; }
+  header { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid #ccc; }
+  #viewport { flex: 1; overflow: auto; position: relative; }
+  #message { padding: 16px; white-space: pre-wrap; }
+  .at-cursor-bar { background: rgba(255, 242, 0, 0.25); }
+  .at-cursor-beat { background: rgba(64, 64, 255, 0.75); }
+  .at-selection div { background: rgba(64, 64, 255, 0.1); }
+  .at-highlight * { fill: #0078ff; stroke: #0078ff; }
+</style>
+</head>
+<body>
+<header>
+  <button id="play" disabled>Play</button>
+  <button id="stop" disabled>Stop</button>
+  <select id="track" aria-label="Track"></select>
+  <span id="position"></span>
+</header>
+<div id="viewport"><div id="message">Loading…</div><div id="score"></div></div>
+<script id="data" type="application/json">{{DATA}}</script>
+<script type="module">
+  const element = id => document.getElementById(id);
+  const data = JSON.parse(element('data').textContent);
+  const bytes = base64 => Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+  const script = document.createElement('script');
+  script.src = `data:text/javascript;base64,${data.script}`;
+  await new Promise((resolve, reject) => {
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+
+  const api = new alphaTab.AlphaTabApi(element('score'), {
+    core: { smuflFontSources: new Map([[alphaTab.FontFileFormat.Woff2, `data:font/woff2;base64,${data.font}`]]) },
+    player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer, scrollElement: '#viewport' }
+  });
+  window.api = api;
+  api.error.on(e => {
+    element('message').textContent = e.message;
+  });
+  api.scoreLoaded.on(score => {
+    element('message').textContent = '';
+    document.title = score.title || data.name;
+    element('track').replaceChildren(...score.tracks.map(t => new Option(t.name || `Track ${t.index + 1}`, t.index)));
+  });
+  element('track').onchange = e => api.renderTracks([api.score.tracks[e.target.value]]);
+  api.playerReady.on(() => {
+    element('play').disabled = element('stop').disabled = false;
+  });
+  api.playerStateChanged.on(e => {
+    element('play').textContent = e.state === alphaTab.synth.PlayerState.Playing ? 'Pause' : 'Play';
+  });
+  api.playerPositionChanged.on(e => {
+    element('position').textContent = `${time(e.currentTime)} / ${time(e.endTime)}`;
+  });
+  element('play').onclick = () => api.playPause();
+  element('stop').onclick = () => api.stop();
+
+  api.loadSoundFont(bytes(data.soundfont));
+  api.load(bytes(data.score));
+</script>
+</body>
+</html>

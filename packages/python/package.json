@@ -1,0 +1,15 @@
+{
+    "name": "@coderline/alphatab-python",
+    "version": "1.11.0",
+    "description": "The Python packages of alphaTab.",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+        "build": "python -m build -o dist alphatab-soundfont && python -m build -o dist alphatab && python -m build -o dist alphatab-qt",
+        "test": "python -m pytest tests"
+    },
+    "devDependencies": {
+        "@coderline/alphatab": "*"
+    }
+}

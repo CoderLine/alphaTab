@@ -1,5 +1,6 @@
 # The nightly: builds, tests and publishes the platforms that changed since the last successful nightly, with the
-# same jobs as CI. Each upload needs the platform workflow whose packages it publishes.
+# same jobs as CI. Each upload needs the platform workflow whose packages it publishes. The Python packages are published
+# only by a manual run that selects them.
 name: Publish
 
 on:
@@ -23,6 +24,10 @@ on:
         type: boolean
         description: Deploy the website (next.alphatab.net) after the web packages
         default: true
+      python:
+        type: boolean
+        description: Publish the Python packages
+        default: false
       all:
         type: boolean
         description: Build and publish every platform, not only what changed since the last nightly
@@ -143,3 +148,49 @@ jobs:
       signing_key_id: ${{ secrets.SONATYPE_SIGNING_KEY_ID }}
       signing_password: ${{ secrets.SONATYPE_SIGNING_PASSWORD }}
       signing_key: ${{ secrets.SONATYPE_SIGNING_KEY }}
+
+  python:
+    name: Build and test Python
+    if: inputs.python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          workspaces: -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      # the only system library of the Qt wheels the runner lacks
+      - run: sudo apt-get update && sudo apt-get install -y libegl1
+      - run: pip install build twine pytest PySide6 PyQt6 PyQt6-WebEngine
+      - run: npm run build
+      - run: npm run build -w packages/python
+      - run: twine check --strict packages/python/dist/*
+      # the wheels, so the tests run against what is uploaded
+      - run: pip install packages/python/dist/*.whl
+      - run: npm test -w packages/python
+        env:
+          # the runner does not allow the user namespaces of the Chromium sandbox
+          QTWEBENGINE_DISABLE_SANDBOX: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-packages
+          path: packages/python/dist/
+          if-no-files-found: error
+
+  # not a reusable workflow: PyPI accepts no trusted publishing from those
+  publish_python:
+    name: Publish Python packages
+    needs: python
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    environment: pypi-nightly
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-packages
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

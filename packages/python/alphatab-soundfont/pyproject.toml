@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "alphatab-soundfont"
+version = "0.0.1a1"
+description = "The default SoundFont of alphaTab: the General MIDI set of GeneralUser GS as a 4.3 MB SF3 file."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0 AND LicenseRef-GeneralUser-GS-2.0"
+license-files = ["LICENSE", "default-LICENSE.txt"]
+authors = [{ name = "Daniel Kuschny" }]
+keywords = ["soundfont", "sf3", "general-midi", "midi", "synthesizer"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://alphatab.net"
+Source = "https://github.com/CoderLine/alphaTab"
+Issues = "https://github.com/CoderLine/alphaTab/issues"
+
+# The SoundFont goes into the sdist, and the wheel is built from the sdist (the default of python -m build).
+[tool.hatch.build.targets.sdist.force-include]
+"../../alphatab/LICENSE" = "LICENSE"
+"../../alphatab/font/generaluser/default-LICENSE.txt" = "default-LICENSE.txt"
+"../../alphatab/font/generaluser/default-README.md" = "src/alphatab_soundfont/default-README.md"
+"../../alphatab/font/generaluser/default.sf3" = "src/alphatab_soundfont/default.sf3"

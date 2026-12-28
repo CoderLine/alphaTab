@@ -7,3 +7,4 @@ temp/
 *.tgz
 /playground/
 .npmrc
+__pycache__/
