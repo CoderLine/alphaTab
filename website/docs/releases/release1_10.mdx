@@ -629,6 +629,8 @@ Without a function, `updateSettings()` works as before: it applies the settings 
 * The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
 * The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
 * The alphaTex export of a drum track with a tempo change before a drum note can be loaded again. Every tempo is now written in parentheses, as `\tempo (100)` ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* The alphaTex export of MusicXML files keeps the drums. Before, nearly all of them were written as `"Snare (hit)"`. Drums without a name in alphaTex still are. All are drawn as in the default kit ([#3207](https://github.com/CoderLine/alphaTab/pull/3207)).
+* The alphaTex export of note names with `\transpose` or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches) can be loaded again with the same notes. Before, every export moved them further. Guitar and bass staves with note names keep their written octave ([#3207](https://github.com/CoderLine/alphaTab/pull/3207)).
 * alphaTex: the first number of `\ts` can be up to 10000, for example `\ts (41 8)` for a cadenza in one bar. The limit was 32, so the alphaTex export of such scores could not be loaded ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
 
 #### Scores in code
