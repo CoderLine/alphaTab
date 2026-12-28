@@ -276,13 +276,20 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].getNoteOnString(6)!.fret).toBe(1);
     }
 
-    public static checkVibrato(score: Score, checkNotes: boolean): void {
-        if (checkNotes) {
-            expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].vibrato).toBe(VibratoType.Slight);
-            expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].vibrato).toBe(VibratoType.Slight);
-        }
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].vibrato).toBe(VibratoType.Slight);
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].vibrato).toBe(VibratoType.Slight);
+    public static checkVibrato(score: Score, tremoloBarVibrato: VibratoType): void {
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.notes[0].vibrato)).toEqual([
+            VibratoType.Slight,
+            VibratoType.Slight,
+            VibratoType.None,
+            VibratoType.None
+        ]);
+        expect(beats.map(b => b.vibrato)).toEqual([
+            VibratoType.None,
+            VibratoType.None,
+            tremoloBarVibrato,
+            tremoloBarVibrato
+        ]);
     }
 
     public static checkTrills(score: Score): void {

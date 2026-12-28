@@ -525,7 +525,12 @@ export class Gp3To5Importer extends ScoreImporter {
             let existentAlternatives: number = 0;
             while (currentMasterBar) {
                 // found another repeat ending?
-                if (currentMasterBar.isRepeatEnd && currentMasterBar !== previousMasterBar) {
+                // an ending right after it still belongs to the same repeat
+                if (
+                    currentMasterBar.isRepeatEnd &&
+                    currentMasterBar !== previousMasterBar &&
+                    currentMasterBar.nextMasterBar!.alternateEndings === 0
+                ) {
                     break;
                 }
                 // found the opening?
@@ -994,9 +999,9 @@ export class Gp3To5Importer extends ScoreImporter {
             }
         }
 
-        let allNoteHarmonicType = HarmonicType.None;
+        let allNoteEffects = 0;
         if ((flags & 0x08) !== 0) {
-            allNoteHarmonicType = this._readBeatEffects(voice, newBeat);
+            allNoteEffects = this._readBeatEffects(voice, newBeat);
         }
         if ((flags & 0x10) !== 0) {
             this._readMixTableChange(bar, voice, newBeat);
@@ -1005,9 +1010,8 @@ export class Gp3To5Importer extends ScoreImporter {
         for (let i = 6; i >= 0; i--) {
             if ((stringFlags & (1 << i)) !== 0 && 6 - i < bar.staff.tuning.length) {
                 const note = this._readNote(bar, voice, newBeat, 6 - i);
-                if (note !== null && allNoteHarmonicType !== HarmonicType.None) {
-                    note.harmonicType = allNoteHarmonicType;
-                    note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
+                if (note !== null) {
+                    Gp3To5Importer._applyGp3NoteEffects(note, allNoteEffects);
                 }
             }
         }
@@ -1192,7 +1196,10 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    private _readBeatEffects(voice: Voice | null, beat: Beat): HarmonicType {
+    /**
+     * @returns The flags of the effects Guitar Pro 3 stores on the beat for all its notes, 0 in newer versions.
+     */
+    private _readBeatEffects(voice: Voice | null, beat: Beat): number {
         const flags: number = this.data.readByte();
         let flags2: number = 0;
         if (this._versionNumber >= 400) {
@@ -1201,8 +1208,8 @@ export class Gp3To5Importer extends ScoreImporter {
         if ((flags & 0x10) !== 0) {
             beat.fade = FadeType.FadeIn;
         }
-        if ((this._versionNumber < 400 && (flags & 0x01) !== 0) || (flags & 0x02) !== 0) {
-            beat.vibrato = VibratoType.Slight;
+        if ((flags & 0x02) !== 0) {
+            beat.vibrato = VibratoType.Wide;
         }
         if ((flags2 & 0x01) !== 0) {
             beat.rasgueado = Rasgueado.Ii;
@@ -1270,16 +1277,17 @@ export class Gp3To5Importer extends ScoreImporter {
             }
         }
 
-        if (this._versionNumber < 400) {
-            if ((flags & 0x04) !== 0) {
-                return HarmonicType.Natural;
-            }
-            if ((flags & 0x08) !== 0) {
-                return HarmonicType.Artificial;
-            }
-        }
+        return this._versionNumber < 400 ? flags & 0x0d : 0;
+    }
 
-        return HarmonicType.None;
+    private static _applyGp3NoteEffects(note: Note, flags: number): void {
+        if ((flags & 0x01) !== 0) {
+            note.vibrato = VibratoType.Slight;
+        }
+        if ((flags & 0x0c) !== 0) {
+            note.harmonicType = (flags & 0x04) !== 0 ? HarmonicType.Natural : HarmonicType.Artificial;
+            note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
+        }
     }
 
     private _readTremoloBarEffect(voice: Voice | null, beat: Beat): void {
@@ -1423,7 +1431,8 @@ export class Gp3To5Importer extends ScoreImporter {
             const wahType = IOHelper.readSInt8(this.data);
             // const showWahWah = (mixTableFlags & 0x80) !== 0;
             // -1 Off (when there is a mixtable but no wah-wah)
-            if (wahType >= 100) {
+            // 0-100 pedal position, Guitar Pro 5 shows the upper half as closed
+            if (wahType > 50) {
                 beat.wahPedal = WahPedal.Closed;
             } else if (wahType >= 0) {
                 beat.wahPedal = WahPedal.Open;

@@ -2634,6 +2634,15 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 if (p.arguments!.arguments.length > 1) {
                     const trillDurationValue = (p.arguments!.arguments[1] as AlphaTexNumberLiteral).value;
                     switch (trillDurationValue) {
+                        case 2:
+                            trillDuration = Duration.Half;
+                            break;
+                        case 4:
+                            trillDuration = Duration.Quarter;
+                            break;
+                        case 8:
+                            trillDuration = Duration.Eighth;
+                            break;
                         case 16:
                             trillDuration = Duration.Sixteenth;
                             break;
@@ -2646,7 +2655,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                         default:
                             importer.addSemanticDiagnostic({
                                 code: AlphaTexDiagnosticCode.AT209,
-                                message: `Unexpected trill duration value '${trillDurationValue}', expected: 16, 32 or 64`,
+                                message: `Unexpected trill duration value '${trillDurationValue}', expected: 2, 4, 8, 16, 32 or 64`,
                                 severity: AlphaTexDiagnosticsSeverity.Error,
                                 start: p.arguments!.arguments[1].start,
                                 end: p.arguments!.arguments[1].end

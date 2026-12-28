@@ -7,6 +7,7 @@ import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { OverflowError } from '@coderline/alphatab/io/IReadable';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
@@ -275,7 +276,7 @@ describe('GpxImporterTest', () => {
     it('vibrato', async () => {
         const reader = await prepareImporterWithFile('guitarpro6/vibrato.gpx');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Slight);
     });
 
     it('trills', async () => {

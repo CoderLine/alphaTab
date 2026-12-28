@@ -23,6 +23,7 @@ import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { TestPlatform } from 'test/TestPlatform';
@@ -206,7 +207,7 @@ describe('Gp5ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/vibrato.gp5');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Wide);
     });
 
     it('trills', async () => {
@@ -749,6 +750,18 @@ describe('Gp5ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].wahPedal).toBe(WahPedal.Open);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].wahPedal).toBe(WahPedal.Closed);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[1].wahPedal).toBe(WahPedal.None);
+    });
+
+    it('wah-wah-positions', async () => {
+        const data = await TestPlatform.loadFile('test-data/guitarpro5/wah-wah.gp5');
+        // the pedal positions of the second and third beat, Guitar Pro 5 shows 50 as open and 51 as closed
+        expect(data[1542]).toBe(0);
+        expect(data[1595]).toBe(100);
+        data[1542] = 50;
+        data[1595] = 51;
+        const score = GpImporterTestHelper.prepareImporterWithBytes(data).readScore();
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].wahPedal).toBe(WahPedal.Open);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].wahPedal).toBe(WahPedal.Closed);
     });
 
     it('header-footer', async () => {

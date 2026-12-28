@@ -195,6 +195,147 @@ describe('MidiPlaybackControllerTest', () => {
         testAlphaTexRepeat(tex, expectedBars, 50);
     });
 
+    it('alternate-endings-three-endings-low-repeat-counts', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | \\ae 2 r | \\rc 2 r | \\ae 3 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 3, 0, 4, 5];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-combined-endings-low-repeat-counts', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae (1 2 3) \\rc 2 r | \\ae 4 \\rc 2 r | \\ae 5 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 1, 0, 1, 0, 2, 0, 3, 4];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-high-repeat-count', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 4 r | \\ae 2 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 3];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-four-endings-low-repeat-counts', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | \\ae 2 \\rc 2 r | \\ae 3 \\rc 2 r | \\ae 4 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 3, 0, 4, 5];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-low-repeat-count-on-second-ending', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae (1 2) \\rc 3 r | \\ae 3 \\rc 2 r | \\ae 4 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 1, 0, 2, 0, 3, 4];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-overlapping-counts', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | \\ae (2 3) \\rc 3 r | \\ae 4 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 2, 0, 3, 4];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-multi-bar-endings-low-repeat-counts', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 r | \\rc 2 r | \\ae 2 r | \\rc 2 r | \\ae 3 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 2, 0, 3, 4, 0, 5, 6];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-low-repeat-counts-without-repeat-start', () => {
+        const tex: string = `
+        .
+        :1 r | \\ae 1 \\rc 2 r | \\ae 2 \\rc 2 r | \\ae 3 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 3, 4];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-only-first-ending-high-repeat-count', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 3 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-high-repeat-count-on-last-ending', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | \\ae 2 \\rc 4 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 3];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-out-of-order', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae (1 3) \\rc 2 r | \\ae 2 \\rc 2 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 1, 3];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-unsupported-ending', () => {
+        const score = ScoreLoader.loadAlphaTex('\\ro :1 r | \\ae 1 \\rc 2 r | \\ae 2 r | r');
+        score.masterBars[2].alternateEndings |= 1 << 31;
+        testRepeat(score, [0, 1, 0, 2, 3], 50);
+    });
+
+    it('alternate-endings-only-first-ending', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-only-combined-ending', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae (1 2 3) r | \\rc 4 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 3];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-repeat-before-endings', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\rc 2 r | r | \\ae 1 \\rc 2 r | \\ae 2 r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 1, 2, 3, 0, 1, 0, 1, 2, 4, 5];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    it('alternate-endings-after-da-capo', () => {
+        const tex: string = `
+        .
+        \\ro :1 r | \\ae 1 \\rc 2 r | \\ae 2 \\rc 2 r | \\ae 3 r | \\jump DaCapo r | r
+        `;
+        const expectedBars: number[] = [0, 1, 0, 2, 0, 3, 4, 0, 3, 4, 5];
+        testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
     it('alternate-endings-combined-ending', () => {
         const tex: string = `
         .
