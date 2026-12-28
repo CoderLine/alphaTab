@@ -823,4 +823,25 @@ describe('AlphaTexExporterTest', () => {
             'Snare (hit)'
         ]);
     });
+
+    it('transposed-note-names', () => {
+        const check = (metadata: string, expected: number[][]) => {
+            let score = ScoreLoader.loadAlphaTex(`${metadata} C4 F#4 Bb3`);
+            for (let i = 0; i < 4; i++) {
+                const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+                expect(beats.map(b => [b.notes[0].realValue, b.notes[0].displayValue] as number[])).toEqual(expected);
+                score = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
+            }
+        };
+        check('\\transpose 2', [
+            [62, 62],
+            [68, 68],
+            [60, 60]
+        ]);
+        check('\\transpose 2 \\displaytranspose 12', [
+            [62, 74],
+            [68, 80],
+            [60, 72]
+        ]);
+    });
 });

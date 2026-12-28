@@ -717,7 +717,7 @@ export class AlphaTexExporter extends ScoreExporter {
         } else if (data.isPiano) {
             note.noteValue = {
                 nodeType: AlphaTexNodeType.Ident,
-                text: SpelledPitch.formatValue(data.realValueWithoutHarmonic, true, true)
+                text: SpelledPitch.formatValue(data.calculateRealValue(false, false), true, true)
             } as AlphaTexIdentifier;
         } else if (data.isStringed) {
             note.noteValue = {
