@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -44,8 +45,6 @@ import alphaTab.core.*
  *  - abstract class with an abstract getter
  *  - concrete subclass that overrides both
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public abstract class Shape
 {
     public abstract var size: Double
@@ -59,8 +58,6 @@ public abstract class Shape
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Square: alphaTab.Shape
 {
     public override var size: Double = 0.0

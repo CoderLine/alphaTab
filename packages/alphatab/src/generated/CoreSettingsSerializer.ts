@@ -3,20 +3,34 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { CoreSettings } from "@coderline/alphatab/CoreSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { FontFileFormat } from "@coderline/alphatab/CoreSettings";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { LogLevel } from "@coderline/alphatab/LogLevel";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { CoreSettings } from '@coderline/alphatab/CoreSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { FontFileFormat } from '@coderline/alphatab/CoreSettings';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class CoreSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["scriptfile", "fontdirectory", "smuflfontsources", "file", "tex", "tracks", "enablelazyloading", "engine", "loglevel", "useworkers", "includenotebounds"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'scriptfile',
+        'fontdirectory',
+        'smuflfontsources',
+        'file',
+        'tex',
+        'tracks',
+        'enablelazyloading',
+        'engine',
+        'loglevel',
+        'useworkers',
+        'includenotebounds'
+    ]);
     public static read(obj: CoreSettings, reader: IObjectReader): void {
-        reader.readRecord(CoreSettingsSerializer._fields, (id, k, rr) => CoreSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(CoreSettingsSerializer._fields, (id, k, rr) =>
+            CoreSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: CoreSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = CoreSettingsSerializer._fields.idOf(property);
@@ -46,7 +60,7 @@ export class CoreSettingsSerializer {
                 return true;
             /*@target web*/
             case 5:
-                obj.tracks = r.readValue() as number | number[] | "all" | null;
+                obj.tracks = r.readValue() as number | number[] | 'all' | null;
                 return true;
             case 6:
                 obj.enableLazyLoading = r.readBoolean();
@@ -67,8 +81,8 @@ export class CoreSettingsSerializer {
         return false;
     }
     /**
- * @target web
- */
+     * @target web
+     */
     private static _readSmuflFontSources(obj: CoreSettings, r: IObjectReader, flexible: boolean): void {
         obj.smuflFontSources = new Map<FontFileFormat, string>();
         r.readObject((k, rr) => {
@@ -77,7 +91,11 @@ export class CoreSettingsSerializer {
         });
     }
     public static readFlexible(obj: CoreSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? CoreSettingsSerializer._readField(obj, id, rr, false) : CoreSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? CoreSettingsSerializer._readField(obj, id, rr, false)
+                : CoreSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: CoreSettings, property: string, r: IObjectReader): boolean {
         if (CoreSettingsSerializer.readProperty(obj, property, r, true)) {

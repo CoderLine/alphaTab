@@ -76,6 +76,15 @@ describe('AccidentalHelper.calculateRestDisplaySteps', () => {
         expectStepsMatchForClef(Clef.Neutral);
     });
 
+    it('ignores the key signature', () => {
+        const bar = makeBar(Clef.G2);
+        const steps = diatonicTones.map(tone => AccidentalHelper.calculateRestDisplaySteps(bar, tone, 4));
+        for (const keySignature of [KeySignature.Cb, KeySignature.Gb, KeySignature.FSharp, KeySignature.CSharp]) {
+            bar.keySignature = keySignature;
+            expect(diatonicTones.map(tone => AccidentalHelper.calculateRestDisplaySteps(bar, tone, 4))).toEqual(steps);
+        }
+    });
+
     it('applies ottava shifts consistently', () => {
         for (const ottava of [Ottavia._15ma, Ottavia._8va, Ottavia.Regular, Ottavia._8vb, Ottavia._15mb]) {
             const bar = makeBar(Clef.G2, ottava);

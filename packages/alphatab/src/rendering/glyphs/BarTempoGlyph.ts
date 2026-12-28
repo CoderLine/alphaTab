@@ -49,15 +49,17 @@ export class BarTempoGlyph extends EffectGlyph {
         this._noteShift = res.engravingSettings.glyphWidths.get(MusicFontSymbol.MetNoteQuarterUp)! / 2;
         this.height = this.renderer.smuflMetrics.glyphHeights.get(MusicFontSymbol.MetNoteQuarterUp)! * scale;
 
-        const canvas = this.renderer.scoreRenderer.canvas!;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        const measures = scoreRenderer.textMeasures;
         canvas.font = res.elementFonts.get(NotationElement.EffectMarker)!;
         this._automationLayouts = [];
         for (const automation of this._tempoAutomations) {
             // Pre-format paint-time strings once; model is immutable per render.
             const textPrefix = automation.text ? `${automation.text} ` : '';
             const valuePostfix = ` = ${automation.value.toString()}`;
-            const textWidth = automation.text ? canvas.measureText(textPrefix).width : 0;
-            const valueWidth = canvas.measureText(valuePostfix).width;
+            const textWidth = automation.text ? measures.measure(canvas, textPrefix).width : 0;
+            const valueWidth = measures.measure(canvas, valuePostfix).width;
             const layout: TempoAutomationLayout = {
                 textWidth: textWidth,
                 valueWidth: valueWidth,

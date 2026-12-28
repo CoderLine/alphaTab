@@ -64,7 +64,7 @@ export class EffectBand extends Glyph {
 
     /**
      * Renderer-local x-range cache. The base snapshot is the union of glyph
-     * paint extents (and `[0, renderer.width)` for FullBar); the live fields
+     * paint extents (and `[0, renderer.width)` for FullBar, unless {@link EffectInfo.placesOverGlyphExtent}); the live fields
      * start equal to the base and are widened by {@link publishSpanRange}
      * when a {@link GroupedEffectGlyph} publishes its cross-renderer span.
      * {@link clearPublishedSpans} resets live to base.
@@ -151,7 +151,7 @@ export class EffectBand extends Glyph {
         let min = 0;
         let max = 0;
         let found = false;
-        if (this.info.sizingMode === EffectBarGlyphSizing.FullBar) {
+        if (this.info.sizingMode === EffectBarGlyphSizing.FullBar && this.info.placesOverGlyphExtent !== true) {
             min = 0;
             max = this.renderer.width;
             found = true;
@@ -307,16 +307,13 @@ export class EffectBand extends Glyph {
                 if (this.renderer.index > 0 && b.index === 0) {
                     const previousContainer = this._container.previousContainer;
                     const previousBand = previousContainer?.getBand(b.voice, this.info.effectId);
-                    if (previousBand && !previousBand.isEmpty) {
-                        const prevBar = b.voice.bar.previousBar;
-                        const prevVoice = prevBar?.voices[b.voice.index];
-                        const prevLastBeat =
-                            prevVoice && prevVoice.beats.length > 0
-                                ? prevVoice.beats[prevVoice.beats.length - 1]
-                                : null;
-                        if (prevLastBeat && this.info.canExpand(prevLastBeat, b)) {
-                            this.isLinkedToPrevious = true;
-                        }
+                    if (
+                        previousBand &&
+                        !previousBand.isEmpty &&
+                        b.previousBeat &&
+                        this.info.canExpand(b.previousBeat, b)
+                    ) {
+                        this.isLinkedToPrevious = true;
                     }
                 }
                 return g;
@@ -339,8 +336,8 @@ export class EffectBand extends Glyph {
                         : EffectBarGlyphSizing.SingleOnBeatToEnd;
                 if (b.index > 0 || this.renderer.index > 0) {
                     // check if the previous beat also had this effect
-                    const prevBeat = b.previousBeat!;
-                    if (this.info.shouldCreateGlyph(this.renderer, prevBeat)) {
+                    const prevBeat = b.previousBeat;
+                    if (prevBeat && this.info.shouldCreateGlyph(this.renderer, prevBeat)) {
                         // first load the effect bar renderer and glyph
                         let prevEffect: EffectGlyph | null = null;
                         if (b.index > 0 && this._glyphAt(prevBeat.index) !== null) {
@@ -398,7 +395,7 @@ export class EffectBand extends Glyph {
         super.paint(cx, cy, canvas);
 
         const glyphs = this._glyphs;
-        for (let i: number = 0, j: number = glyphs.length; i < j; i++) {
+        for (let i = 0, j = glyphs.length; i < j; i++) {
             const g: EffectGlyph = glyphs[i];
             const previousColor = ElementStyleHelper.applyBeat(canvas, BeatSubElement.Effects, g.beat!, false);
             try {

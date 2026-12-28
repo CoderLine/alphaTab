@@ -2,7 +2,10 @@ import { AccidentalType } from '@coderline/alphatab/model/AccidentalType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
+import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
@@ -11,43 +14,42 @@ import { HeaderFooterStyle, type Score, ScoreStyle, type ScoreSubElement } from 
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Voice } from '@coderline/alphatab/model/Voice';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
+ * The result of parsing a textual pitch like `C4`, `F#3` or `Gbb2`.
  * @internal
  */
-export class TuningParseResult {
-    public note: string | null = null;
-    public tone: TuningParseResultTone = new TuningParseResultTone();
-    public octave: number = 0;
+export class PitchParseResult {
+    public readonly pitch: SpelledPitch;
+    /**
+     * The accidental mode matching the accidental as written (e.g. {@link NoteAccidentalMode.ForceNatural} for `Cn4`).
+     */
+    public readonly accidentalMode: NoteAccidentalMode;
 
-    public get realValue(): number {
-        return this.octave * 12 + this.tone.noteValue;
-    }
-}
-
-/**
- * @internal
- */
-export class TuningParseResultTone {
-    public noteValue: number;
-    public accidentalMode: NoteAccidentalMode;
-    public constructor(noteValue: number = 0, accidentalMode: NoteAccidentalMode = NoteAccidentalMode.Default) {
-        this.noteValue = noteValue;
+    public constructor(pitch: SpelledPitch, accidentalMode: NoteAccidentalMode) {
+        this.pitch = pitch;
         this.accidentalMode = accidentalMode;
     }
-}
 
-/**
- * @internal
- * @record
- */
-export interface ResolvedSpelling {
-    degree: number;
-    accidentalOffset: number;
-    chroma: number;
-    octave: number;
+    /**
+     * The value for `Note.tone`: steps flattened below C roll over into the octave below (`Cb4` = 11),
+     * steps sharpened above B stay in the octave of the step (`B#3` = 12).
+     */
+    public get noteTone(): number {
+        const tone = SpelledPitch.stepSemitones(this.pitch.step) + this.pitch.alter;
+        return tone < 0 ? tone + 12 : tone;
+    }
+
+    /**
+     * The value for `Note.octave` matching {@link noteTone}.
+     */
+    public get noteOctave(): number {
+        const tone = SpelledPitch.stepSemitones(this.pitch.step) + this.pitch.alter;
+        return tone < 0 ? this.pitch.octave : this.pitch.octave + 1;
+    }
 }
 
 /**
@@ -55,8 +57,8 @@ export interface ResolvedSpelling {
  * @record
  */
 interface SpellingBase {
-    degree: number;
-    accidentalOffset: number;
+    step: number;
+    alter: number;
 }
 
 /**
@@ -85,8 +87,32 @@ export class ModelUtils {
      * The ratio is relative to the full duration of the time signature, also in pick-up bars which are shorter.
      * This matches Guitar Pro which stores e.g. 0.5 for an automation on the 3rd eighth note of a 3/8 pick-up in 2/4.
      */
+    /**
+     * The key for looking up a bar by its position: the index of its track, staff and bar. The same position in
+     * another score has the same key. Unique for up to 1024 tracks with up to 1024 staves.
+     */
+    public static barKey(bar: Bar): number {
+        const staff = bar.staff;
+        return (bar.index * 1024 + staff.track.index) * 1024 + staff.index;
+    }
+
     public static ratioPositionToTick(masterBar: MasterBar, ratioPosition: number): number {
         return masterBar.calculateDuration(false) * ratioPosition;
+    }
+
+    /**
+     * The number of beats before the given index which {@link NotationMode.SongBook} added to the voice as target of a
+     * bend. Copies of a score finished with different notation modes differ by these beats.
+     * @internal
+     */
+    public static countBendTargets(voice: Voice, beatIndex: number): number {
+        let count = 0;
+        for (let i = 0; i < beatIndex && i < voice.beats.length; i++) {
+            if (voice.beats[i].graceType === GraceType.BendGrace) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
@@ -110,7 +136,7 @@ export class ModelUtils {
     }
 
     public static applyPitchOffsets(settings: Settings, score: Score): void {
-        for (let i: number = 0; i < score.tracks.length; i++) {
+        for (let i = 0; i < score.tracks.length; i++) {
             if (i < settings.notation.displayTranspositionPitches.length) {
                 for (const staff of score.tracks[i].staves) {
                     staff.displayTranspositionPitch = -settings.notation.displayTranspositionPitches[i];
@@ -125,14 +151,6 @@ export class ModelUtils {
     }
 
     /**
-     * Checks if the given string is a tuning inticator.
-     * @param name
-     */
-    public static isTuning(name: string): boolean {
-        return !!ModelUtils.parseTuning(name);
-    }
-
-    /**
      * @internal
      */
     public static readonly tuningLetters = new Set<number>([
@@ -140,10 +158,16 @@ export class ModelUtils {
         0x64 /* d */, 0x65 /* e */, 0x66 /* f */, 0x67 /* g */, 0x61 /* a */, 0x62 /* b */, 0x23 /* # */
     ]);
 
-    public static parseTuning(name: string): TuningParseResult | null {
+    /**
+     * Parses a textual pitch in the form `<step><accidental><octave>` like `C4`, `f#3` or `Gbb2`.
+     * The step is case insensitive, the accidental is any key of {@link accidentalModeMapping}.
+     * Digits are collected as octave wherever they appear after the step.
+     * @returns The parsed pitch or null if the text is no valid pitch.
+     */
+    public static parsePitch(name: string): PitchParseResult | null {
         let note: string = '';
         let octave: string = '';
-        for (let i: number = 0; i < name.length; i++) {
+        for (let i = 0; i < name.length; i++) {
             const c: number = name.charCodeAt(i);
             if (c >= 0x30 && c <= 0x39 /* 0-9 */) {
                 // number without note?
@@ -165,94 +189,39 @@ export class ModelUtils {
             return null;
         }
 
-        const result: TuningParseResult = new TuningParseResult();
-
-        result.octave = Number.parseInt(octave, 10) + 1;
-        result.note = note.toLowerCase();
-        const tone = ModelUtils.getToneForText(result.note);
-        if (tone === null) {
+        const step = SpelledPitch.stepForLetter(note.charCodeAt(0));
+        if (step < 0) {
             return null;
         }
-        result.tone = tone;
 
-        // if tone.noteValue is negative (eg. on Cb note)
-        // we adjust roll-over to a lower octave
-        if (result.tone.noteValue < 0) {
-            result.octave--;
-            result.tone.noteValue += 12;
-        }
-
-        return result;
-    }
-
-    public static getTuningForText(str: string): number {
-        const result: TuningParseResult | null = ModelUtils.parseTuning(str);
-        if (!result) {
-            return -1;
-        }
-        return result.realValue;
-    }
-
-    public static getToneForText(note: string): TuningParseResultTone | null {
-        const noteName = note.substring(0, 1);
-        const accidental = note.substring(1);
-
-        let noteValue: number;
-        let noteAccidenalMode: NoteAccidentalMode;
-
-        switch (noteName.toLowerCase()) {
-            case 'c':
-                noteValue = 0;
-                break;
-            case 'd':
-                noteValue = 2;
-                break;
-            case 'e':
-                noteValue = 4;
-                break;
-            case 'f':
-                noteValue = 5;
-                break;
-            case 'g':
-                noteValue = 7;
-                break;
-            case 'a':
-                noteValue = 9;
-                break;
-            case 'b':
-                noteValue = 11;
-                break;
-            default:
-                return null;
-        }
-
+        const accidental = note.substring(1).toLowerCase();
         if (!ModelUtils.accidentalModeMapping.has(accidental)) {
             return null;
         }
+        const accidentalMode = ModelUtils.accidentalModeMapping.get(accidental)!;
 
-        noteAccidenalMode = ModelUtils.parseAccidentalMode(accidental);
-        switch (noteAccidenalMode) {
-            case NoteAccidentalMode.Default:
-                break;
-            case NoteAccidentalMode.ForceNone:
-                break;
-            case NoteAccidentalMode.ForceNatural:
-                break;
+        return new PitchParseResult(
+            new SpelledPitch(step, ModelUtils.accidentalModeToAlter(accidentalMode), Number.parseInt(octave, 10)),
+            accidentalMode
+        );
+    }
+
+    /**
+     * The semitones the given accidental mode shifts the written step by.
+     * Modes without a sharp or flat do not shift the step.
+     */
+    public static accidentalModeToAlter(accidentalMode: NoteAccidentalMode): number {
+        switch (accidentalMode) {
             case NoteAccidentalMode.ForceSharp:
-                noteValue++;
-                break;
+                return 1;
             case NoteAccidentalMode.ForceDoubleSharp:
-                noteValue += 2;
-                break;
+                return 2;
             case NoteAccidentalMode.ForceFlat:
-                noteValue--;
-                break;
+                return -1;
             case NoteAccidentalMode.ForceDoubleFlat:
-                noteValue -= 2;
-                break;
+                return -2;
         }
-
-        return new TuningParseResultTone(noteValue, noteAccidenalMode);
+        return 0;
     }
 
     /**
@@ -356,12 +325,29 @@ export class ModelUtils {
      */
     public static getAlternateEndingsList(bitflag: number): number[] {
         const endings: number[] = [];
-        for (let i: number = 0; i < MasterBar.MaxAlternateEndings; i++) {
+        for (let i = 0; i < MasterBar.MaxAlternateEndings; i++) {
             if ((bitflag & (0x01 << i)) !== 0) {
                 endings.push(i);
             }
         }
         return endings;
+    }
+
+    /**
+     * Removes the points at the end of a bend or whammy curve that only hold the value before them.
+     * A curve with one value throughout is left unchanged.
+     * @param points The points to shorten.
+     * @internal
+     */
+    public static trimHeldCurveEnd(points: BendPoint[]): void {
+        const value = points[points.length - 1].value;
+        let last = points.length - 1;
+        while (last > 0 && points[last - 1].value === value) {
+            last--;
+        }
+        if (last > 0) {
+            points.splice(last + 1, points.length - last - 1);
+        }
     }
 
     public static deltaFretToHarmonicValue(deltaFret: number): number {
@@ -486,10 +472,33 @@ export class ModelUtils {
         return value;
     }
 
+    /**
+     * Whether every given track forces a line break before the given bar ({@link Track.lineBreaks}).
+     */
+    public static hasForcedLineBreakBefore(tracks: Track[], barIndex: number): boolean {
+        if (tracks.length === 0) {
+            return false;
+        }
+        for (const track of tracks) {
+            if (!track.lineBreaks || !track.lineBreaks!.has(barIndex)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Groups the bars of the given range into multi-bar rests, if the stylesheet enables them for the tracks.
+     * @param splitAtLineBreaks Whether a group ends before a forced line break of the tracks
+     * (see {@link hasForcedLineBreakBefore}).
+     * @returns The bar indices following the first bar of each group, keyed by that first bar index,
+     * or `null` if multi-bar rests are not shown.
+     */
     public static buildMultiBarRestInfo(
         tracks: Track[] | null,
         startIndex: number,
-        endIndexInclusive: number
+        endIndexInclusive: number,
+        splitAtLineBreaks: boolean
     ): Map<number, number[]> | null {
         if (!tracks) {
             return null;
@@ -532,6 +541,9 @@ export class ModelUtils {
                     masterBar.isAnacrusis ||
                     masterBar.section !== null ||
                     (masterBar.index !== currentGroupStartIndex && hasTempoChange) ||
+                    (masterBar.index !== currentGroupStartIndex &&
+                        splitAtLineBreaks &&
+                        ModelUtils.hasForcedLineBreakBefore(tracks, masterBar.index)) ||
                     (masterBar.fermata !== null && masterBar.fermata.size > 0) ||
                     (masterBar.directions !== null && masterBar.directions.size > 0)
                 ) {
@@ -599,7 +611,8 @@ export class ModelUtils {
             if (currentGroup) {
                 lookup.set(currentGroupStartIndex, currentGroup);
             } else {
-                currentIndex++;
+                // the bar which ended a single-bar group can start the next group
+                currentIndex = currentGroupStartIndex + 1;
             }
         }
 
@@ -650,22 +663,62 @@ export class ModelUtils {
         return headerFooterStyle;
     }
 
-    public static backfillStaffVoices(staff: Staff, targetVoiceCount: number): void {
-        for (let bi = 0; bi < staff.bars.length - 1; bi++) {
-            const priorBar = staff.bars[bi];
-            while (priorBar.voices.length < targetVoiceCount) {
-                ModelUtils.appendPlaceholderVoice(priorBar);
+    /**
+     * Ensures that the first voice of the bar exists and has a beat. Without content it gets one empty beat.
+     */
+    public static ensureFirstBeat(bar: Bar): void {
+        if (bar.voices.length === 0) {
+            bar.addVoice(new Voice());
+        }
+        if (bar.voices[0].beats.length === 0) {
+            const beat: Beat = new Beat();
+            beat.isEmpty = true;
+            bar.voices[0].addBeat(beat);
+        }
+    }
+
+    /**
+     * Whether beats of the voice carry a text, chord, hairpin or timer, which are also drawn at empty beats.
+     */
+    public static hasAnnotations(voice: Voice): boolean {
+        return voice.beats.some(b => !!b.text || b.hasChord || b.crescendo !== CrescendoType.None || b.showTimer);
+    }
+
+    /**
+     * Whether the time set with {@link Beat.overrideDisplayDuration} differs from the note value of the beat.
+     */
+    public static hasCustomDuration(beat: Beat): boolean {
+        if (beat.overrideDisplayDuration === undefined) {
+            return false;
+        }
+        const resolution = Math.max(1, beat.tupletNumerator);
+        const written = beat.calculateWrittenDuration(resolution) / resolution;
+        return Math.abs(beat.overrideDisplayDuration! - written) >= 0.1;
+    }
+
+    /**
+     * Removes the voices after the last one with content. An unused voice before it only loses its beats, so the
+     * later voices keep their index.
+     */
+    private static _removeUnusedVoices(bar: Bar): void {
+        for (let i = bar.voices.length - 1; i > 0; i--) {
+            const voice = bar.voices[i];
+            if (!voice.beats.some(b => !b.isEmpty || b.notes.length > 0) && !ModelUtils.hasAnnotations(voice)) {
+                if (i === bar.voices.length - 1) {
+                    bar.voices.pop();
+                } else {
+                    voice.beats = [];
+                }
             }
         }
     }
 
-    public static appendPlaceholderVoice(bar: Bar): void {
-        const voice: Voice = new Voice();
-        bar.addVoice(voice);
-        const beat: Beat = new Beat();
-        beat.isEmpty = true;
-        beat.duration = Duration.Quarter;
-        voice.addBeat(beat);
+    private static _nextMelodicChannel(channel: number, usedChannels: Set<number>): number {
+        // every port of 16 channels has its own percussion channel
+        while (usedChannels.has(channel) || channel % 16 === SynthConstants.PercussionChannel) {
+            channel++;
+        }
+        return channel;
     }
 
     /**
@@ -684,55 +737,37 @@ export class ModelUtils {
             tempoAutomation.value = score.tempo;
             master.tempoAutomations.push(tempoAutomation);
 
-            const bar: Bar = new Bar();
-            score.tracks[0].staves[0].addBar(bar);
-
-            const v = new Voice();
-            bar.addVoice(v);
-
-            const emptyBeat: Beat = new Beat();
-            emptyBeat.isEmpty = true;
-            v.addBeat(emptyBeat);
+            score.tracks[0].staves[0].addBar(new Bar());
             return;
         }
 
-        const usedChannels = new Set<number>([SynthConstants.PercussionChannel]);
+        const usedChannels = new Set<number>();
         for (const track of score.tracks) {
+            const info = track.playbackInfo;
             // ensure percussion channel
             if (track.staves.length === 1 && track.staves[0].isPercussion) {
-                track.playbackInfo.primaryChannel = SynthConstants.PercussionChannel;
-                track.playbackInfo.secondaryChannel = SynthConstants.PercussionChannel;
+                info.primaryChannel = SynthConstants.PercussionChannel;
+                info.secondaryChannel = SynthConstants.PercussionChannel;
             } else {
-                // unique midi channels and generate secondary channels
-                if (track.playbackInfo.primaryChannel !== SynthConstants.PercussionChannel) {
-                    while (usedChannels.has(track.playbackInfo.primaryChannel)) {
-                        track.playbackInfo.primaryChannel++;
-                    }
+                // unique midi channels and generate secondary channels, a percussion channel from the file is kept
+                const isPercussion = info.primaryChannel % 16 === SynthConstants.PercussionChannel;
+                if (!isPercussion) {
+                    info.primaryChannel = ModelUtils._nextMelodicChannel(info.primaryChannel, usedChannels);
                 }
-                usedChannels.add(track.playbackInfo.primaryChannel);
+                usedChannels.add(info.primaryChannel);
 
-                if (track.playbackInfo.secondaryChannel !== SynthConstants.PercussionChannel) {
-                    while (usedChannels.has(track.playbackInfo.secondaryChannel)) {
-                        track.playbackInfo.secondaryChannel++;
-                    }
+                if (!isPercussion || info.secondaryChannel % 16 !== SynthConstants.PercussionChannel) {
+                    info.secondaryChannel = ModelUtils._nextMelodicChannel(info.secondaryChannel, usedChannels);
                 }
-                usedChannels.add(track.playbackInfo.secondaryChannel);
+                usedChannels.add(info.secondaryChannel);
             }
 
             for (const staff of track.staves) {
-                // fill empty beats
                 for (const b of staff.bars) {
-                    for (const v of b.voices) {
-                        if (v.isEmpty && v.beats.length === 0) {
-                            const emptyBeat: Beat = new Beat();
-                            emptyBeat.isEmpty = true;
-                            v.addBeat(emptyBeat);
-                        }
-                    }
+                    ModelUtils._removeUnusedVoices(b);
                 }
 
                 // fill missing bars
-                const voiceCount = staff.bars.length === 0 ? 1 : staff.bars[0].voices.length;
                 while (staff.bars.length < score.masterBars.length) {
                     const bar: Bar = new Bar();
                     staff.addBar(bar);
@@ -742,10 +777,6 @@ export class ModelUtils {
                         bar.clefOttava = previousBar.clefOttava;
                         bar.keySignature = bar.previousBar!.keySignature;
                         bar.keySignatureType = bar.previousBar!.keySignatureType;
-                    }
-
-                    for (let i = 0; i < voiceCount; i++) {
-                        ModelUtils.appendPlaceholderVoice(bar);
                     }
                 }
             }
@@ -763,17 +794,16 @@ export class ModelUtils {
                 tempoAutomation.value = score.tempo;
                 tempoAutomation.text = score.tempoLabel;
                 tempoAutomation.isVisible = false;
-                score.masterBars[0].tempoAutomations.push(tempoAutomation);
+                score.masterBars[0].tempoAutomations.splice(0, 0, tempoAutomation);
             }
         }
     }
 
     /**
-     * Trims any empty bars at the end of the song.
-     * @param score
+     * Trims any empty bars at the end of the song, but keeps the given number of bars at the start.
      */
-    public static trimEmptyBarsAtEnd(score: Score) {
-        while (score.masterBars.length > 1) {
+    public static trimEmptyBarsAtEnd(score: Score, minimumBarCount: number = 1) {
+        while (score.masterBars.length > minimumBarCount) {
             const barIndex = score.masterBars.length - 1;
             const masterBar = score.masterBars[barIndex];
 
@@ -800,7 +830,13 @@ export class ModelUtils {
                         const bar = staff.bars[barIndex];
                         staff.bars.pop();
                         // unlink
-                        bar.previousBar!.nextBar = null;
+                        const previousBar = bar.previousBar!;
+                        previousBar.nextBar = null;
+                        for (const voice of previousBar.voices) {
+                            if (voice.beats.length > 0) {
+                                voice.beats[voice.beats.length - 1].nextBeat = null;
+                            }
+                        }
                     }
                 }
             }
@@ -960,111 +996,79 @@ export class ModelUtils {
 
     // diatonic accidentals
 
-    private static readonly _degreeSemitones: number[] = [0, 2, 4, 5, 7, 9, 11];
-
-    private static readonly _sharpPreferredSpellings: SpellingBase[] = [
-        { degree: 0, accidentalOffset: 0 }, // C
-        { degree: 0, accidentalOffset: 1 }, // C#
-        { degree: 1, accidentalOffset: 0 }, // D
-        { degree: 1, accidentalOffset: 1 }, // D#
-        { degree: 2, accidentalOffset: 0 }, // E
-        { degree: 3, accidentalOffset: 0 }, // F
-        { degree: 3, accidentalOffset: 1 }, // F#
-        { degree: 4, accidentalOffset: 0 }, // G
-        { degree: 4, accidentalOffset: 1 }, // G#
-        { degree: 5, accidentalOffset: 0 }, // A
-        { degree: 5, accidentalOffset: 1 }, // A#
-        { degree: 6, accidentalOffset: 0 } // B
-    ];
-
-    private static readonly _flatPreferredSpellings: SpellingBase[] = [
-        { degree: 0, accidentalOffset: 0 }, // C
-        { degree: 1, accidentalOffset: -1 }, // Db
-        { degree: 1, accidentalOffset: 0 }, // D
-        { degree: 2, accidentalOffset: -1 }, // Eb
-        { degree: 2, accidentalOffset: 0 }, // E
-        { degree: 3, accidentalOffset: 0 }, // F
-        { degree: 4, accidentalOffset: -1 }, // Gb
-        { degree: 4, accidentalOffset: 0 }, // G
-        { degree: 5, accidentalOffset: -1 }, // Ab
-        { degree: 5, accidentalOffset: 0 }, // A
-        { degree: 6, accidentalOffset: -1 }, // Bb
-        { degree: 6, accidentalOffset: 0 } // B
-    ];
-
     // 12 chromatic pitch classes with always 3 possible spellings in the
     // accidental range of bb..##
     private static readonly _spellingCandidates: SpellingBase[][] = [
         // 0: C
         [
-            { degree: 0, accidentalOffset: 0 }, // C
-            { degree: 1, accidentalOffset: -2 }, // Dbb
-            { degree: 6, accidentalOffset: 1 } // B#
+            { step: 0, alter: 0 }, // C
+            { step: 1, alter: -2 }, // Dbb
+            { step: 6, alter: 1 } // B#
         ],
         // 1: C#/Db
         [
-            { degree: 0, accidentalOffset: 1 }, // C#
-            { degree: 1, accidentalOffset: -1 }, // Db
-            { degree: 6, accidentalOffset: 2 } // B##
+            { step: 0, alter: 1 }, // C#
+            { step: 1, alter: -1 }, // Db
+            { step: 6, alter: 2 } // B##
         ],
         // 2: D
         [
-            { degree: 1, accidentalOffset: 0 }, // D
-            { degree: 0, accidentalOffset: 2 }, // C##
-            { degree: 2, accidentalOffset: -2 } // Ebb
+            { step: 1, alter: 0 }, // D
+            { step: 0, alter: 2 }, // C##
+            { step: 2, alter: -2 } // Ebb
         ],
         // 3: D#/Eb
         [
-            { degree: 1, accidentalOffset: 1 }, // D#
-            { degree: 2, accidentalOffset: -1 }, // Eb
-            { degree: 3, accidentalOffset: -2 } // Fbb
+            { step: 1, alter: 1 }, // D#
+            { step: 2, alter: -1 }, // Eb
+            { step: 3, alter: -2 } // Fbb
         ],
         // 4: E
         [
-            { degree: 2, accidentalOffset: 0 }, // E
-            { degree: 1, accidentalOffset: 2 }, // D##
-            { degree: 3, accidentalOffset: -1 } // Fb
+            { step: 2, alter: 0 }, // E
+            { step: 1, alter: 2 }, // D##
+            { step: 3, alter: -1 } // Fb
         ],
         // 5: F
         [
-            { degree: 3, accidentalOffset: 0 }, // F
-            { degree: 2, accidentalOffset: 1 }, // E#
-            { degree: 4, accidentalOffset: -2 } // Gbb
+            { step: 3, alter: 0 }, // F
+            { step: 2, alter: 1 }, // E#
+            { step: 4, alter: -2 } // Gbb
         ],
         // 6: F#/Gb
         [
-            { degree: 3, accidentalOffset: 1 }, // F#
-            { degree: 4, accidentalOffset: -1 }, // Gb
-            { degree: 2, accidentalOffset: 2 } // E##
+            { step: 3, alter: 1 }, // F#
+            { step: 4, alter: -1 }, // Gb
+            { step: 2, alter: 2 } // E##
         ],
         // 7: G
         [
-            { degree: 4, accidentalOffset: 0 }, // G
-            { degree: 3, accidentalOffset: 2 }, // F##
-            { degree: 5, accidentalOffset: -2 } // Abb
+            { step: 4, alter: 0 }, // G
+            { step: 3, alter: 2 }, // F##
+            { step: 5, alter: -2 } // Abb
         ],
         // 8: G#/Ab
         [
-            { degree: 4, accidentalOffset: 1 }, // G#
-            { degree: 5, accidentalOffset: -1 } // Ab
+            { step: 4, alter: 1 }, // G#
+            { step: 5, alter: -1 } // Ab
         ],
         // 9: A
         [
-            { degree: 5, accidentalOffset: 0 }, // A
-            { degree: 4, accidentalOffset: 2 }, // G##
-            { degree: 6, accidentalOffset: -2 } // Bbb
+            { step: 5, alter: 0 }, // A
+            { step: 4, alter: 2 }, // G##
+            { step: 6, alter: -2 } // Bbb
         ],
         // 10: A#/Bb
         [
-            { degree: 5, accidentalOffset: 1 }, // A#
-            { degree: 6, accidentalOffset: -1 }, // Bb
-            { degree: 0, accidentalOffset: -2 } // Cbb
+            { step: 5, alter: 1 }, // A#
+            { step: 6, alter: -1 }, // Bb
+            { step: 0, alter: -2 } // Cbb
         ],
         // 11: B
         [
-            { degree: 6, accidentalOffset: 0 }, // B
-            { degree: 5, accidentalOffset: 2 }, // A##
-            { degree: 0, accidentalOffset: -1 } // Cb
+            { step: 6, alter: 0 }, // B
+            { step: 5, alter: 2 }, // A##
+            { step: 0, alter: -1 } // Cb
         ]
     ];
     private static readonly _sharpKeySignatureOrder: number[] = [3, 0, 4, 1, 5, 2, 6]; // F C G D A E B
@@ -1072,24 +1076,6 @@ export class ModelUtils {
 
     private static readonly _keySignatureAccidentalByDegree: number[][] =
         ModelUtils._buildKeySignatureAccidentalByDegree();
-
-    private static readonly _accidentalOffsetToType = new Map<number, AccidentalType>([
-        [-2, AccidentalType.DoubleFlat],
-        [-1, AccidentalType.Flat],
-        [0, AccidentalType.Natural],
-        [1, AccidentalType.Sharp],
-        [2, AccidentalType.DoubleSharp]
-    ]);
-
-    private static readonly _forcedAccidentalOffsetByMode = new Map<NoteAccidentalMode, number>([
-        [NoteAccidentalMode.ForceSharp, 1],
-        [NoteAccidentalMode.ForceDoubleSharp, 2],
-        [NoteAccidentalMode.ForceFlat, -1],
-        [NoteAccidentalMode.ForceDoubleFlat, -2],
-        [NoteAccidentalMode.ForceNatural, 0],
-        [NoteAccidentalMode.ForceNone, 0],
-        [NoteAccidentalMode.Default, Number.NaN]
-    ]);
 
     private static _buildKeySignatureAccidentalByDegree(): number[][] {
         const lookup: number[][] = [];
@@ -1113,36 +1099,52 @@ export class ModelUtils {
         return ModelUtils._keySignatureAccidentalByDegree[(keySignature as number) + 7][degree];
     }
 
+    /**
+     * Resolves how the given note value is written in the given key signature.
+     * A forced accidental mode selects the matching enharmonic spelling if there is one,
+     * otherwise the spelling of the key signature is used, otherwise sharps or flats depending on the key signature.
+     */
     public static resolveSpelling(
         keySignature: KeySignature,
         noteValue: number,
         accidentalMode: NoteAccidentalMode
-    ): ResolvedSpelling {
+    ): SpelledPitch {
         const chroma = ModelUtils.flooredDivision(noteValue, 12);
+        const candidates = ModelUtils._spellingCandidates[chroma];
 
-        const preferred = ModelUtils._getPreferredSpellingForKeySignature(keySignature, chroma);
-        const desiredOffset = ModelUtils._forcedAccidentalOffsetByMode.has(accidentalMode)
-            ? ModelUtils._forcedAccidentalOffsetByMode.get(accidentalMode)!
-            : Number.NaN;
+        let step = -1;
+        let alter = 0;
 
-        let spelling: SpellingBase = preferred;
-        if (!Number.isNaN(desiredOffset)) {
-            const candidates = ModelUtils._spellingCandidates[chroma];
-            const exact = candidates.find(c => c.accidentalOffset === desiredOffset);
-            if (exact) {
-                spelling = exact;
+        if (accidentalMode !== NoteAccidentalMode.Default) {
+            const desiredAlter = ModelUtils.accidentalModeToAlter(accidentalMode);
+            for (let i = 0; i < candidates.length; i++) {
+                const c = candidates[i];
+                if (c.alter === desiredAlter) {
+                    step = c.step;
+                    alter = c.alter;
+                    break;
+                }
             }
         }
 
-        const baseSemitone = ModelUtils._degreeSemitones[spelling.degree] + spelling.accidentalOffset;
-        const octave = Math.floor((noteValue - baseSemitone) / 12) - 1;
+        if (step === -1) {
+            for (let i = 0; i < candidates.length; i++) {
+                const c = candidates[i];
+                if (ModelUtils.getKeySignatureAccidentalOffset(keySignature, c.step) === c.alter) {
+                    step = c.step;
+                    alter = c.alter;
+                    break;
+                }
+            }
+        }
 
-        return {
-            degree: spelling.degree,
-            accidentalOffset: spelling.accidentalOffset,
-            chroma,
-            octave
-        };
+        if (step === -1) {
+            step = SpelledPitch.preferredStep(chroma, ModelUtils.keySignatureIsFlat(keySignature));
+            alter = chroma - SpelledPitch.stepSemitones(step);
+        }
+
+        const octave = Math.floor((noteValue - (SpelledPitch.stepSemitones(step) + alter)) / 12) - 1;
+        return new SpelledPitch(step, alter, octave);
     }
 
     /**
@@ -1166,7 +1168,7 @@ export class ModelUtils {
 
         const forced = ModelUtils.resolveSpelling(keySignature, noteValue, accidentalMode);
         const preferred = ModelUtils.resolveSpelling(keySignature, noteValue, NoteAccidentalMode.Default);
-        if (forced.degree === preferred.degree && forced.accidentalOffset === preferred.accidentalOffset) {
+        if (forced.step === preferred.step && forced.alter === preferred.alter) {
             return NoteAccidentalMode.Default;
         }
         return accidentalMode;
@@ -1192,7 +1194,7 @@ export class ModelUtils {
     public static computeAccidentalForSpelling(
         keySignature: KeySignature,
         accidentalMode: NoteAccidentalMode,
-        spelling: ResolvedSpelling,
+        spelling: SpelledPitch,
         quarterBend: boolean,
         currentAccidentalOffset: number | null = null
     ) {
@@ -1201,17 +1203,17 @@ export class ModelUtils {
         }
 
         if (quarterBend) {
-            if (spelling.accidentalOffset > 0) {
+            if (spelling.alter > 0) {
                 return AccidentalType.SharpQuarterNoteUp;
             }
-            if (spelling.accidentalOffset < 0) {
+            if (spelling.alter < 0) {
                 return AccidentalType.FlatQuarterNoteUp;
             }
             return AccidentalType.NaturalQuarterNoteUp;
         }
 
-        const desiredOffset = spelling.accidentalOffset;
-        const ksOffset = ModelUtils.getKeySignatureAccidentalOffset(keySignature, spelling.degree);
+        const desiredOffset = spelling.alter;
+        const ksOffset = ModelUtils.getKeySignatureAccidentalOffset(keySignature, spelling.step);
 
         // already active in bar -> no accidental needed
         if (currentAccidentalOffset === desiredOffset) {
@@ -1227,23 +1229,19 @@ export class ModelUtils {
     }
 
     public static accidentalOffsetToType(offset: number): AccidentalType {
-        return ModelUtils._accidentalOffsetToType.has(offset)
-            ? ModelUtils._accidentalOffsetToType.get(offset)!
-            : AccidentalType.None;
-    }
-
-    private static _getPreferredSpellingForKeySignature(keySignature: KeySignature, chroma: number): SpellingBase {
-        const candidates = ModelUtils._spellingCandidates[chroma];
-
-        const ksMatch = candidates.find(
-            c => ModelUtils.getKeySignatureAccidentalOffset(keySignature, c.degree) === c.accidentalOffset
-        );
-        if (ksMatch) {
-            return ksMatch;
+        switch (offset) {
+            case -2:
+                return AccidentalType.DoubleFlat;
+            case -1:
+                return AccidentalType.Flat;
+            case 0:
+                return AccidentalType.Natural;
+            case 1:
+                return AccidentalType.Sharp;
+            case 2:
+                return AccidentalType.DoubleSharp;
         }
-
-        const preferFlat = ModelUtils.keySignatureIsFlat(keySignature);
-        return preferFlat ? ModelUtils._flatPreferredSpellings[chroma] : ModelUtils._sharpPreferredSpellings[chroma];
+        return AccidentalType.None;
     }
 
     private static readonly _majorKeySignatureTonicDegrees: number[] = [

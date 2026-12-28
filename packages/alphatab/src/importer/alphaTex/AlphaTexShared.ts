@@ -1,4 +1,10 @@
-﻿import type { AlphaTexAstNodeLocation } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
+﻿import type {
+    AlphaTexAstNode,
+    AlphaTexPropertyNode,
+    AlphaTexAstNodeLocation,
+    AlphaTexBarNode,
+    AlphaTexNoteNode
+} from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
 import type { AlphaTexParseMode } from '@coderline/alphatab/importer/alphaTex/AlphaTexParser';
 import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import type { SustainPedalMarker } from '@coderline/alphatab/model/Bar';
@@ -9,6 +15,7 @@ import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
+import type { Voice } from '@coderline/alphatab/model/Voice';
 
 /**
  * The different severity levels for diagnostics parsing alphaTex.
@@ -153,7 +160,7 @@ export enum AlphaTexDiagnosticCode {
     AT211 = 211,
 
     /**
-     * Unrecogized property '%s', expected one of %s
+     * Unrecognized property '%s', expected one of %s
      */
     AT212 = 212,
 
@@ -204,6 +211,12 @@ export enum AlphaTexDiagnosticCode {
     AT221 = 221,
 
     /**
+     * A hammer-on, pull-off or slide link ID (a quoted string, e.g. `h "a"`) needs exactly two notes that the effect can connect.
+     * @since 1.10.0
+     */
+    AT222 = 222,
+
+    /**
      * Expected no arguments, but found some.
      */
     AT300 = 300,
@@ -243,6 +256,12 @@ export enum AlphaTexDiagnosticCode {
      * @since 1.9.0
      */
     AT307 = 307,
+
+    /**
+     * The direction of a slur is given on its start, a direction on the end has no effect.
+     * @since 1.10.0
+     */
+    AT308 = 308,
 
     /**
      * The dots separating score metadata, score contents and the sync points can be removed.
@@ -322,11 +341,68 @@ export interface IAlphaTexImporterState {
     readonly syncPoints: FlatSyncPoint[];
     readonly slurs: Map<string, Note>;
     readonly percussionArticulationNames: Map<string, string>;
+    /**
+     * @deprecated `\lyrics` adds its verse to `Staff.lyrics` of the staff where it is written. Verses in this map
+     * are still set on the first staff of the track with the given index.
+     */
     readonly lyrics: Map<number, Lyrics[]>;
+    /**
+     * The syllables set through the beat property `lyrics`, applied when the score is finished: syllable `i` is
+     * set on verse `i` of the staff and voice of the beat.
+     * @since 1.10.0
+     */
+    readonly beatLyrics: Map<Beat, Lyrics>;
     readonly staffHasExplicitDisplayTransposition: Set<Staff>;
     readonly staffHasExplicitTuning: Set<Staff>;
     readonly staffTuningApplied: Set<Staff>;
     readonly sustainPedalToBeat: Map<SustainPedalMarker, Beat>;
+    /**
+     * The syntax node each beat was imported from, filled only when `recordSourceNodes` is enabled on the importer.
+     * @remarks
+     * A beat maps to its `AlphaTexBeatNode`. Beats repeated with a multiplier like `C4 * 4` map to the node they
+     * repeat. The placeholder beat of a bar without beats in the first voice maps to the `AlphaTexBarNode` of the
+     * bar. Beats alphaTab adds for bars the source does not contain have no entry.
+     * @since 1.10.0
+     */
+    readonly beatNodes?: Map<Beat, AlphaTexAstNode>;
+    /**
+     * The syntax node each note was imported from, filled only when `recordSourceNodes` is enabled on the importer.
+     * Notes of repeated beats map to the node of the note they repeat.
+     * @since 1.10.0
+     */
+    readonly noteNodes?: Map<Note, AlphaTexNoteNode>;
+    /**
+     * The bar node each voice got its content from, filled only when `recordSourceNodes` is enabled on the importer.
+     * @remarks
+     * Every bar written in the source fills one voice of a bar: the first voice, or the voice started with `\voice`.
+     * Voices alphaTab adds without content from the source have no entry. A later voice written without beats has an
+     * entry, but is only part of the score if a voice after it has content in this bar.
+     * @since 1.10.0
+     */
+    readonly voiceNodes?: Map<Voice, AlphaTexBarNode>;
+    /**
+     * The notes of the current staff with a hammer-on, pull-off or slide property naming a link ID (e.g. `h "a"`), in
+     * source order. They are linked when the staff is complete.
+     * @since 1.10.0
+     */
+    readonly noteLinks: AlphaTexNoteLink[];
+}
+
+/**
+ * A note property naming a hammer-on, pull-off or slide link ID (e.g. `h "a"`).
+ * @since 1.10.0
+ * @public
+ * @record
+ */
+export interface AlphaTexNoteLink {
+    /**
+     * The note with the property.
+     */
+    note: Note;
+    /**
+     * The property naming the link ID.
+     */
+    property: AlphaTexPropertyNode;
 }
 
 /**

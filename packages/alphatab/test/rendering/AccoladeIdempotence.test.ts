@@ -2,7 +2,6 @@
  * Asserts the accolade contribution to system.width is applied exactly once
  * per cycle.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -11,6 +10,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -43,9 +43,9 @@ class AccoladeIdempotenceHelper {
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let captured: SystemMetrics | null = null;
         try {

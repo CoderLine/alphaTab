@@ -28,7 +28,7 @@ export class SkylineScratch {
             newCapacity = newCapacity * 2;
         }
         const grown: number[] = new Array<number>(newCapacity);
-        for (let k: number = 0; k < count; k = k + 1) {
+        for (let k = 0; k < count; k = k + 1) {
             grown[k] = buffer[k];
         }
         return grown;

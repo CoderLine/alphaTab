@@ -26,6 +26,7 @@ export enum TechniqueSymbolPlacement {
 
 /**
  * Describes an instrument articulation which is used for percussions.
+ * @cloneable
  * @json
  * @json_strict
  * @public
@@ -56,7 +57,8 @@ export class InstrumentArticulation {
      * @remarks
      * This value is a bit special and its semantics are adopted from Guitar Pro:
      * Staff lines are actually "steps" including lines and spaces on the staff.
-     * 1 means the note is on the top line of the staff and from there its counting downwards.
+     * 0 means the note is on the top line of the staff, 1 is the space below it, and from there its counting downwards.
+     * Negative values are above the staff.
      */
     public staffLine: number;
     /**
@@ -84,6 +86,19 @@ export class InstrumentArticulation {
      * Gets or sets which midi key to use when playing the note.
      */
     public outputMidiNumber: number;
+
+    /**
+     * Gets or sets the display name of this articulation, like "Snare (side stick)".
+     * @remarks
+     * Importers keep the name the file gives: the articulation name of Guitar Pro files and the instrument
+     * name of unpitched MusicXML instruments. The articulations of the default drum kit
+     * carry the names Guitar Pro shows for them. Empty when the source has no name.
+     *
+     * Several articulations can share a name, like the two kick drums of the default kit. alphaTex identifies
+     * articulations by its own identifiers, which number repeated names.
+     * @since 1.10.0
+     */
+    public name: string = '';
 
     public constructor(
         elementType: string = '',
@@ -114,6 +129,7 @@ export class InstrumentArticulation {
     public static create(
         id: number = 0,
         elementType: string = '',
+        name: string = '',
         staffLine: number = 0,
         outputMidiNumber: number = 0,
         noteHeadDefault: MusicFontSymbol = MusicFontSymbol.None,
@@ -122,7 +138,7 @@ export class InstrumentArticulation {
         techniqueSymbol: MusicFontSymbol = MusicFontSymbol.None,
         techniqueSymbolPlacement: TechniqueSymbolPlacement = TechniqueSymbolPlacement.Inside
     ) {
-        return new InstrumentArticulation(
+        const articulation = new InstrumentArticulation(
             elementType,
             staffLine,
             outputMidiNumber,
@@ -133,6 +149,8 @@ export class InstrumentArticulation {
             techniqueSymbolPlacement,
             id
         );
+        articulation.name = name;
+        return articulation;
     }
 
     public getSymbol(duration: Duration): MusicFontSymbol {

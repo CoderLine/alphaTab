@@ -6,10 +6,10 @@ import {
     AlphaTabHost,
     AlphaTabProvider,
     useAlphaTabApi,
-    useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoChoice } from "@site/src/components/DemoChoice";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
 import styles from "./styles.module.scss";
 
 export interface CursorToggleDemoProps {
@@ -160,6 +160,12 @@ function AttachCustomCursor({ attached }: { attached: boolean }) {
     return null;
 }
 
+const CURSOR_THEMES = [
+    ["default", "Default"],
+    ["neon", "Neon"],
+    ["highlighter", "Highlighter"],
+] as const;
+
 interface InnerProps {
     showThemeToggle: boolean;
     showAnimationToggle: boolean;
@@ -171,12 +177,6 @@ const Inner: React.FC<InnerProps> = ({
     showAnimationToggle,
     showCustomHandlerToggle,
 }) => {
-    const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue(
-            "playerStateChanged",
-            (e) => e.state === alphaTab.synth.PlayerState.Playing,
-        ) ?? false;
 
     const [enableCursor, setEnableCursor] = useState(true);
     const [enableHighlight, setEnableHighlight] = useState(true);
@@ -188,42 +188,36 @@ const Inner: React.FC<InnerProps> = ({
 
     return (
         <div className={`${styles.wrapper} ${themeClass[theme]}`}>
-            <div className={styles.toolbar}>
-                <button
-                    className="button button--primary"
-                    onClick={() => api?.playPause()}
-                    aria-label={isPlaying ? "Pause" : "Play"}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
-                <label className={styles.checkbox}>
+            <div className="demo-controls">
+                <DemoPlayButton />
+                <label>
                     <input
                         type="checkbox"
                         checked={enableCursor}
                         onChange={(e) => setEnableCursor(e.target.checked)}
                     />
-                    <span>Bar &amp; beat cursor</span>
+                    Bar &amp; beat cursor
                 </label>
-                <label className={styles.checkbox}>
+                <label>
                     <input
                         type="checkbox"
                         checked={enableHighlight}
                         onChange={(e) => setEnableHighlight(e.target.checked)}
                     />
-                    <span>Beat highlight</span>
+                    Beat highlight
                 </label>
                 {showAnimationToggle && (
-                    <label className={styles.checkbox}>
+                    <label>
                         <input
                             type="checkbox"
                             checked={enableAnimation}
                             onChange={(e) => setEnableAnimation(e.target.checked)}
                         />
-                        <span>Animate beat cursor</span>
+                        Animate beat cursor
                     </label>
                 )}
                 {showCustomHandlerToggle && (
-                    <label className={styles.checkbox}>
+                    <label>
                         <input
                             type="checkbox"
                             checked={customHandlerAttached}
@@ -231,23 +225,11 @@ const Inner: React.FC<InnerProps> = ({
                                 setCustomHandlerAttached(e.target.checked)
                             }
                         />
-                        <span>Attach custom cursor handler</span>
+                        Attach custom cursor handler
                     </label>
                 )}
                 {showThemeToggle && (
-                    <ul className={`pills ${styles.pills}`}>
-                        {(["default", "neon", "highlighter"] as CursorTheme[]).map((t) => (
-                            <li
-                                key={t}
-                                className={`pills__item ${
-                                    theme === t ? "pills__item--active" : ""
-                                }`}
-                                onClick={() => setTheme(t)}
-                            >
-                                {t[0].toUpperCase() + t.slice(1)}
-                            </li>
-                        ))}
-                    </ul>
+                    <DemoChoice label="Style" options={CURSOR_THEMES} value={theme} onChange={setTheme} />
                 )}
             </div>
             <ApplyCursorSettings

@@ -51,40 +51,19 @@ slider.addEventListener('change', (event) => {
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "1rem",
-          marginBottom: "0.75rem",
-          padding: "0.75rem",
-          border: "1px solid var(--ifm-color-emphasis-300)",
-          borderRadius: "6px",
-          background: "var(--ifm-background-surface-color)",
-        }}
-      >
-        <label htmlFor="zoom-slider-demo" style={{ fontWeight: 600 }}>
+      <div className="demo-controls">
+        <label>
           Zoom
+          <input
+            type="range"
+            min={0.5}
+            max={2.0}
+            step={0.05}
+            value={pendingScale}
+            onChange={(e) => setPendingScale(Number(e.target.value))}
+          />
+          <span className="demo-value">{Math.round(pendingScale * 100)}%</span>
         </label>
-        <input
-          id="zoom-slider-demo"
-          type="range"
-          min={0.5}
-          max={2.0}
-          step={0.05}
-          value={pendingScale}
-          onChange={(e) => setPendingScale(Number(e.target.value))}
-          style={{ flex: 1 }}
-        />
-        <span
-          style={{
-            minWidth: "3.5rem",
-            textAlign: "right",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {Math.round(pendingScale * 100)}%
-        </span>
       </div>
       <div
         style={{

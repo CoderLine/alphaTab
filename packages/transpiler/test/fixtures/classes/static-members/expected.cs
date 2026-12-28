@@ -17,6 +17,7 @@ namespace AlphaTab
     ///  - static method
     ///  - accessing static property from a static method via ClassName.field
     ///  - accessing static property from an instance method via ClassName.field
+    ///  - internal static method (no JVM static bridge)
     /// </summary>
     public class Counter
     {
@@ -33,6 +34,12 @@ namespace AlphaTab
         public static double GetCount()
         {
             return AlphaTab.Counter.Count;
+        }
+        
+        
+        internal static void Reset()
+        {
+            AlphaTab.Counter.Count = 0;
         }
         
         

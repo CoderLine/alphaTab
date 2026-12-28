@@ -24,6 +24,19 @@ export interface ISynthOutputDevice {
 /**
  * This is the base interface for output devices which can
  * request and playback audio samples.
+ * @remarks
+ * For synthesized playback the synthesizer renders and plays the audio through its own audio output:
+ * `IAlphaSynth.output` of a synthesizer forwards only {@link sampleRate}, {@link activate}, {@link destroy}
+ * and the output device selection to it. Its {@link ready} fires right away, and its {@link samplesPlayed} fires
+ * while the device plays the song. In the browser it is an `IWebAudioSynthOutput`, which gives access to the
+ * audio context and to the node the sound goes to. For backing tracks and external
+ * media (`IBackingTrackSynthOutput`) the player drives the output through {@link ISynthOutput.open}, {@link play},
+ * {@link pause}, {@link destroy} and the output device selection, plus the members of `IBackingTrackSynthOutput`.
+ *
+ * The push members {@link addSamples}, {@link resetSamples}, {@link sampleRequest} and {@link samplesPlayed}
+ * do not carry the audio of alphaTab's players: they never call the methods and do not listen to the events.
+ * Custom outputs can implement the methods empty and never fire the events. Only an `AlphaSynth` created with
+ * its constructor plays through them.
  * @public
  */
 export interface ISynthOutput {
@@ -54,12 +67,14 @@ export interface ISynthOutput {
 
     /**
      * Called when samples have been synthesized and should be added to the playback buffer.
+     * alphaTab's players never call this method, only an `AlphaSynth` created with its constructor does.
      * @param samples
      */
     addSamples(samples: Float32Array): void;
 
     /**
-     * Called when the samples in the output buffer should be reset. This is neeed for instance when seeking to another position.
+     * Called when the samples in the output buffer should be reset. This is needed for instance when seeking to another position.
+     * alphaTab's players never call this method, only an `AlphaSynth` created with its constructor does.
      */
     resetSamples(): void;
 
@@ -74,12 +89,17 @@ export interface ISynthOutput {
     readonly ready: IEventEmitter;
 
     /**
-     * Fired when a certain number of samples have been played.
+     * Fired when the device has played audio, with the number of samples per channel played since the last event.
+     * The output of a synthesizer fires it about every 50 milliseconds while the song or its count-in plays;
+     * playback without a loaded SoundFont and one-time playback do not fire it. For the playback position use
+     * `IAlphaSynth.positionChanged`, which follows the audio the user hears.
+     * alphaTab's players do not listen to the event of a custom output, only an `AlphaSynth` created with its
+     * constructor does.
      */
     readonly samplesPlayed: IEventEmitterOfT<number>;
 
     /**
-     * Fired when the output needs more samples to be played.
+     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event, only an `AlphaSynth` created with its constructor does.
      */
     readonly sampleRequest: IEventEmitter;
 

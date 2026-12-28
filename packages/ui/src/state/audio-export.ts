@@ -1,6 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import type { AlphaTabApi } from '@coderline/alphatab';
-import { defaultTrackMix, type PlayerStoreState } from './store';
+import { channelMix, type PlayerStoreState } from './store';
 
 const SAMPLE_RATE = 44100;
 const CHUNK_MS = 500;
@@ -38,7 +38,7 @@ export async function exportWav(
 
     const anySolo = state.tracks.some(t => state.trackMix[t.index]?.solo);
     for (const track of state.tracks) {
-        const mix = state.trackMix[track.index] ?? defaultTrackMix;
+        const mix = channelMix(track, state.tracks, state.trackMix);
         const audible = !mix.mute && (!anySolo || mix.solo);
         exportOptions.trackVolume.set(track.index, audible ? mix.volume : 0);
         exportOptions.trackTranspositionPitches.set(track.index, state.view.transpose + mix.transpose);

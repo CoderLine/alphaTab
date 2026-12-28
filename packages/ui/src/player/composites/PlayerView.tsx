@@ -32,10 +32,8 @@ export interface PlayerViewProps {
     start?: React.ReactNode;
     /** Panel right of the notation, e.g. the settings panel. */
     end?: React.ReactNode;
-    /** Centered over the notation, e.g. while a score loads. */
+    /** Shown centered in place of the notation, e.g. while a score loads. */
     notationMessage?: React.ReactNode;
-    /** Fades the notation, e.g. while it no longer matches its source. */
-    notationDimmed?: boolean;
     /** Placed over the notation, e.g. a docked video. */
     notationOverlay?: React.ReactNode;
     /** Placed over the rendered score in its coordinates and scrolled with it, see `PlayerHostProps.overlay`. */
@@ -67,7 +65,6 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     start,
     end,
     notationMessage,
-    notationDimmed = false,
     notationOverlay,
     scoreOverlay,
     renderingIndicator = false,
@@ -106,8 +103,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                 {start && <aside className={clsx(styles.side, styles.startSide)}>{start}</aside>}
 
                 <main className={styles.main}>
-                    <div className={clsx(styles.notation, notationDimmed && styles.notationDimmed)}>
-                        <PlayerHost className={styles.canvas} withSelectionHandles overlay={scoreOverlay} />
+                    <div className={styles.notation}>
+                        <PlayerHost
+                            className={clsx(styles.canvas, notationMessage && styles.canvasHidden)}
+                            withSelectionHandles
+                            overlay={scoreOverlay}
+                        />
                         {notationMessage && <div className={styles.notationMessage}>{notationMessage}</div>}
                         {renderingIndicator && <RenderingOverlay />}
                         {notationOverlay}

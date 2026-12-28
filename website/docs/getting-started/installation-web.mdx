@@ -93,6 +93,32 @@ const api = new alphaTab.AlphaTabApi(element, { tex: true });
 
 If you are not yet using JavaScript modules, alphaTab also ships a UMD build that exposes a global `alphaTab` variable — reference `dist/alphaTab.min.js` from a classic `<script>` tag and initialize the API the same way.
 
+The element can also be inside the shadow root of a web component. Add it to the shadow root before you create the API, because alphaTab adds its styles there at creation.
+
+## Content Security Policy {#csp}
+
+If your server sends a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP), it must allow the Web Workers, the Audio Worklet, the font and the inline styles of alphaTab.
+
+If all files of alphaTab come from your own server, this policy is enough. It fits the ES module, the UMD script and Vite builds:
+
+```text
+Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'
+```
+
+`'unsafe-inline'` in `style-src` is needed because alphaTab places the score with inline styles and adds the music font in a `<style>` element.
+
+If alphaTab comes from a CDN, allow the CDN too. Browsers start no worker from another origin, so alphaTab starts a small worker from a `blob:` URL, which loads the script from the CDN:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net
+```
+
+`connect-src` covers the SoundFont and the score files. If you write your own scripts inline into the page, `script-src` has to allow them as well.
+
+With webpack, the Audio Worklet needs one more entry, see [Installation (webpack)](installation-webpack#csp).
+
+If the policy blocks a worker, the music font or the inline styles, alphaTab raises the [`error`](/docs/reference/api/error) event, see [Handling load errors](/docs/features/import-load/handling-load-errors#worker-errors). If it blocks only the Audio Worklet, the audio plays through a ScriptProcessor on the main thread, and alphaTab logs a warning.
+
 ## Bundlers and frameworks {#bundlers}
 
 alphaTab starts Web Workers and an Audio Worklet from its own files, which a bundler has to bundle with it. alphaTab ships plugins for webpack, Rspack, Rsbuild and Vite, and documents a recipe for the other bundlers. alphaTab has no wrappers for React, Vue, Angular, Svelte or Solid; a component creates the `AlphaTabApi` on an element when it mounts and destroys it when it unmounts.
@@ -111,13 +137,13 @@ const alphaTab = require("@coderline/alphatab");
 import * as alphaTab from '@coderline/alphatab';
 ```
 
-`AlphaTabApi` expects a DOM host, so Node.js uses the low-level APIs (`ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`) directly. They render to SVG out of the box, and to PNG once [alphaSkia](https://github.com/CoderLine/alphaSkia) is wired in. See [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) for the pipeline and the [Node.js guide](/docs/guides/nodejs) for a complete walkthrough.
+`AlphaTabApi` expects a DOM host, so Node.js uses the low-level APIs (`ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`) directly. They render to SVG out of the box, and to PNG once [alphaSkia](https://github.com/CoderLine/alphaSkia) is wired in. See [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) for the pipeline and the tutorial [Render scores without a UI](/docs/tutorial/headless/introduction?platform=js) for a complete walkthrough.
 
 ## Dependencies {#dependencies}
 
 alphaTab has no runtime dependencies of its own. Two assets ship with the package and must be reachable at runtime:
 
 - [Bravura](https://github.com/steinbergmedia/bravura), a [SMuFL](https://www.smufl.org/) music font, supplies every notation symbol alphaTab draws.
-- A SoundFont2 file supplies the instrument samples the audio engine plays. alphaTab bundles a SONiVOX-based SoundFont from the [Android Open Source Project](https://source.android.com/), released under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0).
+- A SoundFont file supplies the instrument samples the audio engine plays. alphaTab bundles `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins, released under the GeneralUser GS License v2.0 (free for any use, including commercial use and modification), with the licence in `default-LICENSE.txt` next to it. The package also still contains the deprecated `sonivox.sf2` and `sonivox.sf3` (Apache License 2.0), which alphaTab 2.0 removes.
 
 Both files sit next to the alphaTab scripts in the package. The bundler plugins copy them into your build output; see [Point alphaTab to the font and the SoundFont](installation-web-projects#assets).

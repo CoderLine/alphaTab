@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -45,8 +46,6 @@ import alphaTab.core.*
  *  - generic static method on a non-generic class
  *  - instantiating a generic class
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Box<T>
 {
     private var value: T
@@ -67,8 +66,6 @@ public class Box<T>
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Comparable
 {
     public var score: Double = 0.0
@@ -77,8 +74,6 @@ public class Comparable
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class MinBox<T>
     where T : alphaTab.Comparable
 {
@@ -111,8 +106,6 @@ public class MinBox<T>
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Utils
 {
     companion object{

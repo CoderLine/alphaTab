@@ -43,9 +43,9 @@ namespace AlphaTab
         public double FindFirst(System.Collections.Generic.IList<double> items, double target)
         {
             double idx = -1;
-            for (double i = 0;i < items.Count;i++)
+            for (int i = 0;i < items.Count;i++)
             {
-                if (items[(int)(i)] == target)
+                if (items[i] == target)
                 {
                     idx = i;
                     break;

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
+import { describe, expect, it } from 'vitest';
 
 /**
  * Unit tests pinning the power-law spring formula introduced by the spacing spike.
@@ -308,6 +308,19 @@ describe('BarLayoutingInfoMinimumWidths', () => {
         }
     });
 
+    it('a span rod keeps the on-time positions of its beats apart', () => {
+        const info = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 4; i++) {
+            info.addSpring(i * 120, 120, 0, 0, 2);
+        }
+        info.addSpanRod(120, 360, 50);
+        info.finish();
+        expect(info.minStretchForce).toBeGreaterThan(2 * info.springs.get(0)!.springConstant);
+        const positions = info.buildOnTimePositions(info.minStretchForce);
+        expect(positions[3] - positions[1]).toBeCloseTo(50, 8);
+        expect(positions[1] - positions[0]).toBeCloseTo(25, 8);
+    });
+
     it('stretched bars keep the proportional spacing', () => {
         const info = longAndShortBar();
         const natural = info.calculateVoiceWidth(info.minStretchForce);
@@ -316,5 +329,52 @@ describe('BarLayoutingInfoMinimumWidths', () => {
         const g = gaps(info, force, natural * 2);
         const k0 = info.springs.get(0)!.springConstant;
         expect(g[0]).toBeCloseTo(force / k0, 8);
+    });
+});
+
+describe('BarLayoutingInfoInsertionOrder', () => {
+    /** Eight eighth notes of which the ones in `overlays` carry an overlay as wide as three of them, in this order. */
+    function overlayBar(overlays: number[]): BarLayoutingInfo {
+        const info = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 8; i++) {
+            info.addSpring(i * 480, 480, 0, 0, 10);
+        }
+        for (const i of overlays) {
+            info.addOverlayRod(0, i * 480, 30, 30);
+        }
+        info.finish();
+        return info;
+    }
+
+    it('overlay rods added out of order keep their room and the equal spacing', () => {
+        const ordered = overlayBar([0, 1, 2, 3, 4, 5, 6, 7]);
+        const unordered = overlayBar([2, 3, 4, 5, 6, 7, 0, 1]);
+        expect(ordered.minStretchForce).toBeGreaterThan(overlayBar([]).minStretchForce);
+        expect(unordered.minStretchForce).toBeCloseTo(ordered.minStretchForce, 8);
+
+        const positions = unordered.buildOnTimePositions(unordered.minStretchForce);
+        const gap = positions[1] - positions[0];
+        expect(gap).toBeGreaterThanOrEqual(60);
+        for (let i = 2; i < 8; i++) {
+            expect(positions[i] - positions[i - 1]).toBeCloseTo(gap, 8);
+        }
+    });
+
+    it('springs added out of order are spaced like ordered ones', () => {
+        const ordered = new BarLayoutingInfo(Math.SQRT2);
+        const unordered = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 4; i++) {
+            ordered.addSpring(i * 480, 480, 0, 0, 10);
+            unordered.addSpring(((i + 1) % 4) * 480, 480, 0, 0, 10);
+        }
+        ordered.finish();
+        unordered.finish();
+        expect(unordered.minStretchForce).toBeCloseTo(ordered.minStretchForce, 8);
+        const expected = ordered.buildOnTimePositions(1);
+        const actual = unordered.buildOnTimePositions(1);
+        for (let i = 0; i < 4; i++) {
+            expect(unordered.springs.get(i * 480)!.index).toBe(i);
+            expect(actual[i]).toBeCloseTo(expected[i], 8);
+        }
     });
 });

@@ -6,6 +6,7 @@ Map {
   "masterbars" => [
     Map {
       "__kind" => "MasterBar",
+      "timesignaturenumerator" => 1,
       "tempoautomations" => [
         Map {
           "islinear" => false,
@@ -45,23 +46,46 @@ Map {
                           "accidentalmode" => 2,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -70,13 +94,10 @@ Map {
       "playbackinfo" => Map {
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -186,16 +207,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -557,9 +568,6 @@ Map {
       },
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -615,16 +623,6 @@ Map {
                           "accidentalmode" => 2,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "tremolopicking" => Map {
                         "marks" => 0,
                         "style" => 1,
@@ -632,6 +630,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -654,6 +653,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -676,6 +676,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -698,6 +699,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -711,13 +713,10 @@ Map {
         "volume" => 0,
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -782,16 +781,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -800,15 +789,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -830,6 +839,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -849,6 +890,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -870,15 +943,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -900,6 +993,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -909,7 +1034,7 @@ Map {
         "volume" => 0,
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
     Map {
@@ -930,16 +1055,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 5,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 1,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -948,15 +1063,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -978,6 +1113,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -997,6 +1164,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1018,15 +1217,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -1048,6 +1267,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1059,13 +1310,10 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
+      "name" => "Track 2",
       "shortname" => "T2",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -1121,22 +1369,44 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1156,6 +1426,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1175,6 +1477,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1184,7 +1518,7 @@ Map {
         "volume" => 0,
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
     Map {
@@ -1205,22 +1539,44 @@ Map {
                       "__kind" => "Beat",
                       "id" => 3,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 1,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1240,6 +1596,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1259,6 +1647,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1270,7 +1690,7 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
+      "name" => "Track 2",
       "shortname" => "T2",
     },
     Map {
@@ -1291,22 +1711,44 @@ Map {
                       "__kind" => "Beat",
                       "id" => 6,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 2,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1326,6 +1768,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -1345,6 +1819,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1356,13 +1862,10 @@ Map {
         "primarychannel" => 4,
         "secondarychannel" => 5,
       },
-      "name" => "Track 3",
+      "name" => "Track 3",
       "shortname" => "T3",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -1423,19 +1926,10 @@ Map {
                           "accidentalmode" => 2,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1454,6 +1948,7 @@ Map {
                       "displayduration" => 1440,
                       "playbackduration" => 1440,
                       "overridedisplayduration" => 1440,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1465,6 +1960,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1484,6 +1980,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1519,6 +2016,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1537,6 +2035,7 @@ Map {
                       "displayduration" => 1440,
                       "playbackduration" => 1440,
                       "overridedisplayduration" => 1440,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1548,6 +2047,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1567,10 +2067,43 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1594,6 +2127,7 @@ Map {
                       "displayduration" => 2880,
                       "playbackduration" => 2880,
                       "overridedisplayduration" => 2880,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1612,6 +2146,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1627,6 +2162,7 @@ Map {
                       "displayduration" => 1500,
                       "playbackduration" => 1500,
                       "overridedisplayduration" => 1500,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1646,6 +2182,7 @@ Map {
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1667,6 +2204,7 @@ Map {
                       "displayduration" => 2880,
                       "playbackduration" => 2880,
                       "overridedisplayduration" => 2880,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1685,6 +2223,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1700,6 +2239,7 @@ Map {
                       "displayduration" => 1500,
                       "playbackduration" => 1500,
                       "overridedisplayduration" => 1500,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1719,10 +2259,43 @@ Map {
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1731,8 +2304,8 @@ Map {
       "playbackinfo" => Map {
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
-      "shortname" => "Track 1",
+      "name" => "Track 1",
+      "shortname" => "Track 1",
     },
     Map {
       "__kind" => "Track",
@@ -1753,19 +2326,10 @@ Map {
                       "id" => 16,
                       "isempty" => true,
                       "duration" => 256,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1785,6 +2349,7 @@ Map {
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1800,6 +2365,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1818,6 +2384,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1833,6 +2400,7 @@ Map {
                       "displayduration" => 1428,
                       "playbackduration" => 1428,
                       "overridedisplayduration" => 1428,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1852,6 +2420,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1874,6 +2443,7 @@ Map {
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1893,6 +2463,7 @@ Map {
                       "displayduration" => 1920,
                       "playbackduration" => 1920,
                       "overridedisplayduration" => 1920,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1908,6 +2479,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1926,6 +2498,7 @@ Map {
                       "displayduration" => 960,
                       "playbackduration" => 960,
                       "overridedisplayduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1941,6 +2514,7 @@ Map {
                       "displayduration" => 1428,
                       "playbackduration" => 1428,
                       "overridedisplayduration" => 1428,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -1960,11 +2534,44 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                     },
                   ],
                 },
               ],
               "keysignature" => 4,
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -1974,13 +2581,10 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
-      "shortname" => "Track 2",
+      "name" => "Track 2",
+      "shortname" => "Track 2",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -2022,19 +2626,12 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "duration" => 16,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
+                      "restdisplaytone" => 2,
+                      "restdisplayoctave" => 5,
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2046,6 +2643,7 @@ Map {
                       "displayduration" => 2640,
                       "playbackduration" => 2640,
                       "overridedisplayduration" => 2640,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2065,6 +2663,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2086,6 +2685,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2107,6 +2707,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2128,6 +2729,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2159,6 +2761,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2178,6 +2781,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2199,6 +2803,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2220,6 +2825,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2241,6 +2847,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2262,6 +2869,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2283,6 +2891,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2304,6 +2913,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2325,6 +2935,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2346,6 +2957,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2367,6 +2979,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2388,6 +3001,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2406,7 +3020,7 @@ Map {
                           "id" => 15,
                           "octave" => 3,
                           "tone" => 0,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2414,6 +3028,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2426,7 +3041,7 @@ Map {
                           "id" => 16,
                           "octave" => 3,
                           "tone" => 8,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2436,6 +3051,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2448,7 +3064,7 @@ Map {
                           "id" => 17,
                           "octave" => 3,
                           "tone" => 0,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2458,6 +3074,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2470,7 +3087,7 @@ Map {
                           "id" => 18,
                           "octave" => 3,
                           "tone" => 8,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2480,6 +3097,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 1,
                     },
@@ -2492,7 +3110,7 @@ Map {
                           "id" => 19,
                           "octave" => 3,
                           "tone" => 0,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2502,6 +3120,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2514,7 +3133,7 @@ Map {
                           "id" => 20,
                           "octave" => 3,
                           "tone" => 8,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2524,6 +3143,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2536,7 +3156,7 @@ Map {
                           "id" => 21,
                           "octave" => 3,
                           "tone" => 0,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2546,6 +3166,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 2,
                     },
@@ -2558,7 +3179,7 @@ Map {
                           "id" => 22,
                           "octave" => 3,
                           "tone" => 8,
-                          "isstaccato" => true,
+                          "staccato" => 1,
                           "accidentalmode" => 3,
                         },
                       ],
@@ -2568,6 +3189,7 @@ Map {
                       "displayduration" => 480,
                       "playbackduration" => 480,
                       "overridedisplayduration" => 480,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 1,
                       "beamingmode" => 1,
                     },
@@ -2583,8 +3205,8 @@ Map {
       "playbackinfo" => Map {
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
-      "shortname" => "Track 1",
+      "name" => "Track 1",
+      "shortname" => "Track 1",
     },
     Map {
       "__kind" => "Track",
@@ -2604,19 +3226,12 @@ Map {
                       "__kind" => "Beat",
                       "id" => 26,
                       "duration" => 16,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
+                      "restdisplaytone" => 2,
+                      "restdisplayoctave" => 5,
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2628,6 +3243,7 @@ Map {
                       "displayduration" => 1680,
                       "playbackduration" => 1680,
                       "overridedisplayduration" => 1680,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2647,6 +3263,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2659,6 +3276,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2669,6 +3287,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2688,6 +3307,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2709,6 +3329,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2730,6 +3351,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2751,6 +3373,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2772,6 +3395,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2801,6 +3425,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2820,6 +3445,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2841,6 +3467,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2862,6 +3489,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2883,6 +3511,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2904,6 +3533,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2925,6 +3555,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2946,6 +3577,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 1,
                     },
@@ -2959,6 +3591,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -2978,6 +3611,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -2999,6 +3633,7 @@ Map {
                       "displayduration" => 240,
                       "playbackduration" => 240,
                       "overridedisplayduration" => 240,
+                      "showdynamics" => false,
                       "preferredbeamdirection" => 0,
                       "beamingmode" => 2,
                     },
@@ -3014,13 +3649,10 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
-      "shortname" => "Track 2",
+      "name" => "Track 2",
+      "shortname" => "Track 2",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -3085,16 +3717,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3103,15 +3725,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -3121,7 +3763,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3133,6 +3775,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3140,7 +3814,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 4,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3152,6 +3826,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3159,7 +3865,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 6,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3173,15 +3879,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -3191,7 +3917,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 8,
+                  "id" => 4,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3203,6 +3929,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -3212,7 +3970,7 @@ Map {
         "volume" => 0,
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
     Map {
@@ -3227,22 +3985,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 5,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 5,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 1,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3251,15 +3999,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -3269,7 +4037,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3281,6 +4049,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3288,7 +4088,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 5,
+                  "id" => 7,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3300,6 +4100,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3307,7 +4139,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 8,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3321,15 +4153,35 @@ Map {
               ],
               "barnumberdisplay" => 2,
               "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
               "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
                 "barnumber" => 2,
               },
             },
@@ -3351,6 +4203,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -3362,13 +4246,10 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
+      "name" => "Track 2",
       "shortname" => "T2",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;
 
@@ -3424,22 +4305,44 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3447,7 +4350,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3459,6 +4362,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3466,7 +4401,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 6,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3478,6 +4413,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -3487,7 +4454,7 @@ Map {
         "volume" => 0,
         "secondarychannel" => 1,
       },
-      "name" => "Track 1",
+      "name" => "Track 1",
       "shortname" => "T1",
     },
     Map {
@@ -3502,28 +4469,50 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 3,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 1,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3543,6 +4532,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3550,7 +4571,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 5,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3562,6 +4583,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -3573,7 +4626,7 @@ Map {
         "primarychannel" => 2,
         "secondarychannel" => 3,
       },
-      "name" => "Track 2",
+      "name" => "Track 2",
       "shortname" => "T2",
     },
     Map {
@@ -3588,28 +4641,50 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 6,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 2,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3617,7 +4692,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 5,
+                  "id" => 7,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3629,6 +4704,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
             Map {
               "__kind" => "Bar",
@@ -3648,6 +4755,38 @@ Map {
                   ],
                 },
               ],
+              "scoredisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "tabdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "slashdisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
+              "numbereddisplay" => Map {
+                "timesignature" => Map {
+                  "isvisible" => false,
+                  "staffplacement" => undefined,
+                  "systemdisplay" => undefined,
+                },
+                "barnumber" => undefined,
+              },
             },
           ],
           "showtablature" => false,
@@ -3659,12 +4798,9 @@ Map {
         "primarychannel" => 4,
         "secondarychannel" => 5,
       },
-      "name" => "Track 3",
+      "name" => "Track 3",
       "shortname" => "T3",
     },
   ],
-  "stylesheet" => Map {
-    "hidedynamics" => true,
-  },
 }
 `;

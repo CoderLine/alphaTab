@@ -72,15 +72,7 @@ const Gp7ExporterControls: React.FC = () => {
   }
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: "0.75rem",
-        marginBottom: "0.75rem",
-      }}
-    >
+    <div className="demo-controls">
       <button
         className="button button--primary"
         onClick={downloadGp}
@@ -89,12 +81,7 @@ const Gp7ExporterControls: React.FC = () => {
         Download .gp
       </button>
       {status && (
-        <span
-          style={{
-            fontVariantNumeric: "tabular-nums",
-            color: "var(--ifm-color-emphasis-700)",
-          }}
-        >
+        <span>
           {status}
         </span>
       )}

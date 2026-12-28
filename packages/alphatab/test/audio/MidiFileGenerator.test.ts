@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
 import { Gp3To5Importer } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
@@ -10,7 +10,10 @@ import {
     type ControlChangeEvent,
     type MidiEvent,
     MidiEventType,
+    NoteOffEvent,
     NoteOnEvent,
+    PitchBendEvent,
+    TempoChangeEvent,
     type TimeSignatureEvent
 } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
@@ -22,20 +25,22 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
-import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
+    FlatBendEvent,
     FlatControlChangeEvent,
     type FlatMidiEvent,
     FlatMidiEventGenerator,
@@ -47,8 +52,9 @@ import {
     FlatTimeSignatureEvent,
     FlatTrackEndEvent
 } from 'test/audio/FlatMidiEventGenerator';
-import { TestOutput } from 'test/audio/TestOutput';
+import { InProcessStart, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
 
 describe('MidiFileGeneratorTest', () => {
     const parseTex: (tex: string) => Score = (tex: string): Score => {
@@ -59,7 +65,7 @@ describe('MidiFileGeneratorTest', () => {
         actualEvents: FlatMidiEvent[],
         expectedEvents: FlatMidiEvent[]
     ) => {
-        for (let i: number = 0; i < actualEvents.length; i++) {
+        for (let i = 0; i < actualEvents.length; i++) {
             Logger.info('Test', `i[${i}] ${actualEvents[i]}`);
             if (i < expectedEvents.length) {
                 expect(
@@ -70,6 +76,564 @@ describe('MidiFileGeneratorTest', () => {
         }
         expect(actualEvents.length).toBe(expectedEvents.length);
     };
+
+    describe('track-sound', () => {
+        const generate = (score: Score) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generate();
+            return handler;
+        };
+        const programChanges = (handler: FlatMidiEventGenerator, channel: number) =>
+            handler.midiEvents
+                .filter(e => e instanceof FlatProgramChangeEvent && e.channel === channel)
+                .map(e => [e.tick, (e as FlatProgramChangeEvent).program] as number[]);
+        const bankSelects = (handler: FlatMidiEventGenerator, channel: number) =>
+            handler.midiEvents
+                .filter(
+                    e =>
+                        e instanceof FlatControlChangeEvent &&
+                        e.channel === channel &&
+                        (e.controller === ControllerType.BankSelectCoarse ||
+                            e.controller === ControllerType.BankSelectFine)
+                )
+                .map(
+                    e =>
+                        [
+                            e.tick,
+                            (e as FlatControlChangeEvent).controller as number,
+                            (e as FlatControlChangeEvent).value
+                        ] as number[]
+                );
+
+        it('plays a changed starting program', () => {
+            const score = parseTex('\\instrument 25 . :4 c4 c4 c4 c4');
+            score.tracks[0].playbackInfo.program = 30;
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([[0, 30]]);
+        });
+
+        it('plays the starting sound again on a repeat back to the first bar', () => {
+            const score = parseTex('\\instrument 25 . \\ro :1 c4 | \\rc 2 c4 {instrument 30} | c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([
+                [0, 25],
+                [3840, 30],
+                [7680, 25],
+                [11520, 30]
+            ]);
+        });
+
+        it('keeps the current sound on a repeat back to a later bar', () => {
+            const score = parseTex('\\instrument 25 . :1 c4 | \\ro c4 | \\rc 2 c4 {instrument 30} | c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([
+                [0, 25],
+                [7680, 30]
+            ]);
+        });
+
+        describe('guitar-pro-jumps', () => {
+            // Guitar Pro plays a sound change when playback passes it: the bar 1 sound again after a jump
+            // back to bar 1, the sound playing after a jump back to bar 2 (one whole note per bar)
+            async function testJumps(file: string, bars: number[]): Promise<void> {
+                const score = ScoreLoader.loadScoreFromBytes(
+                    await TestPlatform.loadFile(`test-data/guitarpro8/${file}.gp`)
+                );
+                const starting = score.tracks[0].playbackInfo.program;
+                const changed = score.tracks[0].staves[0].bars[2].voices[0].beats[0].getAutomation(
+                    AutomationType.Instrument
+                )!.value;
+                expect(starting).not.toBe(changed);
+                const expected: number[][] = [];
+                let current = -1;
+                for (let i = 0; i < bars.length; i++) {
+                    const program = bars[i] === 1 ? starting : bars[i] === 3 ? changed : current;
+                    if (program !== current) {
+                        expected.push([i * 3840, program]);
+                        current = program;
+                    }
+                }
+                const channel = score.tracks[0].playbackInfo.primaryChannel;
+                expect(programChanges(generate(score), channel)).toEqual(expected);
+            }
+
+            it('repeat-to-start', async () => {
+                await testJumps('sound-repeat-start', [1, 2, 3, 4, 1, 2, 3, 4, 5]);
+            });
+            it('repeat-to-later-bar', async () => {
+                await testJumps('sound-repeat-later', [1, 2, 3, 4, 2, 3, 4, 5]);
+            });
+            it('da-capo', async () => {
+                await testJumps('sound-dacapo', [1, 2, 3, 4, 1, 2, 3, 4]);
+            });
+            it('dal-segno', async () => {
+                await testJumps('sound-dalsegno', [1, 2, 3, 4, 2, 3, 4]);
+            });
+        });
+
+        it('selects a bank only when it changes', () => {
+            const score = parseTex('\\track { instrument 25 bank 256 } :4 c4 c4 {bank 256} c4 {bank 0} c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            const handler = generate(score);
+            expect(bankSelects(handler, channel)).toEqual([
+                [0, ControllerType.BankSelectCoarse, 2],
+                [0, ControllerType.BankSelectFine, 0],
+                [1920, ControllerType.BankSelectCoarse, 0],
+                [1920, ControllerType.BankSelectFine, 0]
+            ]);
+            // MIDI devices apply a bank select with the next program change
+            expect(programChanges(handler, channel)).toEqual([
+                [0, 25],
+                [1920, 25]
+            ]);
+        });
+
+        it('plays a beat with the sound and tempo in effect at the beat', () => {
+            const score = parseTex(
+                '\\instrument 25 \\tempo 90 . :4 c4 c4 {instrument 30} c4 {bank 256} c4 | \\tempo 60 c4 c4 c4 c4'
+            );
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            const beatAt = (bar: number, beat: number) => score.tracks[0].staves[0].bars[bar].voices[0].beats[beat];
+            const tempos = (handler: FlatMidiEventGenerator) =>
+                handler.midiEvents.filter(e => e instanceof FlatTempoEvent).map(e => (e as FlatTempoEvent).tempo);
+
+            const first = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, first).generateSingleBeat(beatAt(0, 0));
+            expect(programChanges(first, channel)).toEqual([[0, 25]]);
+            expect(tempos(first)).toEqual([90]);
+
+            const changed = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, changed).generateSingleBeat(beatAt(0, 1));
+            expect(programChanges(changed, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+
+            const later = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, later).generateSingleNote(beatAt(1, 2).notes[0]);
+            expect(programChanges(later, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+            expect(bankSelects(later, channel)).toEqual([
+                [0, ControllerType.BankSelectCoarse, 0],
+                [0, ControllerType.BankSelectFine, 0],
+                [0, ControllerType.BankSelectCoarse, 2],
+                [0, ControllerType.BankSelectFine, 0]
+            ]);
+            expect(tempos(later)).toEqual([60]);
+        });
+
+        it('plays a beat with the sound its voice had before a pause', () => {
+            const score = parseTex('\\instrument 25 . \\voice c4 | c4 | c4 \\voice c5 c5 {instrument 30} | | c5');
+            const bars = score.tracks[0].staves[0].bars;
+            expect(bars[1].voices.length).toBe(1);
+
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generateSingleBeat(bars[2].voices[1].beats[0]);
+            expect(programChanges(handler, score.tracks[0].playbackInfo.primaryChannel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+        });
+    });
+
+    it('scales note duration and staccato, and keeps let ring to the rest', () => {
+        const score = parseTex(':4 0.6{durationPercent 0.5} 1.6{st durationPercent 0.5} 2.6{lr durationPercent 0.5} r');
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const lengths: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                lengths.push(event.length);
+            }
+        }
+        expect(lengths).toEqual([480, 240, 960]);
+    });
+
+    it('slide-without-target-plays-as-slide-out-down', () => {
+        const bends = (tex: string) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(parseTex(tex), null, handler).generate();
+            const values: number[][] = [];
+            for (const event of handler.midiEvents) {
+                if (event instanceof FlatNoteBendEvent) {
+                    values.push([event.tick, event.value]);
+                }
+            }
+            return values;
+        };
+        const slideOutDown = bends(':4 5.3{sod} r 5.3{sod} 0.2');
+        expect(slideOutDown.length).toBeGreaterThan(0);
+        expect(bends(':4 5.3{sl} r 5.3{ss} 0.2')).toEqual(slideOutDown);
+    });
+
+    it('adds lead-in for early notes and combines offsets with a brush', () => {
+        const score = parseTex(
+            ':4 0.6{playbackStartOffset -24 playbackEndOffset -24} ' +
+                '(1.6 0.5{playbackStartOffset 24 playbackEndOffset 24}){bd 120} 2.6{playbackStartOffset -48} r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        expect(generator.tickLookup.tickShift).toBe(24);
+        const timing: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                timing.push([event.key, event.tick, event.length]);
+            }
+        }
+        const expected: number[][] = [
+            [40, -24, 960],
+            [41, 960, 960],
+            [45, 1104, 840],
+            [42, 1872, 1008]
+        ];
+        expect(timing).toEqual(expected);
+
+        const midi = new MidiFile();
+        midi.format = MidiFileFormat.MultiTrack;
+        new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
+        const noteOnTicks: number[] = [];
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            }
+        }
+        expect(noteOnTicks).toEqual([0, 984, 1128, 1896]);
+    });
+
+    it('applies articulations to explicit velocity and clamps the gain result', () => {
+        const score = parseTex(
+            ':4 0.6{playbackVelocity 80 ac} 0.6{playbackVelocity 80 g} ' +
+                '0.6{playbackVelocity 80 playbackVelocityGain 6} 0.6{playbackVelocity 80 playbackVelocityGain -6} | ' +
+                '0.6{playbackVelocity 125 playbackVelocityGain 6} 0.6{playbackVelocity 1 playbackVelocityGain -6} r r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const velocities: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                velocities.push(event.velocity);
+            }
+        }
+        expect(velocities).toEqual([
+            80 + MidiUtils.VelocityIncrement,
+            80 - MidiUtils.VelocityIncrement,
+            113,
+            56,
+            127,
+            1
+        ]);
+    });
+
+    it('plays no melodic track on a percussion channel', () => {
+        let tex = '';
+        for (let i = 0; i < 13; i++) {
+            tex += `\\track "T${i}" 3.3{b (0 4)}.4 5.3 r r\n`;
+        }
+        const score = parseTex(tex);
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const percussionTracks: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent && event.channel % 16 === SynthConstants.PercussionChannel) {
+                percussionTracks.push(event.track);
+            }
+        }
+        expect(percussionTracks.join(' ')).toBe('');
+        // the fifth track continues after the percussion channel
+        expect(score.tracks[4].playbackInfo.primaryChannel).toBe(8);
+        expect(score.tracks[4].playbackInfo.secondaryChannel).toBe(10);
+    });
+
+    it('keeps the percussion channel a file sets for a track', () => {
+        const score = parseTex('\\track "A" C4 \\track "B" C4');
+        const info = score.tracks[1].playbackInfo;
+        info.primaryChannel = SynthConstants.PercussionChannel;
+        info.secondaryChannel = SynthConstants.PercussionChannel;
+        ModelUtils.consolidate(score);
+        expect(info.primaryChannel).toBe(SynthConstants.PercussionChannel);
+        expect(info.secondaryChannel).toBe(SynthConstants.PercussionChannel);
+    });
+
+    describe('silent-notes', () => {
+        const generate = (tex: string) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(parseTex(tex), null, handler).generate();
+            return handler.midiEvents;
+        };
+        const describeEvents = (events: FlatMidiEvent[]) => events.map(e => e.toString());
+        const noteEvents = (events: FlatMidiEvent[]) =>
+            events.filter(e => e instanceof FlatNoteEvent).map(e => e as FlatNoteEvent);
+        const restTicks = (events: FlatMidiEvent[]) => events.filter(e => e instanceof FlatRestEvent).map(e => e.tick);
+        const keys = (events: FlatMidiEvent[]) => noteEvents(events).map(e => e.key);
+        const bends = (events: FlatMidiEvent[]): FlatMidiEvent[] => events.filter(e => e instanceof FlatBendEvent);
+
+        it('generates no note and keeps the beat in the tick lookup', () => {
+            const score = parseTex(':4 0.6 1.6{playbackVelocity 0} 2.6 3.6');
+            const handler = new FlatMidiEventGenerator();
+            const generator = new MidiFileGenerator(score, null, handler);
+            generator.generate();
+            expect(keys(handler.midiEvents)).toEqual([40, 42, 43]);
+            expect(restTicks(handler.midiEvents)).toEqual([MidiUtils.QuarterTime]);
+            const silentBeat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+            const lookup = generator.tickLookup.findBeat(new Set<number>([0]), MidiUtils.QuarterTime);
+            expect(lookup).toBeTruthy();
+            expect(lookup!.beat).toBe(silentBeat);
+            expect(lookup!.tickDuration).toBe(MidiUtils.QuarterTime);
+        });
+
+        it('plays a beat without audible notes as a rest', () => {
+            const events = generate(
+                ':4 (0.6{playbackVelocity 0} 0.5{playbackVelocity 0}){v f} 0.6 (0.6{playbackVelocity 0}){tb (0 4)} 0.6'
+            );
+            expect(keys(events)).toEqual([40, 40]);
+            expect(restTicks(events)).toEqual([0, MidiUtils.QuarterTime * 2]);
+            expect(describeEvents(events)).toEqual(describeEvents(generate(':4 r 0.6 r 0.6')));
+        });
+
+        it('plays the audible notes of a chord', () => {
+            const events = generate(':4 (0.6 2.5{playbackVelocity 0} 2.4) r r r');
+            expect(keys(events)).toEqual([40, 52]);
+            expect(restTicks(events)).toEqual([
+                MidiUtils.QuarterTime,
+                MidiUtils.QuarterTime * 2,
+                MidiUtils.QuarterTime * 3
+            ]);
+        });
+
+        it('plays the whammy with the first audible note', () => {
+            const expected = bends(generate(':4 (0.5 0.4){tb (0 4)} r r r'));
+            expect(expected.length).toBeGreaterThan(0);
+            assertEvents(bends(generate(':4 (0.6{playbackVelocity 0} 0.5 0.4){tb (0 4)} r r r')), expected);
+        });
+
+        it('keeps let ring through a silent note on the same string', () => {
+            const firstLength = (tex: string) => noteEvents(generate(tex))[0].length;
+            expect(firstLength(':4 0.6{lr} (0.6{playbackVelocity 0} 0.4) r r')).toBe(MidiUtils.QuarterTime * 2);
+            expect(firstLength(':4 0.6{lr} (0.6 0.4) r r')).toBe(MidiUtils.QuarterTime);
+            // a beat without audible notes ends the let ring like a rest
+            expect(firstLength(':4 0.6{lr} 0.4{playbackVelocity 0} 0.3 r')).toBe(MidiUtils.QuarterTime);
+        });
+
+        it('spreads a brush over the audible notes', () => {
+            const brushTicks = (tex: string) => {
+                const ticks = noteEvents(generate(tex)).map(e => e.tick);
+                ticks.sort((a, b) => a - b);
+                return ticks;
+            };
+            const expected = brushTicks(':4 (0.6 0.5){bd 120} r r r');
+            expect(expected).toEqual([0, 120]);
+            expect(brushTicks(':4 (0.6 0.5 0.4{playbackVelocity 0}){bd 120} r r r')).toEqual(expected);
+        });
+
+        it('extends an audible tie origin through silent tie destinations', () => {
+            const audible = generate(':2 0.6{v} 0.6{t playbackVelocity 0}');
+            expect(describeEvents(audible)).toEqual(describeEvents(generate(':2 0.6{v} 0.6{t}')));
+            expect(noteEvents(audible).map(e => [e.tick, e.length] as number[])).toEqual([
+                [0, MidiUtils.QuarterTime * 4]
+            ]);
+
+            const silent = generate(':2 0.6{playbackVelocity 0 v} 0.6{t}');
+            expect(silent.filter(e => e instanceof FlatNoteEvent || e instanceof FlatNoteBendEvent).length).toBe(0);
+        });
+
+        it('generates no note for a single silent note or beat', () => {
+            const score = parseTex(':4 (0.6{playbackVelocity 0} 0.5{playbackVelocity 0}) 0.6');
+            const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+
+            const singleNote = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, singleNote).generateSingleNote(beat.notes[0]);
+            expect(
+                singleNote.midiEvents.filter(e => e instanceof FlatNoteEvent || e instanceof FlatNoteBendEvent).length
+            ).toBe(0);
+
+            const singleBeat = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, singleBeat).generateSingleBeat(beat);
+            expect(noteEvents(singleBeat.midiEvents).length).toBe(0);
+            expect(restTicks(singleBeat.midiEvents)).toEqual([0]);
+        });
+
+        it('plays only the regular staff of a track', () => {
+            const events = generate(`
+                \\track "Guitar"
+                    \\staff {score} 3.3.4 5.3 7.3 8.3
+                    \\staff {tabs} \\staffRole alternate 0.1.4 0.1 0.1 0.1
+            `);
+            expect(keys(events)).toEqual([58, 60, 62, 63]);
+        });
+
+        it('plays no notes of a staff with a non-regular role', () => {
+            for (const role of ['alternate', 'cue', 'ossia', 'editorial']) {
+                const events = generate(`
+                    \\track "Guitar"
+                        \\staff {tabs} 3.3.4 r r r
+                        \\staff {tabs} \\staffRole ${role} :4 0.1{v} ().4{ds} 0.1{lr} (0.1 0.2){tb (0 4) bd 120}
+                `);
+                expect(keys(events), role).toEqual([58]);
+                expect(bends(events).length, role).toBe(0);
+            }
+        });
+    });
+
+    it('releases a tied note before ending the MIDI track', () => {
+        const score = parseTex(':2 0.6{playbackStartOffset 24 durationPercent 1.25} 0.6{t}');
+        const midi = new MidiFile();
+        midi.format = MidiFileFormat.MultiTrack;
+        new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
+
+        const noteOnTicks: number[] = [];
+        const noteOffTicks: number[] = [];
+        let noteTrack = 0;
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            }
+            if (event instanceof NoteOffEvent) {
+                noteOffTicks.push(event.tick);
+                noteTrack = event.track;
+            }
+        }
+        expect(noteOnTicks).toEqual([24]);
+        expect(noteOffTicks).toEqual([4800]);
+        const trackEvents = midi.tracks[noteTrack].events;
+        expect(trackEvents[trackEvents.length - 1].type).toBe(MidiEventType.EndOfTrack);
+        expect(trackEvents[trackEvents.length - 1].tick).toBe(4800);
+    });
+
+    it('applies the playback settings of the first tied note to the whole tie', () => {
+        const score = parseTex(
+            ':2 0.6{durationPercent 0.5} :4 0.6{t} r | ' +
+                ':2 0.6 :4 0.6{t durationPercent 0.5 playbackStartOffset 120 playbackEndOffset 120} r | ' +
+                ':2 0.6{playbackStartOffset 120 playbackEndOffset 120} :4 0.6{t} r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const timing: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                timing.push([event.tick, event.length]);
+            }
+        }
+        expect(timing).toEqual([
+            [0, 1440],
+            [3840, 2880],
+            [7800, 2880]
+        ]);
+    });
+
+    it('shifts the initial note bend once in SMF1 mode', () => {
+        const score = parseTex(':4 7.3{playbackStartOffset -24 b (0 4)} r r r');
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true));
+        generator.generate();
+        expect(generator.tickLookup.tickShift).toBe(24);
+
+        const noteOnTicks: number[] = [];
+        const bendTicks: number[] = [];
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            } else if (event instanceof PitchBendEvent) {
+                bendTicks.push(event.tick);
+            }
+        }
+        expect(noteOnTicks).toEqual([0]);
+        expect(bendTicks[0]).toBe(0);
+    });
+
+    /**
+     * The `.mid` files next to the scores are Guitar Pro 8.1.5 MIDI exports (480 PPQN). Each row is
+     * `[key, tick, length, velocity, compared]` from that export, `compared` flags timing (1) and velocity (2).
+     * Guitar Pro's export leaves out brushes, accents and the explicit `<Velocity>`,
+     * and clamps notes before the song start to tick 0: those values are not compared.
+     */
+    async function expectPlaybackLikeGuitarPro(file: string, guitarPro: number[][]): Promise<void> {
+        const buffer = await TestPlatform.loadFile(`test-data/guitarpro8/${file}`);
+        const importer = new Gp7To8Importer();
+        importer.init(ByteBuffer.fromBuffer(buffer), new Settings());
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(importer.readScore(), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                notes.push(event);
+            }
+        }
+        expect(notes.length).toBe(guitarPro.length);
+
+        const ticksPerGuitarProTick = MidiUtils.QuarterTime / 480;
+        const guitarProForte = 89;
+        const forte = MidiUtils.dynamicToVelocity(DynamicValue.F);
+        for (const expected of guitarPro) {
+            const key = expected[0];
+            const tick = expected[1] * ticksPerGuitarProTick;
+            let actual: FlatNoteEvent | null = null;
+            for (const note of notes) {
+                if (
+                    note.key === key &&
+                    (actual === null || Math.abs(note.tick - tick) < Math.abs(actual.tick - tick))
+                ) {
+                    actual = note;
+                }
+            }
+            const label = `${file}: key ${key} at ${expected[1]}`;
+            expect(actual, label).not.toBeNull();
+            if ((expected[4] & 1) !== 0) {
+                expect(actual!.tick, label).toBe(tick);
+                expect(actual!.length, label).toBe(expected[2] * ticksPerGuitarProTick);
+            }
+            if ((expected[4] & 2) !== 0) {
+                expect(actual!.velocity, label).toBe(Math.min(127, Math.floor((expected[3] * forte) / guitarProForte)));
+            }
+        }
+    }
+
+    it('plays per-note audio settings like Guitar Pro 8', async () => {
+        await expectPlaybackLikeGuitarPro('note-audio-settings.gp', [
+            [40, 0, 480, 89, 3],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            [45, 2400, 480, 125, 3],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie destination has no effect
+            [48, 3840, 1440, 89, 3],
+            // explicit velocity 60
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 3],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5790, 480, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
+        await expectPlaybackLikeGuitarPro('note-audio-settings-2.gp', [
+            // offset before the song start
+            [40, 0, 450, 89, 2],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            // accent
+            [45, 2400, 480, 89, 1],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie origin applies to the whole tie
+            [48, 3840, 720, 89, 3],
+            // explicit velocity 60, accent
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 1],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5760, 240, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
+    });
 
     it('full-song', async () => {
         const buffer = await TestPlatform.loadFile('test-data/audio/full-song.gp5');
@@ -230,7 +794,7 @@ describe('MidiFileGeneratorTest', () => {
         const mfVelocity = MidiUtils.dynamicToVelocity(DynamicValue.MF);
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -241,7 +805,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -297,6 +861,61 @@ describe('MidiFileGeneratorTest', () => {
         ];
 
         assertEvents(handler.midiEvents, expectedEvents);
+    });
+
+    it('volume-and-balance-range', () => {
+        // fractions come from Guitar Pro files, the highest value of a controller is 127
+        const score = ScoreLoader.loadAlphaTex(
+            '\\track { volume 12.8 balance 16 } 3.3.4 {volume 0.5} 3.3.4 {volume 16}'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const values = (type: ControllerType) =>
+            handler.midiEvents
+                .filter(e => e instanceof FlatControlChangeEvent && e.controller === type && e.channel === 0)
+                .map(e => (e as FlatControlChangeEvent).value);
+        expect(values(ControllerType.VolumeCoarse)).toEqual([102, 4, 127]);
+        expect(values(ControllerType.PanCoarse)).toEqual([127]);
+    });
+
+    function noteBends(score: Score, settings: Settings, barIndex: number): FlatNoteBendEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, settings, handler).generate();
+        const beat = score.tracks[0].staves[0].bars[barIndex].voices[0].beats[0];
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends: FlatNoteBendEvent[] = [];
+        for (const e of handler.midiEvents) {
+            if (e instanceof FlatNoteBendEvent && e.tick >= beat.absolutePlaybackStart && e.tick <= end) {
+                bends.push(e);
+            }
+        }
+        return bends;
+    }
+
+    it('bend-with-hold-reaches-target-early', async () => {
+        // the first bend of the file is up within the first quarter of the note, then held
+        const data = await TestPlatform.loadFile('test-data/guitarpro5/bends.gp5');
+        const settings = new Settings();
+        const score = ScoreLoader.loadScoreFromBytes(data, settings);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        const target = MidiFileGenerator.getPitchWheel(4);
+
+        const end = beat.absolutePlaybackStart + beat.playbackDuration;
+        const bends = noteBends(score, settings, 0).filter(e => e.tick < end);
+        const first = bends.find(e => e.value === target)!;
+        expect(first.tick).toBe(beat.absolutePlaybackStart + beat.playbackDuration / 4);
+        expect(bends[bends.length - 1].value).toBe(target);
+    });
+
+    it('bend-release-songbook-returns', () => {
+        const settings = new Settings();
+        settings.setSongBookModeSettings();
+        for (const points of ['0 0 15 4 45 4 60 0', '0 0 10 4 20 4 30 0 60 0']) {
+            const score = ScoreLoader.loadAlphaTex(`3.3{be (${points})}.1`, settings);
+            const bends = noteBends(score, settings, 0);
+            expect(bends.some(e => e.value === MidiFileGenerator.getPitchWheel(4))).toBe(true);
+            expect(bends[bends.length - 1].value).toBe(MidiFileGenerator.getPitchWheel(0));
+        }
     });
 
     it('bend-multi-point', () => {
@@ -1108,7 +1727,7 @@ describe('MidiFileGeneratorTest', () => {
         const note2: Note = score.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0];
         const expectedEvents: FlatMidiEvent[] = [
             // channel init
-            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -1119,7 +1738,7 @@ describe('MidiFileGeneratorTest', () => {
             new FlatControlChangeEvent(0, 0, info.primaryChannel, ControllerType.BankSelectFine, 0),
             new FlatProgramChangeEvent(0, 0, info.primaryChannel, info.program),
 
-            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 96),
+            new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.VolumeCoarse, 101),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.PanCoarse, 64),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.ExpressionControllerCoarse, 127),
             new FlatControlChangeEvent(0, 0, info.secondaryChannel, ControllerType.RegisteredParameterFine, 0),
@@ -1306,6 +1925,26 @@ describe('MidiFileGeneratorTest', () => {
         expect(noteOnTimes.join(',')).toBe(expectedNoteOnTimes.join(','));
     });
 
+    it('septuplet-note-ticks', () => {
+        const score: Score = parseTex(`${'3.3.16{tu 7} '.repeat(7)} 3.3.4 3.3.4 3.3.4`);
+
+        const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
+        const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        const noteStarts: number[] = [];
+        const noteEnds: number[] = [];
+        for (const midiEvent of handler.midiEvents) {
+            if (midiEvent instanceof FlatNoteEvent) {
+                noteStarts.push(midiEvent.tick);
+                noteEnds.push(midiEvent.tick + midiEvent.length);
+            }
+        }
+
+        expect(noteStarts).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
+        expect(noteEnds).toEqual([137, 274, 411, 549, 686, 823, 960, 1920, 2880, 3840]);
+    });
+
     it('time-signature', () => {
         const tex: string = '\\ts 3 4 3.3.4 3.3.4 3.3.4';
         const score: Score = parseTex(tex);
@@ -1352,6 +1991,42 @@ describe('MidiFileGeneratorTest', () => {
 
         expect(tempoChanges.map(t => t.tick).join(',')).toBe('0,3840');
         expect(tempoChanges.map(t => t.tempo).join(',')).toBe('60,80');
+    });
+
+    function noteEvents(tex: string): FlatNoteEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(parseTex(tex), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const evt of handler.midiEvents) {
+            if (evt instanceof FlatNoteEvent) {
+                notes.push(evt as FlatNoteEvent);
+            }
+        }
+        return notes;
+    }
+
+    it('staccato-durations', () => {
+        const events = noteEvents(':4 3.3 3.3{st} 3.3{sti} 3.3{st ac}');
+        expect(events.map(e => e.length)).toEqual([960, 480, 320, 480]);
+
+        const velocity = events[0].velocity;
+        expect(events.map(e => e.velocity)).toEqual([
+            velocity,
+            velocity,
+            velocity,
+            velocity + MidiUtils.VelocityIncrement
+        ]);
+    });
+
+    it('staccatissimo-cuts-tie', () => {
+        expect(noteEvents(':4 3.3 -.3').map(e => e.length)).toEqual([1920]);
+        expect(noteEvents(':4 3.3{sti} -.3').map(e => e.length)).toEqual([320]);
+    });
+
+    it('palm-mute-precedes-staccatissimo', () => {
+        const events = noteEvents(':4 3.3{pm} 3.3{pm sti}');
+        expect(events[1].length).toBe(events[0].length);
+        expect(events[0].length).toBeLessThan(320);
     });
 
     it('has-valid-dynamics', () => {
@@ -1691,18 +2366,18 @@ describe('MidiFileGeneratorTest', () => {
         const score: Score = parseTex('\\tempo 120 . 3.3.4 { fo } r.4 3.3.4 3.3.4');
         const midiFile = generateMidiFile(score);
 
-        const synth = new AlphaSynth(new TestOutput(), 500);
         const options = new AudioExportOptions();
         options.sampleRate = 44100;
         options.masterVolume = 1;
         options.metronomeVolume = 0;
         options.soundFonts = [await TestPlatform.loadFile('test-data/audio/default.sf2')];
-        const exporter = synth.exportAudio(options, midiFile, [], new Map<number, number>());
+        const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
+        await exporter.initialize(options, midiFile, [], new Map<number, number>());
 
-        const samplesPerMillisecond = (options.sampleRate / 1000) * SynthConstants.AudioChannels;
+        const samplesPerMillisecond = (options.sampleRate / 1000) * 2;
         const samples: number[] = [];
         while (samples.length < samplesPerMillisecond * 2000) {
-            const chunk = exporter.render(100);
+            const chunk = await exporter.render(100);
             if (chunk === undefined) {
                 break;
             }
@@ -1710,6 +2385,7 @@ describe('MidiFileGeneratorTest', () => {
                 samples.push(chunk.samples[i]);
             }
         }
+        exporter.destroy();
         const peak = (startMillis: number, endMillis: number) => {
             let max = 0;
             for (let i = startMillis * samplesPerMillisecond; i < endMillis * samplesPerMillisecond; i++) {
@@ -1721,8 +2397,9 @@ describe('MidiFileGeneratorTest', () => {
         // at 120bpm one quarter note is 500ms
         const fadedNote = peak(0, 100);
         expect(fadedNote).toBeGreaterThan(0.01);
-        // the release of the faded note stays silent during the rest
-        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.01);
+        // the release of the faded note stays silent during the rest, only the reverb tail remains
+        // (about 2% of the note, 36% when the expression is restored at the start of the rest)
+        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.05);
         expect(peak(1000, 1500)).toBeGreaterThan(fadedNote * 0.5);
         expect(peak(1500, 2000)).toBeGreaterThan(fadedNote * 0.5);
     });
@@ -2060,7 +2737,7 @@ describe('MidiFileGeneratorTest', () => {
     it('anacrusis-tempo-automation', () => {
         // automation positions are relative to the full time signature (like in Guitar Pro)
         const score: Score = parseTex('\\ts 2 4 \\ac 3.3.8 3.3.8 3.3.8 { tempo 60 } | 3.3.2');
-        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0.5');
+        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0,0.5');
 
         const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
         const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
@@ -2072,7 +2749,7 @@ describe('MidiFileGeneratorTest', () => {
                 tempoChanges.push(`${e.tick}:${e.tempo}`);
             }
         }
-        expect(tempoChanges.join(' ')).toBe('960:60');
+        expect(tempoChanges.join(' ')).toBe('0:120 960:60');
     });
 
     it('multi-track-format-events', () => {
@@ -2171,10 +2848,35 @@ describe('MidiFileGeneratorTest', () => {
         expect(firstNote.tick).toBe(0);
     });
 
+    it('tickshift-tempo-changes', () => {
+        const score = parseTex(`
+            \\tempo 120 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 {tempo 90} C4 C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        expect(handler.tickShift).toBe(120);
+        const tempoChanges: string[] = [];
+        for (const e of file.events) {
+            if (e instanceof TempoChangeEvent) {
+                tempoChanges.push(`${e.tick}:${(e as TempoChangeEvent).beatsPerMinute}`);
+            }
+        }
+        // the initial tempo covers the lead-in, the changes move with the notes
+        expect(tempoChanges.join(',')).toBe('0:120,2040:60,3960:90');
+    });
+
     it('synthwrapper-mapping', () => {
         const wrapper = new AlphaSynthWrapper();
-        const output = new TestOutput();
-        const synth = new AlphaSynth(output, 100);
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
         wrapper.instance = synth;
 
         const score = parseTex(`
@@ -2189,9 +2891,7 @@ describe('MidiFileGeneratorTest', () => {
         wrapper.midiTickShift = handler.tickShift;
         wrapper.loadMidiFile(file);
 
-        // the synth is always a bit off internally to handle
-        // some inclusive/exclusive ranges easier
-        const tickImprecision = 1;
+        const tickImprecision = 0;
 
         // check API -> Player mappings
         wrapper.tickPosition = -120;
@@ -2224,6 +2924,59 @@ describe('MidiFileGeneratorTest', () => {
         expect(synth.tickPosition).toBe(handler.tickShift + tickImprecision);
     });
 
+    it('synthwrapper-time-mapping', () => {
+        const wrapper = new AlphaSynthWrapper();
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
+        wrapper.instance = synth;
+
+        const score = parseTex(`
+            \\tempo 90 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 C4 {tempo 150} C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        const lookup = generator.tickLookup;
+
+        expect(handler.tickShift).toBe(120);
+        wrapper.midiTickShift = handler.tickShift;
+        wrapper.midiTimeShift = lookup.tickToTime(0) - lookup.tickToTime(-handler.tickShift);
+        expect(wrapper.midiTimeShift).toBeCloseTo(MidiUtils.ticksToMillis(120, 90), 9);
+        wrapper.loadMidiFile(file);
+
+        let lastArgs: PositionChangedEventArgs | null = null;
+        wrapper.positionChanged.on(e => {
+            lastArgs = e;
+        });
+
+        // the song time of the score ticks is the reported time times the playback speed
+        for (const speed of [1, 0.5]) {
+            wrapper.playbackSpeed = speed;
+            for (const tick of [-120, 0, 960, 2880, 3840, 5760, 7000]) {
+                wrapper.tickPosition = tick;
+                expect(wrapper.tickPosition).toBe(tick);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - wrapper.timePosition * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - lastArgs!.currentTime * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+            }
+
+            wrapper.timePosition = lookup.tickToTime(5760) / speed;
+            expect(Math.abs(wrapper.tickPosition - 5760), `${speed}`).toBeLessThanOrEqual(1);
+            expect(Math.abs(lookup.tickToTime(7680) - wrapper.currentPosition.endTime * speed)).toBeLessThan(1);
+        }
+    });
+
     describe('effect-note-durations', () => {
         function test(tex: string, applyEffect: (beat: Beat) => void) {
             const score = ScoreLoader.loadAlphaTex(tex);
@@ -2246,7 +2999,7 @@ describe('MidiFileGeneratorTest', () => {
                 .filter<FlatMidiEvent>(e => e instanceof FlatNoteEvent)
                 .map(
                     e =>
-                        `Note: ${Tuning.getTextForTuning((e as FlatNoteEvent).key, true)} ${(e as FlatNoteEvent).length}`
+                        `Note: ${SpelledPitch.formatValue((e as FlatNoteEvent).key, true, true)} ${(e as FlatNoteEvent).length}`
                 );
 
             expect(noteEvents).toMatchSnapshot();
@@ -2370,6 +3123,26 @@ describe('MidiFileGeneratorTest', () => {
             it('trill', () => test(tex, b => addTrill(b)));
             it('tremolo-2', () => test(tex, b => addTremolo(b, 2)));
             it('tremolo-3', () => test(tex, b => addTremolo(b, 3)));
+        });
+
+        it('tremolo-speed', () => {
+            const speed = (tex: string) => {
+                const handler = new FlatMidiEventGenerator();
+                new MidiFileGenerator(ScoreLoader.loadAlphaTex(tex), null, handler).generate();
+                const notes = handler.midiEvents.filter(e => e instanceof FlatNoteEvent).map(e => e as FlatNoteEvent);
+                return `${notes.length} x ${notes[0].length}`;
+            };
+            expect(speed('\\ts 8 4 5.3.-2{tp 3}')).toBe('64 x 120');
+            expect(speed('5.3.1{tp 1}')).toBe('8 x 480');
+            expect(speed('5.3.1{tp 3}')).toBe('32 x 120');
+            expect(speed('5.3.2{tp 2}')).toBe('8 x 240');
+            expect(speed('5.3.2{d tp 3}')).toBe('24 x 120');
+            expect(speed('5.3.4{tp 3}')).toBe('8 x 120');
+            expect(speed('5.3.8{tp 3}')).toBe('8 x 60');
+            // tremolos between two notes, the last one in a triplet
+            expect(speed('5.3.2{tu (2 1) tp 3} 7.3.2{tu (2 1) tp 3}')).toBe('16 x 120');
+            expect(speed('5.3.4{tu (2 1) tp 3} 7.3.4{tu (2 1) tp 3}')).toBe('8 x 120');
+            expect(speed('5.3.2{tu (12 4) tp 3} 7.3.2{tu (12 4) tp 3}')).toBe('16 x 80');
         });
 
         // NOTE: there might be more affected effects which we assume are "good enough" with the

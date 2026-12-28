@@ -21,13 +21,13 @@ Draw the score into `<canvas>` elements instead of SVG. Reach for the Canvas bac
 
 ## When Canvas is the right pick
 
-HTML5 Canvas is a Web-only backend — .NET uses [Skia](skia-backend), Android uses Skia. On the Web, reach for it when:
+HTML5 Canvas is a Web-only backend — .NET and Kotlin use [Skia](skia-backend). On the Web, reach for it when:
 
 - **The score is long or dense.** Thousands of SVG nodes slow down scrolling and repaint; a canvas surface stays a single element regardless of note count.
 - **You do not need per-element CSS or hit-testing on the DOM.** alphaTab's own bounds lookup still works for mouse and touch — see [Bounds lookup](/docs/features/interact/bounds-lookup) — but you cannot restyle a single glyph via a CSS selector.
 - **You want HighDPI-aware raster output.** Canvas honors `display.scale` and the device pixel ratio, so the render stays sharp on retina and 4K displays.
 
-If you need selectable, styleable, or printable output, stay on [SVG](svg-output). Canvas is the tuning knob for throughput, not the default.
+If you need styleable or printable output, stay on [SVG](svg-output). Canvas is the tuning knob for throughput, not the default.
 
 ## Show it in code
 
@@ -43,11 +43,15 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is the placeholder for the render target — on Web that is the `<div>` alphaTab attaches to. Canvas is only available on the Web runtime; passing `engine: 'html5'` from .NET or Android falls back to the platform default.
+`getAlphaTabContainer()` is the placeholder for the render target — on Web that is the `<div>` alphaTab attaches to. Canvas is only available on the Web runtime; passing `engine: 'html5'` from .NET or Kotlin falls back to the platform default.
+
+## Colors from CSS {#css-colors}
+
+Since 1.10 [the colors you set](./score-wide-palette) can be CSS variables and all other CSS colors. alphaTab resolves them at every render with the styles of its container element. A canvas keeps its colors, so call [`api.render()`](/docs/reference/api/render) after a theme switch. See [CSS colors and dark mode](./score-wide-palette#css-colors).
 
 ## Where to look next
 
 - [SVG rendering](svg-output) — the vector default, better for print and accessibility.
-- [Skia rendering (.NET / Android)](skia-backend) — the native raster equivalent off the Web.
+- [Skia rendering (.NET / Kotlin)](skia-backend) — the native raster equivalent off the Web.
 - [Choosing a backend](choosing-a-backend) — side-by-side comparison.
 - [`core.engine`](/docs/reference/settings/core/engine) in the settings reference.

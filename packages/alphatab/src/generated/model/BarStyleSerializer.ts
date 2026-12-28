@@ -3,18 +3,18 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { BarStyle } from "@coderline/alphatab/model/Bar";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { BarSubElement } from "@coderline/alphatab/model/Bar";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { BarStyle } from '@coderline/alphatab/model/Bar';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { BarSubElement } from '@coderline/alphatab/model/Bar';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BarStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["colors"]);
+    private static readonly _fields: RecordFields = new RecordFields(['colors']);
     public static read(obj: BarStyle, reader: IObjectReader): void {
         reader.readRecord(BarStyleSerializer._fields, (id, k, r) => {
             switch (id) {

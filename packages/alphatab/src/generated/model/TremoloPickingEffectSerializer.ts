@@ -3,17 +3,17 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { TremoloPickingEffect } from "@coderline/alphatab/model/TremoloPickingEffect";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { TremoloPickingStyle } from "@coderline/alphatab/model/TremoloPickingEffect";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class TremoloPickingEffectSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["marks", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields(['marks', 'style']);
     public static read(obj: TremoloPickingEffect, reader: IObjectReader): void {
         reader.readRecord(TremoloPickingEffectSerializer._fields, (id, k, r) => {
             switch (id) {

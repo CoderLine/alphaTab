@@ -56,7 +56,7 @@ function bundle(bundler: BundlerName, config: Record<string, unknown>): Promise<
             resolve({
                 errors: stats.compilation.errors.map(message),
                 warnings: stats.compilation.warnings.map(message),
-                stats: stats.toJson({ all: false, outputPath: true, chunks: true, chunkModules: true })
+                stats: stats.toJson({ all: false, ids: true, outputPath: true, chunks: true, chunkModules: true })
             });
         };
         if (bundler === 'rspack') {
@@ -154,8 +154,13 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
             'font/Bravura.woff',
             'font/Bravura.woff2',
             'font/Bravura-OFL.txt',
-            'soundfont/LICENSE',
-            'soundfont/sonivox.sf2'
+            'soundfont/default.sf3',
+            'soundfont/default-LICENSE.txt',
+            'soundfont/default-README.md',
+            'soundfont/sonivox.sf2',
+            'soundfont/sonivox.sf3',
+            'soundfont/sonivox-LICENSE.txt',
+            'soundfont/sonivox-README.md'
         ]) {
             expect(fs.existsSync(path.join(out, file)), `File '${file}' missing`).toBe(true);
         }
@@ -180,6 +185,10 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         // the page lists the worklet's chunks for alphaTab's addAudioWorkletModule
         expect(appText).toContain('.atwm = function');
         expect(appText).toContain(JSON.stringify(coreFile));
+        // and the address of the worker, for a page on another origin
+        expect(appText).toContain(
+            `.atwu = function () { return __webpack_require__.p + __webpack_require__.u(${JSON.stringify(worker.id)}); };`
+        );
         expect(appText).not.toContain('__ALPHATAB_WEBPACK__');
         expect(appText).toContain('alphaTabApp = __webpack_exports__');
 
@@ -190,6 +199,34 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         for (const chunk of [worker, worklet, core[0]]) {
             expect(readChunk(stats!, chunk)).not.toContain('alphaTabApp = __webpack_exports__');
         }
+    });
+
+    it.each([
+        ['web', 'bundle.js'],
+        ['node', 'server.js']
+    ])('fixed-filename-%s', { timeout: 60000 }, async (target, filename) => {
+        const { errors, stats } = await bundle(bundler, {
+            context: path.resolve('./test-data/project'),
+            target,
+            entry: './src/app.mjs',
+            output: {
+                filename,
+                path: path.resolve(`./test-data/project/out/fixed-${target}-${bundler}`)
+            },
+            plugins: [new AlphaTabWebPackPlugin({ assetOutputDir: false })],
+            optimization: { minimize: false },
+            performance: { hints: false }
+        });
+        expect(errors).toEqual([]);
+
+        // the entry is complete on its own, the worker and the worklet share a second core
+        const app = stats!.chunks.find(c => c.files.includes(filename))!;
+        expect(readChunk(stats!, app)).toContain('class AlphaTabApiBase');
+        const core = chunksWithModule(stats!, /[\\/]alphaTab\.core\.mjs$/).filter(c => c !== app);
+        const workers = chunksWithModule(stats!, /[\\/]alphaTab\.work(er|let)\.mjs$/);
+        expect(workers.length).toBe(2);
+        expect(core.length).toBe(1);
+        expect(runtimes(core[0]).sort()).toEqual(workers.flatMap(runtimes).sort());
     });
 
     it('reports-missing-alphatab', { timeout: 10000 }, async () => {
@@ -225,4 +262,33 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
         );
         expect(warnings.some(w => w.includes("Set it to 'global'"))).toBe(true);
     });
+});
+
+it('keeps-additional-worker-entries-out-of-the-worklet', { timeout: 60000 }, async () => {
+    const { errors, stats } = await bundle('webpack', {
+        mode: 'development',
+        context: path.resolve('./test-data/project'),
+        entry: './src/app.mjs',
+        output: {
+            path: path.resolve('./test-data/project/out/additional-worker-entries')
+        },
+        plugins: [
+            new AlphaTabWebPackPlugin({ assetOutputDir: false }),
+            // webpack-dev-server adds its client to every worker like this
+            (compiler: webpack.Compiler) => {
+                compiler.hooks.thisCompilation.tap('test', compilation => {
+                    webpack.dependencies.WorkerAndWorkletPlugin.getCompilationHooks(compilation).additionalEntries.tap(
+                        'test',
+                        requests => [...requests, 'data:text/javascript,globalThis.devClient = true;']
+                    );
+                });
+            }
+        ]
+    });
+    expect(errors).toEqual([]);
+
+    const [worker] = chunksWithModule(stats!, /[\\/]alphaTab\.worker\.mjs$/);
+    const [worklet] = chunksWithModule(stats!, /[\\/]alphaTab\.worklet\.mjs$/);
+    expect(readChunk(stats!, worker)).toContain('devClient');
+    expect(readChunk(stats!, worklet)).not.toContain('devClient');
 });

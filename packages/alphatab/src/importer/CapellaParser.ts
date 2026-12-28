@@ -3,12 +3,14 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar, BarLineStyle } from '@coderline/alphatab/model/Bar';
 import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Chord } from '@coderline/alphatab/model/Chord';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
@@ -147,6 +149,18 @@ class CapellaVoiceState {
 }
 
 /**
+ * A syllable of a note, applied to its beat once the score is finished.
+ * @internal
+ * @record
+ */
+interface CapellaSyllable {
+    beat: Beat;
+    verse: number;
+    text: string;
+    connector: LyricsConnector;
+}
+
+/**
  * @internal
  */
 export class CapellaParser {
@@ -155,18 +169,17 @@ export class CapellaParser {
     private _beamingMode: BeatBeamingMode = BeatBeamingMode.Auto;
     private _galleryObjects!: Map<string, DrawObject>;
 
-    private _voiceCounts!: Map<number /*track*/, number /*count*/>;
     private _isFirstSystem: boolean = true;
     private _initialTempo: number = -1;
+    private _syllables: CapellaSyllable[] = [];
 
     public parseXml(xml: string, settings: Settings): void {
         this._galleryObjects = new Map<string, DrawObject>();
         this._tieStarts = [];
-        this._tieStartIds = new Map<number, boolean>();
-        this._voiceCounts = new Map<number, number>();
         this._slurs = new Map<Beat, SlurDrawObject>();
         this._crescendo = new Map<Beat, WedgeDrawObject>();
         this._isFirstSystem = true;
+        this._syllables = [];
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -180,6 +193,12 @@ export class CapellaParser {
         this._consolidate();
 
         this.score.finish(settings);
+        for (const syllable of this._syllables) {
+            const beat = syllable.beat;
+            beat.voice.bar.staff
+                .getOrAddVerse(beat.voice.index, syllable.verse, beat.voice.bar.index)
+                .setSyllableAt(beat, syllable.text, syllable.connector);
+        }
     }
 
     private _consolidate() {
@@ -208,6 +227,12 @@ export class CapellaParser {
                     endBeat = endBeat.voice.beats[endBeat.index + 1];
                 } else if (endBeat.voice.bar.index + 1 < endBeat.voice.bar.staff.bars.length) {
                     const nextBar = endBeat.voice.bar.staff.bars[endBeat.voice.bar.index + 1];
+                    if (
+                        endBeat.voice.index >= nextBar.voices.length ||
+                        nextBar.voices[endBeat.voice.index].beats.length === 0
+                    ) {
+                        break;
+                    }
                     endBeat = nextBar.voices[endBeat.voice.index].beats[0];
                 } else {
                     break;
@@ -560,7 +585,7 @@ export class CapellaParser {
         this._currentVoiceState.currentBarDuration = this._currentBar.masterBar.calculateDuration(false);
         this._currentVoiceState.currentBarComplete = false;
         this._currentVoiceState.currentPosition = 0;
-        this._ensureVoice(staff, voiceIndex);
+        this._ensureVoice(voiceIndex);
     }
 
     private _parseVoice(
@@ -584,7 +609,7 @@ export class CapellaParser {
         } else {
             this._currentVoiceState = this._voiceStates.get(voiceStateKey)!;
             this._currentBar = this._getOrCreateBar(staff, this._currentVoiceState.currentBarIndex);
-            this._ensureVoice(staff, voiceIndex);
+            this._ensureVoice(voiceIndex);
         }
 
         // voice tags always start a new bar
@@ -608,7 +633,6 @@ export class CapellaParser {
 
         if (systemElement.attributes.has('tempo')) {
             const automation = new Automation();
-            automation.isLinear = true;
             automation.type = AutomationType.Tempo;
             automation.value = Number.parseInt(systemElement.attributes.get('tempo')!, 10);
             automation.ratioPosition =
@@ -735,6 +759,7 @@ export class CapellaParser {
     }
 
     private _initFromPreviousBeat(chordBeat: Beat, currentVoice: Voice) {
+        chordBeat.showDynamics = false;
         const previousBeat = this._getLastBeat(currentVoice);
         if (previousBeat) {
             chordBeat.dynamics = previousBeat.dynamics;
@@ -755,16 +780,9 @@ export class CapellaParser {
         return null;
     }
 
-    private _ensureVoice(staff: Staff, voiceIndex: number) {
+    private _ensureVoice(voiceIndex: number) {
         while (this._currentBar.voices.length < voiceIndex + 1) {
             this._currentBar.addVoice(new Voice());
-        }
-
-        if (
-            !this._voiceCounts.has(staff.track.index) ||
-            this._voiceCounts.get(staff.track.index)! < this._currentBar.voices.length
-        ) {
-            this._voiceCounts.set(staff.track.index, this._currentBar.voices.length);
         }
 
         this._currentVoice = this._currentBar.voices[voiceIndex];
@@ -787,7 +805,7 @@ export class CapellaParser {
                 case 'articulation':
                     switch (c.getAttribute('type')) {
                         case 'staccato':
-                            articulation.isStaccato = true;
+                            articulation.staccato = StaccatoType.Staccato;
                             break;
                         case 'normalAccent':
                             articulation.accentuated = AccentuationType.Normal;
@@ -832,16 +850,15 @@ export class CapellaParser {
     }
 
     private _tieStarts!: Note[];
-    private _tieStartIds!: Map<number, boolean>;
     private _slurs!: Map<Beat, SlurDrawObject>;
     private _crescendo!: Map<Beat, WedgeDrawObject>;
 
     private _parseHead(beat: Beat, articulation: Note, element: XmlNode) {
         const note = new Note();
-        const pitch = ModelUtils.parseTuning(element.getAttribute('pitch'));
-        note.octave = pitch!.octave - 1;
-        note.tone = pitch!.tone.noteValue;
-        note.isStaccato = articulation.isStaccato;
+        const pitch = ModelUtils.parsePitch(element.getAttribute('pitch'));
+        note.octave = pitch!.noteOctave - 1;
+        note.tone = pitch!.noteTone;
+        note.staccato = articulation.staccato;
         note.accentuated = articulation.accentuated;
         beat.addNote(note);
 
@@ -857,15 +874,13 @@ export class CapellaParser {
                     break;
                 case 'tie':
                     if (c.attributes.has('begin')) {
-                        if (!this._tieStartIds.has(note.id)) {
-                            this._tieStartIds.set(note.id, true);
+                        if (!this._tieStarts.includes(note)) {
                             this._tieStarts.push(note);
                         }
                     } else if (c.attributes.has('end') && this._tieStarts.length > 0 && !note.isTieDestination) {
                         note.isTieDestination = true;
                         note.tieOrigin = this._tieStarts[0];
                         this._tieStarts.splice(0, 1);
-                        this._tieStartIds.delete(note.id);
                     }
                     break;
             }
@@ -885,8 +900,10 @@ export class CapellaParser {
                                     beat.fermata.type = FermataType.Medium;
                                 } else if (obj.text === 'f') {
                                     beat.dynamics = DynamicValue.F;
+                                    beat.showDynamics = true;
                                 } else if (obj.text === 'j') {
                                     beat.dynamics = DynamicValue.MF;
+                                    beat.showDynamics = true;
                                 }
                             } else if (
                                 this._isFirstSystem &&
@@ -983,17 +1000,18 @@ export class CapellaParser {
     }
 
     private _parseLyric(beat: Beat, element: XmlNode) {
+        let verse = 0;
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'verse':
-                    if (!beat.lyrics) {
-                        beat.lyrics = [];
-                    }
-                    let text = c.innerText;
-                    if (c.getAttribute('hyphen') === 'true') {
-                        text += '-';
-                    }
-                    beat.lyrics.push(text);
+                    const index = Number.parseInt(c.getAttribute('i', ''), 10);
+                    this._syllables.push({
+                        beat,
+                        verse: Number.isNaN(index) || index < 0 ? verse : index,
+                        text: c.innerText,
+                        connector: c.getAttribute('hyphen') === 'true' ? LyricsConnector.Hyphen : LyricsConnector.None
+                    });
+                    verse++;
                     break;
             }
         }

@@ -1,3 +1,4 @@
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
@@ -8,10 +9,13 @@ import {
     type EffectBandInfo,
     EffectBandMode
 } from '@coderline/alphatab/rendering/BarRendererFactory';
+import type { Bow } from '@coderline/alphatab/rendering/bows/Bow';
 import { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
-import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
+import type { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
+import type { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
+import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { BarLocalSkyline } from '@coderline/alphatab/rendering/skyline/BarLocalSkyline';
+import type { Skyline } from '@coderline/alphatab/rendering/skyline/Skyline';
 import { StaffSystemSkyline } from '@coderline/alphatab/rendering/skyline/StaffSystemSkyline';
 import type { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
 import {
@@ -113,17 +117,27 @@ export class RenderStaff implements IStaffDisplayContext {
         return this._factory.staffId;
     }
 
-    private _slurRegistryKey: string | null = null;
+    /**
+     * The index of the earliest system holding the start of a curve that continues past this staff's system,
+     * `Number.MAX_SAFE_INTEGER` when none does. A partial update of the following systems starts at it.
+     */
+    public openCurveStartSystem: number = Number.MAX_SAFE_INTEGER;
 
-    /** The key of this staff in the {@link SlurRegistry}. */
-    public get slurRegistryKey(): string {
-        let key = this._slurRegistryKey;
-        if (key === null) {
-            // built outside: `System.*` in generated C# would resolve to this class's `system` member
-            key = SlurRegistry.staffKey(this);
-            this._slurRegistryKey = key;
-        }
-        return key;
+    /** The bows continuing past this staff's system, in the order they were placed; rebuilt by every finalize. */
+    public readonly openBows: Bow[] = [];
+    /** The bows passing this staff's system with both ends elsewhere; painted by the first renderer. */
+    public readonly passingBows: Bow[] = [];
+
+    /**
+     * The container of the first (`first`) or last beat on this staff of the voice at index `voice`; `null` where the
+     * bar there has none.
+     */
+    public edgeBeat(voice: number, first: boolean): BeatContainerGlyph | null {
+        const renderers = this.barRenderers;
+        const voices = renderers[first ? 0 : renderers.length - 1].voiceContainer.beatGlyphs;
+        const beats = voice < voices.length ? voices[voice] : null;
+        const beat = beats !== null && beats.length > 0 ? beats[first ? 0 : beats.length - 1] : null;
+        return beat instanceof BeatContainerGlyph ? beat : null;
     }
 
     public get cascadePriority(): number {
@@ -348,6 +362,7 @@ export class RenderStaff implements IStaffDisplayContext {
     public resetOverflows() {
         this.topOverflow = 0;
         this.bottomOverflow = 0;
+        this.staffBottom = 0;
     }
 
     public topOverflow = 0;
@@ -384,39 +399,44 @@ export class RenderStaff implements IStaffDisplayContext {
         return this._systemSkyline;
     }
 
-    private _placesAgainstContentOnly: boolean | null = null;
+    private _contentOnlyResolved: boolean = false;
+    private _contentOnlyTop: boolean = false;
+    private _contentOnlyBottom: boolean = false;
 
-    /**
-     * True if any effect band on this staff ignores the structural header (needs
-     * {@link import('@coderline/alphatab/rendering/EffectSystemPlacement').EffectSystemPlacement.contentSkyline}).
-     */
-    public get placesAgainstContentOnly(): boolean {
-        if (this._placesAgainstContentOnly === null) {
-            let found = false;
-            for (const i of this.topEffectInfos) {
-                if (i.effect.ignoresStructuralHeader) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                for (const i of this.bottomEffectInfos) {
-                    if (i.effect.ignoresStructuralHeader) {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            this._placesAgainstContentOnly = found;
+    private _resolveContentOnly(): void {
+        if (!this._contentOnlyResolved) {
+            this._contentOnlyTop = RenderStaff._anyIgnoresStructuralHeader(this.topEffectInfos);
+            this._contentOnlyBottom = RenderStaff._anyIgnoresStructuralHeader(this.bottomEffectInfos);
+            this._contentOnlyResolved = true;
         }
-        // explicit comparison: the cached value is nullable (bool? on C#)
-        return this._placesAgainstContentOnly === true;
+    }
+
+    private static _anyIgnoresStructuralHeader(infos: EffectBandInfo[]): boolean {
+        for (const i of infos) {
+            if (i.effect.ignoresStructuralHeader) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True if an effect band above this staff ignores the structural header (queries the content-only up side). */
+    public get placesTopAgainstContentOnly(): boolean {
+        this._resolveContentOnly();
+        return this._contentOnlyTop;
+    }
+
+    /** True if an effect band below this staff ignores the structural header (queries the content-only down side). */
+    public get placesBottomAgainstContentOnly(): boolean {
+        this._resolveContentOnly();
+        return this._contentOnlyBottom;
     }
 
     private static _unionBarLocalIntoStaffSkyline(
         renderer: BarRendererBase,
         sky: StaffSystemSkyline,
-        content: StaffSystemSkyline | null
+        contentUp: Skyline | null,
+        contentDown: Skyline | null
     ): void {
         const bar = renderer.barLocalSkylineOrNull;
         const pre = renderer.preBeatLocalSkylineOrNull;
@@ -438,9 +458,9 @@ export class RenderStaff implements IStaffDisplayContext {
         sky.downSky.unionShifted3(barSky.downSky, baseX, preSky.downSky, baseX, postSky.downSky, postBaseX);
 
         // Content-only surface = bar content, header excluded by construction.
-        if (bar && content !== null) {
-            content.upSky.unionShifted(bar.upSky, baseX);
-            content.downSky.unionShifted(bar.downSky, baseX);
+        if (bar) {
+            contentUp?.unionShifted(bar.upSky, baseX);
+            contentDown?.unionShifted(bar.downSky, baseX);
         }
     }
 
@@ -468,43 +488,202 @@ export class RenderStaff implements IStaffDisplayContext {
     }
 
     /**
-     * Rests the attribution above everything placed on the top staff, ending at the barline of the bar chosen by
-     * the layout. Runs after effect band placement so that it never displaces notation.
+     * Places the attribution of the layout on the first system: above its first visible staff or below its last one,
+     * at the bar chosen by the layout, after the effect placement so that it never displaces notation. Space the
+     * staves reserve anyway is used first; the height it adds beyond that is recorded on the system
+     * ({@link StaffSystem.attributionHeight}) and taken from the bottom page margin by the layout.
+     * Height above can only be added while the first visible staff is finalized, so that staff decides whenever the
+     * mark goes above; the last visible staff decides between below and above where above adds no height.
      */
-    private _placeAttribution(sky: StaffSystemSkyline): void {
-        const index = this.isFirstInSystem ? this.system.layout.attributionRendererIndex(this.system) : -1;
-        let last: BarRendererBase | null = null;
+    private _placeAttribution(placement: EffectSystemPlacement): void {
         for (let i = 0; i < this.barRenderers.length; i++) {
-            if (i === index) {
-                last = this.barRenderers[i];
-            } else {
-                this.barRenderers[i].attribution = null;
-            }
+            this.barRenderers[i].attribution = null;
+            this.barRenderers[i].attributionLabel = null;
         }
-        if (last === null) {
+        const layout = this.system.layout;
+        const glyph = layout.attribution;
+        const index = layout.attributionRendererIndex(this.system);
+        if (glyph === null || index < 0 || index >= this.barRenderers.length) {
+            return;
+        }
+        const isFirst = this.isFirstInSystem;
+        const isLast = this._isLastVisibleInSystem();
+        if (!isFirst && !isLast) {
             return;
         }
 
-        const glyph = last.attribution ?? new AttributionGlyph();
-        glyph.renderer = last;
-        last.attribution = glyph;
-
-        const xEnd = last.x + last.width;
-        const xStart = xEnd - glyph.width;
-        const gap = last.smuflMetrics.oneStaffSpace * 0.5;
-        const upSky = sky.upSky;
-        let bottom = Math.max(upSky.maxHeightInRange(xStart, xEnd), last.staffTopClearance) + gap;
-        // marks beside it which reach up next to it keep the same gap horizontally
-        const beside = Math.max(upSky.maxHeightInRange(xStart - gap, xStart), upSky.maxHeightInRange(xEnd, xEnd + gap));
-        if (beside > bottom) {
-            bottom = beside + gap;
+        const side = layout.renderer.settings.display.attributionSide;
+        const natural = layout.attributionAtSystemEnd ? AttributionSide.Above : AttributionSide.Below;
+        // the height the natural side may add before the mark changes sides
+        const tolerance = this.barRenderers[index].smuflMetrics.oneStaffSpace;
+        if (isFirst) {
+            glyph.placed = false;
+            glyph.fitsAbove = false;
+            if (side !== AttributionSide.Below) {
+                const top = this.barRenderers[index];
+                const topStart = RenderStaff._attributionStart(glyph, top, layout.attributionAtSystemEnd);
+                const restAbove = this._attributionRestAbove(placement, glyph, top, topStart);
+                const reservedAbove = Math.max(placement.systemSkyline.upSky.maxHeight(), top.staffTopClearance);
+                const addedAbove = RenderStaff._addedHeight(restAbove + glyph.height, reservedAbove);
+                glyph.restAbove = restAbove;
+                glyph.fitsAbove = addedAbove === 0;
+                // below the last staff of a system with several staves, the mark would sit between two systems
+                let aboveNow: boolean;
+                if (side === AttributionSide.Above) {
+                    aboveNow = true;
+                } else if (natural === AttributionSide.Above) {
+                    aboveNow = addedAbove <= tolerance || !isLast;
+                } else {
+                    aboveNow = !isLast && !this.system.isLast;
+                }
+                if (aboveNow) {
+                    this._commitAttributionAbove(placement, glyph, top, topStart, restAbove, true);
+                }
+            }
         }
-        const top = bottom + glyph.height;
-        glyph.x = xStart - last.x;
-        glyph.y = -top;
+        if (!isLast || glyph.placed) {
+            return;
+        }
 
-        upSky.insert(xStart, xEnd, top, 0);
-        this.registerOverflowTop(Math.ceil(top));
+        const r = this.barRenderers[index];
+        const xStart = RenderStaff._attributionStart(glyph, r, layout.attributionAtSystemEnd);
+        const downSky = placement.systemSkyline.downSky;
+        const floor = r.staffBottomClearance;
+        const gap = r.smuflMetrics.oneStaffSpace * 0.5;
+        const rest = RenderStaff.restBeside(downSky, xStart, xStart + glyph.width, floor, gap);
+        const reserved = Math.max(downSky.maxHeight(), this.bottomOverflow, floor);
+        const addedBelow = RenderStaff._addedHeight(rest + glyph.height, reserved);
+        // at the system end only a single staff gets here, when above would add more than the tolerance
+        const above =
+            side === AttributionSide.Automatic &&
+            (natural === AttributionSide.Above ? addedBelow > 0 : addedBelow > tolerance && glyph.fitsAbove);
+        if (above) {
+            const first = this.system.firstVisibleStaff!;
+            const firstRenderer = first.barRenderers[index];
+            this._commitAttributionAbove(
+                placement,
+                glyph,
+                firstRenderer,
+                RenderStaff._attributionStart(glyph, firstRenderer, layout.attributionAtSystemEnd),
+                glyph.restAbove,
+                first === this
+            );
+            return;
+        }
+
+        const outer = rest + glyph.height;
+        this._carryAttribution(glyph, r, xStart);
+        glyph.y = r.height + rest;
+        downSky.insert(xStart, xStart + glyph.width, outer, 0);
+        this.registerOverflowBottom(Math.ceil(outer));
+    }
+
+    /** The whole pixels a mark reaching `outer` adds to a staff side that reserves `reserved`. */
+    private static _addedHeight(outer: number, reserved: number): number {
+        return Math.max(0, Math.ceil(outer - 0.01) - Math.ceil(reserved - 0.01));
+    }
+
+    private static _attributionStart(glyph: AttributionGlyph, r: BarRendererBase, atEnd: boolean): number {
+        return atEnd ? r.x + r.width - glyph.width : r.x;
+    }
+
+    /**
+     * The lowest distance above the staff at which the attribution keeps its gap to the content and the items
+     * around it: in free space between placed items, at most above everything placed.
+     */
+    private _attributionRestAbove(
+        placement: EffectSystemPlacement,
+        glyph: AttributionGlyph,
+        r: BarRendererBase,
+        xStart: number
+    ): number {
+        const xEnd = xStart + glyph.width;
+        const gap = r.smuflMetrics.oneStaffSpace * 0.5;
+        const rest = RenderStaff.restBeside(placement.systemSkyline.upSky, xStart, xEnd, r.staffTopClearance, gap);
+        return Math.min(rest, placement.freeAbove(this, xStart, xEnd, glyph.height, gap, r.staffTopClearance));
+    }
+
+    /** The lowest distance from the staff at which a box over `[xStart, xEnd)` clears the skyline by `gap`. */
+    public static restBeside(sky: Skyline, xStart: number, xEnd: number, floor: number, gap: number): number {
+        let rest = Math.max(sky.maxHeightInRange(xStart, xEnd), floor) + gap;
+        // marks beside it which reach out next to it keep the same gap horizontally
+        const beside = Math.max(sky.maxHeightInRange(xStart - gap, xStart), sky.maxHeightInRange(xEnd, xEnd + gap));
+        if (beside > rest) {
+            rest = beside + gap;
+        }
+        return rest;
+    }
+
+    /**
+     * Puts the attribution above the first visible staff. `live` is set while that staff is being finalized; later,
+     * the mark only goes there when it fits into the height the staff already reserves.
+     */
+    private _commitAttributionAbove(
+        placement: EffectSystemPlacement,
+        glyph: AttributionGlyph,
+        r: BarRendererBase,
+        xStart: number,
+        rest: number,
+        live: boolean
+    ): void {
+        const staff = r.staff!;
+        const top = rest + glyph.height;
+        staff._carryAttribution(glyph, r, xStart);
+        glyph.y = -top;
+        if (live) {
+            placement.systemSkyline.upSky.insert(xStart, xStart + glyph.width, top, 0);
+            staff.registerOverflowTop(Math.ceil(top));
+        } else {
+            staff.systemSkyline.upSky.insert(xStart, xStart + glyph.width, top, 0);
+        }
+    }
+
+    // the staff's overflows when the attribution was put on it, curves registered on the staff included
+    private _topBeforeAttribution: number = 0;
+    private _bottomBeforeAttribution: number = 0;
+
+    private _carryAttribution(glyph: AttributionGlyph, r: BarRendererBase, xStart: number): void {
+        this._topBeforeAttribution = this.topOverflow;
+        this._bottomBeforeAttribution = this.bottomOverflow;
+        glyph.renderer = r;
+        glyph.x = xStart - r.x;
+        glyph.placed = true;
+        r.attribution = glyph;
+        if (glyph.hasLabel) {
+            // painted with the texts of the first bar, apart from the staff lines holding the logo
+            const first = this.system.firstVisibleStaff ?? this;
+            first.barRenderers[0].attributionLabel = glyph;
+        }
+    }
+
+    /** The height the attribution on this staff adds beyond what its bars and the staff itself reserved. */
+    private _recordAttributionHeight(): void {
+        for (let i = 0; i < this.barRenderers.length; i++) {
+            const a = this.barRenderers[i].attribution;
+            if (a !== null && a.renderer.staff === this) {
+                const above = a.y < 0;
+                let reserved = above ? this._topBeforeAttribution : this._bottomBeforeAttribution;
+                for (let k = 0; k < this.barRenderers.length; k++) {
+                    const r = this.barRenderers[k];
+                    reserved = Math.max(reserved, above ? r.topOverflow : r.bottomOverflow);
+                }
+                const extra = (above ? this.topOverflow : this.bottomOverflow) - reserved;
+                if (extra > this.system.attributionHeight) {
+                    this.system.attributionHeight = extra;
+                }
+                return;
+            }
+        }
+    }
+
+    private _isLastVisibleInSystem(): boolean {
+        const staves = this.system.allStaves;
+        for (let i = staves.length - 1; i >= 0; i--) {
+            if (staves[i].isVisible) {
+                return staves[i] === this;
+            }
+        }
+        return false;
     }
 
     public finalizeStaff(): void {
@@ -516,31 +695,29 @@ export class RenderStaff implements IStaffDisplayContext {
         const placement = this.system.layout.effectPlacement;
         const sky = placement.systemSkyline;
         sky.reset();
-        const content = this.placesAgainstContentOnly ? placement.contentSkyline : null;
-        if (content !== null) {
-            content.reset();
-        }
+        const content = placement.contentSkyline;
+        content.reset();
+        // only the sides an effect band queries are built
+        const contentUp = this.placesTopAgainstContentOnly ? content.upSky : null;
+        const contentDown = this.placesBottomAgainstContentOnly ? content.downSky : null;
 
-        // Only renderer 0 ever yields continuations; hoist out of the per-renderer loop.
-        if (this.barRenderers.length > 0) {
-            this.barRenderers[0].registerMultiSystemSlurs(
-                this.system.layout!.slurRegistry.getAllContinuations(this.barRenderers[0])
-            );
-        }
-
+        const bows = this.system.layout.bows;
         for (const renderer of this.barRenderers) {
             renderer.finalizeOwnedTies();
             renderer.finalizeEffectBandSpans();
+            bows.collect(renderer);
 
             if (renderer.height > this.height) {
                 this.height = renderer.height;
             }
-            RenderStaff._unionBarLocalIntoStaffSkyline(renderer, sky, content);
+            RenderStaff._unionBarLocalIntoStaffSkyline(renderer, sky, contentUp, contentDown);
         }
 
+        bows.place(this, sky, contentUp, contentDown);
         placement.place(this);
-        this._placeAttribution(sky);
+        this._placeAttribution(placement);
         placement.apply(this);
+        this._recordAttributionHeight();
         this.systemSkyline.copyFrom(sky);
 
         if (this.height > 0) {
@@ -566,7 +743,7 @@ export class RenderStaff implements IStaffDisplayContext {
         const y = cy + this.y;
         if (startIndex < end) {
             this.barRenderers[startIndex].paintStaffLines(x, y, canvas, this.barRenderers, startIndex, end);
-            for (let i: number = startIndex; i < end; i++) {
+            for (let i = startIndex; i < end; i++) {
                 this.barRenderers[i].paint(x, y, canvas);
             }
         }

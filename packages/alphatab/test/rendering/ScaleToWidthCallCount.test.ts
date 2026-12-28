@@ -4,7 +4,7 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -15,6 +15,7 @@ import { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -74,17 +75,15 @@ class ScaleToWidthCallCountHelper {
             originalScaleToWidth.call(this, w);
         };
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         try {
             await new Promise<void>((resolve, reject) => {
                 api.renderer.postRenderFinished.on(() => resolve());
                 api.error.on(e => {
-                    reject(
-                        new AlphaTabError(AlphaTabErrorType.General, `Render failed (${e.message})`, e)
-                    );
+                    reject(new AlphaTabError(AlphaTabErrorType.General, `Render failed (${e.message})`, e));
                 });
                 const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
                 api.renderScore(renderScore, [0]);
@@ -129,6 +128,23 @@ describe('ScaleToWidthCallCount', () => {
         expect(renderers.length).toBeGreaterThan(0);
         for (const r of renderers) {
             expect(counts.get(r) ?? 0).toBe(1);
+        }
+    });
+
+    it('numbered staff: aligning the voice rows and chord numbers along the system adds no scaleToWidth', async () => {
+        // the chord and the second voice of the first bar move the numbers of the other bars
+        const tex = `
+            \\track "T1"
+            \\staff {numbered}
+            \\voice (C4 E4 G4).4 C4.4 C4.4 C4.4 | C4.4 *4 | C4.4 *4
+            \\voice C3.1 | r.1 | r.1
+        `;
+        for (const layoutMode of [LayoutMode.Page, LayoutMode.Horizontal]) {
+            const result = await ScaleToWidthCallCountHelper.renderAndCount(tex, 1500, layoutMode);
+            expect(result.renderers.length).toBe(3);
+            for (const r of result.renderers) {
+                expect(result.counts.get(r) ?? 0).toBe(1);
+            }
         }
     });
 });

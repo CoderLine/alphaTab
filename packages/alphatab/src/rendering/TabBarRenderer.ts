@@ -9,10 +9,12 @@ import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { type BarRendererBase, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
 import {
     BeatContainerGlyph,
     type BeatContainerGlyphBase
 } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
+import type { NoteNumberGlyph } from '@coderline/alphatab/rendering/glyphs/NoteNumberGlyph';
 import { TabBeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TabBeatContainerGlyph';
 import type { TabBeatGlyph } from '@coderline/alphatab/rendering/glyphs/TabBeatGlyph';
 import { TabClefGlyph } from '@coderline/alphatab/rendering/glyphs/TabClefGlyph';
@@ -25,6 +27,7 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 import type { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import type { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
+import { TabFingering } from '@coderline/alphatab/rendering/utils/TabFingering';
 
 /**
  * This BarRenderer renders a bar using guitar tablature notation
@@ -57,10 +60,6 @@ export class TabBarRenderer extends LineBarRenderer {
             this.bar.staff.tabConfig?.rests,
             this.bar.staff.track.score.stylesheet.tabConfig.rests
         );
-    }
-
-    public override resolveRhythm(): TabRhythmMode {
-        return this.bar.staff.tabConfig?.rhythm ?? this.bar.staff.track.score.stylesheet.tabConfig.rhythm!;
     }
 
     protected override resolveBarNumberDisplay(): BarNumberDisplay {
@@ -116,6 +115,10 @@ export class TabBarRenderer extends LineBarRenderer {
         return BarSubElement.GuitarTabsStaffLine;
     }
 
+    public override get curveLineFit(): CurveLineFit {
+        return CurveLineFit.Apexes;
+    }
+
     public override get lineSpacing(): number {
         return this.smuflMetrics.tabLineSpacing;
     }
@@ -124,20 +127,118 @@ export class TabBarRenderer extends LineBarRenderer {
         return this.bar.staff.tuning.length;
     }
 
+    /**
+     * The height of the fret numbers and, where the staff shows them and its string lines do not cover them, of the
+     * TAB clef and the time signature. Only the display settings of the staff count, so all its bars get the same
+     * height.
+     */
+    public override get minStaffRowHeight(): number {
+        const staff = this.bar.staff;
+        const stylesheet = staff.track.score.stylesheet;
+        const metrics = this.smuflMetrics;
+        const stringCount = staff.tuning.length;
+        let headerHeight = 0;
+        const clef = StaffDisplayResolver.merge(undefined, staff.tabConfig?.clef, stylesheet.tabConfig.clef);
+        if (StaffDisplayResolver.isPrimaryForElement(this.staff!, clef)) {
+            headerHeight = metrics.glyphHeights.get(TabClefGlyph.getSymbol(stringCount))!;
+        }
+        const timeSignature = StaffDisplayResolver.merge(
+            undefined,
+            staff.tabConfig?.timeSignature,
+            stylesheet.tabConfig.timeSignature
+        );
+        if (StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignature)) {
+            headerHeight = Math.max(headerHeight, TabTimeSignatureGlyph.getHeightForStrings(metrics, stringCount));
+        }
+        // like the fret numbers on the outer strings, the header glyphs may reach half a line space beyond the lines
+        const coveredHeight = this.getLineHeight(stringCount - 1) + this.lineSpacing;
+        return headerHeight > coveredHeight ? headerHeight : this.lineSpacing;
+    }
+
     public override get drawnLineCount(): number {
         return this.bar.staff.tuning.length;
     }
 
-    public get rhythmMode() {
+    public get rhythmMode(): TabRhythmMode {
+        const staff = this.bar.staff;
         let mode = this.settings.notation.rhythmMode;
         if (mode === TabRhythmMode.Automatic) {
-            mode = this.bar.staff.showStandardNotation ? TabRhythmMode.Hidden : TabRhythmMode.ShowWithBars;
+            mode = staff.tabConfig?.rhythm ?? staff.track.score.stylesheet.tabConfig.rhythm ?? TabRhythmMode.Automatic;
+        }
+        if (mode === TabRhythmMode.Automatic) {
+            mode = staff.showStandardNotation ? TabRhythmMode.Hidden : TabRhythmMode.ShowWithBars;
         }
         return mode;
     }
 
     public override getNoteLine(note: Note): number {
-        return this.bar.staff.tuning.length - note.string;
+        return this.bar.staff.tuning.length - this.getDisplayString(note);
+    }
+
+    /**
+     * The glyph showing the given note in the tab of its bar, null if the note is not shown.
+     */
+    public getNoteGlyph(note: Note): NoteNumberGlyph | null {
+        const bar = note.beat.voice.bar;
+        // a renderer is registered in the layout only after its own layout
+        const renderer =
+            bar === this.bar ? this : this.scoreRenderer.layout!.getRendererForBar(TabBarRenderer.StaffId, bar);
+        const container = renderer instanceof TabBarRenderer ? renderer.getBeatContainer(note.beat) : undefined;
+        const noteNumbers = container
+            ? ((container as TabBeatContainerGlyph).onNotes as TabBeatGlyph).noteNumbers
+            : null;
+        return noteNumbers ? noteNumbers.findNoteGlyph(note) : null;
+    }
+
+    /**
+     * The string (1 = lowest) on which the note is shown, see {@link TabFingering}.
+     */
+    public getDisplayString(note: Note): number {
+        const glyph = this.getNoteGlyph(note);
+        return glyph !== null && glyph.displayString > 0 ? glyph.displayString : note.string;
+    }
+
+    /**
+     * The fret shown for the note, the node for natural harmonics.
+     */
+    public getDisplayFret(note: Note): number {
+        const glyph = this.getNoteGlyph(note);
+        return glyph !== null && glyph.displayString > 0
+            ? glyph.displayFret
+            : note.fret - note.beat.voice.bar.staff.transpositionPitch;
+    }
+
+    /**
+     * The stringed note of the beat shown on the highest string.
+     */
+    public getDisplayMaxStringNote(beat: Beat): Note | null {
+        const container = this.getBeatContainer(beat);
+        const noteNumbers = container
+            ? ((container as TabBeatContainerGlyph).onNotes as TabBeatGlyph).noteNumbers
+            : null;
+        return noteNumbers ? noteNumbers.maxStringNote : beat.maxStringNote;
+    }
+
+    /**
+     * The stringed note of the beat shown on the lowest string.
+     */
+    public getDisplayMinStringNote(beat: Beat): Note | null {
+        const container = this.getBeatContainer(beat);
+        const noteNumbers = container
+            ? ((container as TabBeatContainerGlyph).onNotes as TabBeatGlyph).noteNumbers
+            : null;
+        return noteNumbers ? noteNumbers.minStringNote : beat.minStringNote;
+    }
+
+    /**
+     * The tab glyph of the note for renderers of other notations, resolved on paint when all tab bars are laid out.
+     */
+    public static findTabNoteGlyph(renderer: BarRendererBase, note: Note): NoteNumberGlyph | null {
+        if (!TabFingering.isActive(note.beat.voice.bar.staff)) {
+            return null;
+        }
+        const tab = renderer.scoreRenderer.layout!.getRendererForBar(TabBarRenderer.StaffId, note.beat.voice.bar);
+        return tab instanceof TabBarRenderer ? tab.getNoteGlyph(note) : null;
     }
 
     public minString = Number.NaN;
@@ -295,7 +396,7 @@ export class TabBarRenderer extends LineBarRenderer {
                     const noteGlyphs = noteNumbers.noteGlyphs;
                     for (let k = 0, nk = noteGlyphs.length; k < nk; k++) {
                         const g = noteGlyphs[k];
-                        const str = g.note.string;
+                        const str = g.displayString;
                         if (!g.isEmpty && noteNumbers.getNoteGlyphForString(str) === g) {
                             const lineIdx = tuningLen - str;
                             if (lineIdx >= 0 && lineIdx < drawnLineCount) {
@@ -342,7 +443,7 @@ export class TabBarRenderer extends LineBarRenderer {
                     const noteGlyphs = noteNumbers.noteGlyphs;
                     for (let k = 0, nk = noteGlyphs.length; k < nk; k++) {
                         const g = noteGlyphs[k];
-                        const str = g.note.string;
+                        const str = g.displayString;
                         if (!g.isEmpty && noteNumbers.getNoteGlyphForString(str) === g) {
                             const lineIdx = tuningLen - str;
                             if (lineIdx >= 0 && lineIdx < drawnLineCount) {
@@ -374,16 +475,25 @@ export class TabBarRenderer extends LineBarRenderer {
         this._invalidateGapCache();
     }
 
+    /**
+     * How far the fret numbers on the outer strings reach beyond the bar, half a line space unless the staff is
+     * taller than its string lines.
+     */
+    private get _outerStringOverflow(): number {
+        return this.lineSpacing / 2 - (this.getLineY(0) + this.smuflMetrics.staffLineThickness / 2);
+    }
+
     public override doLayout(): void {
         super.doLayout();
 
+        const outerStringOverflow = this._outerStringOverflow;
         const hasNoteOnTopString = this.minString === 0;
         if (hasNoteOnTopString) {
-            this.registerOverflowTop(this.lineSpacing / 2);
+            this.registerOverflowTop(outerStringOverflow);
         }
         const hasNoteOnBottomString = this.maxString === this.bar.staff.tuning.length - 1;
         if (hasNoteOnBottomString) {
-            this.registerOverflowBottom(this.lineSpacing / 2);
+            this.registerOverflowBottom(outerStringOverflow);
         }
 
         if (this.rhythmMode !== TabRhythmMode.Hidden) {
@@ -399,11 +509,13 @@ export class TabBarRenderer extends LineBarRenderer {
         if (!(beatContainer instanceof BeatContainerGlyph)) {
             return;
         }
-        // Per-beat half-line overflow, not bar-wide. Strings are 1-indexed: top = tuning.length, bottom = 1.
+        // Per-beat outer string overflow, not bar-wide. Strings are 1-indexed: top = tuning.length, bottom = 1.
         const beat = beatContainer.beat;
         const stringCount = this.bar.staff.tuning.length;
-        const hasTop = beat.maxStringNote !== null && beat.maxStringNote.string === stringCount;
-        const hasBottom = beat.minStringNote !== null && beat.minStringNote.string === 1;
+        const maxStringNote = this.getDisplayMaxStringNote(beat);
+        const minStringNote = this.getDisplayMinStringNote(beat);
+        const hasTop = maxStringNote !== null && this.getDisplayString(maxStringNote) === stringCount;
+        const hasBottom = minStringNote !== null && this.getDisplayString(minStringNote) === 1;
         if (!hasTop && !hasBottom) {
             return;
         }
@@ -413,12 +525,12 @@ export class TabBarRenderer extends LineBarRenderer {
         if (xEnd <= xStart) {
             return;
         }
-        const halfLine = this.lineSpacing / 2;
+        const outerStringOverflow = this._outerStringOverflow;
         if (hasTop) {
-            this.insertSkylineTop(xStart, xEnd, halfLine);
+            this.insertSkylineTop(xStart, xEnd, outerStringOverflow);
         }
         if (hasBottom) {
-            this.insertSkylineBottom(xStart, xEnd, halfLine);
+            this.insertSkylineBottom(xStart, xEnd, outerStringOverflow);
         }
     }
 
@@ -435,20 +547,7 @@ export class TabBarRenderer extends LineBarRenderer {
             this.addPreBeatGlyph(new TabClefGlyph(0, this.getLineY(center)));
         }
         // Time Signature
-        const timeSignatureDisplay = this.resolveTimeSignatureDisplay();
-        if (
-            StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignatureDisplay) &&
-            (!this.bar.previousBar ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureNumerator !==
-                        this.bar.previousBar.masterBar.timeSignatureNumerator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureDenominator !==
-                        this.bar.previousBar.masterBar.timeSignatureDenominator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.isFreeTime &&
-                    this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime))
-        ) {
+        if (this.hasTimeSignature) {
             this._createTimeSignatureGlyphs();
         }
     }
@@ -516,7 +615,7 @@ export class TabBarRenderer extends LineBarRenderer {
     }
 
     protected override getFlagTopY(beat: Beat, direction: BeamDirection): number {
-        const maxNote = beat.maxStringNote;
+        const maxNote = this.getDisplayMaxStringNote(beat);
         const position = direction === BeamDirection.Up ? NoteYPosition.TopWithStem : NoteYPosition.StemDown;
         if (maxNote) {
             return this.getNoteY(maxNote, position);
@@ -526,7 +625,7 @@ export class TabBarRenderer extends LineBarRenderer {
     }
 
     protected override getFlagBottomY(beat: Beat, direction: BeamDirection): number {
-        const maxNote = beat.minStringNote;
+        const maxNote = this.getDisplayMinStringNote(beat);
         const position = direction === BeamDirection.Up ? NoteYPosition.StemUp : NoteYPosition.BottomWithStem;
 
         if (maxNote) {
@@ -631,17 +730,11 @@ export class TabBarRenderer extends LineBarRenderer {
             return;
         }
         super.emitHelperSkyline(h);
-        if (h.hasTuplet) {
-            // Tuplets can span multiple helpers — emit once per group, from its first beat.
-            const group = h.beats[0].tupletGroup!;
-            if (group.beats.length > 0 && group.beats[0] === h.beats[0]) {
-                const tupletHeight = this.settings.notation.rhythmHeight + this.tupletSize;
-                const xStart = this.getBeatX(group.beats[0], BeatXPosition.PreNotes);
-                const xEnd = this.getBeatX(group.beats[group.beats.length - 1], BeatXPosition.PostNotes);
-                if (xEnd > xStart) {
-                    this.insertSkylineBottom(xStart, xEnd, tupletHeight);
-                }
-            }
+    }
+
+    protected override emitSubclassBarLocalSkyline(): void {
+        if (this.rhythmMode !== TabRhythmMode.Hidden) {
+            this.emitTupletSkyline(0, this.settings.notation.rhythmHeight + this.tupletSize);
         }
     }
 }

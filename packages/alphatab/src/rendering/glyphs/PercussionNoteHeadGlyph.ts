@@ -1,6 +1,6 @@
 import type { Duration } from '@coderline/alphatab/model/Duration';
 import {
-    type InstrumentArticulation, 
+    type InstrumentArticulation,
     TechniqueSymbolPlacement
 } from '@coderline/alphatab/model/InstrumentArticulation';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -11,18 +11,10 @@ import { NoteHeadGlyphBase } from '@coderline/alphatab/rendering/glyphs/NoteHead
  * @internal
  */
 export class PercussionNoteHeadGlyph extends NoteHeadGlyphBase {
-    private _isGrace: boolean;
     private _articulation: InstrumentArticulation;
 
-    public constructor(
-        x: number,
-        y: number,
-        articulation: InstrumentArticulation,
-        duration: Duration,
-        isGrace: boolean
-    ) {
-        super(x, y, isGrace, articulation.getSymbol(duration));
-        this._isGrace = isGrace;
+    public constructor(x: number, y: number, articulation: InstrumentArticulation, duration: Duration, scale: number) {
+        super(x, y, scale, articulation.getSymbol(duration));
         this._articulation = articulation;
     }
 
@@ -32,7 +24,7 @@ export class PercussionNoteHeadGlyph extends NoteHeadGlyphBase {
             canvas.color = this.colorOverride!;
         }
 
-        const offset: number = this._isGrace ? 1 : 0;
+        const offset: number = this.glyphScale < 1 ? 1 : 0;
         CanvasHelper.fillMusicFontSymbolSafe(
             canvas,
             cx + this.x,

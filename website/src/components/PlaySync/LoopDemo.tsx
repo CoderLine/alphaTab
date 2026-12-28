@@ -5,7 +5,6 @@ import type * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface LoopDemoProps {
   file?: string;
@@ -20,30 +19,6 @@ interface RangeReadout {
   endBarLabel: number | null;
   source: 'controls' | 'drag';
 }
-
-const firstBeatOfBar = (
-  score: alphaTab.model.Score,
-  barIndex: number,
-): alphaTab.model.Beat | null => {
-  for (const track of score.tracks) {
-    const bar = track.staves[0]?.bars[barIndex];
-    const beat = bar?.voices[0]?.beats[0];
-    if (beat) { return beat; }
-  }
-  return null;
-};
-
-const lastBeatOfBar = (
-  score: alphaTab.model.Score,
-  barIndex: number,
-): alphaTab.model.Beat | null => {
-  for (const track of score.tracks) {
-    const bar = track.staves[0]?.bars[barIndex];
-    const beats = bar?.voices[0]?.beats;
-    if (beats && beats.length > 0) { return beats[beats.length - 1]; }
-  }
-  return null;
-};
 
 const LoopControls: React.FC = () => {
   const api = useAlphaTabApi();
@@ -67,8 +42,7 @@ const LoopControls: React.FC = () => {
   // on this flag as well as barCount.
   useAlphaTabEvent('playerReady', () => setPlayerReady(true));
 
-  // Apply the range from the bar dropdowns AND paint the highlight overlay so
-  // the pre-configured loop is visible on the score from the first render.
+  // Apply the range from the bar dropdowns.
   useEffect(() => {
     if (!api || !api.score || barCount === 0 || !playerReady) { return; }
     const s = Math.max(0, Math.min(startBar, barCount - 1));
@@ -80,11 +54,6 @@ const LoopControls: React.FC = () => {
     // Programmatic playbackRange changes do not seek the cursor; do it
     // explicitly so the reader sees the cursor land on the loop start.
     api.tickPosition = startTick;
-    const startBeat = firstBeatOfBar(api.score, s);
-    const endBeat = lastBeatOfBar(api.score, e);
-    if (startBeat && endBeat) {
-      api.highlightPlaybackRange(startBeat, endBeat);
-    }
     setRange({
       startTick,
       endTick,
@@ -105,7 +74,7 @@ const LoopControls: React.FC = () => {
     const endBeat = e.endBeat;
     if (!startBeat || !endBeat || !api?.tickCache) { return; }
     const startTick = api.tickCache.getBeatStart(startBeat);
-    const endTick = api.tickCache.getBeatStart(endBeat);
+    const endTick = api.tickCache.getBeatStart(endBeat) + endBeat.playbackDuration;
     const startBarIndex = startBeat.voice.bar.index;
     const endBarIndex = endBeat.voice.bar.index;
     setRange({
@@ -120,10 +89,10 @@ const LoopControls: React.FC = () => {
   const barOptions = Array.from({ length: barCount }, (_, i) => i);
 
   return (
-    <div className={styles.extras}>
-      <div className={styles.fieldRow}>
+    <div className="demo-controls">
+      <div>
         <label>
-          Start bar:{' '}
+          Start bar
           <select
             value={startBar}
             onChange={(e) => setStartBar(parseInt(e.target.value, 10))}
@@ -136,7 +105,7 @@ const LoopControls: React.FC = () => {
           </select>
         </label>
         <label>
-          End bar:{' '}
+          End bar
           <select
             value={endBar}
             onChange={(e) => setEndBar(parseInt(e.target.value, 10))}
@@ -148,7 +117,7 @@ const LoopControls: React.FC = () => {
             ))}
           </select>
         </label>
-        <label className={styles.fieldRow}>
+        <label>
           <input
             type="checkbox"
             checked={isLooping}
@@ -158,7 +127,7 @@ const LoopControls: React.FC = () => {
         </label>
       </div>
       {range && (
-        <span className={styles.badge}>
+        <span className="demo-value">
           playbackRange: bars {range.startBarLabel ?? startBar + 1}–
           {range.endBarLabel ?? endBar + 1} (ticks {range.startTick}–{range.endTick})
           {range.source === 'drag' && ' — from drag'}
@@ -172,7 +141,7 @@ const LoopControls: React.FC = () => {
 export const LoopDemo: React.FC<LoopDemoProps> = ({ file, tex, showCode = true }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

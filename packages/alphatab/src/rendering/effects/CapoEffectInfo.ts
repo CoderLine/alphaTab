@@ -15,9 +15,12 @@ export const capoEffectInfo: EffectInfo = {
     notationElement: NotationElement.EffectCapo,
     hideOnMultiTrack: false,
     sizingMode: EffectBarGlyphSizing.SingleOnBeat,
-    shouldCreateGlyph: (_renderer: BarRendererBase, beat: Beat): boolean => {
+    shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat): boolean => {
         return (
-            beat.voice.index === 0 && beat.index === 0 && beat.voice.bar.index === 0 && beat.voice.bar.staff.capo !== 0
+            beat.voice.index === 0 &&
+            beat.index === 0 &&
+            !renderer.previousRenderedMasterBar &&
+            beat.voice.bar.staff.capo !== 0
         );
     },
     createNewGlyph: (renderer: BarRendererBase, beat: Beat): EffectGlyph => {

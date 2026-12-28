@@ -1,7 +1,7 @@
 /**
  * Integration tests for skyline lifecycle through resize / restructure flows.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -10,6 +10,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../TestUiFacade';
 import { VisualTestHelper } from '../VisualTestHelper';
@@ -103,9 +104,9 @@ class SkylineResizeFlowHelper {
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let captured: StaffSkylineResizeSnapshot[] = [];
         try {
@@ -147,9 +148,9 @@ class SkylineResizeFlowHelper {
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = initialWidth;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = initialWidth;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let initialSnap: StaffSkylineResizeSnapshot[] = [];
         let resizedSnap: StaffSkylineResizeSnapshot[] = [];
@@ -162,7 +163,7 @@ class SkylineResizeFlowHelper {
                         initialSnap = SkylineResizeFlowHelper.captureSnapshot(api);
                         isInitialPhase = false;
                         setTimeout(() => {
-                            uiFacade.rootContainer.width = targetWidth;
+                            platform.host.width = targetWidth;
                             api.triggerResize();
                         }, 0);
                     } else {
@@ -335,10 +336,7 @@ describe('SkylineResizeFlow', () => {
         expect(a.size).toBe(b.size);
         for (const [staffKey, ea] of a) {
             const eb = b.get(staffKey)!;
-            expect(SkylineResizeFlowHelper.maxOrZero(ea.up)).toBeCloseTo(
-                SkylineResizeFlowHelper.maxOrZero(eb.up),
-                3
-            );
+            expect(SkylineResizeFlowHelper.maxOrZero(ea.up)).toBeCloseTo(SkylineResizeFlowHelper.maxOrZero(eb.up), 3);
             expect(SkylineResizeFlowHelper.maxOrZero(ea.down)).toBeCloseTo(
                 SkylineResizeFlowHelper.maxOrZero(eb.down),
                 3

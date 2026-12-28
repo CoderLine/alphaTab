@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AlphaTab.Maui.AlphaTabApi.get_Surface</Target>
+    <Left>lib/net11.0-android37.0/AlphaTab.Maui.dll</Left>
+    <Right>lib/net11.0-android37.0/AlphaTab.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AlphaTab.Maui.AlphaTabApi.get_Surface</Target>
+    <Left>lib/net11.0/AlphaTab.Maui.dll</Left>
+    <Right>lib/net11.0/AlphaTab.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

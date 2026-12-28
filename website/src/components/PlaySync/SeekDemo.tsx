@@ -4,7 +4,6 @@ import React from 'react';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface SeekDemoProps {
   file?: string;
@@ -23,10 +22,10 @@ const SeekControls: React.FC = () => {
   });
 
   return (
-    <div className={styles.extras}>
-      <div className={styles.fieldRow}>
+    <div className="demo-controls">
+      <div>
         <button
-          className={styles.mixerBtn}
+          className="button button--secondary"
           onClick={() => {
             if (api) { api.tickPosition = 3840; }
           }}
@@ -35,7 +34,7 @@ const SeekControls: React.FC = () => {
           Jump to tick 3840
         </button>
         <button
-          className={styles.mixerBtn}
+          className="button button--secondary"
           onClick={() => {
             if (api) { api.timePosition = 30000; }
           }}
@@ -44,9 +43,9 @@ const SeekControls: React.FC = () => {
           Jump to 30 s
         </button>
       </div>
-      <div className={styles.fieldRow}>
-        <span className={styles.badge}>tickPosition: {tick}</span>
-        <span className={styles.badge}>timePosition: {(time / 1000).toFixed(2)} s</span>
+      <div>
+        <span className="demo-value">tickPosition: {tick}</span>
+        <span className="demo-value">timePosition: {(time / 1000).toFixed(2)} s</span>
       </div>
     </div>
   );
@@ -56,7 +55,7 @@ const SeekControls: React.FC = () => {
 export const SeekDemo: React.FC<SeekDemoProps> = ({ file, tex, showCode = true }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

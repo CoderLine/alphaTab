@@ -55,7 +55,7 @@ export abstract class VibratoGlyphBase extends GroupedEffectGlyph {
         }
 
         const symbols: MusicFontSymbol[] = [];
-        for (let i: number = 0; i < loops; i++) {
+        for (let i = 0; i < loops; i++) {
             symbols.push(this._symbol);
         }
 

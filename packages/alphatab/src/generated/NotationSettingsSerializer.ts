@@ -3,22 +3,36 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { NotationSettings } from "@coderline/alphatab/NotationSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { NotationMode } from "@coderline/alphatab/NotationSettings";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { FingeringMode } from "@coderline/alphatab/NotationSettings";
-import { NotationElement } from "@coderline/alphatab/NotationSettings";
-import { TabRhythmMode } from "@coderline/alphatab/NotationSettings";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { NotationSettings } from '@coderline/alphatab/NotationSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { FingeringMode } from '@coderline/alphatab/NotationSettings';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NotationSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["notationmode", "fingeringmode", "elements", "rhythmmode", "rhythmheight", "transpositionpitches", "displaytranspositionpitches", "smallgracetabnotes", "extendbendarrowsontiednotes", "extendlineeffectstobeatend", "slurheight"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'notationmode',
+        'fingeringmode',
+        'elements',
+        'rhythmmode',
+        'rhythmheight',
+        'transpositionpitches',
+        'displaytranspositionpitches',
+        'smallgracetabnotes',
+        'extendbendarrowsontiednotes',
+        'extendlineeffectstobeatend',
+        'slurheight'
+    ]);
     public static read(obj: NotationSettings, reader: IObjectReader): void {
-        reader.readRecord(NotationSettingsSerializer._fields, (id, k, rr) => NotationSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(NotationSettingsSerializer._fields, (id, k, rr) =>
+            NotationSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: NotationSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = NotationSettingsSerializer._fields.idOf(property);
@@ -70,7 +84,11 @@ export class NotationSettingsSerializer {
         });
     }
     public static readFlexible(obj: NotationSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? NotationSettingsSerializer._readField(obj, id, rr, false) : NotationSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? NotationSettingsSerializer._readField(obj, id, rr, false)
+                : NotationSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: NotationSettings, property: string, r: IObjectReader): boolean {
         if (NotationSettingsSerializer.readProperty(obj, property, r, true)) {

@@ -7,20 +7,6 @@ import { TestPlatform } from 'test/TestPlatform';
  * @internal
  */
 export class ComparisonHelpers {
-    private static _removeInitialAutomations(score: Score) {
-        for (const t of score.tracks) {
-            if (
-                t.staves.length > 0 &&
-                t.staves[0].bars.length > 0 &&
-                t.staves[0].bars[0].voices.length > 0 &&
-                t.staves[0].bars[0].voices[0].beats.length > 0
-            ) {
-                const b = t.staves[0].bars[0].voices[0].beats[0];
-                b.automations = [];
-            }
-        }
-    }
-
     private static _removeEmptyVoices(score: Score) {
         for (const track of score.tracks) {
             for (const staff of track.staves) {
@@ -29,7 +15,7 @@ export class ComparisonHelpers {
                 // check which voices are filled somewhere
                 for (const bar of staff.bars) {
                     for (const v of bar.voices) {
-                        if (!v.isEmpty) {
+                        if (!v.isEmpty || ModelUtils.hasAnnotations(v)) {
                             if (v.index > biggestNonEmptyVoice) {
                                 biggestNonEmptyVoice = v.index;
                             }
@@ -128,9 +114,6 @@ export class ComparisonHelpers {
         ComparisonHelpers.removeRedundantPitches(expected);
         ComparisonHelpers.removeRedundantPitches(actual);
         ComparisonHelpers._removeEmptyVoices(expected);
-        // ignore instrument automation on first beat
-        ComparisonHelpers._removeInitialAutomations(expected);
-        ComparisonHelpers._removeInitialAutomations(actual);
         const expectedJson = JsonConverter.scoreToJsObject(expected);
         const actualJson = JsonConverter.scoreToJsObject(actual);
 
@@ -138,6 +121,7 @@ export class ComparisonHelpers {
 
         ignoreKeys = ignoreKeys ?? [];
         ignoreKeys.push(
+            'showdynamics', // alphaTex marks the written dynamics, other formats leave it open
             // staff level
             'chords', // ids differ
             'percussionarticulations', // unsupported
@@ -254,14 +238,15 @@ export class ComparisonHelpers {
 
                             const ignoredKeyLookup: Set<string> = new Set<string>([
                                 'id',
-                                'hammerpulloriginnoteid',
-                                'hammerpulldestinationnoteid',
-                                'tieoriginnoteid',
-                                'tiedestinationnoteid',
-                                'sluroriginnoteid',
-                                'slurdestinationnoteid',
-                                'slidetargetnoteid',
-                                'slideoriginnoteid',
+                                'link',
+                                'hammerpulloriginlink',
+                                'hammerpulldestinationlink',
+                                'tieoriginlink',
+                                'tiedestinationlink',
+                                'sluroriginlink',
+                                'slurdestinationlink',
+                                'slidetargetlink',
+                                'slideoriginlink',
                                 'systemslayout',
                                 'defaultsystemslayout',
                                 'displayscale',

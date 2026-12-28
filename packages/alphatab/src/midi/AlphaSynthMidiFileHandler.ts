@@ -17,8 +17,9 @@ import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 import type { ControllerType } from '@coderline/alphatab/midi/ControllerType';
 
 /**
- * This implementation of the {@link IMidiFileHandler}
- * generates a {@link MidiFile} object which can be used in AlphaSynth for playback.
+ * This implementation of the {@link IMidiFileHandler} fills a {@link MidiFile} with the events of a score.
+ * The resulting file can be played with the player of the API ({@link IAlphaSynth.loadMidiFile})
+ * or written as a standard MIDI file.
  * @public
  */
 export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
@@ -35,7 +36,9 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     /**
      * Initializes a new instance of the {@link AlphaSynthMidiFileHandler} class.
      * @param midiFile The midi file.
-     * @param smf1Mode Whether to generate a SMF1 compatible midi file. This might break multi note bends.
+     * @param smf1Mode Whether to fill the midi file only with events of the MIDI 1.0 standard: bends of single notes
+     * become bends of the channel, rests and metronome clicks are left out. This is not needed to write a file,
+     * {@link MidiFile.writeTo} does the same for the written events.
      */
     public constructor(midiFile: MidiFile, smf1Mode: boolean = false) {
         this._midiFile = midiFile;
@@ -45,6 +48,16 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     public addTickShift(tickShift: number) {
         this._midiFile.tickShift = tickShift;
         this.tickShift = tickShift;
+    }
+
+    /**
+     * Sets the name of a track which already has events. A file with a single track gets no name.
+     * @internal
+     */
+    public setTrackName(track: number, name: string): void {
+        if (this._midiFile.format === MidiFileFormat.MultiTrack) {
+            this._midiFile.tracks[track].name = name;
+        }
     }
 
     public addTimeSignature(tick: number, timeSignatureNumerator: number, timeSignatureDenominator: number): void {
@@ -152,10 +165,10 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     }
 
     public addNoteBend(track: number, tick: number, channel: number, key: number, value: number): void {
-        tick += this.tickShift;
         if (this._smf1Mode) {
             this.addBend(track, tick, channel, value);
         } else {
+            tick += this.tickShift;
             // map midi 1.0 range of 0-16384     (0x4000)
             // to midi 2.0 range of 0-4294967296 (0x100000000)
             value = (value * SynthConstants.MaxPitchWheel20) / SynthConstants.MaxPitchWheel;
@@ -167,6 +180,13 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     public finishTrack(track: number, tick: number): void {
         tick += this.tickShift;
         if (this._midiFile.format === MidiFileFormat.MultiTrack || track === 0) {
+            // Custom note durations can extend beyond the final bar.
+            if (track < this._midiFile.tracks.length) {
+                const events = this._midiFile.tracks[track].events;
+                if (events.length > 0) {
+                    tick = Math.max(tick, events[events.length - 1].tick);
+                }
+            }
             this._midiFile.addEvent(new EndOfTrackEvent(track, tick));
         }
     }

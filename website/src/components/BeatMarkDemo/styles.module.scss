@@ -1,0 +1,8 @@
+.score {
+  cursor: pointer;
+}
+
+.marked * {
+  fill: var(--ifm-color-danger);
+  stroke: var(--ifm-color-danger);
+}

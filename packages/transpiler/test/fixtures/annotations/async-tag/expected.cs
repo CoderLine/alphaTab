@@ -20,4 +20,33 @@ namespace AlphaTab
         
     }
     
+    public interface AsyncTagSource
+    {
+        System.Threading.Tasks.Task<double> Load();
+        
+        
+    }
+    
+    public class AsyncTagCaller
+    {
+        public async System.Threading.Tasks.Task<double> FromClass(AlphaTab.AsyncTag tag)
+        {
+            return (await tag.Load()) + 1;
+        }
+        
+        
+        public async System.Threading.Tasks.Task<double> FromInterface(AlphaTab.AsyncTagSource source)
+        {
+            return (await source.Load()) + 1;
+        }
+        
+        
+        public System.Threading.Tasks.Task<double> Pending(AlphaTab.AsyncTag tag)
+        {
+            return tag.Load();
+        }
+        
+        
+    }
+    
 }

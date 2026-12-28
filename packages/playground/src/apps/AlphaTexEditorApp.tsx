@@ -1,6 +1,13 @@
 import * as alphaTab from '@coderline/alphatab';
 import { useAlphaTabApi } from '@coderline/alphatab-react';
-import { PlayerProvider, TexEditorPane, useScoreDocument, withExtension } from '@coderline/alphatab-ui';
+import {
+    PlayerProvider,
+    type ScoreExportSettingsJson,
+    TexEditorPane,
+    usePlayerControls,
+    useScoreDocument,
+    withExtension
+} from '@coderline/alphatab-ui';
 import { useCallback } from 'react';
 import { DemoPlayerView } from '../player/DemoPlayerView';
 import { playerSettings, singleSampleDocuments } from '../player/environment';
@@ -26,11 +33,10 @@ const DEFAULT_TEX = `\\title "Iron Waltz"
 
 const TEX_EXTENSIONS = /\.(alphatex|atex|tex|txt)$/i;
 
-const SETTINGS: alphaTab.json.SettingsJson = {
-    ...playerSettings(),
-    // Opened files are converted with these, as is "Convert to alphaTex" and the alphaTex download.
-    exporter: { comments: true, indent: 2 }
-};
+const SETTINGS = playerSettings();
+
+// Opened files are converted with these, as is "Convert to alphaTex" and the alphaTex download.
+const EXPORT_SETTINGS: ScoreExportSettingsJson = { alphaTex: { comments: true, indent: 2 } };
 
 const DOCUMENTS = singleSampleDocuments(
     { id: 'iron-waltz', fileName: 'iron-waltz.alphatex', color: 'var(--at-accent)', source: { tex: DEFAULT_TEX } },
@@ -40,7 +46,7 @@ const DOCUMENTS = singleSampleDocuments(
 /** The alphaTex editor next to the live rendering; opened files of any format are converted to alphaTex. */
 export function AlphaTexEditorApp() {
     return (
-        <PlayerProvider fonts="noto" settings={SETTINGS}>
+        <PlayerProvider fonts="noto" settings={SETTINGS} exportSettings={EXPORT_SETTINGS}>
             <DevGlobals />
             <AlphaTexEditorView />
         </PlayerProvider>
@@ -49,12 +55,13 @@ export function AlphaTexEditorApp() {
 
 function AlphaTexEditorView() {
     const api = useAlphaTabApi();
+    const store = usePlayerControls();
     const doc = useScoreDocument(DOCUMENTS);
     const { openFile, openTex } = doc;
 
     const openAsTex = useCallback(
         async (file: File) => {
-            if (!api || TEX_EXTENSIONS.test(file.name)) {
+            if (!api || !store || TEX_EXTENSIONS.test(file.name)) {
                 await openFile(file);
                 return;
             }
@@ -64,7 +71,10 @@ function AlphaTexEditorView() {
                     new Uint8Array(await file.arrayBuffer()),
                     api.settings
                 );
-                tex = new alphaTab.exporter.AlphaTexExporter().exportToString(score, api.settings);
+                tex = new alphaTab.exporter.AlphaTexExporter(store.exportSettings.alphaTex).exportToString(
+                    score,
+                    api.settings
+                );
             } catch (e) {
                 console.error('alphaTab: the file could not be converted to alphaTex', e);
                 await openFile(file);
@@ -72,7 +82,7 @@ function AlphaTexEditorView() {
             }
             openTex(withExtension(file.name, 'alphatex'), tex);
         },
-        [api, openFile, openTex]
+        [api, store, openFile, openTex]
     );
 
     return (

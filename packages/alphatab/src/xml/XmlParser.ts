@@ -92,11 +92,12 @@ export class XmlParser {
      */
     private _readCharacterData(current: XmlNode) {
         const xml = this._xml;
+        const start = this._pos;
         let firstContent = -1;
         let lastContent = -1;
         let hasReference = false;
 
-        let p = this._pos;
+        let p = start;
         while (p < this._length) {
             const c = xml.charCodeAt(p);
             if (c === XmlParser._charLessThan) {
@@ -124,6 +125,7 @@ export class XmlParser {
             ? this._decode(firstContent, lastContent + 1)
             : xml.substring(firstContent, lastContent + 1);
         current.appendText(text, false);
+        current.isTextTrimmed = firstContent > start || lastContent + 1 < p;
     }
 
     /**

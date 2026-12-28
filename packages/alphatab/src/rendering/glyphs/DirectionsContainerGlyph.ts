@@ -52,7 +52,7 @@ class JumpDirectionGlyph extends Glyph {
     public override doLayout(): void {
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = this.renderer.resources.elementFonts.get(NotationElement.EffectDirections)!;
-        const m = c.measureText(this._text);
+        const m = this.renderer.scoreRenderer.textMeasures.measure(c, this._text);
         this.height = m.height;
         this.width = m.width;
     }
@@ -176,9 +176,12 @@ export class DirectionsContainerGlyph extends EffectGlyph {
         return y;
     }
 
-    /** End-of-bar jump text (`D.C. al Coda`, …) may paint past either bar edge on narrow bars. */
+    /**
+     * Target symbols paint from the bar start, jump texts (`D.C. al Coda`, …) right-aligned to the bar end; a text
+     * may paint past either bar edge on narrow bars.
+     */
     public override getBoundingBoxLeft(): number {
-        let min = this.x;
+        let min = this._barBeginGlyphs.length > 0 ? this.x : this.x + this.width;
         for (const g of this._barEndGlyphs) {
             const left = this.x + this.width - g.width;
             if (left < min) {
@@ -189,7 +192,7 @@ export class DirectionsContainerGlyph extends EffectGlyph {
     }
 
     public override getBoundingBoxRight(): number {
-        let max = this.x + this.width;
+        let max = this._barEndGlyphs.length > 0 ? this.x + this.width : this.x;
         for (const g of this._barBeginGlyphs) {
             const right = this.x + g.width;
             if (right > max) {

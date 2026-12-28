@@ -1,6 +1,6 @@
 ---
 title: "Web Audio and AudioWorklet"
-description: "How alphaTab drives Web Audio in the browser, with AudioWorklet as the primary output and ScriptProcessor as the fallback."
+description: "What a web page has to do so that users hear the song: start from a click, serve over HTTPS, handle iPhones."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 10
@@ -11,58 +11,108 @@ keywords:
   - AudioWorklet
   - ScriptProcessor
   - browser
+  - no sound
+  - autoplay
+  - iOS
+  - Safari
 ---
 
 import { TransportControls } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
+On the web, the synthesizer plays through the Web Audio API of the browser. You do not have to set anything up, but browsers have rules for sound. Your page has to start the song from a click and be served over HTTPS, and iPhones need extra care.
 
-When you build for the web, this is the backend that plays audio. In the browser, alphaTab renders synthesized samples through an `AudioContext` — the default output feeds an `AudioWorkletNode` that runs the sample buffer on the dedicated audio thread; older browsers fall back to a `ScriptProcessorNode` on the main thread. This page covers what runs when, and the one setting that lets you steer that choice.
+Play the demo on the phones and in the browsers you want to support. Your page behaves the same way there:
 
-<TransportControls
-  tex={Riffs.FOLK_ARPEGGIO}
-  showCode={false}
-/>
+<TransportControls tex={Riffs.FOLK_ARPEGGIO} showCode={false} />
 
-## The two output modes
+## Start the song from a click {#autoplay}
 
-`PlayerOutputMode` selects which Web Audio node consumes samples:
+Browsers block sound until the user has clicked or touched the page. Call [`api.play()`](/docs/reference/api/play) or [`api.playPause()`](/docs/reference/api/playpause) in the handler of your play button:
 
-- **`WebAudioAudioWorklets`** (default) — samples travel to an `AudioWorkletProcessor` registered under the name `alphatab`. The processor runs off the main thread, so garbage collection and UI work do not underrun the audio buffer. This is the mode you want on every modern browser.
-- **`WebAudioScriptProcessor`** — samples are pulled from a `ScriptProcessorNode` on the main thread. Use this when a hosting environment blocks Audio Worklets (some sandboxed extensions, some legacy WebViews).
-
-alphaTab picks the worklet mode automatically. Set the fallback only when a specific host forces your hand.
-
-## Autoplay and the resume handshake
-
-Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab installs `touchend` and `click` listeners on `document.body` on first construction; the first gesture calls `context.resume()` and playback proceeds. If your UI intercepts those events before they reach `body`, resume the context yourself inside your handler, then call `api.playPause()`.
-
-## Show it in code
+```html
+<button id="play" disabled>Play / pause</button>
+<div id="alphaTab"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
-    soundFont: '/soundfont/sonivox.sf2',
-    // Force the ScriptProcessor path only when the host blocks AudioWorklet.
-    outputMode: alphaTab.PlayerOutputMode.WebAudioAudioWorklets,
+    soundFont: '/soundfont/default.sf3',
   },
 });
 
+const play = document.querySelector('#play');
+play.addEventListener('click', () => api.playPause());
 api.playerReady.on(() => {
-  api.playPause();
+  play.disabled = false;
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. On this page the code targets the web runtime; the AudioWorklet backend does not exist on .NET or Android, which have their own backends.
+Do not start the song from a timer or from an event such as `playerReady`. The browser can block it: then there is no sound and the cursor stands still, although the player reports that it plays.
+
+## Serve the page over HTTPS {#https}
+
+Browsers offer Audio Worklets only on pages from HTTPS or from `localhost`. With an Audio Worklet, the sound goes on without gaps while your page is busy.
+
+Without one, alphaTab plays through the older ScriptProcessor. The user hears the song, but the sound can stutter while the page renders or runs other code. This also happens
+
+- when you open your development server on a phone with an address such as `http://192.168.0.10`, or
+- when your server or its [Content Security Policy](/docs/getting-started/installation-web#csp) blocks the script of the Audio Worklet. The browser console then shows a warning with the reason.
+
+## Play on iPhone and iPad {#ios}
+
+With the switch on the side of the iPhone on silent, Web Audio is silent too. To play anyway, set the type of the audio session:
+
+```js
+if (navigator.audioSession) {
+  navigator.audioSession.type = 'playback';
+}
+```
+
+A phone call, Siri, another app with sound or a switch to another app can interrupt the sound. The next `api.play()` starts it again. Pause the song when the user leaves your page, so that the next click on your play button does that:
+
+```js
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    api.pause();
+  }
+});
+```
+
+After a long time in the background, the sound can stay away because of bugs in WebKit, the browser engine of iOS. Reload the page then. If your app shows the page in a `WKWebView` and a reload does not help, create a new `WKWebView`. Test this on a device, the iOS Simulator does not show it.
+
+[Recordings](./backing-track-audio) and [videos](./video-sync) do not play through Web Audio, so the silent switch does not mute them.
+
+## Choose the ScriptProcessor yourself {#script-processor}
+
+Keep the default of [`player.outputMode`](/docs/reference/settings/player/outputmode). It picks the Audio Worklet and falls back on its own.
+
+Set `WebAudioScriptProcessor` only if the sound of the Audio Worklet is broken in the place where your page runs, for example in the web view of an app:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+    outputMode: alphaTab.PlayerOutputMode.WebAudioScriptProcessor,
+  },
+});
+```
+
+If the sound stutters in both modes, the device is too slow for the song: raise the [audio buffer size](./audio-buffer-size).
 
 ## Where to look next
 
-- [Audio buffer size](audio-buffer-size) — the latency vs stability knob for the circular sample buffer both modes share.
-- [Selecting an output device (Web)](selecting-an-output-device) — routing the resulting Web Audio stream to a specific sink.
-- [NAudio (.NET)](naudio-net) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
-- [`PlayerOutputMode`](/docs/reference/types/playeroutputmode) and [`player.outputMode`](/docs/reference/settings/player/outputmode) in the reference.
+- [Effects and own sounds](./effects-and-own-sounds) — add a filter, a reverb or a level meter, or play your own sounds with the song.
+- [Audio buffer size](./audio-buffer-size) — help devices on which the sound stutters.
+- [Selecting an output device](./selecting-an-output-device) — let users pick their headphones or audio interface.
+- [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization) — load the scripts of alphaTab in a special way.
+- [NAudio (.NET)](./naudio-net) and [AudioTrack (Android)](./audiotrack-android) — the sound output on the other platforms.

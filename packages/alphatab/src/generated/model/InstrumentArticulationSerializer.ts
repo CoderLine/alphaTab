@@ -3,18 +3,29 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { InstrumentArticulation } from "@coderline/alphatab/model/InstrumentArticulation";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { TechniqueSymbolPlacement } from "@coderline/alphatab/model/InstrumentArticulation";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class InstrumentArticulationSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "elementtype", "staffline", "noteheaddefault", "noteheadhalf", "noteheadwhole", "techniquesymbol", "techniquesymbolplacement", "outputmidinumber"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'elementtype',
+        'staffline',
+        'noteheaddefault',
+        'noteheadhalf',
+        'noteheadwhole',
+        'techniquesymbol',
+        'techniquesymbolplacement',
+        'outputmidinumber',
+        'name'
+    ]);
     public static read(obj: InstrumentArticulation, reader: IObjectReader): void {
         reader.readRecord(InstrumentArticulationSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -40,10 +51,16 @@ export class InstrumentArticulationSerializer {
                     obj.techniqueSymbol = JsonHelper.parseEnum<MusicFontSymbol>(r.readValue(), MusicFontSymbol)!;
                     return true;
                 case 7:
-                    obj.techniqueSymbolPlacement = JsonHelper.parseEnum<TechniqueSymbolPlacement>(r.readValue(), TechniqueSymbolPlacement)!;
+                    obj.techniqueSymbolPlacement = JsonHelper.parseEnum<TechniqueSymbolPlacement>(
+                        r.readValue(),
+                        TechniqueSymbolPlacement
+                    )!;
                     return true;
                 case 8:
                     obj.outputMidiNumber = r.readNumber();
+                    return true;
+                case 9:
+                    obj.name = r.readString();
                     return true;
             }
             return false;
@@ -64,6 +81,7 @@ export class InstrumentArticulationSerializer {
         w.numberField(6, obj.techniqueSymbol as number);
         w.numberField(7, obj.techniqueSymbolPlacement as number);
         w.numberField(8, obj.outputMidiNumber);
+        w.stringField(9, obj.name);
         w.endObject();
     }
 }

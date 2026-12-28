@@ -26,13 +26,20 @@ button.status {
 .statusCount { flex-shrink: 0; }
 
 .statusDetail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.35;
   color: var(--at-ink-soft);
 }
 
 .statusNote {
-  flex-shrink: 0;
+  flex-shrink: 1000000;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--at-muted);
 
   @include not-desktop { display: none; }

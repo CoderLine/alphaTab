@@ -6,6 +6,8 @@ import type {
   SidebarItemsGeneratorDoc,
 } from "@docusaurus/plugin-content-docs/src/sidebars/types.js";
 import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-directives";
+import remarkVersionPlaceholders from "./src/remark/version-placeholders";
+import { platformInlineScript } from "./src/components/Platform/platform";
 
 import * as path from "path";
 import * as fs from "fs";
@@ -109,6 +111,14 @@ if (isPreRelease) {
   alphaTabVersion = alphaTabVersionFull;
   algoliaIndexName = 'alphaTab';
 }
+
+// alphaSkia version the Kotlin alphaTab-core depends on, shown in the JVM install snippets.
+const alphaSkiaVersion = /^alphaskia\s*=\s*"([^"]+)"/m.exec(
+  fs.readFileSync(
+    path.resolve(siteDir, "../packages/kotlin/src/gradle/libs.versions.toml"),
+    "utf8"
+  )
+)![1];
 
 function getSortValue(
   prop: string,
@@ -250,6 +260,7 @@ async function createConfig(): Promise<Config> {
               ? undefined
               : `https://github.com/CoderLine/alphaTab/edit/develop/website/${versionDocsDirPath}/${docPath}`,
           beforeDefaultRemarkPlugins: [remarkGithubAdmonitionsToDirectives],
+          remarkPlugins: [[remarkVersionPlaceholders, { alphaTabVersion, alphaSkiaVersion }]],
           async sidebarItemsGenerator({
             defaultSidebarItemsGenerator,
             ...args
@@ -426,9 +437,9 @@ async function createConfig(): Promise<Config> {
                     return 1;
                   } else if (typeof av === "string") {
                     if (ascending) {
-                      result = av.localeCompare(bv as string);
+                      result = av.localeCompare(bv as string, undefined, { numeric: true });
                     } else {
-                      result = (bv as string).localeCompare(av);
+                      result = (bv as string).localeCompare(av, undefined, { numeric: true });
                     }
                   } else {
                     if (ascending) {
@@ -494,7 +505,7 @@ async function createConfig(): Promise<Config> {
           type: "doc",
           docId: "tutorials",
           position: "left",
-          label: "Tutorial",
+          label: "Learn",
         },
         {
           type: "doc",
@@ -567,14 +578,14 @@ async function createConfig(): Promise<Config> {
             { label: "Getting started", to: "/docs/introduction" },
             { label: "Web", to: "/docs/getting-started/installation-web" },
             { label: ".NET", to: "/docs/getting-started/installation-net" },
-            { label: "Android", to: "/docs/getting-started/installation-android" },
+            { label: "Kotlin", to: "/docs/getting-started/installation-kotlin" },
             { label: "API reference", to: "/docs/reference/api" },
           ],
         },
         {
           title: "Learn",
           items: [
-            { label: "Tutorial", to: "/docs/tutorials" },
+            { label: "Tutorials", to: "/docs/tutorials" },
             { label: "alphaTex", to: "/docs/alphatex/introduction" },
             { label: "Features", to: "/docs/features/" },
             { label: "Playground", to: "/playground" },
@@ -649,6 +660,8 @@ async function createConfig(): Promise<Config> {
           { from: "/docs/migration/data-attributes", to: "/docs/getting-started/configuration-web" },
           { from: "/docs/migration/dom-events", to: "/docs/getting-started/configuration-web" },
           { from: "/docs/migration/jquery", to: "/docs/getting-started/installation-web" },
+          { from: "/docs/getting-started/installation-android", to: "/docs/getting-started/installation-kotlin" },
+          { from: "/docs/features/play-sync/soundfont2-with-tinysoundfont", to: "/docs/features/play-sync/synthesizer" },
           {
             from: "/docs/showcase/general",
             to: "/docs/features/render/coverage-repeats",
@@ -685,13 +698,32 @@ async function createConfig(): Promise<Config> {
             from: "/docs/features/extend/custom-fonts-on-skia",
             to: "/docs/features/render/custom-fonts-on-skia",
           },
+          { from: "/docs/guides/nodejs", to: "/docs/tutorial/headless/introduction?platform=js" },
+          // The per-platform tutorials became one tutorial with a platform switch.
+          ...([["web", "js"], ["net", "net"], ["android", "kotlin"]] as const).flatMap(([folder, platform]) =>
+            Object.entries({
+              introduction: "what-you-build",
+              setup: "setup",
+              viewport: "display-a-music-sheet",
+              "track-selector": "choose-tracks",
+              controls: "change-the-display",
+              player: "play-the-song",
+              conclusion: "next-steps",
+            }).map(([oldStep, newStep]) => ({
+              from: `/docs/tutorial-${folder}/${oldStep}`,
+              to: `/docs/tutorial/player/${newStep}?platform=${platform}`,
+            })),
+          ),
         ],
       },
     ],
     (context) => ({
       name: "docusaurus-customization",
       injectHtmlTags() {
-        return {};
+        return {
+          // Sets <html data-platform> before the first paint; see src/components/Platform.
+          preBodyTags: [{ tagName: "script", innerHTML: platformInlineScript(context.siteStorage) }],
+        };
       },
       configureWebpack(config, isServer, options) {
         const matchRule = (r: RuleSetRule) => {

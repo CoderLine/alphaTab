@@ -212,7 +212,7 @@ export enum NotationElement {
     EffectLetRing = 23,
 
     /**
-     * The lyrics of the track shown above the staff.
+     * The lyrics of the track, placed as configured in `RenderStylesheet.lyricsPlacement`.
      */
     EffectLyrics = 24,
 
@@ -222,7 +222,7 @@ export enum NotationElement {
     EffectMarker = 25,
 
     /**
-     * The ottava symbol and lines shown above the staff.
+     * The ottava symbol and lines shown above (8va, 15ma) or below (8vb, 15mb) the staff.
      */
     EffectOttavia = 26,
 
@@ -382,7 +382,13 @@ export enum NotationElement {
     /**
      * The slide text shown on slurs.
      */
-    EffectSlideText = 57
+    EffectSlideText = 57,
+
+    /**
+     * The articulation marks on notes: staccato, staccatissimo, tenuto, accent and marcato.
+     * @since 1.10.0
+     */
+    EffectArticulations = 58
 }
 
 /**
@@ -487,7 +493,7 @@ export class NotationSettings {
      * settings.Notation.Elements[AlphaTab.NotationElement.TrackNames] = false;
      * ```
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val settings = AlphaTab.Settings();
      * settings.notation.elements[alphaTab.NotationElement.ScoreTitle] = false;
@@ -513,6 +519,7 @@ export class NotationSettings {
      * @remarks
      * This setting enables the display of rhythm notation on tab staffs. [Demo](https://alphatab.net/docs/showcase/guitar-tabs)
      * {@since 1.4.0} its automatically detected whether rhythm notation should be shown on tabs (based on the visibility of other staves).
+     * {@since 1.10.0} `Automatic` uses the `rhythm` of the staff ({@link Staff.tabConfig}) or of the score ({@link RenderStylesheet.tabConfig}) if one is set there.
      */
     public rhythmMode: TabRhythmMode = TabRhythmMode.Automatic;
 
@@ -534,6 +541,9 @@ export class NotationSettings {
      * @remarks
      * This setting allows transposing of tracks for display and playback.
      * The `transpositionPitches` setting allows defining an additional pitch offset per track, that is then considered when displaying the music sheet.
+     *
+     * {@since 1.10.0} Guitar tabs of transposed tracks move notes to other strings when the shifted fret is not playable
+     * on their string. Notes which fit on no string keep their string and are painted in `display.resources.tabUnplayableFretColor`.
      */
     public transpositionPitches: number[] = [];
 
@@ -600,12 +610,8 @@ export class NotationSettings {
      * @since 0.9.6
      * @category Notation
      * @defaultValue `5`
-     * @remarks
-     * Slurs and ties currently calculate their height based on the distance they have from start to end note. Most music notation software do some complex collision detection to avoid a slur to overlap with other elements, alphaTab
-     * only has a simplified version of the slur positioning as of today. This setting allows adjusting the slur height to avoid collisions. The factor defined by this setting, is multiplied with the logarithmic distance between start and end.
-     * | Slur Height Default                                                    | Slur Height 14                                               |
-     * |------------------------------------------------------------------------|--------------------------------------------------------------|
-     * | ![Slur Height Default](https://alphatab.net/img/reference/property/slurheight-default.png) | ![Slur Height 14](https://alphatab.net/img/reference/property/slurheight-14.png)  |
+     * @deprecated Has no effect. Slurs are shaped and placed automatically: their height follows their length, and
+     * they rise further only where notes or other elements are in the way.
      */
     public slurHeight: number = 5.0;
 

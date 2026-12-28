@@ -101,6 +101,12 @@ export interface EffectInfo {
      */
     readonly ignoresStructuralHeader?: boolean;
 
+    /**
+     * When `true`, a {@link EffectBarGlyphSizing.FullBar} band takes part in the vertical placement only over the
+     * extent its glyphs report, instead of over the whole bar. Defaults to `false`.
+     */
+    readonly placesOverGlyphExtent?: boolean;
+
     /** When `true`, the band feeds each beat-glyph's paint extent into the rhythmic-spacing solver. */
     readonly contributesToBeatSpacing?: boolean;
 

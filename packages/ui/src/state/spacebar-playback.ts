@@ -1,4 +1,4 @@
-import type * as alphaTab from '@coderline/alphatab';
+import type { PlayerStore } from './store';
 
 /**
  * Space toggles play/pause of the most visible registered player, so a page with many
@@ -13,7 +13,7 @@ import type * as alphaTab from '@coderline/alphatab';
 
 interface Entry {
     el: HTMLElement;
-    api: alphaTab.AlphaTabApi;
+    player: Pick<PlayerStore, 'playPause'>;
 }
 
 const registry = new Set<Entry>();
@@ -59,7 +59,7 @@ function onKeyDown(e: KeyboardEvent): void {
     const target = findMostVisible();
     if (!target) { return; }
     e.preventDefault();
-    target.api.playPause();
+    target.player.playPause();
 }
 
 function ensureListener(): void {
@@ -69,9 +69,9 @@ function ensureListener(): void {
     listenerInstalled = true;
 }
 
-export function registerForSpacebar(el: HTMLElement, api: alphaTab.AlphaTabApi): () => void {
+export function registerForSpacebar(el: HTMLElement, player: Pick<PlayerStore, 'playPause'>): () => void {
     ensureListener();
-    const entry: Entry = { el, api };
+    const entry: Entry = { el, player };
     registry.add(entry);
     return () => {
         registry.delete(entry);

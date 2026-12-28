@@ -1,13 +1,14 @@
-import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import ts from 'typescript';
+import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import cloneEmit from './CloneEmitter';
 import { GENERATED_FILE_HEADER } from './EmitterBase';
 import jsonDeclarationEmit from './JsonDeclarationEmitter';
 import serializerEmit from './SerializerEmitter';
 import serializerFillEmit from './SerializerFillEmitter';
 import serializerSchemaEmit from './SerializerSchemaEmitter';
+
+fs.rmSync('src/generated', { recursive: true, force: true });
 
 transpiler(
     [
@@ -62,4 +63,7 @@ export class VersionInfo {
 }
 `
 );
-ts.sys.exit(ts.ExitStatus.Success);
+fs.closeSync(fileHandle);
+
+execSync('npx @biomejs/biome format --write src/generated test/generated', { stdio: 'inherit' });
+process.exit(0);

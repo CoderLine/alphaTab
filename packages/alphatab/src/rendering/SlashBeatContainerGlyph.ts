@@ -1,21 +1,19 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
+import type { NoteBox } from '@coderline/alphatab/rendering/bows/Bow';
+import { BowEnds } from '@coderline/alphatab/rendering/bows/BowEnds';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { FlagGlyph } from '@coderline/alphatab/rendering/glyphs/FlagGlyph';
 import { SlashBeatGlyph } from '@coderline/alphatab/rendering/glyphs/SlashBeatGlyph';
 import { SlashBeatPreNotesGlyph } from '@coderline/alphatab/rendering/glyphs/SlashBeatPreNotesGlyph';
-import { SlashTieGlyph } from '@coderline/alphatab/rendering/glyphs/SlashTieGlyph';
 import type { SlashBarRenderer } from '@coderline/alphatab/rendering/SlashBarRenderer';
 
 /**
  * @internal
  */
 export class SlashBeatContainerGlyph extends BeatContainerGlyph {
-    private _tiedNoteTie: SlashTieGlyph | null = null;
-
     public constructor(beat: Beat) {
         super(beat);
         this.preNotes = new SlashBeatPreNotesGlyph();
@@ -27,43 +25,54 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
         const sr = this.renderer as SlashBarRenderer;
         const beat = this.beat;
         const isGrace = beat.graceType !== GraceType.None;
+        const scale = this.scale;
         if (sr.hasFlag(beat)) {
             const direction = sr.getBeatDirection(beat);
-            const scale = isGrace ? EngravingSettings.GraceScale : 1;
-            const symbol = FlagGlyph.getSymbol(beat.duration, direction, isGrace);
+            const symbol = FlagGlyph.getSymbol(beat.duration, direction);
             const flagWidth = sr.smuflMetrics.glyphWidths.get(symbol)! * scale;
             this._flagStretch = flagWidth;
         } else if (isGrace) {
             // always use flag size as spacing on grace notes
-            const graceSpacing =
-                sr.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * EngravingSettings.GraceScale;
-            this._flagStretch = graceSpacing;
+            this._flagStretch = sr.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * scale;
         }
 
         super.doLayout();
     }
 
+    private _flagStretch = 0;
+
+    /** One tie per beat, below the slash, from the slash's right edge to the centre of the next. */
     protected override createTies(n: Note): void {
-        // create a tie if any effect requires it
-        if (!n.isVisible) {
-            return;
-        }
-        if (!this._tiedNoteTie && n.isTieOrigin && n.tieDestination!.isVisible) {
-            const tie: SlashTieGlyph = new SlashTieGlyph('slash.tie', n, n.tieDestination!, false);
-            this._tiedNoteTie = tie;
-            this.addTie(tie);
-        }
-        if (!this._tiedNoteTie && n.isTieDestination) {
-            const tie: SlashTieGlyph = new SlashTieGlyph('slash.tie', n.tieOrigin!, n, true);
-            this._tiedNoteTie = tie;
-            this.addTie(tie);
+        if (n.isVisible && this.bowsOrNull === null && this.endedBowsOrNull === null) {
+            this.createNoteTies(n);
         }
     }
 
-    private _flagStretch = 0;
+    /** The staff shows the slashes of the first voice only. */
+    protected override showsNote(note: Note): boolean {
+        return super.showsNote(note) && note.beat.voice.index === 0;
+    }
+
+    /** A tie leaves the slash at its right edge. */
+    protected override clearTieX(
+        box: NoteBox,
+        _y: number,
+        _up: boolean,
+        _inner: boolean,
+        toward: number,
+        x: number
+    ): number {
+        return toward > 0 ? BowEnds.beyond(x, box.right, toward) : x;
+    }
 
     protected override get postBeatStretch(): number {
         return super.postBeatStretch + this._flagStretch;
+    }
+
+    /** A grace beat drawn without a flag has the width of one as its room, see {@link postBeatStretch}. */
+    protected override get graceRoom(): number {
+        const sr = this.renderer as SlashBarRenderer;
+        return sr.hasFlag(this.beat) && sr.drawsStem(this.beat) ? super.graceRoom : 0;
     }
 
     protected override updateWidth(): void {

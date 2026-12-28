@@ -3,17 +3,17 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { SustainPedalMarker } from "@coderline/alphatab/model/Bar";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { SustainPedalMarkerType } from "@coderline/alphatab/model/Bar";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { SustainPedalMarker } from '@coderline/alphatab/model/Bar';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class SustainPedalMarkerSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["ratioposition", "pedaltype"]);
+    private static readonly _fields: RecordFields = new RecordFields(['ratioposition', 'pedaltype']);
     public static read(obj: SustainPedalMarker, reader: IObjectReader): void {
         reader.readRecord(SustainPedalMarkerSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -21,7 +21,10 @@ export class SustainPedalMarkerSerializer {
                     obj.ratioPosition = r.readNumber();
                     return true;
                 case 1:
-                    obj.pedalType = JsonHelper.parseEnum<SustainPedalMarkerType>(r.readValue(), SustainPedalMarkerType)!;
+                    obj.pedalType = JsonHelper.parseEnum<SustainPedalMarkerType>(
+                        r.readValue(),
+                        SustainPedalMarkerType
+                    )!;
                     return true;
             }
             return false;

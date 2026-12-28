@@ -10,6 +10,9 @@ import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import type { Fermata } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
@@ -22,6 +25,7 @@ import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { GraceGroup } from '@coderline/alphatab/model/GraceGroup';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { FadeType } from '@coderline/alphatab/model/FadeType';
@@ -207,7 +211,9 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the unique id of this beat.
+     * Gets or sets the id of this beat.
+     * @deprecated Use the beat itself or its position (the index of the track, staff, bar, voice and beat) to identify
+     * it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Beat._globalBeatId++;
@@ -219,18 +225,63 @@ export class Beat {
     public index: number = 0;
 
     /**
-     * Gets or sets the previous beat within the whole song.
+     * Gets or sets the previous beat of the same voice, across bar lines. It is null at the start of the song and
+     * where the previous bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */
     public previousBeat: Beat | null = null;
 
     /**
-     * Gets or sets the next beat within the whole song.
+     * Gets the previous beat of this voice, also across bars in which the voice has no beats and where
+     * {@link previousBeat} is null.
+     * @internal
+     */
+    public findPreviousBeat(): Beat | null {
+        let previous = this.previousBeat;
+        const voiceIndex = this.voice.index;
+        let bar = this.voice.bar.previousBar;
+        while (previous === null && bar !== null) {
+            if (voiceIndex < bar.voices.length) {
+                const beats = bar.voices[voiceIndex].beats;
+                if (beats.length > 0) {
+                    previous = beats[beats.length - 1];
+                }
+            }
+            bar = bar.previousBar;
+        }
+        return previous;
+    }
+
+    /**
+     * Gets or sets the next beat of the same voice, across bar lines. It is null at the end of the song and
+     * where the next bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */
     public nextBeat: Beat | null = null;
+
+    /**
+     * The number of singable beats before this beat in its staff and voice, across bars; -1 until the beat
+     * is finished. Lyrics map their syllables to beats through it.
+     * @internal
+     * @json_ignore
+     * @clone_ignore
+     */
+    public lyricsOrdinal: number = -1;
+
+    /**
+     * Whether a lyric syllable can be sung on this beat: all beats with notes, hidden ones included. The tied copy
+     * that a SongBook bend places after its grace beat is part of the note of the grace beat and has no
+     * syllable of its own.
+     * @internal
+     */
+    public get isSingable(): boolean {
+        // hidden notes make a beat empty for display, they are still sung
+        const hasNotes = this.notes.length > 0 || this.deadSlapped;
+        const previous = this.previousBeat;
+        return hasNotes && (previous === null || previous.graceType !== GraceType.BendGrace);
+    }
 
     public get isLastOfVoice(): boolean {
         return this.index === this.voice.beats.length - 1;
@@ -291,6 +342,12 @@ export class Beat {
      */
     public isLegatoOrigin: boolean = false;
 
+    /**
+     * The direction of the legato slur starting at this beat, or null to decide it automatically.
+     * @internal
+     */
+    public legatoDirection: BeamDirection | null = null;
+
     public get isLegatoDestination(): boolean {
         return !!this.previousBeat && this.previousBeat.isLegatoOrigin;
     }
@@ -325,6 +382,9 @@ export class Beat {
 
     /**
      * Gets or sets the duration of this beat.
+     * @remarks
+     * On grace beats it is the note value they are drawn with. The grace beats of a group share the playback time of a
+     * 32nd note, whatever values they have.
      */
     public duration: Duration = Duration.Quarter;
 
@@ -384,9 +444,121 @@ export class Beat {
     public fade: FadeType = FadeType.None;
 
     /**
-     * Gets or sets the lyrics shown on this beat.
+     * The lyrics assigned through {@link lyrics} before the beat is finished, moved into the verses of the staff
+     * when the staff is finished.
+     * @internal
+     * @json_ignore
      */
-    public lyrics: string[] | null = null;
+    public pendingLyrics: string[] | null = null;
+
+    /**
+     * The syllables sung on this beat, one entry per verse of its staff and voice up to the last verse with a
+     * syllable here; null if no verse has one. A {@link LyricsConnector.Hyphen} syllable ends with `-`.
+     * @remarks
+     * Every read creates a new array from the verses; changing it does not change the lyrics.
+     * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.getSyllableAt}.
+     * @json_read_only
+     */
+    public get lyrics(): string[] | null {
+        if (this.lyricsOrdinal < 0) {
+            return this.pendingLyrics;
+        }
+        const verses = this.voice.bar.staff.lyrics;
+        if (verses === null) {
+            return null;
+        }
+        let result: string[] | null = null;
+        let rank = 0;
+        for (const verse of verses) {
+            if (verse.voice !== this.voice.index) {
+                continue;
+            }
+            const index = verse.getSyllableIndex(this);
+            const syllable = verse.getSyllable(index);
+            const text = verse.getConnector(index) === LyricsConnector.Hyphen ? `${syllable}-` : syllable;
+            if (text.length > 0) {
+                if (result === null) {
+                    result = [];
+                }
+                while (result.length < rank) {
+                    result.push('');
+                }
+                result.push(text);
+            }
+            rank++;
+        }
+        return result;
+    }
+
+    /**
+     * Sets the syllables sung on this beat: entry `i` goes to the `i`-th verse of the staff and voice, which is
+     * created if needed. Each entry is one syllable in lyric syntax (see {@link Lyrics}), spaces included: a
+     * trailing `-` gives a {@link LyricsConnector.Hyphen}, a trailing `_` a {@link LyricsConnector.Extender},
+     * and a backslash makes the following character literal.
+     * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.setSyllableAt}.
+     */
+    public set lyrics(value: string[] | null) {
+        if (this.lyricsOrdinal < 0) {
+            this.pendingLyrics = value;
+        } else {
+            this._writeLyrics(value);
+        }
+    }
+
+    /**
+     * Moves the {@link pendingLyrics} into the verses of the staff.
+     * @internal
+     */
+    public applyPendingLyrics(): void {
+        const value = this.pendingLyrics;
+        this.pendingLyrics = null;
+        this._writeLyrics(value);
+    }
+
+    private _writeLyrics(value: string[] | null): void {
+        const staff = this.voice.bar.staff;
+        const voiceIndex = this.voice.index;
+        let lastWithText = -1;
+        if (value !== null) {
+            for (let i = 0; i < value.length; i++) {
+                if (value[i].length > 0) {
+                    lastWithText = i;
+                }
+            }
+        }
+
+        let rank = 0;
+        const verses = staff.lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                if (verse.voice !== voiceIndex) {
+                    continue;
+                }
+                const text = value !== null && rank < value.length ? value[rank] : '';
+                const index = verse.getSyllableIndex(this);
+                if (text.length > 0 || (index >= 0 && index < verse.syllableCount)) {
+                    verse.setChunkAt(this, text);
+                }
+                rank++;
+            }
+        }
+
+        while (rank <= lastWithText) {
+            const verse = new Lyrics();
+            verse.voice = voiceIndex;
+            verse.startBar = this.voice.bar.index;
+            verse.staff = staff;
+            if (staff.lyrics === null) {
+                staff.lyrics = [];
+            }
+            staff.lyrics!.push(verse);
+            const text = value![rank];
+            if (text.length > 0) {
+                verse.setChunkAt(this, text);
+            }
+            rank++;
+        }
+    }
 
     /**
      * Gets or sets a value indicating whether the beat is played in rasgueado style.
@@ -526,9 +698,43 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the grace style of this beat.
+     * Gets or sets when this beat is played if it is a grace beat, see {@link graceSlash} for the notation.
      */
     public graceType: GraceType = GraceType.None;
+
+    /**
+     * Whether this grace beat is notated with a slash through its stem or beam. The first beat of a beamed group
+     * decides for the group.
+     * @remarks
+     * The slash does not define when the grace notes are played, see {@link graceType}. Guitar Pro always writes it for
+     * {@link GraceType.BeforeBeat} and never for {@link GraceType.OnBeat}, other formats like MusicXML allow every
+     * combination.
+     * @since 1.10.0
+     */
+    public graceSlash: boolean = false;
+
+    /**
+     * How large the noteheads, stems, flags, beams, rests and dots of this beat are drawn.
+     * The size does not change the spacing, which follows the duration.
+     * @since 1.10.0
+     */
+    public size: BeatSize = BeatSize.Auto;
+
+    /**
+     * Whether the beat is drawn at cue size, with {@link BeatSize.Auto} resolved by the grace type.
+     * @internal
+     */
+    public get isCueSized(): boolean {
+        return this.size === BeatSize.Cue || (this.size === BeatSize.Auto && this.graceType !== GraceType.None);
+    }
+
+    /**
+     * When this beat is played. A bend grace beat is played in the time of the next beat, the one it bends to.
+     * @internal
+     */
+    public get playedGraceType(): GraceType {
+        return this.graceType === GraceType.BendGrace && this.nextBeat ? this.nextBeat.graceType : this.graceType;
+    }
 
     /**
      * Gets or sets the grace group this beat belongs to.
@@ -631,7 +837,7 @@ export class Beat {
 
     /**
      * The timeline position of the voice within the current bar as it is played. (unit: midi ticks)
-     * This might differ from the actual playback time due to special grace types.
+     * This might differ from the actual playback time due to special grace types. A quarter note has 960 ticks.
      */
     public playbackStart: number = 0;
 
@@ -642,7 +848,8 @@ export class Beat {
     public displayDuration: number = 0;
 
     /**
-     * Gets or sets the duration that the note is played during the audio generation.
+     * Gets or sets the duration that the note is played during the audio generation. (unit: midi ticks, 960 per quarter
+     * note)
      */
     public playbackDuration: number = 0;
 
@@ -664,6 +871,10 @@ export class Beat {
         return this.voice.bar.masterBar.start + this.displayStart;
     }
 
+    /**
+     * The position of this beat within the song as it is played, without repeats and jumps. (unit: midi ticks, 960 per
+     * quarter note)
+     */
     public get absolutePlaybackStart(): number {
         return this.voice.bar.masterBar.start + this.playbackStart;
     }
@@ -677,8 +888,10 @@ export class Beat {
      * Whether a dynamics marking with the {@link dynamics} of this beat is shown.
      * @remarks
      * If not set, a marking is shown where the dynamics change.
-     * Formats encoding the written markings (e.g. MusicXML) set it, as the dynamics in effect can differ
-     * from the shown markings: e.g. a single marking on a piano applies to both staves.
+     * Formats encoding the written markings (e.g. MusicXML, alphaTex) set it, as the dynamics in effect can differ
+     * from the shown markings: e.g. a single marking on a piano applies to both staves. It is `false` for a marking
+     * which repeats the previous one in alphaTex. If voices show the same dynamics at the same time, the marking is
+     * drawn once.
      * @since 1.9.0
      */
     public showDynamics?: boolean;
@@ -831,27 +1044,57 @@ export class Beat {
         }
     }
 
+    /**
+     * Adds the given note to this beat.
+     * @remarks
+     * On a finished score call `score.finish(settings)` afterwards to update the derived state, like pitch
+     * lookups, ties and effect links.
+     */
     public addNote(note: Note): void {
         note.beat = this;
         note.index = this.notes.length;
         this.notes.push(note);
-        if (note.string >= 0 ) {
+        if (note.string >= 0) {
             this.noteStringLookup.set(note.string, note);
         }
     }
 
+    /**
+     * Removes the given note from this beat. The remaining notes are renumbered and the removed note is
+     * unlinked from the notes it is tied, slurred, slid or hammered to.
+     * @remarks
+     * On a finished score call `score.finish(settings)` afterwards to update the derived state, like pitch
+     * lookups, ties and effect links.
+     */
     public removeNote(note: Note): void {
         const index: number = this.notes.indexOf(note);
-        if (index >= 0) {
-            this.notes.splice(index, 1);
-            if (note.string >= 0) {
+        if (index < 0) {
+            return;
+        }
+        this.notes.splice(index, 1);
+
+        const hasString: boolean = note.string >= 0;
+        let otherNoteOnString: Note | null = null;
+        for (let i = 0; i < this.notes.length; i++) {
+            const remaining: Note = this.notes[i];
+            remaining.index = i;
+            if (hasString && remaining.string === note.string) {
+                otherNoteOnString = remaining;
+            }
+        }
+        if (hasString && this.noteStringLookup.has(note.string) && this.noteStringLookup.get(note.string)! === note) {
+            if (otherNoteOnString !== null) {
+                this.noteStringLookup.set(note.string, otherNoteOnString);
+            } else {
                 this.noteStringLookup.delete(note.string);
             }
         }
+
+        note.unlink();
     }
 
     public getAutomation(type: AutomationType): Automation | null {
-        for (let i: number = 0, j: number = this.automations.length; i < j; i++) {
+        for (let i = 0, j = this.automations.length; i < j; i++) {
             const automation: Automation = this.automations[i];
             if (automation.type === type) {
                 return automation;
@@ -867,12 +1110,25 @@ export class Beat {
         return null;
     }
 
-    private _calculateDuration(): number {
+    /**
+     * Calculates the duration of this beat in units of `1 / resolution` ticks.
+     * The result is exact if the resolution is a multiple of the tuplet numerator, otherwise it is rounded.
+     * @internal
+     */
+    public calculateDuration(resolution: number): number {
         if (this.overrideDisplayDuration !== undefined) {
-            return this.overrideDisplayDuration!;
+            return this.overrideDisplayDuration! * resolution;
         }
+        return this.calculateWrittenDuration(resolution);
+    }
+
+    /**
+     * Calculates the duration like {@link calculateDuration}, but always from the note value.
+     * @internal
+     */
+    public calculateWrittenDuration(resolution: number): number {
         if (this.isFullBarRest) {
-            return this.voice.bar.masterBar.calculateDuration();
+            return this.voice.bar.masterBar.calculateDuration() * resolution;
         }
         let ticks: number = MidiUtils.toTicks(this.duration);
         if (this.dots === 2) {
@@ -880,44 +1136,40 @@ export class Beat {
         } else if (this.dots === 1) {
             ticks = MidiUtils.applyDot(ticks, false);
         }
-        if (this.tupletDenominator > 0 && this.tupletNumerator >= 0) {
+        ticks *= resolution;
+        if (this.tupletDenominator > 0 && this.tupletNumerator > 0) {
             ticks = MidiUtils.applyTuplet(ticks, this.tupletNumerator, this.tupletDenominator);
         }
         return ticks;
     }
 
     public updateDurations(): void {
-        const ticks: number = this._calculateDuration();
-        this.playbackDuration = ticks;
+        const ticks: number = this.calculateDuration(1);
+        this.updateDurationsForTicks(ticks, ticks);
+    }
 
-        switch (this.graceType) {
-            case GraceType.BeforeBeat:
-            case GraceType.OnBeat:
-                switch (this.duration) {
-                    case Duration.Sixteenth:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.SixtyFourth);
-                        break;
-                    case Duration.ThirtySecond:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.OneHundredTwentyEighth);
-                        break;
-                    default:
-                        this.playbackDuration = MidiUtils.toTicks(Duration.ThirtySecond);
-                        break;
-                }
-                this.displayDuration = 0;
-                break;
-            case GraceType.BendGrace:
-                this.playbackDuration /= 2;
-                this.displayDuration = 0;
-                break;
-            default:
-                this.displayDuration = ticks;
-                const previous: Beat | null = this.previousBeat;
-                if (previous && previous.graceType === GraceType.BendGrace) {
-                    this.playbackDuration = previous.playbackDuration;
-                }
-                break;
+    /**
+     * Updates the durations of a beat which spans the given display ticks in the notation
+     * and the given whole ticks in playback.
+     * @internal
+     */
+    public updateDurationsForTicks(displayTicks: number, playbackTicks: number): void {
+        const playedGraceType: GraceType = this.playedGraceType;
+        if (playedGraceType === GraceType.BeforeBeat || playedGraceType === GraceType.OnBeat) {
+            // the grace beats of a group share the time of a 32nd note, whatever values they are written with
+            const groupSize: number = this.graceGroup !== null ? this.graceGroup.timedBeatCount : 0;
+            playbackTicks = (MidiUtils.toTicks(Duration.ThirtySecond) / Math.max(1, groupSize)) | 0;
         }
+
+        const previous: Beat | null = this.previousBeat;
+        if (this.graceType === GraceType.BendGrace) {
+            this.playbackDuration = (playbackTicks / 2) | 0;
+        } else if (previous && previous.graceType === GraceType.BendGrace) {
+            this.playbackDuration = playbackTicks - previous.playbackDuration;
+        } else {
+            this.playbackDuration = playbackTicks;
+        }
+        this.displayDuration = this.graceType === GraceType.None ? displayTicks : 0;
     }
 
     public finishTuplet(): void {
@@ -931,6 +1183,9 @@ export class Beat {
             this.tupletGroup = currentTupletGroup;
         }
 
+        if (this.automations.length === 0) {
+            return;
+        }
         const barDuration = this.voice.bar.masterBar.calculateDuration(false);
         const validBeatAutomations: Automation[] = [];
         for (const automation of this.automations) {
@@ -947,33 +1202,6 @@ export class Beat {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        if (
-            this.getAutomation(AutomationType.Instrument) === null &&
-            this.index === 0 &&
-            this.voice.index === 0 &&
-            this.voice.bar.index === 0 &&
-            this.voice.bar.staff.index === 0
-        ) {
-            this.automations.push(
-                Automation.buildInstrumentAutomation(false, 0, this.voice.bar.staff.track.playbackInfo.program)
-            );
-        }
-
-        switch (this.graceType) {
-            case GraceType.OnBeat:
-            case GraceType.BeforeBeat:
-                const numberOfGraceBeats: number = this.graceGroup!.beats.length;
-                // set right duration for beaming/display
-                if (numberOfGraceBeats === 1) {
-                    this.duration = Duration.Eighth;
-                } else if (numberOfGraceBeats === 2) {
-                    this.duration = Duration.Sixteenth;
-                } else {
-                    this.duration = Duration.ThirtySecond;
-                }
-                break;
-        }
-
         if (this.brushType === BrushType.None) {
             this.brushDuration = 0;
         }
@@ -997,7 +1225,7 @@ export class Beat {
         this.maxStringNote = null;
         let visibleNotes: number = 0;
         let isEffectSlurBeat: boolean = false;
-        for (let i: number = 0, j: number = this.notes.length; i < j; i++) {
+        for (let i = 0, j = this.notes.length; i < j; i++) {
             const note: Note = this.notes[i];
             note.dynamics = this.dynamics;
             note.finish(settings, sharedDataBag);
@@ -1023,6 +1251,9 @@ export class Beat {
                     needCopyBeatForBend = false;
                 } else {
                     note.bendStyle = BendStyle.Fast;
+                    if (note.bendType === BendType.BendRelease && note.isTieOrigin && !note.tieDestination!.hasBend) {
+                        Beat._holdReleaseOverTies(note);
+                    }
                 }
             }
             if (note.isVisible) {
@@ -1062,6 +1293,12 @@ export class Beat {
         if (this.notes.length > 0 && visibleNotes === 0) {
             this.isEmpty = true;
         }
+        const previousBeat = this.findPreviousBeat();
+        this.lyricsOrdinal =
+            previousBeat !== null ? Math.max(previousBeat.lyricsOrdinal, 0) + (previousBeat.isSingable ? 1 : 0) : 0;
+        if (this.pendingLyrics !== null) {
+            this.voice.bar.staff.addPendingLyrics(this);
+        }
         // we need to clean al letring/palmmute flags for rests
         // in case the effect is not continued on this beat
         if (!this.isRest && (!this.isLetRing || !this.isPalmMute)) {
@@ -1092,14 +1329,13 @@ export class Beat {
         // Guitar Pro 6 and above (gpif.xml) uses exactly 4 points to define all whammys
         const points = this.whammyBarPoints;
         const hasWhammy = points !== null && points.length > 0;
-        if (hasWhammy) {
-            const isContinuedWhammy: boolean = !!this.previousBeat && this.previousBeat.hasWhammyBar;
-            this.isContinuedWhammy = isContinuedWhammy;
-        } else {
+        this.isContinuedWhammy = hasWhammy && this.previousBeat !== null && this.previousBeat.hasWhammyBar;
+        if (!hasWhammy) {
             this.whammyBarType = WhammyType.None;
         }
 
         if (hasWhammy && this.whammyBarType === WhammyType.Custom) {
+            ModelUtils.trimHeldCurveEnd(points!);
             if (displayMode === NotationMode.SongBook) {
                 this.whammyStyle = isGradual ? BendStyle.Gradual : BendStyle.Fast;
             }
@@ -1186,8 +1422,21 @@ export class Beat {
                     }
                 }
             }
+        } else if (this.hasWhammyBar) {
+            const count = points!.length;
+            const value = points![count - 1].value;
+            if (this.whammyBarType === WhammyType.Dip && count < 3) {
+                const origin = count > 1 ? points![0].value : 0;
+                this.whammyBarPoints = null;
+                this.maxWhammyPoint = null;
+                this.minWhammyPoint = null;
+                this.addWhammyBarPoint(new BendPoint(0, origin));
+                this.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, value));
+                this.addWhammyBarPoint(new BendPoint(BendPoint.MaxPosition, origin));
+            } else if (count === 1) {
+                this.addWhammyBarPoint(new BendPoint(BendPoint.MaxPosition, value));
+            }
         }
-        this.updateDurations();
 
         if (needCopyBeatForBend) {
             // if this beat is a simple bend convert it to a grace beat
@@ -1195,10 +1444,11 @@ export class Beat {
             const cloneBeat: Beat = BeatCloner.clone(this);
             cloneBeat.id = Beat._globalBeatId++;
             cloneBeat.pickStroke = PickStroke.None;
+            cloneBeat.pendingLyrics = null;
             if (cloneBeat.showDynamics === true) {
                 cloneBeat.showDynamics = false;
             }
-            for (let i: number = 0, j: number = cloneBeat.notes.length; i < j; i++) {
+            for (let i = 0, j = cloneBeat.notes.length; i < j; i++) {
                 const cloneNote: Note = cloneBeat.notes[i];
                 const note: Note = this.notes[i];
 
@@ -1209,46 +1459,62 @@ export class Beat {
                 cloneNote.bendStyle = BendStyle.Default;
                 cloneNote.id = Note.globalNoteId++;
 
-                // fix ties
-                if (note.isTieOrigin) {
-                    cloneNote.tieDestination = note.tieDestination!;
-                    note.tieDestination!.tieOrigin = cloneNote;
-                }
-                if (note.isTieDestination) {
-                    cloneNote.tieOrigin = note.tieOrigin ? note.tieOrigin : null;
-                    note.tieOrigin!.tieDestination = cloneNote;
-                }
-
-                // if the note has a bend which is continued on the next note
-                // we need to convert this note into a hold bend
-                if (note.hasBend && note.isTieOrigin) {
-                    const tieDestination: Note | null = Note.findTieOrigin(note);
-                    if (tieDestination && tieDestination.hasBend) {
+                // the clone takes over the outgoing tie, the grace note ties into the clone
+                const tieDestination: Note | null = note.tieDestination;
+                if (tieDestination) {
+                    cloneNote.tieDestination = tieDestination;
+                    tieDestination.tieOrigin = cloneNote;
+                    // a bend continued on the tied note is held on the clone until then
+                    if (note.hasBend && tieDestination.hasBend) {
                         cloneNote.bendType = BendType.Hold;
                         const lastPoint: BendPoint = note.bendPoints![note.bendPoints!.length - 1];
                         cloneNote.addBendPoint(new BendPoint(0, lastPoint.value));
                         cloneNote.addBendPoint(new BendPoint(BendPoint.MaxPosition, lastPoint.value));
                     }
                 }
-                // mark as tied note
+                note.tieDestination = cloneNote;
+                cloneNote.tieOrigin = note;
                 cloneNote.isTieDestination = true;
             }
+            // the grace group holds this beat and its bend target like any other grace beats, see Voice.chain
+            const graceGroup: GraceGroup = this.graceGroup ?? new GraceGroup();
+            if (this.graceType === GraceType.None) {
+                graceGroup.addBeat(this);
+                graceGroup.isComplete = true;
+                cloneBeat.graceGroup = graceGroup;
+            } else {
+                graceGroup.insertBeat(this, cloneBeat);
+            }
             this.graceType = GraceType.BendGrace;
-            this.graceGroup = new GraceGroup();
-            this.graceGroup.addBeat(this);
-            this.graceGroup.isComplete = true;
-            this.graceGroup.finish();
-            this.updateDurations();
             this.voice.insertBeat(this, cloneBeat);
-
-            // ensure cloned beat has also a grace simple grace group for itself
-            // (see Voice.finish where every beat gets one)
-            // this ensures later that grace rods are assigned correctly to this beat.
-            cloneBeat.graceGroup = new GraceGroup();
-            cloneBeat.graceGroup.addBeat(this);
-            cloneBeat.graceGroup.isComplete = true;
-            cloneBeat.graceGroup.finish();
         }
+    }
+
+    /**
+     * Splits a SongBook bend-release tied into notes without a bend of their own: the note bends to the peak, the
+     * tied notes hold it and the last of them releases it, so each movement is a fast bend before the next note.
+     */
+    private static _holdReleaseOverTies(note: Note): void {
+        const points = note.bendPoints!;
+        const start = points[0].value;
+        const peak = note.maxBendPoint!.value;
+        const released = points[points.length - 1].value;
+        Beat._setSongBookBend(note, BendType.Bend, start, peak);
+        let held = note.tieDestination!;
+        while (held.isTieOrigin && !held.tieDestination!.hasBend) {
+            Beat._setSongBookBend(held, BendType.Hold, peak, peak);
+            held = held.tieDestination!;
+        }
+        Beat._setSongBookBend(held, BendType.Release, peak, released);
+    }
+
+    private static _setSongBookBend(note: Note, type: BendType, from: number, to: number): void {
+        note.bendPoints = null;
+        note.maxBendPoint = null;
+        note.addBendPoint(new BendPoint(0, from));
+        note.addBendPoint(new BendPoint(BendPoint.MaxPosition, to));
+        note.bendType = type;
+        note.bendStyle = BendStyle.Fast;
     }
 
     /**
@@ -1287,9 +1553,11 @@ export class Beat {
     }
 
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
+        this.noteValueLookup.clear();
         for (const n of this.notes) {
-            this.noteValueLookup.set(n.realValue, n);
+            // chaining a tie destination can take over the pitch of its origin
             n.chain(sharedDataBag);
+            this.noteValueLookup.set(n.realValue, n);
         }
     }
 }

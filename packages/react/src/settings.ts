@@ -8,6 +8,12 @@ function isPlain(value: unknown): value is Plain {
     return prototype === Object.prototype || prototype === null;
 }
 
+/** Whether the value is a `Map`, also one created in another window or frame. */
+function isMap(value: unknown): value is Map<unknown, unknown> {
+    // every window has its own Map constructor, instanceof only knows the one of this window
+    return Object.prototype.toString.call(value) === '[object Map]';
+}
+
 function definedKeys(value: Plain): string[] {
     return Object.keys(value).filter(key => value[key] !== undefined);
 }
@@ -43,8 +49,8 @@ export function settingsEqual(a: unknown, b: unknown, visiting = new Map<object,
             a.every((item, i) => settingsEqual(item, b[i], visiting))
         );
     }
-    if (a instanceof Map || b instanceof Map) {
-        if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) {
+    if (isMap(a) || isMap(b)) {
+        if (!isMap(a) || !isMap(b) || a.size !== b.size) {
             return false;
         }
         for (const [key, value] of a) {
@@ -128,7 +134,7 @@ export function snapshotSettings<T>(value: T, copies = new Map<object, unknown>(
         }
         return copy as T;
     }
-    if (value instanceof Map) {
+    if (isMap(value)) {
         const copy = new Map<unknown, unknown>();
         copies.set(value, copy);
         for (const [key, item] of value) {

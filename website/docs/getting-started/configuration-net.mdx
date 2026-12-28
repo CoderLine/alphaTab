@@ -1,92 +1,377 @@
 ---
 title: Configuration (.NET)
-description: Configure alphaTab in a .NET project — set up the API on your host, pass settings, subscribe to events, and drive playback.
+description: Configure alphaTab on .NET — controls and engines, engine ownership in view models, sources and tracks, settings, observable state, events and the API.
 keywords:
   - alphaTab
   - configuration
   - .NET
   - C#
+  - Avalonia
+  - MAUI
   - WPF
   - WinForms
+  - MVVM
   - settings
   - events
-  - API
 ---
 
-The .NET setup differs by host: console apps use the low-level classes directly, while WPF and WinForms controls wrap those classes behind a UI-friendly API. This page walks through each of the four surfaces — setup, settings, events, and API — on all three hosts.
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-## Setup
+Use this page when you have placed an alphaTab control in your .NET app and want to choose the score, change settings and connect your own buttons and labels. The controls for Avalonia, MAUI, WPF and WinForms work the same way. Where the code differs, pick your framework in the tabs.
 
-### Console
+## Controls and engines {#setup}
 
-Non-UI code uses the low-level classes directly — `ScoreLoader`, `ScoreRenderer`, `Settings`, and the model classes under `AlphaTab.Model`. The [installation page](installation-net#render-from-a-console-app) shows the full render pipeline. To see how the UI controls are built on top of the same classes, browse the [C# sources on GitHub](https://github.com/CoderLine/alphaTab/tree/develop/src.csharp).
+The control is the view: it shows the score, the cursors and the selection. The engine (`Api`) is everything else: the loaded score, the player, the settings and the events. A view model can keep the engine while the views come and go.
 
-### WPF
-
-The WPF `AlphaTab` control exposes the same functionality as the web `AlphaTabApi`, wrapped in a WPF-idiomatic component. Drop it into any XAML and bind its properties:
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="avalonia" label="Avalonia">
 
 ```xml
-<wpf:AlphaTab xmlns:wpf="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows"
-              Tracks="{Binding TracksToDisplay}" />
+<alphaTab:AlphaTabView xmlns:alphaTab="using:AlphaTab.Avalonia"
+                       Source="avares://ScoreViewer/Assets/song.gp"
+                       TrackSelection="all" />
 ```
 
-### WinForms
+The engine type is `AlphaTab.Avalonia.AlphaTabApi`.
 
-The WinForms `AlphaTabControl` mirrors the WPF control's API. Add it to the form via the designer or in code:
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+```xml
+<alphaTab:AlphaTabView xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+                       Source="song.gp"
+                       TrackSelection="all" />
+```
+
+The engine type is `AlphaTab.Maui.AlphaTabApi`. Register the control with `UseAlphaTab()`, see [.NET MAUI](installation-net-maui#register-the-control).
+
+</TabItem>
+<TabItem value="wpf" label="WPF">
+
+```xml
+<alphaTab:AlphaTab xmlns:alphaTab="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows"
+                   Source="song.gp"
+                   TrackSelection="all" />
+```
+
+The engine type is `AlphaTabApiBase<AlphaTab.Wpf.AlphaTab>`.
+
+</TabItem>
+<TabItem value="winforms" label="WinForms">
 
 ```csharp
+using AlphaTab;
 using AlphaTab.WinForms;
 
-var control = new AlphaTabControl
+var score = new AlphaTabControl
 {
-    Dock = System.Windows.Forms.DockStyle.Fill
+    Dock = DockStyle.Fill,
+    Source = AlphaTabSource.Asset("song.gp"),
+    TrackSelection = TrackSelection.All
 };
-Controls.Add(control);
+Controls.Add(score);
 ```
+
+The engine type is `AlphaTabApiBase<AlphaTabControl>`.
+
+</TabItem>
+<TabItem value="console" label="Console">
+
+Console apps, servers and tests have no control. They use the classes the engine is built from: `ScoreLoader`, `ScoreRenderer`, `AlphaSynth` and the model classes under `AlphaTab.Model`. [Render from a console app](installation-net#render-from-a-console-app) shows the render pipeline, the [low-level API guide](/docs/guides/lowlevel-apis) the rest.
+
+</TabItem>
+</Tabs>
+
+## Engine ownership
+
+- For a page that only shows and plays a score, let the control create the engine. It also destroys it, for example when the window closes. The [control pages](#where-next) say when this happens in each framework.
+- If a view model controls the playback, or the score must survive navigation, create the engine yourself and set or bind it to `Api`. Create it on the UI thread, and call `Destroy()` when you no longer need it. The control never destroys it.
+
+When you remove a control from the window, playback continues, and the control shows the score again when it comes back. Show an engine in one control at a time: a second control with the same engine takes the display over, and the first one goes blank.
+
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="avalonia" label="Avalonia">
+
+```csharp
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+
+public sealed class SongViewModel : IDisposable
+{
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<alphaTab:AlphaTabView Api="{Binding Engine}" />
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+```csharp
+using AlphaTab;
+using AlphaTab.Maui;
+
+public sealed class SongViewModel : IDisposable
+{
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<alphaTab:AlphaTabView Api="{Binding Engine}" />
+```
+
+</TabItem>
+<TabItem value="wpf" label="WPF">
+
+```csharp
+using AlphaTab;
+using WpfAlphaTab = AlphaTab.Wpf.AlphaTab;
+
+public sealed class SongViewModel : IDisposable
+{
+    public AlphaTabApiBase<WpfAlphaTab> Engine { get; } =
+        WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<alphaTab:AlphaTab Api="{Binding Engine}" />
+```
+
+</TabItem>
+<TabItem value="winforms" label="WinForms">
+
+```csharp
+using AlphaTab;
+using AlphaTab.WinForms;
+
+public sealed class SongPresenter : IDisposable
+{
+    public AlphaTabApiBase<AlphaTabControl> Engine { get; } =
+        AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```csharp
+var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine };
+```
+
+</TabItem>
+</Tabs>
+
+`ControlDefaults.CreateSettings()` returns the settings that the controls use for their own engines: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click or tap, and range selection by dragging, which a click removes again. In `new Settings()`, the player is off.
+
+## Source and tracks
+
+`Source` sets the score the control displays, `TrackSelection` the tracks it renders:
+
+- A new source loads its score. An equal source does nothing while its score is displayed.
+- A new `TrackSelection` renders the displayed score with the new tracks, also a score you loaded through the engine.
+- `null` as source keeps the displayed score. Use it when you load scores through the engine.
+- You can set both one after another, in any order. The score loads and renders once.
+
+| Source | Loads |
+|---|---|
+| `AlphaTabSource.Url(uri)` | A file behind a `System.Uri`. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
+| `AlphaTabSource.Url(url)` | The same for a URI given as a string. |
+| `AlphaTabSource.Asset(path)` | A file shipped with the app. |
+| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, as `byte[]` or `Uint8Array`. Large files block the UI for a moment; prefer one of the other sources for them. |
+| `AlphaTabSource.Open(open)` | The stream that `open` returns, for example an embedded resource. `open` is a `Func<Stream>` or a `Func<CancellationToken, Task<Stream>>` and runs on a background thread. alphaTab disposes the stream. Two of these sources are equal only with the same delegate instance. |
+| `AlphaTabSource.Score(score)` | A `Score` you loaded or built yourself. |
+| `AlphaTabSource.Tex(tex)` | alphaTex. |
+| `AlphaTabSource.Platform(value)` | Any other value that `Load` of the engine accepts, for example a `Stream`. Two of these sources are equal only with the same value. |
+
+`Load` of the engine accepts a source as well: `api.Load(AlphaTabSource.Asset("song.gp"))`.
+
+| Member of a source | Meaning |
+|---|---|
+| `Kind` | An `AlphaTabSourceKind`: `Url`, `Asset`, `Bytes`, `Score`, `Tex` or `Platform`. A source from `Open` is of the kind `Platform`. |
+| `Value` | The URL, the path or the alphaTex as `string`, the bytes as `Uint8Array`, the `Score`, or the value of the platform. |
+| `IsSameAs(other)` | `true` if both sources are equal, so that setting the other one does not load again. |
+
+`TrackSelection` selects the tracks:
+
+| Selection | Renders |
+|---|---|
+| `TrackSelection.First` | The first track. This is the default. |
+| `TrackSelection.All` | All tracks. |
+| `TrackSelection.Indexes(0, 2)` | The tracks with these indexes, in this order. Indexes outside the score are ignored. |
+| `TrackSelection.Tracks(tracks)` | The given tracks of `Score.Tracks`, for example the selection of a list. |
+
+In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`.
+
+| Member of a selection | Meaning |
+|---|---|
+| `IsAll` | `true` for `TrackSelection.All`. |
+| `TrackIndexes` | The selected indexes, empty for `First` and `All`. |
+| `Resolve(score)` | The indexes of the tracks that the selection renders of a score. |
+| `IsSameAs(other)` | `true` if both selections select the same tracks of every score. |
+
+If a source does not load, the `Error` event of the engine fires and `State.Error` is set. Nothing is thrown.
+
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="avalonia" label="Avalonia">
+
+Assets are Avalonia resources (`AvaloniaResource`) of the entry assembly, such as `Assets/song.gp`. URIs: `avares:`, `file:`, `http(s):`; a relative URI is an asset.
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+Assets are files of the app package (`MauiAsset`, the `Resources/Raw` folder). URIs: `file:`, `http(s):`, and on Android `content:`, `android.resource:` and `file:///android_asset/`; a relative URI is an asset.
+
+</TabItem>
+<TabItem value="wpf" label="WPF">
+
+Assets are resources of the application (`Resource` items, `pack://application:,,,/`), or else files relative to the directory of the app. URIs: `pack:`, `file:`, `http(s):`; a relative URI is an asset.
+
+</TabItem>
+<TabItem value="winforms" label="WinForms">
+
+Assets are files relative to the directory of the app. URIs: `file:`, `http(s):`; a relative URI is an asset.
+
+</TabItem>
+</Tabs>
+
+The WPF and WinForms controls also have a `Tracks` property. It holds the rendered tracks after every render, and setting it renders the given tracks of their score. Whichever you set last, `Tracks` or `Source` and `TrackSelection`, decides what the control shows.
 
 ## Settings
 
-The `Settings` class configures every aspect of alphaTab — rendering engine, layout mode, playback options, imported file. Console code creates a `Settings` instance directly and passes it to the renderer:
+The [`Settings`](/docs/reference/settings) class configures layout, display, notation and player. Change them with `UpdateSettings`. It applies the changes and renders the score once.
 
 ```csharp
 using AlphaTab;
 
-var settings = new Settings();
-settings.Core.Engine = "skia";
-settings.Display.LayoutMode = LayoutMode.Page;
-```
-
-The WPF and WinForms controls expose a `Settings` property. Mutating that object does not trigger a re-render automatically — call `Api.UpdateSettings()` to apply the changes:
-
-```csharp
-control.Settings.Display.LayoutMode = LayoutMode.Horizontal;
-control.Api.UpdateSettings();
-```
-
-Both controls also expose a `Tracks` property. Assign it to change which tracks are rendered.
-
-The [Settings reference](/docs/reference/settings) documents every option.
-
-## Events
-
-alphaTab uses its own event pattern for consistency with the JavaScript version — not C# events. Subscribe with `.On(handler)` and unsubscribe with `.Off(handler)`. Console code hooks events on the `ScoreRenderer`; UI controls expose the same events through their `Api` property:
-
-```csharp
-control.Api.PlayedBeatChanged.On(beat =>
+api.UpdateSettings(s =>
 {
-    UpdateFretboard(beat);
+    s.Display.Scale = 1.2;
+    s.Display.LayoutMode = LayoutMode.Horizontal;
 });
 ```
 
-The [API reference](/docs/reference/api) lists every event alphaTab exposes.
+To start with other settings, change the defaults before the engine exists. Pass them to the engine you create, or set them as `Settings` of the control:
+
+```csharp
+using AlphaTab;
+
+var settings = ControlDefaults.CreateSettings();
+settings.Display.LayoutMode = LayoutMode.Horizontal;
+settings.Player.ScrollMode = ScrollMode.Continuous;
+```
+
+In a MAUI app, write `AlphaTab.ScrollMode` in full, because MAUI has a type of the same name.
+
+The controls draw images; the SVG engine does not work in them. Keep Skia, the default. The WPF and WinForms controls also support GDI+ (`"gdi"`). The [Settings reference](/docs/reference/settings) documents every option.
+
+## State and commands
+
+`State` is an `AlphaTabState`: the events of the engine as properties that raise `PropertyChanged` on the UI thread, and commands for player buttons.
+
+| Member | Meaning |
+|---|---|
+| `Score` | The loaded score, `null` before the first load. |
+| `PlayerState` | Playing or paused. |
+| `IsReadyForPlayback` | The SoundFont and the song are loaded, so `Play()` of the engine starts playback. |
+| `Tracks` | The rendered tracks, empty before the first render. |
+| `IsRendering` | `true` while the score is rendered. |
+| `Position` | The playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …), never `null`. It changes many times per second while playing. |
+| `PlaybackRange` | The selected range, `null` for the whole song. |
+| `Error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
+| `Changed` | Raised after one of the values above changed, with an `AlphaTabStateProperty` that has the name of the property. |
+| `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | `Play()`, `Pause()`, `PlayPause()` and `Stop()` of the engine as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
+
+<Tabs groupId="dotnet-host" queryString>
+<TabItem value="avalonia" label="Avalonia">
+
+The engine and the view both expose the state, `Engine.State` and `AlphaTabView.State`:
+
+```xml
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+<TextBlock Text="{Binding Engine.State.Score.Title}" />
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+The engine and the view both expose the state, `Engine.State` and `AlphaTabView.State`:
+
+```xml
+<Button Text="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+<Label Text="{Binding Engine.State.Score.Title}" />
+```
+
+</TabItem>
+<TabItem value="wpf" label="WPF">
+
+The engine and the control both expose the state, `Engine.State` and `AlphaTab.State`:
+
+```xml
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+<TextBlock Text="{Binding Engine.State.Score.Title}" />
+```
+
+The state of the control is `null` until the control has an engine.
+
+</TabItem>
+<TabItem value="winforms" label="WinForms">
+
+The engine and the control both expose the state, `Engine.State` and `AlphaTabControl.State`. Buttons take its commands, other controls bind to its properties:
+
+```csharp
+playPause.Command = score.State.PlayPauseCommand;
+status.DataBindings.Add(nameof(Label.Text), score.State, nameof(AlphaTabState.PlayerState));
+```
+
+</TabItem>
+</Tabs>
+
+## Events
+
+The engine has the same events as alphaTab on the web and on Android. They are not C# events: `.On(handler)` subscribes and returns an action that unsubscribes. The controls raise them on the UI thread.
+
+```csharp
+using AlphaTab;
+using AlphaTab.Model;
+
+var unsubscribe = api.PlayedBeatChanged.On(beat =>
+{
+    UpdateFretboard(beat);
+});
+
+// Later, for example when the view model is disposed:
+unsubscribe();
+```
+
+The [API reference](/docs/reference/api) lists every event. On .NET and Android, there are also `BeatClicked` and `NoteClicked`, for clicks and taps that do not select a range.
 
 ## API
 
-The high-level API is available on UI controls through the `Api` property. Use it to load scores, drive playback, and query state:
+The engine is the full alphaTab API: loading, rendering, playback, playback range, looping, speed, mixer, output devices and more.
 
 ```csharp
-control.Api.Tex("\\title \"Hello alphaTab\" . 3.3*4");
-control.Api.PlayPause();
+api.Tex("\\title \"Hello alphaTab\" . 3.3*4");
+api.PlaybackSpeed = 0.5;
+api.IsLooping = true;
+api.PlayPause();
 ```
 
-Console code operates one layer below the API — directly on `ScoreLoader`, `ScoreRenderer`, and the model classes. See the [full API reference](/docs/reference/api) for both surfaces.
+`LoadSoundFont` takes the bytes of a SoundFont or a stream. If it cannot read the stream, it throws the error to your code.
+
+The [API reference](/docs/reference/api) documents every member. To see how the controls are built on the engine, browse the [C# sources on GitHub](https://github.com/CoderLine/alphaTab/tree/develop/packages/csharp/src).
+
+## Where to look next {#where-next}
+
+- [Avalonia control](/docs/features/extend/avalonia-control), [.NET MAUI control](/docs/features/extend/maui-control) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls): a complete example, lifetime, audio, clicks and colors for each framework.
+- [Installation (.NET)](installation-net): the packages and what each one supports.

@@ -20,8 +20,8 @@ export interface BaseSettingsOptions {
 
 /**
  * Writes the settings every player starts from into `settings`: the theme colors and fonts, a
- * disabled player (the playback controller enables it), page layout without scrolling, and the
- * cursor and element highlighting.
+ * disabled player (the playback controller enables it), page layout, scrolling that follows the
+ * playing cursor, and the cursor and element highlighting.
  */
 export function applyBaseSettings(settings: Settings, options: BaseSettingsOptions): void {
     if (options.fontDirectory !== undefined) {
@@ -31,7 +31,7 @@ export function applyBaseSettings(settings: Settings, options: BaseSettingsOptio
         settings.player.soundFont = null;
     }
     settings.player.playerMode = alphaTab.PlayerMode.Disabled;
-    settings.player.scrollMode = alphaTab.ScrollMode.Off;
+    settings.player.scrollMode = alphaTab.ScrollMode.Continuous;
     settings.player.enableCursor = true;
     settings.player.enableElementHighlighting = true;
     settings.display.layoutMode = alphaTab.LayoutMode.Page;
@@ -42,27 +42,27 @@ export function applyBaseSettings(settings: Settings, options: BaseSettingsOptio
     options.layer?.(settings);
 }
 
-/** Sets the notation colors for `theme`; `light` restores alphaTab's defaults. */
-export function applyThemeColors(settings: Settings, theme: UiTheme): void {
-    const defaults = new alphaTab.Settings().display.resources;
-    const r = settings.display.resources;
+/** The notation colors for `theme`; `light` are alphaTab's defaults. */
+export function themeColors(theme: UiTheme) {
     const color = (value: string) => alphaTab.model.Color.fromJson(value)!;
-
     if (theme === 'dark') {
-        r.staffLineColor = color('rgb(90, 90, 90)');
-        r.barSeparatorColor = color('rgb(221, 221, 238)');
-        r.barNumberColor = color('rgb(225, 50, 56)');
-        r.mainGlyphColor = color('rgb(255,255,255)');
-        r.secondaryGlyphColor = color('rgba(255,255,255,0.4)');
-        r.scoreInfoColor = color('rgb(255,255,255)');
-    } else {
-        r.staffLineColor = defaults.staffLineColor;
-        r.barSeparatorColor = defaults.barSeparatorColor;
-        r.barNumberColor = defaults.barNumberColor;
-        r.mainGlyphColor = defaults.mainGlyphColor;
-        r.secondaryGlyphColor = defaults.secondaryGlyphColor;
-        r.scoreInfoColor = defaults.scoreInfoColor;
+        return {
+            staffLineColor: color('rgb(90, 90, 90)'),
+            barSeparatorColor: color('rgb(221, 221, 238)'),
+            barNumberColor: color('rgb(225, 50, 56)'),
+            mainGlyphColor: color('rgb(255,255,255)'),
+            secondaryGlyphColor: color('rgba(255,255,255,0.4)'),
+            scoreInfoColor: color('rgb(255,255,255)')
+        };
     }
+    const { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, secondaryGlyphColor, scoreInfoColor } =
+        new alphaTab.Settings().display.resources;
+    return { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, secondaryGlyphColor, scoreInfoColor };
+}
+
+/** Sets the notation colors for `theme`. */
+export function applyThemeColors(settings: Settings, theme: UiTheme): void {
+    Object.assign(settings.display.resources, themeColors(theme));
 }
 
 /** Sets the text fonts of the score to Noto Sans and Noto Serif, which the host must load. */

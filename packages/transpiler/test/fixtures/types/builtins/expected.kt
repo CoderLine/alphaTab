@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -44,8 +45,6 @@ import alphaTab.core.*
  * Iterable -> IEnumerable. Set is excluded here because it would
  * require runtime Set support which differs per target.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Builtins
 {
     public var list: alphaTab.collections.DoubleList = alphaTab.collections.DoubleList(

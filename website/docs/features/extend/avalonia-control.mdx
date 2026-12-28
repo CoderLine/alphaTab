@@ -1,0 +1,193 @@
+---
+title: "Avalonia control"
+description: "Embed in Avalonia apps on Windows, Linux and macOS with AlphaTabView."
+sidebar_custom_props:
+  feature_chapter: hosting
+  feature_order: 15
+  feature_platforms: [net]
+keywords:
+  - alphaTab
+  - Avalonia
+  - AlphaTabView
+  - .NET
+  - C#
+  - MVVM
+  - Linux
+  - macOS
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+import * as Riffs from '@site/src/tex-riffs';
+
+You have an Avalonia app for Windows, Linux or macOS and want to show and play scores in it. `AlphaTabView` from the package `AlphaTab.Avalonia` shows the score, the cursors and the selection. Everything else is on its engine, the `Api` property: loading, playback, settings and events.
+
+<AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
+
+This demo runs in the browser. In an Avalonia app, `AlphaTabView` draws the same score.
+
+## Install
+
+```bash
+dotnet add package AlphaTab.Avalonia
+```
+
+The package needs .NET 10 and Avalonia 12. Include its theme in `App.axaml`, so that the view follows the light and dark variants of your app:
+
+```xml
+<Application.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceInclude Source="avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml" />
+        </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+</Application.Resources>
+```
+
+## Show a score
+
+```xml
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:alphaTab="using:AlphaTab.Avalonia"
+        x:Class="ScoreViewer.MainWindow"
+        Title="Score Viewer" Width="1000" Height="700">
+    <DockPanel>
+        <Button DockPanel.Dock="Top"
+                Content="Play / Pause"
+                Command="{Binding #Score.State.PlayPauseCommand}" />
+        <alphaTab:AlphaTabView x:Name="Score"
+                               Source="avares://ScoreViewer/Assets/song.gp"
+                               TrackSelection="all" />
+    </DockPanel>
+</Window>
+```
+
+A relative path in `Source`, such as `Assets/song.gp`, names an `AvaloniaResource` of your app.
+
+Set `Source` again to show another score, and `TrackSelection` to show other tracks. Without `TrackSelection`, the first track is shown. A source can also be a file, a web address, bytes, a stream, a `Score` or alphaTex: [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists all of them.
+
+## In a view model
+
+Keep the engine in the view model when it controls the playback, or when the score must survive navigation. Create it on the UI thread, and destroy it when the view model ends:
+
+```csharp
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+
+namespace ScoreViewer;
+
+public sealed class SongViewModel : IDisposable
+{
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public AlphaTabSource Source { get; } =
+        AlphaTabSource.Url(new Uri("avares://ScoreViewer/Assets/song.gp"));
+
+    public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:alphaTab="using:AlphaTab.Avalonia"
+             xmlns:local="using:ScoreViewer"
+             x:Class="ScoreViewer.SongView"
+             x:DataType="local:SongViewModel">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8">
+            <Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+            <Button Content="Stop" Command="{Binding Engine.State.StopCommand}" />
+            <Button Content="Zoom in" Command="{Binding ZoomIn}" />
+            <TextBlock VerticalAlignment="Center" Text="{Binding Engine.State.Score.Title}" />
+        </StackPanel>
+        <alphaTab:AlphaTabView Api="{Binding Engine}"
+                               Source="{Binding Source}"
+                               TrackSelection="all" />
+    </DockPanel>
+</UserControl>
+```
+
+## Settings
+
+The view starts with the player, the playback cursors, seek by click and range selection turned on. To change settings, call `UpdateSettings` on the engine. It applies the changes and renders the score once:
+
+```csharp
+using AlphaTab;
+
+api.UpdateSettings(s =>
+{
+    s.Display.LayoutMode = LayoutMode.Horizontal;
+    s.Player.ScrollMode = ScrollMode.Continuous;
+});
+```
+
+`api` is the engine of your view model, or the `Api` of the view once it is shown.
+
+The view draws images of the Skia engine, the default. The SVG engine does not work in it.
+
+## Playback and state
+
+`State`, on the engine and on the view, tells your UI what the player does: `Score`, `PlayerState`, `IsReadyForPlayback`, `Position`, `Error` and more, all with `PropertyChanged` for data binding. `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand` enable and disable your buttons on their own. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+
+For everything beyond that, use the engine: `PlaybackSpeed`, `IsLooping`, `PlaybackRange`, `ChangeTrackMute` and every other member of the [API](/docs/reference/api).
+
+## Lifetime {#lifetime}
+
+- An engine you set or bind to `Api` is yours: the view shows it and never destroys it. Call `Destroy()` when you no longer need it.
+- Without one, the view creates its own engine when it is first shown, and destroys it when its window closes or the app exits.
+- When you remove the view from the window, for example to show another page, playback continues. The view shows the score again when it comes back.
+- Show an engine in one view at a time. A second view with the same engine takes the display over, and the first one goes blank.
+
+The XAML previewer creates no engine, so it shows no score.
+
+## Audio {#audio}
+
+The view plays with the [default SoundFont](/docs/getting-started/installation-net#default-soundfont). To play with another one, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts); to let users pick the output device, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#output-device).
+
+| System | Audio output | Formats of [backing tracks](/docs/features/play-sync/backing-track-audio) |
+|---|---|---|
+| Windows | WASAPI, follows the default device of the system | MP3, AAC, WAV, WMA, FLAC, Ogg Vorbis and any other format Windows has a codec for |
+| Linux | ALSA, which is PipeWire or PulseAudio on desktops. Needs `libasound.so.2`. | WAV and Ogg Vorbis |
+| macOS | None | None |
+
+On macOS, the score is shown and the cursor moves, but there is no sound, and the `Error` event fires. To hear it, [connect an audio device of your own](/docs/features/play-sync/naudio-net#macos).
+
+To play a recording in a format that is missing in the table, use a player of your app as [external media](/docs/features/play-sync/video-sync).
+
+## Scrolling, clicks and colors
+
+The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. A click seeks to the beat, and a drag selects a playback range. With a finger or pen, a tap seeks, a swipe scrolls, and holding and then dragging [selects](/docs/reference/settings/player/touchholdtimeinmilliseconds). You can [turn seeking and selecting off](/docs/features/interact/enabling-and-disabling-interaction).
+
+To react to a click yourself, subscribe to the events of the engine:
+
+```csharp
+api.BeatClicked.On(beat => api.PlayBeat(beat));
+```
+
+`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
+
+The cursors and the selection lie below the notation. Color them with `BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` on the view, or for the whole app with these resources, per theme variant:
+
+| Resource of the theme | Colors |
+|---|---|
+| `AlphaTabBarCursorBrush` | The bar cursor |
+| `AlphaTabBeatCursorBrush` | The beat cursor |
+| `AlphaTabSelectionBrush` | The selection |
+| `AlphaTabBackgroundBrush` | The background of the view |
+
+Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources), which are made for a light background. This is why the theme puts white behind the score in the dark variant. If you set light notation colors, set a dark `AlphaTabBackgroundBrush` as well.
+
+A `ControlTheme` of your own must contain a `ScrollViewer` named `PART_ScrollViewer`, and in it an `AlphaTabSurfacePresenter` named `PART_Surface`.
+
+The score is sharp at any display scaling. Screen readers announce the view with the title and artist of the score.
+
+## Where to look next
+
+- [Avalonia](/docs/getting-started/installation-net-avalonia): the first app, step by step.
+- [Configuration (.NET)](/docs/getting-started/configuration-net): sources, settings, state and events of every .NET control.
+- [Build a music sheet player](/docs/tutorial/player/what-you-build?platform=net): a tutorial that builds a complete player app on Avalonia.
+- [NAudio (.NET)](/docs/features/play-sync/naudio-net): the audio devices and how to write your own.

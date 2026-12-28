@@ -1,5 +1,6 @@
 import { Direction } from '@coderline/alphatab/model/Direction';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { RepeatGroup } from '@coderline/alphatab/model/RepeatGroup';
 import type { Score } from '@coderline/alphatab/model/Score';
 
@@ -53,10 +54,17 @@ class Repeat {
     public readonly group: RepeatGroup;
 
     /**
-     * With alternate endings every closing ends the current pass and all closings share the pass counter.
-     * Without, every closing repeats on its own (e.g. "open, close, bar, close" repeats the first part again).
+     * The passes the alternate endings ask for, 0 without alternate endings. The endings decide how often the repeat is
+     * played, not the repeat counts of the closings: with a third ending there are three passes. Only a higher count
+     * on the last ending adds a pass.
      */
-    private readonly _hasAlternateEndings: boolean;
+    private _endingPasses: number = 0;
+
+    /**
+     * The index of the first bar with an alternate ending, -1 without alternate endings.
+     * Closings before it repeat by their own count on every pass.
+     */
+    private _firstEnding: number = -1;
 
     /**
      * The current pass (0-based), selects the alternate endings to play.
@@ -64,7 +72,7 @@ class Repeat {
     private _pass: number = 0;
 
     /**
-     * The repeats done per closing (only for repeats without alternate endings).
+     * The repeats done per closing (only for closings outside of alternate endings).
      */
     private readonly _iterations: number[];
 
@@ -79,11 +87,34 @@ class Repeat {
      */
     public constructor(group: RepeatGroup, finalPass: boolean) {
         this.group = group;
-        this._hasAlternateEndings = group.masterBars.some(m => m.alternateEndings !== 0);
         this._iterations = group.closings.map(c => (finalPass ? Math.max(0, c.repeatCount - 1) : 0));
-        if (finalPass) {
-            for (const iteration of this._iterations) {
-                this._pass = Math.max(this._pass, iteration);
+
+        let allEndings = 0;
+        let lastEndings = 0;
+        let lastEndingStart = -1;
+        for (const masterBar of group.masterBars) {
+            const endings = masterBar.alternateEndings;
+            // bars with the same endings in a row are one ending
+            if (endings !== 0 && endings !== lastEndings) {
+                if (this._firstEnding === -1) {
+                    this._firstEnding = masterBar.index;
+                }
+                allEndings |= endings;
+                lastEndings = endings;
+                lastEndingStart = masterBar.index;
+            }
+        }
+
+        const passes = ModelUtils.getAlternateEndingsList(allEndings);
+        if (passes.length > 0) {
+            this._endingPasses = passes[passes.length - 1] + 1;
+            // a higher count on the last ending asks for a final pass which skips all endings
+            const lastClosing = group.closings[group.closings.length - 1];
+            if (lastClosing.index >= lastEndingStart && lastClosing.repeatCount > this._endingPasses) {
+                this._endingPasses++;
+            }
+            if (finalPass) {
+                this._pass = this._endingPasses - 1;
             }
         }
     }
@@ -107,43 +138,32 @@ class Repeat {
      */
     public onClosing(closing: MasterBar, played: boolean): RepeatAction {
         const closings = this.group.closings;
-        const isLastClosing = closing === closings[closings.length - 1];
-
-        if (this._hasAlternateEndings) {
-            // closings in skipped endings are ignored. except the last closing: files might only
-            // have the repeat sign on the last ending, then it is respected on all passes.
-            if (!played && !isLastClosing) {
-                return RepeatAction.Continue;
-            }
-
-            if (this._pass < closing.repeatCount - 1) {
-                this._pass++;
-                this._currentEndings = 0;
-                return RepeatAction.RepeatFromStart;
-            }
-
-            // all passes done, after the last closing the repeat is done
-            // otherwise we proceed to the endings of the current pass
-            return isLastClosing ? RepeatAction.Finished : RepeatAction.Continue;
-        }
-
         const closingIndex = closings.indexOf(closing);
         if (closingIndex === -1) {
             return RepeatAction.Continue;
         }
+        const isLastClosing = closingIndex === closings.length - 1;
 
-        if (this._iterations[closingIndex] < closing.repeatCount - 1) {
+        if (this._isInEndings(closing)) {
+            // closings in skipped endings are ignored. except the last closing: files might only
+            // have the repeat sign on the last ending, then it is respected on all passes.
+            const endsPass = played || (isLastClosing && !this._hasLaterEnding(closing));
+            if (endsPass && this._pass < this._endingPasses - 1) {
+                this._pass++;
+                this._restart(closings.length);
+                return RepeatAction.RepeatFromStart;
+            }
+        } else if (this._iterations[closingIndex] < closing.repeatCount - 1) {
             this._iterations[closingIndex]++;
             // clear iterations for previous closings and start over all repeats
             // this ensures on scenarios like "open, bar, close, bar, close"
             // that the second close will repeat again the first repeat.
-            for (let i = 0; i < closingIndex; i++) {
-                this._iterations[i] = 0;
-            }
-            this._currentEndings = 0;
+            this._restart(closingIndex);
             return RepeatAction.RepeatFromStart;
         }
 
+        // all passes done, after the last closing the repeat is done
+        // otherwise we proceed to the endings of the current pass
         return isLastClosing ? RepeatAction.Finished : RepeatAction.Continue;
     }
 
@@ -155,13 +175,35 @@ class Repeat {
         for (let i = 0; i < closings.length; i++) {
             const closing = closings[i];
             if (closing.index >= masterBar.index) {
-                const repeatsDone = this._hasAlternateEndings ? this._pass : this._iterations[i];
-                if (repeatsDone < closing.repeatCount - 1) {
+                const willRepeat = this._isInEndings(closing)
+                    ? this._pass < this._endingPasses - 1
+                    : this._iterations[i] < closing.repeatCount - 1;
+                if (willRepeat) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private _isInEndings(closing: MasterBar): boolean {
+        return this._firstEnding !== -1 && closing.index >= this._firstEnding;
+    }
+
+    /**
+     * Whether an ending of the current pass follows after the given bar.
+     */
+    private _hasLaterEnding(masterBar: MasterBar): boolean {
+        return this.group.masterBars.some(
+            m => m.index > masterBar.index && (m.alternateEndings & (1 << this._pass)) !== 0
+        );
+    }
+
+    private _restart(count: number) {
+        for (let i = 0; i < count; i++) {
+            this._iterations[i] = 0;
+        }
+        this._currentEndings = 0;
     }
 }
 

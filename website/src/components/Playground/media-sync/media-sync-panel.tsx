@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as alphaTab from '@coderline/alphatab';
-import { useAlphaTabApi } from '@coderline/alphatab-react';
 import {
     IconCheck,
     IconCopy,
@@ -22,6 +20,7 @@ import {
     useMediaQuery,
     downloadBytes,
     withExtension,
+    usePlayerControls,
     Dialog,
     IconButton,
     Menu,
@@ -45,7 +44,7 @@ interface MediaSyncPanelProps {
 
 export const MediaSyncPanel: React.FC<MediaSyncPanelProps> = ({ doc, onClose }) => {
     const sync = useMediaSync();
-    const api = useAlphaTabApi();
+    const store = usePlayerControls();
     const isPhone = useMediaQuery(PHONE_QUERY);
     const audioInputRef = useRef<HTMLInputElement>(null);
     const timelineRef = useRef<SyncTimelineHandle>(null);
@@ -69,9 +68,8 @@ export const MediaSyncPanel: React.FC<MediaSyncPanelProps> = ({ doc, onClose }) 
     };
 
     const downloadGp = () => {
-        if (!api?.score) { return; }
-        const bytes = new alphaTab.exporter.Gp7Exporter().export(api.score, api.settings);
-        downloadBytes(withExtension(doc.document?.fileName ?? 'score', 'gp'), bytes);
+        if (!store?.getApi().score) { return; }
+        downloadBytes(withExtension(doc.document?.fileName ?? 'score', 'gp'), store.exportGp7());
     };
 
     const writeIntoTex = () => {

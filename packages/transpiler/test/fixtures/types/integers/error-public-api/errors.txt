@@ -1,0 +1,8 @@
+input.ts:13:31: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:13:5: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:15:12: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:19:16: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:23:12: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:34:13: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:7:12: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.
+input.ts:8:15: Numeric family types (int32, uint8, float32, ...) are internal: a public or protected member must use number. Mark the member @internal.

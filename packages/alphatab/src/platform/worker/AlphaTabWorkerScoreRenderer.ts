@@ -1,4 +1,3 @@
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -10,6 +9,7 @@ import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerial
 import { PlainObjectWriter } from '@coderline/alphatab/io/PlainObjectWriter';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import type {
     IAlphaTabRenderingWorker,
@@ -25,7 +25,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
 /**
  * @internal
  */
-export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
+export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
     private _worker!: IAlphaTabRenderingWorker;
     /**
      * The buffer size for the next binary score: the size of the last one plus headroom, because the writer grows the
@@ -36,6 +36,7 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
     private _width: number = 0;
     private _isResizeInFlight: boolean = false;
     private _isResizePending: boolean = false;
+    private _renderScale: number;
 
     /**
      * The scores sent to the worker, by the id sent along. The worker handles messages in order,
@@ -47,11 +48,28 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
 
     public boundsLookup: BoundsLookup | null = null;
 
-    public constructor(api: AlphaTabApiBase<T>, worker: IAlphaTabRenderingWorker) {
+    /**
+     * The fonts for measuring text in the worker. Data collected later goes with the next score.
+     * @target web
+     */
+    public fontCollector: WebFontCollector | null = null;
+
+    /**
+     * The font data posted to this worker already.
+     * @target web
+     */
+    private _sentFontData: Set<object> = new Set<object>();
+
+    /**
+     * @param renderScale The initial {@link renderScale}; 0 renders at `Environment.highDpiFactor` of the worker.
+     */
+    public constructor(settings: Settings, worker: IAlphaTabRenderingWorker, renderScale: number = 0) {
         this._worker = worker;
+        this._renderScale = renderScale;
         this._worker.postMessage({
             cmd: 'alphaTab.initialize',
-            settings: this._serializeSettingsForWorker(api.settings)
+            settings: this._serializeSettingsForWorker(settings),
+            renderScale: renderScale
         });
         this._worker.addEventListener('message', e => this._handleWorkerMessage(e));
     }
@@ -132,6 +150,26 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
         this._worker.postMessage({
             cmd: 'alphaTab.renderResult',
             resultId: resultId
+        });
+    }
+
+    /**
+     * The raster density the worker stamps its results with. The change reaches the worker before any later
+     * render request.
+     * @internal
+     */
+    public get renderScale(): number {
+        return this._renderScale;
+    }
+
+    public set renderScale(value: number) {
+        if (value === this._renderScale) {
+            return;
+        }
+        this._renderScale = value;
+        this._worker.postMessage({
+            cmd: 'alphaTab.setRenderScale',
+            renderScale: value
         });
     }
 
@@ -221,7 +259,9 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
     }
 
     /**
-     * Posts a score as one transferred MessagePack buffer; a null score is left to the caller.
+     * Posts a score as one transferred MessagePack buffer, along with the font faces this worker has not received
+     * yet; a null score is left to the caller, the fonts then wait for the next score.
+     * The font data is copied, the worker of another renderer might still need it.
      * @target web
      */
     private _postBinaryScore(
@@ -242,8 +282,9 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
                 score: data,
                 trackIndexes: Environment.prepareForPostMessage(trackIndexes),
                 fontSizes: FontSizes.fontSizeLookupTables,
+                fonts: this.fontCollector?.takeUnsent(this._sentFontData) ?? undefined,
                 renderHints
-            },
+            } satisfies IAlphaTabWorkerMessage,
             [data.buffer]
         );
         return true;

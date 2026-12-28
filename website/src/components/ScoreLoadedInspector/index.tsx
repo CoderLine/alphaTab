@@ -44,7 +44,7 @@ const Inner: React.FC = () => {
           <h4>Score info</h4>
           <button
             type="button"
-            className="button button--sm button--secondary"
+            className="button button--secondary"
             onClick={reload}
             disabled={!api}
           >

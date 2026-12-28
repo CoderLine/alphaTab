@@ -11,25 +11,27 @@ updates:
     # Keeps ranges that already allow the new version, such as the
     # peerDependencies of the published packages.
     versioning-strategy: increase-if-necessary
-    ignore:
-      # TypeScript 7 is the Go port and does not expose a compiler API
-      # (planned for 7.1+). Our tooling package uses the classic ts.* API,
-      # so we stay on 6.x until an equivalent surface is available.
-      - dependency-name: "typescript"
-        versions: [">=7.0.0"]
     groups:
       # before the dependency-type groups: a dependency joins the first group it matches
       docusaurus:
         patterns:
           - "@docusaurus/*"
+      # majors stay out of the groups and arrive as one PR per package, so a breaking
+      # major cannot hold back the other updates
       production-dependencies:
         dependency-type: "production"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
       development-dependencies:
         dependency-type: "development"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "nuget"
     directory: "/packages/csharp/src"
@@ -43,12 +45,34 @@ updates:
       alphaskia-net:
         patterns:
           - "AlphaSkia*"
+      avalonia:
+        patterns:
+          - "Avalonia*"
+      # one group for both lines: NAudio 2.x in AlphaTab.Windows and AlphaTab.Test, NAudio 3.x in
+      # AlphaTab and AlphaTab.Avalonia
+      naudio:
+        patterns:
+          - "NAudio*"
+        update-types:
+          - "minor"
+          - "patch"
       nuget-dependencies:
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # The net8.0 target of AlphaTab.csproj references the last major supporting .NET 8; dependabot
+      # cannot tell that reference from the one of the newer targets, so majors are bumped by hand.
+      - dependency-name: "System.Drawing.Common"
+        update-types:
+          - "version-update:semver-major"
+      # NAudio 3 needs .NET 9, so the .NET 8 projects stay on NAudio 2; dependabot cannot bump the two
+      # lines of one package separately, so NAudio majors are bumped by hand.
+      - dependency-name: "NAudio*"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "gradle"
     directory: "/packages/kotlin/src"

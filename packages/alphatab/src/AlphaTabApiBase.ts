@@ -1,5 +1,8 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
+import { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
+import { AlphaTabState } from '@coderline/alphatab/AlphaTabState';
 import type { CoreSettings } from '@coderline/alphatab/CoreSettings';
+import type { ICursorHandler } from '@coderline/alphatab/CursorHandler';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -8,6 +11,7 @@ import {
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import type { IBeatVisibilityChecker } from '@coderline/alphatab/midi/BeatTickLookup';
@@ -41,32 +45,35 @@ import {
     type MidiTickLookupFindBeatResult,
     MidiTickLookupFindBeatResultCursorMode
 } from '@coderline/alphatab/midi/MidiTickLookup';
-
-import {
-    type ICursorHandler,
-    NonAnimatingCursorHandler,
-    ToNextBeatAnimatingCursorHandler
-} from '@coderline/alphatab/CursorHandler';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
-import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
-import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
+import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import {
+    type ICursorPlacement,
+    NonAnimatingCursorPlacement,
+    ToNextBeatAnimatingCursorPlacement
+} from '@coderline/alphatab/platform/hosted/CursorPlacement';
+import type { IContainer } from '@coderline/alphatab/platform/IContainer';
+import type { IPlatformFacade } from '@coderline/alphatab/platform/IPlatformFacade';
+import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
+import { CursorHandlerPlacement } from '@coderline/alphatab/platform/shim/CursorHandlerPlacement';
+import { type PlatformBinding, PlatformBindingBase } from '@coderline/alphatab/platform/shim/PlatformBinding';
+import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
-import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
+import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import type { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
-import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import {
     HorizontalContinuousScrollHandler,
     HorizontalOffScreenScrollHandler,
@@ -77,10 +84,10 @@ import {
     VerticalSmoothScrollHandler
 } from '@coderline/alphatab/ScrollHandlers';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { SourceApplier } from '@coderline/alphatab/SourceApplier';
 import { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportOptions,
     type IAudioExporter,
@@ -93,48 +100,15 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Pl
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { Cursors } from '@coderline/alphatab/platform/Cursors';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
  * @internal
  * @record
  */
-interface SelectionInfo {
-    beat: Beat;
-    bounds?: BeatBounds;
-}
-
-/**
- * Holds information about the highlights shown for the playback range.
- * @public
- * @record
- */
-export interface PlaybackHighlightChangeEventArgs {
-    /**
-     * The beat where the selection starts. undefined if there is no selection.
-     */
-    startBeat?: Beat;
-
-    /**
-     * The bounds of the start beat to determine its location and size.
-     */
-    startBeatBounds?: BeatBounds;
-
-    /**
-     * The beat where the selection ends. undefined if there is no selection.
-     */
-    endBeat?: Beat;
-
-    /**
-     * The bounds of the end beat to determine its location and size.
-     */
-    endBeatBounds?: BeatBounds;
-
-    /**
-     * A list of the individual rectangular areas where highlight blocks are placed.
-     * If a selection spans multiple lines this array will hold all items.
-     */
-    highlightBlocks?: Bounds[];
+interface BeatRange {
+    startBeat: Beat;
+    endBeat: Beat;
 }
 
 /**
@@ -155,7 +129,7 @@ class BoundsLookupVisibilityChecker implements IBeatVisibilityChecker {
 
 /**
  * This class represents the public API of alphaTab and provides all logic to display
- * a music sheet in any UI using the given {@link IUiFacade}
+ * a music sheet.
  * @param <TSettings> The UI object holding the settings.
  * @public
  */
@@ -165,20 +139,37 @@ export class AlphaTabApiBase<TSettings> {
     private _trackIndexLookup: Set<number> | null = null;
     private readonly _beatVisibilityChecker = new BoundsLookupVisibilityChecker();
     private _isDestroyed: boolean = false;
+    private _isRenderScaleChanged: boolean = false;
     private _score: Score | null = null;
     private _tracks: Track[] = [];
     private _actualPlayerMode: PlayerMode = PlayerMode.Disabled;
-    private _player!: AlphaSynthWrapper;
+    /** The resolved player mode whose preset the switches of {@link player} started from. */
+    private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
+    private _useSyncPoints: boolean = true;
+    /** The player instance {@link loadMidiForScore} handed its MIDI to last. */
+    private _midiPlayer: IAlphaSynth | undefined = undefined;
+    /** The sync points the player and the tick cache got last. */
+    private _syncPoints: BackingTrackSyncPoint[] = [];
+    private readonly _player: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
+    private readonly _binding: PlatformBinding<TSettings>;
 
     private _defaultScrollHandler?: IScrollHandler;
-    private _defaultCursorHandler?: ICursorHandler;
+    private _defaultCursorPlacement: ICursorPlacement | null = null;
+    private _customCursorPlacement: ICursorPlacement | null = null;
     private _customCursorHandler?: ICursorHandler;
+    /** Whether the renderer was asked to lay out while the surface was visible, so at a real width. */
+    private _hasRenderedWhileVisible: boolean = false;
+    /** Stops the one render waiting for the platform to be able to render (`canRenderChanged`); `null` if none. */
+    private _deferredRender: (() => void) | null = null;
+    /** The hints of the latest render while one waits. */
+    private _deferredRenderHints: RenderHints | undefined = undefined;
 
     /**
      * An indicator by how many midi-ticks the song contents are shifted.
      * Grace beats at start might require a shift for the first beat to start at 0.
-     * This information can be used to translate back the player time axis to the music notation.
+     * The ticks and times the API and its events report are already translated to the music notation; the shift
+     * applies to the generated MIDI file itself and to the positions of audio export chunks.
      */
     public get midiTickShift() {
         return this._player.midiTickShift;
@@ -199,6 +190,8 @@ export class AlphaTabApiBase<TSettings> {
      * The UI facade used for interacting with the user interface (like the browser).
      * @remarks
      * The implementation depends on the platform alphaTab is running in (e.g. the web version in the browser, WPF in .net etc.)
+     *
+     * A custom scroll handler ({@link customScrollHandler}) scrolls through it.
      * @category Properties - Core
      * @since 0.9.4
      */
@@ -225,13 +218,26 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val container = api.container;
      * ```
+     * @deprecated The UI containers are part of the platform integration of alphaTab and will be removed in 2.0.
      */
     public readonly container: IContainer;
+
+    /**
+     * The services of the platform alphaTab runs on.
+     * @internal
+     */
+    public readonly platform: IPlatformFacade<TSettings>;
+
+    /**
+     * The view hosts attach to: the rendered partials, the cursors and the input.
+     * @internal
+     */
+    public readonly surface: AlphaTabSurface;
 
     /**
      * The score renderer used for rendering the music sheet.
@@ -265,7 +271,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * updateScoreInfo(api.score)
@@ -297,7 +303,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * showSettingsDialog(api.settings)
@@ -325,7 +331,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * highlightCurrentTracksInTrackSelector(api.tracks)
@@ -339,6 +345,7 @@ export class AlphaTabApiBase<TSettings> {
      * The UI container that will hold all rendered results.
      * @since 0.9.4
      * @category Properties - Core
+     * @deprecated The UI containers are part of the platform integration of alphaTab and will be removed in 2.0.
      */
     public readonly canvasElement: IContainer;
 
@@ -348,8 +355,26 @@ export class AlphaTabApiBase<TSettings> {
      * @param settings The UI settings object to use for loading the settings.
      */
     public constructor(uiFacade: IUiFacade<TSettings>, settings: TSettings) {
+        this._resizeOnceVisible = () => this._onVisibleForResize();
+        if (!(uiFacade instanceof PlatformBindingBase)) {
+            throw new AlphaTabError(
+                AlphaTabErrorType.General,
+                'Custom UI facades are not supported: create the API object with the UI facade of an alphaTab control.'
+            );
+        }
+        const binding = uiFacade as unknown as PlatformBinding<TSettings>;
         this.uiFacade = uiFacade;
-        this.container = uiFacade.rootContainer;
+        this._binding = binding;
+        const platform = binding.platform;
+        this.platform = platform;
+        this.settings = binding.convertSettings(settings);
+        this.surface = new AlphaTabSurface(
+            () => platform.now(),
+            result => platform.discardRenderResult(result)
+        );
+        this.surface.touchHoldTime = platformTime => this.settings.player.touchHoldTimeInMilliseconds ?? platformTime;
+        binding.bindSurface(this.surface);
+        this.container = binding.rootContainer;
 
         this.activeBeatsChanged = new EventEmitterOfT<ActiveBeatsChangedEventArgs>(() => {
             const currentBeat = this._currentBeat;
@@ -376,93 +401,231 @@ export class AlphaTabApiBase<TSettings> {
             return this._player.loadedMidiInfo ?? null;
         });
 
-        uiFacade.initialize(this, settings);
+        this._player = new AlphaSynthWrapper();
+        this._state = AlphaTabState.create(this);
+        // before initialize: platforms can subscribe to every event, the player events of the wrapper included
+        this._setupPlayerWrapper();
+        platform.initialize(this);
         Logger.logLevel = this.settings.core.logLevel;
 
         this.settings.handleBackwardsCompatibility();
 
         Environment.printEnvironmentInfo(false);
 
-        this.canvasElement = uiFacade.createCanvasElement();
-        this.container.appendChild(this.canvasElement);
+        this.canvasElement = binding.canvasContainer;
+        const surface = this.surface;
         this._renderer = new ScoreRendererWrapper();
-        if (
-            this.settings.core.useWorkers &&
-            this.uiFacade.areWorkersSupported &&
-            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
-        ) {
-            this._renderer.instance = this.uiFacade.createWorkerRenderer();
-        } else {
-            this._renderer.instance = new ScoreRenderer(this.settings);
-        }
-
-        this.container.resize.on(
-            this.uiFacade.throttle(() => {
-                if (this._isDestroyed) {
-                    return;
-                }
-                if (this.container.width !== this._renderer.width) {
-                    this.triggerResize();
-                }
-            }, uiFacade.resizeThrottle)
+        this._renderer.renderScale = surface.renderScale;
+        this._setRendererInstance(
+            this._useWorkerRenderer() ? platform.createWorkerRenderer() : new ScoreRenderer(this.settings)
         );
+        surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
+        surface.renderSurface.lazyLoading = () => this.settings.core.enableLazyLoading;
+        surface.renderSurface.cannotDraw = () => {
+            this.onError(
+                new AlphaTabError(
+                    AlphaTabErrorType.General,
+                    `The host cannot draw the results of the render engine "${this.settings.core.engine}" (core.engine), so nothing is shown. Use an engine the host draws, e.g. "skia" in the native controls.`
+                )
+            );
+        };
+
+        const surfaceChanged = platform.throttle(() => this._onSurfaceChanged(), platform.resizeThrottle);
+        surface.rootResized.on(surfaceChanged);
+        surface.renderScaleChanged.on(() => {
+            this._renderer.renderScale = surface.renderScale;
+            this._isRenderScaleChanged = true;
+            surfaceChanged();
+        });
         const initialResizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
         initialResizeEventInfo.oldWidth = this._renderer.width;
-        initialResizeEventInfo.newWidth = this.container.width | 0;
+        initialResizeEventInfo.newWidth = surface.rootWidth | 0;
         initialResizeEventInfo.settings = this.settings;
         this._onResize(initialResizeEventInfo);
-        this._renderer.preRender.on(this._onRenderStarted.bind(this));
-        this._renderer.renderFinished.on(renderingResult => {
-            this._onRenderFinished(renderingResult);
-        });
-        this._renderer.postRenderFinished.on(() => {
-            const duration: number = Date.now() - this._startTime;
-            Logger.debug('rendering', `Rendering completed in ${duration}ms`);
-            this._onPostRenderFinished();
-        });
-        this._renderer.preRender.on(_ => {
-            this._startTime = Date.now();
-        });
-        this._renderer.partialLayoutFinished.on(r => this._appendRenderResult(r, false));
-        this._renderer.partialRenderFinished.on(this._updateRenderResult.bind(this));
-        this._renderer.renderFinished.on(r => {
-            this._appendRenderResult(r, true);
-        });
-        this._renderer.error.on(this.onError.bind(this));
-        this._setupPlayerWrapper();
+        this._setupRenderResultDelivery();
         if (this.settings.player.playerMode !== PlayerMode.Disabled) {
             this._setupOrDestroyPlayer();
         }
         this._setupClickHandling();
         // delay rendering to allow ui to hook up with events first.
-        this.uiFacade.beginInvoke(() => {
+        platform.beginInvoke(() => {
             if (this._isDestroyed) {
                 return;
             }
-            this.uiFacade.initialRender();
+            surface.whenVisible(() => this._initialRender());
         });
     }
 
+    private readonly _state: AlphaTabState;
+
+    /**
+     * The observable state of this API object, for data binding: the same instance as the state of every control
+     * displaying it. It follows the events first, so every handler of an app reads the state of the event it handles.
+     * @internal web
+     * @category Properties - Core
+     * @since 1.10.0
+     */
+    public get state(): AlphaTabState {
+        return this._state;
+    }
+
+    private _sources: SourceApplier<TSettings> | null = null;
+
+    /**
+     * Applies the source and the tracks of the controls showing this API object; created on first use.
+     * @internal
+     */
+    public get sources(): SourceApplier<TSettings> {
+        let sources = this._sources;
+        if (sources === null) {
+            sources = new SourceApplier<TSettings>(this);
+            this._sources = sources;
+        }
+        return sources;
+    }
+
+    /**
+     * Lays out again when the root width changed. After a render scale change the visible images are requested
+     * again unless a relayout of the same turn replaces them, or without lazy loading the score is rendered again
+     * unless a resize of the same turn does it; a pure scale change fires no `resize` event.
+     */
+    private _onSurfaceChanged(): void {
+        if (this._isDestroyed) {
+            return;
+        }
+        const isResize = this.surface.rootWidth !== this._renderer.width;
+        if (isResize) {
+            this.triggerResize();
+        }
+        if (!this._isRenderScaleChanged) {
+            return;
+        }
+        this._isRenderScaleChanged = false;
+        const model = this.surface.renderSurface;
+        if (model.lazyLoading()) {
+            const isRelayout =
+                isResize &&
+                this.surface.isVisible &&
+                Environment.getLayoutEngineFactory(this.settings.display.layoutMode).supportsResize;
+            if (!isRelayout) {
+                model.requestVisible();
+            }
+        } else if (!isResize && model.isRenderScaleSensitive && this.score) {
+            this.render();
+        }
+    }
+
+    /**
+     * Applies the results of the renderer to the surface on the UI thread, in the order the renderer produced them.
+     * The handlers come before any other handler of the renderer events.
+     */
+    private _setupRenderResultDelivery(): void {
+        const renderer = this._renderer;
+        const model = this.surface.renderSurface;
+        renderer.preRender.on(resize => {
+            const sessionId = renderer.renderSessionId;
+            this._onUi(() => {
+                this._startTime = Date.now();
+                const engine = this.settings.core.engine;
+                model.isRenderScaleSensitive = Environment.getRenderEngineFactory(engine).isRenderScaleSensitive;
+                model.setEngine(engine);
+                model.beginLayout(sessionId);
+                this._onRenderStarted(resize);
+            });
+        });
+        renderer.partialLayoutFinished.on(result => {
+            this._onUi(() => {
+                if (result.width > 0 || result.height > 0) {
+                    model.add(result, result.renderSessionId);
+                }
+            });
+        });
+        renderer.partialRenderFinished.on(result => {
+            this._onUi(() => {
+                model.fill(result, result.renderSessionId, result.renderScale);
+            });
+        });
+        renderer.renderFinished.on(result => {
+            this._onUi(() => {
+                this._onRenderFinished(result);
+                model.endLayout(result.renderSessionId, result.totalWidth, result.totalHeight);
+            });
+        });
+        renderer.postRenderFinished.on(() => {
+            this._onUi(() => {
+                const duration: number = Date.now() - this._startTime;
+                Logger.debug('rendering', `Rendering completed in ${duration}ms`);
+                this._onPostRenderFinished();
+            });
+        });
+        renderer.error.on(e => {
+            this._onUi(() => this.onError(e));
+        });
+    }
+
+    /**
+     * Runs `action` now on the UI thread, otherwise posts it there in order.
+     */
+    private _onUi(action: () => void): void {
+        if (this.platform.isUiThread) {
+            action();
+        } else {
+            this.platform.postToUi(action);
+        }
+    }
+
+    /**
+     * The first render once the surface is visible: the platform's own source if it has one, otherwise the loaded
+     * score unless it was already laid out at a visible size or a render waits for the platform.
+     */
+    private _initialRender(): void {
+        if (this._isDestroyed) {
+            return;
+        }
+        // rendering was possibly delayed due to invisible element
+        // in this case we need the correct width for autosize
+        this._renderer.width = this.surface.rootWidth;
+        this._renderer.updateSettings(this.settings);
+        const initial = this.platform.initialSource();
+        if (initial) {
+            const trackIndexes = initial.trackIndexes;
+            this.loadSource(initial.source, _ => trackIndexes);
+        } else if (this.score && !this._hasRenderedWhileVisible && this._deferredRender === null) {
+            this.render();
+        }
+    }
+
+    private _useWorkerRenderer(): boolean {
+        return (
+            this.settings.core.useWorkers &&
+            this.platform.areWorkersSupported &&
+            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
+        );
+    }
+
+    /**
+     * Renders with `instance`. Render requests of a renderer on the UI thread are collected and sent once per turn,
+     * so no partial renders run inside the layout pass of a host.
+     */
+    private _setRendererInstance(instance: IScoreRenderer): void {
+        this._renderer.instance = instance;
+        this.surface.requestScheduler =
+            instance instanceof ScoreRenderer ? flush => this.platform.beginInvoke(flush) : null;
+    }
+
     private _setupPlayerWrapper() {
-        const player = new AlphaSynthWrapper();
-        this._player = player;
+        const player = this._player;
         player.ready.on(() => {
-            this.loadMidiForScore();
+            // a player keeps a MIDI it received before it became ready
+            if (player.instance !== this._midiPlayer) {
+                this.loadMidiForScore();
+            }
         });
         player.readyForPlayback.on(() => {
             this._onPlayerReady();
-            if (this.tracks) {
-                for (const track of this.tracks) {
-                    const volume: number = track.playbackInfo.volume / 16;
-                    player.setChannelVolume(track.playbackInfo.primaryChannel, volume);
-                    player.setChannelVolume(track.playbackInfo.secondaryChannel, volume);
-                }
-            }
         });
         player.soundFontLoaded.on(this._onSoundFontLoaded.bind(this));
-        player.soundFontLoadFailed.on(e => {
-            this.onError(e);
-        });
+        player.soundFontLoadFailed.on(this._onSoundFontLoadFailed.bind(this));
         player.midiLoaded.on(this._onMidiLoaded.bind(this));
         player.midiLoadFailed.on(e => {
             this.onError(e);
@@ -498,7 +661,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.destroy()
@@ -506,8 +669,11 @@ export class AlphaTabApiBase<TSettings> {
      */
     public destroy(): void {
         this._isDestroyed = true;
+        this._loadGeneration++;
+        this._stopDeferredRender();
         this._player.destroy();
-        this.uiFacade.destroy();
+        this.platform.destroy();
+        this.surface.destroy();
         this._renderer.destroy();
 
         this._score = null;
@@ -519,16 +685,28 @@ export class AlphaTabApiBase<TSettings> {
         this._currentBeat = null;
         this._currentBeatBounds = null;
         this._previousCursorCache = null;
-        this._selectionStart = undefined;
-        this._selectionEnd = undefined;
+        this._pressedBeat = undefined;
+        this._pressedNote = undefined;
+        this._selection = undefined;
+        this._playbackRangeBeats = undefined;
     }
 
     /**
-     * Applies any changes that were done to the settings object.
+     * Applies any changes that were done to the settings object. With `change`, the method makes the changes itself and renders the loaded score again;
+     * without it, nothing is rendered.
+     * @param change Changes the settings object, which is passed to it ({@since 1.10.0}).
      * @remarks
-     * It also informs the {@link renderer} about any new values to consider.
      * By default alphaTab will not trigger any re-rendering or settings update just if the settings object itself was changed. This method must be called
-     * to trigger an update of the settings in all components. Then a re-rendering can be initiated using the {@link render} method.
+     * to trigger an update of the settings in all components, the {@link renderer} and the player included.
+     *
+     * There are two ways to call it:
+     *
+     * * With `change`, the method does everything in one call: it runs `change` on the {@link settings}, applies them and renders the loaded score again,
+     *   once. Without a loaded score nothing is rendered; the next score renders with the new settings.
+     * * Without `change`, the method applies what you already changed on {@link settings} and does not render. Call {@link render} afterwards to see
+     *   changes of the display or the notation. Changes of the player, like its mode or the cursor, need no render.
+     *
+     * On the web, `change` can also be a settings object; it is applied without rendering.
      *
      * @category Methods - Core
      * @since 0.9.4
@@ -536,6 +714,13 @@ export class AlphaTabApiBase<TSettings> {
      * JavaScript
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     *
+     * // changes, applies and renders
+     * api.updateSettings(settings => {
+     *     settings.display.scale = 2.0;
+     * });
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0;
      * api.updateSettings();
      * api.render();
@@ -546,22 +731,36 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      *
+     * // changes, applies and renders
+     * api.UpdateSettings(settings => settings.Display.Scale = 2.0);
+     *
+     * // the same in single steps
      * api.Settings.Display.Scale = 2.0;
      * api.UpdateSettings();
-     * api.Render()
+     * api.Render();
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      *
+     * // changes, applies and renders
+     * api.updateSettings { settings ->
+     *     settings.display.scale = 2.0
+     * }
+     *
+     * // the same in single steps
      * api.settings.display.scale = 2.0
      * api.updateSettings()
      * api.render()
      * ```
      */
-    public updateSettings(): void {
+    public updateSettings(change?: (settings: Settings) => void): void {
+        if (change) {
+            change(this.settings);
+        }
+
         this.settings.handleBackwardsCompatibility();
 
         const score = this.score;
@@ -575,33 +774,57 @@ export class AlphaTabApiBase<TSettings> {
         this._setupOrDestroyPlayer();
 
         this._onSettingsUpdated();
+
+        if (change && this.score) {
+            this.render();
+        }
     }
 
     private _updateRenderer() {
         const renderer = this._renderer;
-        if (
-            this.settings.core.useWorkers &&
-            this.uiFacade.areWorkersSupported &&
-            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
-        ) {
+        if (this._useWorkerRenderer()) {
             // switch from non-worker to worker renderer
             if (renderer.instance instanceof ScoreRenderer) {
                 renderer.destroy();
-                renderer.instance = this.uiFacade.createWorkerRenderer();
+                this._setRendererInstance(this.platform.createWorkerRenderer());
             }
         } else {
             // switch from worker to non-worker renderer
             if (!(renderer.instance instanceof ScoreRenderer)) {
                 renderer.destroy();
-                renderer.instance = new ScoreRenderer(this.settings);
+                this._setRendererInstance(new ScoreRenderer(this.settings));
             }
         }
     }
 
     /**
+     * Counts the requests that change the displayed score: a load or alphaTex starting, or another score rendered.
+     * A load applies its result only while the generation is still the one it started under.
+     */
+    private _loadGeneration: number = 0;
+    private _pendingLoadGeneration: number = -1;
+
+    /**
+     * The generation of the newest request that changes the displayed score.
+     * @internal
+     */
+    public get loadGeneration(): number {
+        return this._loadGeneration;
+    }
+
+    /**
+     * Whether a load started by {@link load} or {@link loadSource} has not completed and no newer request
+     * superseded it.
+     * @internal
+     */
+    public get isLoadPending(): boolean {
+        return this._pendingLoadGeneration === this._loadGeneration;
+    }
+
+    /**
      * Initiates a load of the score using the given data.
      * @returns true if the data object is supported and a load was initiated, otherwise false
-     * @param scoreData The data container supported by {@link IUiFacade}.  The supported types is depending on the platform:
+     * @param scoreData The score data. The supported types depend on the platform:
      *
      * * A `alphaTab.model.Score` instance (all platforms)
      * * A `ArrayBuffer` or `Uint8Array` containing one of the supported file formats (all platforms, native byte array or input streams on other platforms)
@@ -609,6 +832,10 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @param trackIndexes The indexes of the tracks from the song that should be rendered. If not provided, the first track of the
      * song will be shown.
+     * @remarks
+     * The newest request for the displayed score wins: when another `load`, a {@link tex} or the rendering of another
+     * score starts before a load completes, the result and the error of that load are dropped.
+     * Rendering other tracks of the displayed score does not affect a pending load.
      * @category Methods - Player
      * @since 0.9.4
      * @example
@@ -626,7 +853,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * contentResolver.openInputStream(uri).use {
@@ -635,19 +862,78 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public load(scoreData: unknown, trackIndexes?: number[]): boolean {
+        if (scoreData instanceof AlphaTabSource) {
+            return this.loadSource(scoreData, _ => trackIndexes);
+        }
         try {
-            return this.uiFacade.load(
-                scoreData,
-                score => {
-                    this.renderScore(score, trackIndexes);
-                },
-                error => {
-                    this.onError(error);
-                }
-            );
+            return this._load(scoreData, _ => trackIndexes);
         } catch (e) {
             this.onError(e as Error);
             return false;
+        }
+    }
+
+    /**
+     * Loads `source` like {@link load} or {@link tex}; the tracks to render are resolved once the score is loaded.
+     * Errors reach the error event. Does nothing once the API object is destroyed.
+     * @returns false if the platform does not support the source, and nothing was started.
+     * @internal
+     */
+    public loadSource(source: AlphaTabSource, resolveTracks: (score: Score) => number[] | undefined): boolean {
+        if (this._isDestroyed) {
+            return true;
+        }
+        let data: unknown;
+        switch (source.kind) {
+            case AlphaTabSourceKind.Tex:
+                this._tex(source.value as string, resolveTracks);
+                return true;
+            case AlphaTabSourceKind.Asset:
+                data = source;
+                break;
+            default:
+                data = source.value;
+                break;
+        }
+        try {
+            return this._load(data, resolveTracks);
+        } catch (e) {
+            this.onError(e as Error);
+            return true;
+        }
+    }
+
+    private _load(scoreData: unknown, resolveTracks: (score: Score) => number[] | undefined): boolean {
+        const previousPendingGeneration = this._pendingLoadGeneration;
+        this._loadGeneration++;
+        const generation = this._loadGeneration;
+        this._pendingLoadGeneration = generation;
+        try {
+            const accepted = this.platform.load(
+                scoreData,
+                score => {
+                    if (generation === this._loadGeneration) {
+                        this._pendingLoadGeneration = -1;
+                        this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined);
+                    }
+                },
+                error => {
+                    if (generation === this._loadGeneration) {
+                        this._pendingLoadGeneration = -1;
+                        this.onError(error);
+                    }
+                }
+            );
+            if (!accepted && generation === this._loadGeneration) {
+                this._loadGeneration = generation - 1;
+                this._pendingLoadGeneration = previousPendingGeneration;
+            }
+            return accepted;
+        } catch (e) {
+            if (generation === this._loadGeneration) {
+                this._pendingLoadGeneration = -1;
+            }
+            throw e;
         }
     }
 
@@ -675,13 +961,17 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.renderScore(generateScore(), alphaTab.collections.DoubleList(2, 3));
      * ```
      */
     public renderScore(score: Score, trackIndexes?: number[], renderHints?: RenderHints): void {
+        this._internalRenderTracks(score, this._tracksOf(score, trackIndexes), renderHints);
+    }
+
+    private _tracksOf(score: Score, trackIndexes: number[] | undefined): Track[] {
         const tracks: Track[] = [];
         if (!trackIndexes) {
             if (score.tracks.length > 0) {
@@ -698,13 +988,13 @@ export class AlphaTabApiBase<TSettings> {
                 }
             } else {
                 for (const index of trackIndexes) {
-                    if (index >= 0 && index <= score.tracks.length) {
+                    if (index >= 0 && index < score.tracks.length) {
                         tracks.push(score.tracks[index]);
                     }
                 }
             }
         }
-        this._internalRenderTracks(score, tracks, renderHints);
+        return tracks;
     }
 
     /**
@@ -732,7 +1022,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.renderTracks(alphaTab.collections.List(
@@ -762,6 +1052,7 @@ export class AlphaTabApiBase<TSettings> {
     private _internalRenderTracks(score: Score, tracks: Track[], renderHints: RenderHints | undefined): void {
         ModelUtils.applyPitchOffsets(this.settings, score);
         if (score !== this.score) {
+            this._loadGeneration++;
             this._score = score;
             this._tracks = tracks;
             this._tickCache = null;
@@ -770,6 +1061,11 @@ export class AlphaTabApiBase<TSettings> {
                 this._trackIndexes.push(track.index);
             }
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
+            this._resetTrackMix(score);
+            this._isBeatMouseDown = false;
+            if (this._selection || this.playbackRange) {
+                this.playbackRange = null;
+            }
             let generateMidi = this._onScoreLoaded(score);
             if (generateMidi && !this._canRenderBeforeMidi(score)) {
                 this.loadMidiForScore();
@@ -782,12 +1078,6 @@ export class AlphaTabApiBase<TSettings> {
         } else {
             this._tracks = tracks;
 
-            const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-            const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-            if (this._tickCache) {
-                this._tickCache.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
-            }
-
             this._trackIndexes = [];
             for (const track of tracks) {
                 this._trackIndexes.push(track.index);
@@ -799,55 +1089,51 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Starts a new score with the notated mix: no program, balance, mute, solo or live transposition, and a mix factor of 1 on the
+     * channels of its tracks. Before `scoreLoaded`, so mixer changes made there apply.
+     */
+    private _resetTrackMix(score: Score): void {
+        const player = this._player;
+        player.resetChannelStates();
+        for (const track of score.tracks) {
+            player.setChannelVolume(track.playbackInfo.primaryChannel, 1);
+            player.setChannelVolume(track.playbackInfo.secondaryChannel, 1);
+        }
+    }
+
+    /**
+     * Lays out again at the current root width. A root without width keeps its layout until it has one again.
      * @internal
      */
     public triggerResize(): void {
-        if (!this.container.isVisible) {
-            Logger.warning(
+        if (!this.surface.isVisible) {
+            Logger.debug(
                 'Rendering',
                 'AlphaTab container was invisible while autosizing, waiting for element to become visible'
             );
-            this.uiFacade.rootContainerBecameVisible.on(() => {
-                Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
-                this.triggerResize();
-            });
-        } else {
+            this.surface.whenVisible(this._resizeOnceVisible);
+        } else if (this.surface.rootWidth > 0) {
             const resizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
             resizeEventInfo.oldWidth = this._renderer.width;
-            resizeEventInfo.newWidth = this.container.width;
+            resizeEventInfo.newWidth = this.surface.rootWidth;
             resizeEventInfo.settings = this.settings;
             this._onResize(resizeEventInfo);
+            this._hasRenderedWhileVisible = true;
             this._renderer.updateSettings(this.settings);
-            this._renderer.width = this.container.width;
+            this._renderer.width = this.surface.rootWidth;
             this._renderer.resizeRender();
         }
     }
 
-    private _appendRenderResult(result: RenderFinishedEventArgs, isLast: boolean): void {
-        // resizing the canvas and wrapper elements at the end is enough
-        // it avoids flickering on resizes and re-renders.
-        // the individual partials are anyhow sized correctly
-        if (isLast) {
-            this.canvasElement.width = result.totalWidth;
-            this.canvasElement.height = result.totalHeight;
-            if (this._cursorWrapper) {
-                this._cursorWrapper.width = result.totalWidth;
-                this._cursorWrapper.height = result.totalHeight;
-            }
-        }
+    /**
+     * The one pending wait of {@link triggerResize} for the surface to become visible.
+     */
+    private readonly _resizeOnceVisible: () => void;
 
-        if (result.width > 0 || result.height > 0) {
-            this.uiFacade.beginAppendRenderResults(result);
-        }
-
-        if (isLast) {
-            this.uiFacade.beginAppendRenderResults(null);
-        }
-    }
-
-    private _updateRenderResult(result: RenderFinishedEventArgs | null): void {
-        if (result && result.renderResult) {
-            this.uiFacade.beginUpdateRenderResults(result);
+    private _onVisibleForResize(): void {
+        if (this.surface.rootWidth !== this._renderer.width) {
+            Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
+            this.triggerResize();
         }
     }
 
@@ -873,19 +1159,24 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.tex("\\title 'Test' . 3.3.4");
      * ```
      */
     public tex(tex: string, tracks?: number[]): void {
+        this._tex(tex, _ => tracks);
+    }
+
+    private _tex(tex: string, resolveTracks: (score: Score) => number[] | undefined): void {
+        this._loadGeneration++;
         try {
             const parser = new AlphaTexImporter();
             parser.logErrors = true;
             parser.initFromString(tex, this.settings);
             const score: Score = parser.readScore();
-            this.renderScore(score, tracks);
+            this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined);
         } catch (e) {
             this.onError(e as Error);
         }
@@ -896,6 +1187,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * AlphaTab only supports SoundFont2 and SoundFont3 {@since 1.4.0} encoded soundfonts for loading. To load a soundfont the player must be enabled in advance.
      *
+     * Loading a soundfont while one is loaded pauses a playing player. The first soundfont does not pause it: a playback that
+     * started without one continues, and the sound joins at the current position.
+     *
      * @param data The data object to decode. The supported data types is depending on the platform.
      *
      * * A `ArrayBuffer` or `Uint8Array` (all platforms, native byte array or input streams on other platforms)
@@ -903,6 +1197,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @param append Whether to fully replace or append the data from the given soundfont.
      * @returns `true` if the passed in object is a supported format and loading was initiated, otherwise `false`.
+     * Without a {@link player} nothing is loaded and a warning is logged.
      *
      * @category Methods - Player
      * @since 0.9.4
@@ -921,7 +1216,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * contentResolver.openInputStream(uri).use {
@@ -930,7 +1225,17 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public loadSoundFont(data: unknown, append: boolean = false): boolean {
-        return this.uiFacade.loadSoundFont(data, append);
+        if (!this.player) {
+            // a download may end after the API object was destroyed
+            if (!this._isDestroyed) {
+                Logger.warning(
+                    'AlphaSynth',
+                    'The SoundFont is not loaded: no player exists. The player is disabled, or its mode is EnabledAutomatic and no score is loaded yet.'
+                );
+            }
+            return false;
+        }
+        return this.platform.loadSoundFont(data, append);
     }
 
     /**
@@ -965,7 +1270,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.loadSoundFont(readResource("guitars.sf2"), true)
@@ -1002,19 +1307,50 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.render()
      * ```
      */
     public render(renderHints?: RenderHints): void {
-        if (this.uiFacade.canRender) {
+        if (this.platform.canRender) {
+            this._stopDeferredRender();
+            const score = this.score;
+            if (this._tickCache && score) {
+                this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
+            }
             // when font is finally loaded, start rendering
-            this._renderer.width = this.container.width;
+            this._hasRenderedWhileVisible = this._hasRenderedWhileVisible || this.surface.isVisible;
+            this._renderer.width = this.surface.rootWidth;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
         } else {
-            this.uiFacade.canRenderChanged.on(() => this.render(renderHints));
+            this._deferRender(renderHints);
+        }
+    }
+
+    /**
+     * Renders once the platform can render, with the hints of the latest call.
+     */
+    private _deferRender(renderHints: RenderHints | undefined): void {
+        this._deferredRenderHints = renderHints;
+        if (this._deferredRender !== null) {
+            return;
+        }
+        const canRenderChanged = this.platform.canRenderChanged;
+        const onCanRenderChanged = () => {
+            this.render(this._deferredRenderHints);
+        };
+        this._deferredRender = () => canRenderChanged.off(onCanRenderChanged);
+        canRenderChanged.on(onCanRenderChanged);
+    }
+
+    private _stopDeferredRender(): void {
+        const stop = this._deferredRender;
+        if (stop !== null) {
+            this._deferredRender = null;
+            this._deferredRenderHints = undefined;
+            stop();
         }
     }
 
@@ -1066,7 +1402,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.customCursorHandler = CustomCursorHandler();
@@ -1080,22 +1416,29 @@ export class AlphaTabApiBase<TSettings> {
         if (this._customCursorHandler === value) {
             return;
         }
-        const currentHandler = this._customCursorHandler ?? this._defaultCursorHandler;
-
         this._customCursorHandler = value;
-        if (this._cursorWrapper) {
-            const cursors = new Cursors(
-                this._cursorWrapper,
-                this._barCursor!,
-                this._beatCursor!,
-                this._selectionWrapper!
-            );
+        this._setCursorPlacement(value ? new CursorHandlerPlacement(value, this._binding.cursors) : null);
+    }
 
-            currentHandler?.onDetach(cursors);
+    /**
+     * Places the cursors with `value` in place of the built-in placement; `null` uses the built-in placement of
+     * `player.enableAnimatedBeatCursor`. While the cursors are shown, the active placement is detached and the new
+     * one attached.
+     */
+    private _setCursorPlacement(value: ICursorPlacement | null): void {
+        if (this._customCursorPlacement === value) {
+            return;
+        }
+        const currentPlacement = this._customCursorPlacement ?? this._defaultCursorPlacement;
+
+        this._customCursorPlacement = value;
+        const cursors = this.surface.cursors;
+        if (cursors.isVisible) {
+            currentPlacement?.onDetach(cursors);
             if (value) {
                 value.onAttach(cursors);
-            } else if (this._defaultCursorHandler) {
-                this._defaultCursorHandler!.onAttach(cursors);
+            } else if (this._defaultCursorPlacement) {
+                this._defaultCursorPlacement.onAttach(cursors);
             }
         }
     }
@@ -1113,14 +1456,15 @@ export class AlphaTabApiBase<TSettings> {
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
      * api.customScrollHandler = {
      *   forceScrollTo(currentBeatBounds) {
-     *     const scroll = api.uiFacade.getScrollElement();
+     *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, currentBeatBounds.barBounds.masterBarBounds.realBounds.y, 0);
      *   },
-     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, relativePosition, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
-     *     const scroll = api.uiFacade.getScrollElement();
+     *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
+     *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, startBeat.barBounds.masterBarBounds.realBounds.y, 0);
-     *   }
-     * }
+     *   },
+     *   [Symbol.dispose]() {}
+     * };
      * ```
      *
      * @example
@@ -1131,7 +1475,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.customScrollHandler = CustomScrollHandler();
@@ -1147,6 +1491,8 @@ export class AlphaTabApiBase<TSettings> {
      * exact midi ticks when beats are played.
      *
      * The {@link MidiTickLookup.findBeat} method allows a lookup of the beat related to a given input midi tick.
+     * The tick cache also provides the times of bars and beats in milliseconds and converts between ticks and milliseconds,
+     * on the score's time axis or the one of the sync points the player uses (see {@link MidiTickLookup.tickToTime}).
      *
      * @category Properties - Player
      * @since 1.2.3
@@ -1155,7 +1501,10 @@ export class AlphaTabApiBase<TSettings> {
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
      * const lookupResult = api.tickCache.findBeat(new Set([0, 1]), 100);
-     * const currentBeat = lookupResult?.currentBeat;
+     * const currentBeat = lookupResult?.beat;
+     * if (currentBeat) {
+     *     const beatStartMillis = api.tickCache.getBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
@@ -1163,15 +1512,22 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      * var lookupResult = api.TickCache.FindBeat(new AlphaTab.Core.EcmaScript.Set(0, 1), 100);
-     * var currentBeat = lookupResult?.CurrentBeat;
+     * var currentBeat = lookupResult?.Beat;
+     * if (currentBeat != null)
+     * {
+     *     var beatStartMillis = api.TickCache.GetBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val lookupResult = api.tickCache.findBeat(alphaTab.core.ecmaScript.Set(0, 1), 100);
-     * val currentBeat = lookupResult?.CurrentBeat;
+     * val currentBeat = lookupResult?.beat
+     * if (currentBeat != null) {
+     *     val beatStartMillis = api.tickCache.getBeatStartTime(currentBeat)
+     * }
      * ```
      */
     public get tickCache(): MidiTickLookup | null {
@@ -1234,7 +1590,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * setupPlayerEvents(api.player)
@@ -1249,6 +1605,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Gets whether the synthesizer is ready for playback. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before: with the song loaded and no soundfont yet, the synthesizer plays silently, the cursor,
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, and the sound joins when the soundfont is loaded.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1266,7 +1625,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * if (api.isReadyForPlayback) api.play()
@@ -1297,7 +1656,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * if (api.playerState != PlayerState.Playing) api.play()
@@ -1308,9 +1667,11 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The current master volume as percentage (0-1).
+     * The current master volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the master volume of the overall audio being played. The volume is annotated in percentage where 1.0 would be the normal volume and 0.5 only 50%.
+     * At 1.0 the synthesizer plays at its reference level, a normal listening level with headroom for songs with many tracks;
+     * the volume scales it linearly. Values up to 3.0 amplify the synthesizer.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1328,7 +1689,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.masterVolume = 0.5
@@ -1343,9 +1704,10 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The metronome volume as percentage (0-1).
+     * The metronome volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the volume of the metronome. By default the metronome is disabled but can be enabled by setting the volume different.
+     * The synthesizer plays the metronome: it is not heard while {@link isSynthesizerEnabled} is `false`.
      * @category Properties - Player
      * @defaultValue `0`
      * @since 0.9.4
@@ -1364,7 +1726,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.metronomeVolume = 0.5
@@ -1382,6 +1744,8 @@ export class AlphaTabApiBase<TSettings> {
      * The volume of the count-in metronome ticks.
      * @remarks
      * Gets or sets the volume of the metronome during the count-in of the song. By default the count-in is disabled but can be enabled by setting the volume different.
+     * The count-in has the tempo and time signature of the place where the playback starts. There is no count-in while a
+     * backing track or external media drives the time.
      * @category Properties - Player
      * @since 1.1.0
      * @defaultValue `0`
@@ -1400,7 +1764,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.countInVolume = 0.5
@@ -1457,7 +1821,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...);
      * api.midiEventsPlayedFilter = alphaTab.collections.List<alphaTab.midi.MidiEventType>( alphaTab.midi.MidiEventType.AlphaTabMetronome )
@@ -1479,7 +1843,10 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The position within the song in midi ticks.
+     * The position within the song in midi ticks. A quarter note has 960 ticks, at every tempo.
+     * @remarks
+     * Setting it seeks: a backing track or external media is sent the media time the sync points map the
+     * tick to, and the synthesizer continues at the tick.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1497,7 +1864,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.tickPosition = 4000
@@ -1513,6 +1880,11 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The position within the song in milliseconds
+     * @remarks
+     * The song's own time at the score tempo (and playback speed), in every player mode: with sync points
+     * it is not the time of the backing track or external media. Setting it seeks to the tick of that
+     * time; the media is sent the media time the sync points map the tick to.
+     * The time is 0 at the start of the first bar; pre-beat grace notes before it play at negative times.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1530,7 +1902,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.timePosition = 4000
@@ -1555,6 +1927,8 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The total length of the song in milliseconds.
+     * @remarks
+     * Measured like {@link timePosition}, from the start of the first bar.
      * @category Properties - Player
      * @since 1.6.2
      */
@@ -1566,6 +1940,9 @@ export class AlphaTabApiBase<TSettings> {
      * The range of the song that should be played.
      * @remarks
      * Gets or sets the range of the song that should be played. The range is defined in midi ticks or the whole song is played if the range is set to null
+     *
+     * The beats of the range are highlighted in the score, also after it is rendered again. Setting the range ends a
+     * selection started by {@link highlightPlaybackRange} or by the user. Another score starts without a range.
      * @category Properties - Player
      * @defaultValue `null`
      * @since 0.9.4
@@ -1584,7 +1961,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playbackRange = PlaybackRange.apply {
@@ -1598,11 +1975,17 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     public set playbackRange(value: PlaybackRange | null) {
+        this._setPlaybackRange(value, undefined);
+    }
+
+    private _setPlaybackRange(value: PlaybackRange | null, beats: BeatRange | undefined): void {
         this._player.playbackRange = value;
         if (this._tickCache) {
             this._tickCache.playbackRange = value;
         }
-        this._updateSelectionCursor(value);
+        this._playbackRangeBeats = beats;
+        this._selection = undefined;
+        this._updateRangeHighlight();
     }
 
     /**
@@ -1627,7 +2010,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playbackSpeed = 0.5
@@ -1663,7 +2046,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.isLooping = true
@@ -1684,27 +2067,302 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Whether the synthesizer plays the song.
+     * @remarks
+     * When `false`, no synthesizer is created for the song: playback needs no SoundFont, worker or audio
+     * device, and the backing track or external media (if any) alone is heard. {@link playBeat} and
+     * {@link playNote} still work once a SoundFont is loaded. Changing it during playback keeps the
+     * position and the play state.
+     *
+     * Each change of {@link PlayerSettings.playerMode} sets it to the mode's value: `true` for
+     * `EnabledSynthesizer`, `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`,
+     * `false` for `EnabledBackingTrack` and `EnabledExternalMedia`; `EnabledAutomatic` counts as
+     * `EnabledSynthesizer` until a score with a backing track resolves it to `EnabledBackingTrack`. It reads
+     * the preset also before the player exists, and a value set then is kept when the player of that mode is
+     * created.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isSynthesizerEnabled}).
+     * @category Properties - Player
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.isSynthesizerEnabled = false; // only the original audio is heard
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.IsSynthesizerEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.isSynthesizerEnabled = false
+     * ```
+     */
+    public get isSynthesizerEnabled(): boolean {
+        const mode = this._resolvePlayerMode();
+        return mode === this._switchPresetMode
+            ? this._player.isSynthesizerEnabled
+            : SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+    }
+
+    public set isSynthesizerEnabled(value: boolean) {
+        const mode = this._resolvePlayerMode();
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isMediaEnabled = true;
+        }
+        this._player.isSynthesizerEnabled = value;
+    }
+
+    /**
+     * The volume of the synthesizer as percentage (1 = 100 %).
+     * @remarks
+     * The volume of everything the synthesizer plays (song, metronome, count-in, {@link playBeat} and
+     * {@link playNote}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it sets
+     * the balance between the synthesizer and the backing track or external media.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.synthesizerVolume}).
+     * @category Properties - Player
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.synthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.SynthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.synthesizerVolume = 0.5
+     * ```
+     */
+    public get synthesizerVolume(): number {
+        return this._player.synthesizerVolume;
+    }
+
+    public set synthesizerVolume(value: number) {
+        this._player.synthesizerVolume = value;
+    }
+
+    /**
+     * Whether the backing track or external media takes part in the playback.
+     * @remarks
+     * When `false`, alphaTab pauses the media, sends it no seeks, rates or play commands and ignores its
+     * time; an enabled synthesizer plays the song on its own along the same time axis (the sync points).
+     * When set to `true` again, the media is sought to the media time of the current position and
+     * started when playing; the position does not jump. Changing it during playback keeps the position and
+     * the play state. Without a media (`EnabledSynthesizer`) it has no effect. When {@link isSynthesizerEnabled} is `false`
+     * too, the song plays on without sound.
+     *
+     * Each change of {@link PlayerSettings.playerMode} sets it to `true`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isMediaEnabled}).
+     * @category Properties - Player
+     * @defaultValue `true`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.isMediaEnabled = false; // the synthesizer plays instead of the original audio
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.IsMediaEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.isMediaEnabled = false
+     * ```
+     */
+    public get isMediaEnabled(): boolean {
+        return this._resolvePlayerMode() === this._switchPresetMode ? this._player.isMediaEnabled : true;
+    }
+
+    public set isMediaEnabled(value: boolean) {
+        const mode = this._resolvePlayerMode();
+        this._player.isMediaEnabled = value;
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+        }
+    }
+
+    /**
+     * The volume of the backing track or external media as percentage (1 = 100 %).
+     * @remarks
+     * Applied as `masterVolume` of the backing track output or the {@link IExternalMediaHandler},
+     * multiplied with {@link masterVolume}.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.mediaVolume}).
+     * @category Properties - Player
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.mediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.MediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.mediaVolume = 0.5
+     * ```
+     */
+    public get mediaVolume(): number {
+        return this._player.mediaVolume;
+    }
+
+    public set mediaVolume(value: number) {
+        this._player.mediaVolume = value;
+    }
+
+    /**
+     * Whether the player gets the score's sync points.
+     * @remarks
+     * When `true`, the score's sync points are given to the player whenever the MIDI is generated and on
+     * {@link updateSyncPoints}, in every player mode: they define the time axis the media's times are read
+     * on and the synthesizer plays along. When `false`, the player gets an empty list now and on every later
+     * MIDI generation, and plays at the score tempo (the timing of `EnabledSynthesizer` in 1.9). Changing
+     * it applies at once.
+     * @category Properties - Player
+     * @defaultValue `true`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.useSyncPoints = false;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.UseSyncPoints = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.useSyncPoints = false
+     * ```
+     */
+    public get useSyncPoints(): boolean {
+        return this._useSyncPoints;
+    }
+
+    public set useSyncPoints(value: boolean) {
+        if (value === this._useSyncPoints) {
+            return;
+        }
+        this._useSyncPoints = value;
+        if (value) {
+            this.updateSyncPoints();
+        } else if (this.score) {
+            this._applySyncPoints([]);
+        }
+    }
+
+    /**
+     * Sets the switches of {@link player} to the preset of `mode` when it differs from the mode they started
+     * from, so a switch set before the player exists survives the creation of the player of the same mode.
+     */
+    private _applySwitchPreset(mode: PlayerMode): void {
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isMediaEnabled = true;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+        }
+    }
+
+    /**
+     * The player mode the settings resolve to; `EnabledAutomatic` resolves by the backing track of the
+     * score and to `EnabledSynthesizer` while no score is loaded.
+     */
+    private _resolvePlayerMode(): PlayerMode {
+        const mode = this.settings.player.playerMode;
+        if (mode !== PlayerMode.EnabledAutomatic) {
+            return mode;
+        }
+        return this.score?.backingTrack?.rawAudioFile ? PlayerMode.EnabledBackingTrack : PlayerMode.EnabledSynthesizer;
+    }
+
+    /**
+     * The media kind of a resolved player mode: 0 none, 1 backing track, 2 external media, -1 no player.
+     */
+    private _mediaKind(mode: PlayerMode): number {
+        switch (mode) {
+            case PlayerMode.EnabledSynthesizer:
+                return 0;
+            case PlayerMode.EnabledBackingTrack:
+            case PlayerMode.EnabledBackingTrackWithSynthesizer:
+                return 1;
+            case PlayerMode.EnabledExternalMedia:
+            case PlayerMode.EnabledExternalMediaWithSynthesizer:
+                return 2;
+            default:
+                return -1;
+        }
+    }
+
+    /**
      *
      * @returns true if a new player was created, false if no player was created (includes destroy & reuse of the current one)
      */
     private _setupOrDestroyPlayer(): boolean {
-        let mode = this.settings.player.playerMode;
-        if (mode === PlayerMode.EnabledAutomatic) {
-            const score = this.score;
-            if (!score) {
-                return false;
-            }
-
-            if (score?.backingTrack?.rawAudioFile) {
-                mode = PlayerMode.EnabledBackingTrack;
-            } else {
-                mode = PlayerMode.EnabledSynthesizer;
-            }
+        if (this.settings.player.playerMode === PlayerMode.EnabledAutomatic && !this.score) {
+            return false;
         }
+        const mode = this._resolvePlayerMode();
 
         let newPlayer: IAlphaSynth | null = null;
         if (mode !== this._actualPlayerMode) {
+            const kind = this._mediaKind(mode);
+            if (kind > 0 && kind === this._mediaKind(this._actualPlayerMode) && this._player.instance) {
+                // the same media kind: the preset applies to the player, which keeps position and state
+                this._applySwitchPreset(mode);
+                this._actualPlayerMode = mode;
+                this._updateCursors();
+                return false;
+            }
             this._destroyPlayer();
+            // kept by the wrapper and applied to the new player
+            this._applySwitchPreset(mode);
             this._updateCursors();
 
             switch (mode) {
@@ -1712,13 +2370,15 @@ export class AlphaTabApiBase<TSettings> {
                     newPlayer = null;
                     break;
                 case PlayerMode.EnabledSynthesizer:
-                    newPlayer = this.uiFacade.createWorkerPlayer();
+                    newPlayer = this.platform.createWorkerPlayer();
                     break;
                 case PlayerMode.EnabledBackingTrack:
-                    newPlayer = this.uiFacade.createBackingTrackPlayer();
+                case PlayerMode.EnabledBackingTrackWithSynthesizer:
+                    newPlayer = this.platform.createBackingTrackPlayer();
                     break;
                 case PlayerMode.EnabledExternalMedia:
-                    newPlayer = new ExternalMediaPlayer(this.settings.player.bufferTimeInMilliseconds);
+                case PlayerMode.EnabledExternalMediaWithSynthesizer:
+                    newPlayer = this.platform.createExternalMediaPlayer();
                     break;
             }
         } else {
@@ -1741,8 +2401,72 @@ export class AlphaTabApiBase<TSettings> {
      * Re-creates the midi for the current score and loads it.
      * @remarks
      * This will result in the player to stop playback. Some setting changes require re-genration of the midi song.
+     *
+     * The loaded song starts at its beginning. alphaTab cannot keep the position itself: after an edit of the score
+     * only the application knows where the position has moved to. To continue playback, remember the position and
+     * the play state, set the position again in {@link midiLoaded}, and call {@link play} once this method returned,
+     * as the examples show. A new handler of `midiLoaded` is called at once with the song loaded before; the handler
+     * skips this call.
      * @category Methods - Player
      * @since 1.6.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const tick = api.tickPosition; // or the tick the edit moved the position to
+     * const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+     * let unsubscribe = null;
+     * unsubscribe = api.midiLoaded.on(() => {
+     *     if (!unsubscribe) {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.tickPosition = tick;
+     * });
+     * api.loadMidiForScore();
+     * if (wasPlaying) {
+     *     api.play();
+     * }
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var tick = api.TickPosition;
+     * var wasPlaying = api.PlayerState == PlayerState.Playing;
+     * Action? unsubscribe = null;
+     * unsubscribe = api.MidiLoaded.On(e =>
+     * {
+     *     if (unsubscribe == null)
+     *     {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.TickPosition = tick;
+     * });
+     * api.LoadMidiForScore();
+     * if (wasPlaying)
+     * {
+     *     api.Play();
+     * }
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val tick = api.tickPosition
+     * val wasPlaying = api.playerState == PlayerState.Playing
+     * var unsubscribe: (() -> Unit)? = null
+     * unsubscribe = api.midiLoaded.on { _ ->
+     *     val u = unsubscribe ?: return@on
+     *     u()
+     *     api.tickPosition = tick
+     * }
+     * api.loadMidiForScore()
+     * if (wasPlaying) {
+     *     api.play()
+     * }
+     * ```
      */
     public loadMidiForScore(): void {
         if (!this.score) {
@@ -1756,50 +2480,95 @@ export class AlphaTabApiBase<TSettings> {
         const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile);
         const generator: MidiFileGenerator = new MidiFileGenerator(score, this.settings, handler);
 
-        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-        generator.tickLookup.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
+        generator.tickLookup.multiBarRestInfo = this._buildMultiBarRestInfo(score);
 
         // we pass the transposition pitches separately to alphaSynth.
         generator.applyTranspositionPitches = false;
 
         generator.generate();
-        this._tickCache = generator.tickLookup;
-        this._tickCache.playbackRange = this.playbackRange;
+        const tickCache = generator.tickLookup;
+        tickCache.playbackRange = this.playbackRange;
+        // the generation filled the times with its sync points
+        const syncPoints: BackingTrackSyncPoint[] = this._useSyncPoints ? generator.syncPoints : [];
+        if (!this._useSyncPoints) {
+            tickCache.updateSyncPoints(syncPoints);
+        }
+        this._tickCache = tickCache;
+        this._syncPoints = syncPoints;
 
         this._onMidiLoad(midiFile);
 
         const player = this._player;
         player.midiTickShift = handler.tickShift;
+        player.midiTimeShift = tickCache.timeShift;
+        this._midiPlayer = player.instance;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
-        player.updateSyncPoints(generator.syncPoints);
+        // a `midiLoaded` handler may have changed them
+        player.updateSyncPoints(this._syncPoints);
         player.applyTranspositionPitches(generator.transpositionPitches);
     }
 
     /**
+     * Gives the player and the tick cache the same sync points.
+     */
+    private _applySyncPoints(syncPoints: BackingTrackSyncPoint[]) {
+        this._syncPoints = syncPoints;
+        this._player.updateSyncPoints(syncPoints);
+        this._tickCache?.updateSyncPoints(syncPoints);
+    }
+
+    /**
+     * The multi-bar rest groups of the displayed bars as the layout of the current settings shows them.
+     */
+    private _buildMultiBarRestInfo(score: Score): Map<number, number[]> | null {
+        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
+        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
+        return ModelUtils.buildMultiBarRestInfo(
+            this.tracks,
+            startIndex,
+            endIndex,
+            this.settings.display.layoutMode === LayoutMode.Parchment
+        );
+    }
+
+    /**
      * Triggers an update of the sync points for the current score after modification within the data model
+     * @remarks
+     * The player gets the sync points in every player mode; with {@link useSyncPoints} set to `false` it gets none.
+     *
+     * While a backing track or external media plays, the media keeps its time and the position moves to the tick
+     * the media time has on the new sync points. Otherwise, also while the synthesizer plays without a media, the
+     * position stays and the media is sent to the new media time of the position. {@link useSyncPoints} follows the
+     * same rule.
      * @category Methods - Player
      * @since 1.6.0
      */
     public updateSyncPoints() {
-        if (!this.score) {
+        if (!this.score || !this._useSyncPoints) {
             return;
         }
 
-        const score = this.score!;
-        const player = this._player;
-        player.updateSyncPoints(MidiFileGenerator.generateSyncPoints(score));
+        this._applySyncPoints(MidiFileGenerator.generateSyncPoints(this.score!));
     }
 
     /**
      * Changes the volume of the given tracks.
      * @param tracks The tracks for which the volume should be changed.
-     * @param volume The volume to set for all tracks in percent (0-1)
+     * @param volume The factor applied on top of the notated volume of the tracks: `1` (the default) plays them at
+     * their notated volume, `0` silences them, values above `1` make them louder.
      *
      * @remarks
      * This will result in a volume change of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be changed as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
+     * {@link loadMidiForScore}, and when the player changes. It can be set before a player exists. A new score starts
+     * with the factor `1` for its tracks, before {@link scoreLoaded} fires, so a factor set in `scoreLoaded` applies to
+     * it. The same applies to {@link changeTrackProgram}, {@link changeTrackBalance}, {@link changeTrackSolo},
+     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts with its own instruments and
+     * balance and without solo, mute and live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -1820,7 +2589,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...);
      * api.changeTrackVolume(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0], api.score.tracks[1]), 1.5);
@@ -1835,6 +2604,105 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Plays the given tracks with another instrument while the song plays, without changing the song.
+     * @param tracks The tracks for which the instrument should be changed.
+     * @param program The MIDI program (0-127) the tracks play with, on percussion tracks the drum kit, or `null` to play
+     * the instruments of the song again.
+     *
+     * @remarks
+     * The program replaces every instrument and bank the tracks have in the song, from the next note on. Tracks without
+     * percussion play it from bank 0 of the SoundFont. The data model does not change: files exported from the score keep
+     * the instruments of the song, and {@link exportAudio} uses only {@link AudioExportOptions.trackProgram}.
+     * {@link playBeat} and {@link playNote} play with the program.
+     *
+     * With a SoundFont of compressed samples (SF3), notes of a new instrument stay silent until its samples are decoded.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The program stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own instruments.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackProgram([api.score.tracks[0]], 30); // distortion guitar
+     * api.changeTrackProgram([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, 30); // distortion guitar
+     * api.ChangeTrackProgram(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 30.0); // distortion guitar
+     * api.changeTrackProgram(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackProgram(tracks: Track[], program: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelProgram(track.playbackInfo.primaryChannel, program);
+            this._player.setChannelProgram(track.playbackInfo.secondaryChannel, program);
+        }
+    }
+
+    /**
+     * Moves the given tracks to the left or right while the song plays, without changing the song.
+     * @param tracks The tracks for which the balance should be changed.
+     * @param balance The balance the tracks play with: `0` is left, `8` the center, `16` right, like
+     * {@link PlaybackInformation.balance}. `null` plays the balance of the song again.
+     *
+     * @remarks
+     * The balance replaces every balance the tracks have in the song; sounding notes move at once. The data model does
+     * not change: files exported from the score keep the balance of the song, and {@link exportAudio} uses only
+     * {@link AudioExportOptions.trackBalance}. {@link playBeat} and {@link playNote} play with the balance.
+     *
+     * The primary and secondary MIDI channel of the tracks change. Tracks sharing a channel, like all tracks with a
+     * single percussion staff, change together; the last call wins. The balance stays as described at
+     * {@link changeTrackVolume}; a new score starts with its own balance.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.changeTrackBalance([api.score.tracks[0]], 0); // left
+     * api.changeTrackBalance([api.score.tracks[0]], null); // as in the song
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, 0); // left
+     * api.ChangeTrackBalance(new Track[] { api.Score.Tracks[0] }, null); // as in the song
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), 0.0); // left
+     * api.changeTrackBalance(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0]), null); // as in the song
+     * ```
+     */
+    public changeTrackBalance(tracks: Track[], balance: number | null): void {
+        for (const track of tracks) {
+            this._player.setChannelBalance(track.playbackInfo.primaryChannel, balance);
+            this._player.setChannelBalance(track.playbackInfo.secondaryChannel, balance);
+        }
+    }
+
+    /**
      * Changes the given tracks to be played solo or not.
      * @param tracks The list of tracks to play solo or not.
      * @param solo If set to true, the tracks will be added to the solo list. If false, they are removed.
@@ -1843,6 +2711,10 @@ export class AlphaTabApiBase<TSettings> {
      * If any track is set to solo, all other tracks are muted, unless they are also flagged as solo.
      * This will result in a solo playback of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be played as they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The solo state stored in a file ({@link PlaybackInformation.isSolo}) is not applied to the playback. A new score
+     * starts without solo; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -1861,7 +2733,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.changeTrackSolo(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0], api.score.tracks[1]), true);
@@ -1882,6 +2754,10 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This will result in a muting of the primary and secondary midi channel that the track uses
      * for playback. If the track shares the channels with another track, all tracks will be muted as during playback they cannot be distinguished.
+     * All tracks with a single percussion staff share one channel; the last call wins.
+     *
+     * The mute state stored in a file ({@link PlaybackInformation.isMute}) is not applied to the playback. A new score
+     * starts without mute; the state stays as described at {@link changeTrackVolume}.
      * @category Methods - Player
      * @since 0.9.4
      *
@@ -1900,7 +2776,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.changeTrackMute(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0], api.score.tracks[1]), true);
@@ -1920,6 +2796,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * These pitches are additional to the ones applied to the song via the settings and data model and allows a more live-update via a UI.
+     * Percussion tracks are not transposed.
      * @category Methods - Player
      * @since 1.4.0
      *
@@ -1940,7 +2817,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...);
      * api.changeTrackTranspositionPitch(alphaTab.collections.List<alphaTab.model.Track>(api.score.tracks[0], api.score.tracks[1]), 3);
@@ -1956,6 +2833,10 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Starts the playback of the current song.
+     * @remarks
+     * The song must be loaded into the player. In synthesizer mode a SoundFont is not needed to start: until one is loaded
+     * the playback is silent while the cursor, {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, also
+     * when the browser keeps the audio context suspended. The sound joins at the current position when the SoundFont is loaded.
      * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
      * @category Methods - Player
      * @since 0.9.4
@@ -1975,7 +2856,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.play()
@@ -2005,7 +2886,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.pause();
@@ -2037,7 +2918,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playPause()
@@ -2069,7 +2950,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.stop()
@@ -2083,11 +2964,19 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers the play of the given beat.
      * @param beat the single beat to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual beats need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested beat.
-     * It is a playback of audio separate to the main song playback.
-     * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
+     * The beat plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the beat plays.
+     *
+     * The beat sounds as in the song: with the latest instrument change up to the beat in its staff and voice, the master
+     * volume, the track volume, the track transposition and the playback speed. Track mute and solo, the metronome and
+     * the count-in do not apply. A new `playBeat`/`playNote` replaces a beat that is still sounding. The beat plays in
+     * every player mode once a sound font is loaded; in backing-track and external-media mode load one with
+     * `loadSoundFont`. Without a sound font nothing plays and a warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2106,7 +2995,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playBeat(api.score.tracks[0].staves[0].bars[0].voices[0].beats[0])
@@ -2121,19 +3010,30 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleBeat(beat);
 
-        this._player.playOneTimeMidiFile(midiFile);
+        this._playOneTime(midiFile);
     }
 
     /**
      * Triggers the play of the given note.
      * @param note the single note to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual notes need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested note.
-     * It is a playback of audio separate to the main song playback.
+     * The note plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the note plays.
+     *
+     * The note sounds as in the song: with the master volume, the track volume, the track transposition and the
+     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
+     * replaces a note that is still sounding. The note plays in every player mode once a sound font is loaded; in
+     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
+     * warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2152,7 +3052,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playNote(api.score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0]);
@@ -2167,15 +3067,79 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleNote(note);
 
-        this._player.playOneTimeMidiFile(midiFile);
+        this._playOneTime(midiFile);
     }
 
-    private _cursorWrapper: IContainer | null = null;
-    private _barCursor: IContainer | null = null;
-    private _beatCursor: IContainer | null = null;
-    private _selectionWrapper: IContainer | null = null;
+    /**
+     * Releases the resources `playBeat` and `playNote` keep between calls.
+     * @remarks
+     * Releases the resources `playBeat` and `playNote` keep between calls. In `EnabledBackingTrack` and
+     * `EnabledExternalMedia` this includes the audio output used for these previews; in
+     * `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` only their synthesizer is
+     * released, and the audio output keeps playing the song. A beat that is still sounding may stop. The next
+     * `playBeat`/`playNote` creates them again and needs a few hundred milliseconds longer in backing-track and
+     * external-media mode.
+     *
+     * alphaTab also releases them on its own once `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` passed after
+     * the last `playBeat`/`playNote`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.releaseOneTimeSynthesizer}).
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.releaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ReleaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * Android
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.releaseOneTimeSynthesizer()
+     * ```
+     */
+    public releaseOneTimeSynthesizer(): void {
+        this._player.releaseOneTimeSynthesizer();
+    }
+
+    private _oneTimeRelease: (() => void) | null = null;
+    private _oneTimeReleaseDelay: number = 0;
+
+    private _playOneTime(midiFile: MidiFile): void {
+        this._player.playOneTimeMidiFile(midiFile);
+        const timeout = this.settings.player.oneTimeSynthesizerIdleTimeoutInMilliseconds;
+        if (timeout < 0) {
+            this._oneTimeReleaseDelay = -1;
+            return;
+        }
+        // a release never cuts a sounding one-shot (at most 10 s long)
+        const delay = Math.max(timeout, 10000);
+        if (!this._oneTimeRelease || this._oneTimeReleaseDelay !== delay) {
+            this._oneTimeReleaseDelay = delay;
+            this._oneTimeRelease = this.platform.throttle(() => {
+                // a throttle armed before a setting change does not release
+                if (!this._isDestroyed && this._oneTimeReleaseDelay === delay) {
+                    this.releaseOneTimeSynthesizer();
+                }
+            }, delay);
+        }
+        this._oneTimeRelease();
+    }
+
     private _previousTick: number = 0;
     private _currentBeat: MidiTickLookupFindBeatResult | null = null;
     private _currentBeatBounds: BeatBounds | null = null;
@@ -2184,39 +3148,28 @@ export class AlphaTabApiBase<TSettings> {
     private _previousCursorCache: BoundsLookup | null = null;
 
     private _destroyCursors(): void {
-        if (!this._cursorWrapper) {
+        const cursors = this.surface.cursors;
+        if (!cursors.isVisible) {
             return;
         }
-        const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-        cursorHandler?.onDetach(
-            new Cursors(this._cursorWrapper, this._barCursor!, this._beatCursor!, this._selectionWrapper!)
-        );
-        this.uiFacade.destroyCursors();
-        this._cursorWrapper = null;
-        this._barCursor = null;
-        this._beatCursor = null;
-        this._selectionWrapper = null;
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement;
+        placement?.onDetach(cursors);
+        cursors.hide();
     }
 
     private _createCursors() {
-        if (this._cursorWrapper) {
+        const cursors = this.surface.cursors;
+        if (cursors.isVisible) {
             return;
         }
-        const cursors = this.uiFacade.createCursors();
-        if (cursors) {
-            // store options and created elements for fast access
-            this._cursorWrapper = cursors.cursorWrapper;
-            this._barCursor = cursors.barCursor;
-            this._beatCursor = cursors.beatCursor;
-            this._selectionWrapper = cursors.selectionWrapper;
-            const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-            cursorHandler?.onAttach(cursors);
+        cursors.show();
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement;
+        placement?.onAttach(cursors);
+        this._isInitialBeatCursorUpdate = true;
 
-            this._isInitialBeatCursorUpdate = true;
-        }
         const currentBeat = this._currentBeat;
         if (currentBeat) {
-            this._cursorUpdateBeat(currentBeat, false, this._previousTick > 10, 1, true);
+            this._cursorUpdateBeat(currentBeat, false, this._previousTick > 10, this.playbackSpeed, true);
         }
     }
 
@@ -2227,25 +3180,25 @@ export class AlphaTabApiBase<TSettings> {
         const enable = this._hasCursor;
         if (enable) {
             this._createCursors();
-        } else if (!enable && this._cursorWrapper) {
+        } else {
             this._destroyCursors();
         }
     }
 
     private _cursorHandlerMode = false;
     private _updateCursorHandler() {
-        const currentHandler = this._defaultCursorHandler;
+        const currentPlacement = this._defaultCursorPlacement;
 
         const cursorHandlerMode = this.settings.player.enableAnimatedBeatCursor;
         // no change
-        if (currentHandler !== undefined && this._cursorHandlerMode === cursorHandlerMode) {
+        if (currentPlacement !== null && this._cursorHandlerMode === cursorHandlerMode) {
             return;
         }
 
         if (cursorHandlerMode) {
-            this._defaultCursorHandler = new ToNextBeatAnimatingCursorHandler();
+            this._defaultCursorPlacement = new ToNextBeatAnimatingCursorPlacement();
         } else {
-            this._defaultCursorHandler = new NonAnimatingCursorHandler();
+            this._defaultCursorPlacement = new NonAnimatingCursorPlacement();
         }
         this._cursorHandlerMode = cursorHandlerMode;
     }
@@ -2265,8 +3218,7 @@ export class AlphaTabApiBase<TSettings> {
         // destroy current handler in favor of new one
         if (currentHandler) {
             currentHandler[Symbol.dispose]();
-            const scroll = this.uiFacade.getScrollContainer();
-            this.uiFacade.stopScrolling(scroll);
+            this.surface.stopScrolling();
         }
         this._scrollHandlerMode = scrollMode;
         this._scrollHandlerVertical = isVertical;
@@ -2276,11 +3228,7 @@ export class AlphaTabApiBase<TSettings> {
                 this._defaultScrollHandler = undefined;
                 break;
             case ScrollMode.Continuous:
-                if (isVertical) {
-                    this._defaultScrollHandler = new VerticalContinuousScrollHandler<TSettings>(this);
-                } else {
-                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler<TSettings>(this);
-                }
+                this._defaultScrollHandler = this._createContinuousScrollHandler();
                 break;
             case ScrollMode.OffScreen:
                 if (isVertical) {
@@ -2300,11 +3248,19 @@ export class AlphaTabApiBase<TSettings> {
         }
     }
 
+    private _createContinuousScrollHandler(): IScrollHandler {
+        if (this._scrollHandlerVertical) {
+            return new VerticalContinuousScrollHandler<TSettings>(this);
+        }
+        return new HorizontalContinuousScrollHandler<TSettings>(this);
+    }
+
     /**
      * updates the cursors to highlight the beat at the specified tick position
      * @param tick
      * @param stop
-     * @param shouldScroll whether we should scroll to the bar (if scrolling is active)
+     * @param shouldScroll whether we should scroll to the bar also while not playing (if scrolling is active);
+     * updates during playback always scroll.
      */
     private _cursorUpdateTick(
         tick: number,
@@ -2376,7 +3332,7 @@ export class AlphaTabApiBase<TSettings> {
         this._previousCursorCache = cache;
         this._previousStateForCursor = this._player.state;
 
-        this.uiFacade.beginInvoke(() => {
+        this.platform.beginInvoke(() => {
             this._internalCursorUpdateBeat(
                 lookupResult,
                 stop,
@@ -2391,17 +3347,105 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Initiates a scroll to the cursor.
+     * @remarks
+     * The cursor follows a seek a moment later. To show a place right after a seek, use {@link scrollToBeat}.
+     *
+     * With {@link ScrollMode.Off} and no {@link customScrollHandler} nothing scrolls.
      * @since 1.2.3
      * @category Methods - Player
      */
     public scrollToCursor() {
-        const beatBounds = this._currentBeatBounds;
+        // the bounds of the cursor are those of the previous layout until it is placed again
+        const currentBeat = this._currentBeat;
+        const currentBounds = currentBeat ? this.boundsLookup?.findBeat(currentBeat.beat) : null;
+        const beatBounds = currentBounds ?? this._currentBeatBounds;
         if (beatBounds) {
             const handler = this.customScrollHandler ?? this._defaultScrollHandler;
             if (handler) {
                 handler.forceScrollTo(beatBounds);
             }
         }
+    }
+
+    /**
+     * Scrolls to a beat, independent of the player, the playback position and the cursor.
+     * @param beat The beat to show.
+     * @returns `true` if the beat or its bar is displayed, `false` if there is nothing to scroll to: the score is not
+     * rendered yet or the bar is outside of {@link DisplaySettings.startBar} and {@link DisplaySettings.barCount}.
+     * @remarks
+     * The beat is shown where the {@link PlayerSettings.scrollMode} shows the played beat, including
+     * {@link PlayerSettings.scrollOffsetX} and {@link PlayerSettings.scrollOffsetY}. {@link ScrollMode.OffScreen}
+     * scrolls only if the bar is not fully visible, {@link ScrollMode.Off} scrolls like {@link ScrollMode.Continuous}.
+     * A {@link customScrollHandler} gets a call of `forceScrollTo` instead.
+     *
+     * A beat which is not displayed itself, because its track is not shown or a multi-bar rest contains it, scrolls to
+     * its bar. While the song plays, the next played beat scrolls back to the cursor.
+     * @since 1.10.0
+     * @category Methods - Player
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * // the first beat of bar 17
+     * api.scrollToBeat(api.tracks[0].staves[0].bars[16].voices[0].beats[0]);
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * // the first beat of bar 17
+     * api.ScrollToBeat(api.Tracks[0].Staves[0].Bars[16].Voices[0].Beats[0]);
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * // the first beat of bar 17
+     * api.scrollToBeat(api.tracks[0].staves[0].bars[16].voices[0].beats[0])
+     * ```
+     */
+    public scrollToBeat(beat: Beat): boolean {
+        const beatBounds = this.boundsLookup?.findBeat(beat) ?? this._barAsBeatBounds(beat);
+        if (!beatBounds) {
+            return false;
+        }
+        const handler = this.customScrollHandler ?? this._defaultScrollHandler ?? this._createContinuousScrollHandler();
+        handler.forceScrollTo(beatBounds);
+        return true;
+    }
+
+    /**
+     * The bounds of the displayed bar, or multi-bar rest, containing `beat`.
+     */
+    private _barAsBeatBounds(beat: Beat): BeatBounds | null {
+        const cache = this.boundsLookup;
+        if (!cache) {
+            return null;
+        }
+        const barIndex = beat.voice.bar.index;
+        let masterBarBounds = cache.findMasterBarByIndex(barIndex);
+        const multiBarRestInfo = this._tickCache?.multiBarRestInfo;
+        if (!masterBarBounds && multiBarRestInfo) {
+            for (const [firstIndex, additionalIndexes] of multiBarRestInfo) {
+                if (barIndex > firstIndex && barIndex <= firstIndex + additionalIndexes.length) {
+                    masterBarBounds = cache.findMasterBarByIndex(firstIndex);
+                }
+            }
+        }
+        if (!masterBarBounds || masterBarBounds.bars.length === 0) {
+            return null;
+        }
+
+        const barBounds = masterBarBounds.bars[0];
+        const beatBounds = new BeatBounds();
+        beatBounds.beat = beat;
+        beatBounds.barBounds = barBounds;
+        beatBounds.visualBounds = barBounds.visualBounds;
+        beatBounds.realBounds = barBounds.realBounds;
+        beatBounds.onNotesX = barBounds.realBounds.x;
+        return beatBounds;
     }
 
     private _internalCursorUpdateBeat(
@@ -2415,13 +3459,13 @@ export class AlphaTabApiBase<TSettings> {
     ) {
         const beat = lookupResult.beat;
         const nextBeat = lookupResult.nextBeat?.beat;
-        let duration = lookupResult.duration;
+        // respect speed
+        let duration = lookupResult.duration / cursorSpeed;
         const beatsToHighlight = lookupResult.beatLookup.highlightedBeats;
         const cursorMode = lookupResult.cursorMode;
-        const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-
-        const beatCursor = this._beatCursor;
-        const barCursor = this._barCursor;
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement!;
+        const cursors = this.surface.cursors;
+        const hasCursors = cursors.isVisible;
 
         const barBoundings: MasterBarBounds = beatBoundings.barBounds.masterBarBounds;
         const barBounds: Bounds = barBoundings.visualBounds;
@@ -2429,8 +3473,8 @@ export class AlphaTabApiBase<TSettings> {
         const previousBeatBounds = this._currentBeatBounds;
         this._currentBeatBounds = beatBoundings;
 
-        if (barCursor) {
-            cursorHandler.placeBarCursor(barCursor, beatBoundings);
+        if (hasCursors) {
+            placement.placeBarCursor(cursors, beatBoundings);
         }
 
         const isPlayingUpdate = this._player.state === PlayerState.Playing && !stop;
@@ -2451,7 +3495,7 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         let startBeatX = beatBoundings.onNotesX;
-        if (beatCursor) {
+        if (hasCursors) {
             const animationWidth = nextBeatX - beatBoundings.onNotesX;
             const relativePosition = this._previousTick - lookupResult!.start;
             let ratioPosition = lookupResult.tickDuration > 0 ? relativePosition / lookupResult.tickDuration : 0;
@@ -2461,9 +3505,6 @@ export class AlphaTabApiBase<TSettings> {
             }
             startBeatX = beatBoundings.onNotesX + animationWidth * ratioPosition;
             duration -= duration * ratioPosition;
-
-            // respect speed
-            duration = duration / cursorSpeed;
 
             if (isPlayingUpdate) {
                 // we do not "reset" the cursor if we are smoothly moving from left to right.
@@ -2477,22 +3518,15 @@ export class AlphaTabApiBase<TSettings> {
                     barBounds.h !== previousBeatBounds.barBounds.masterBarBounds.visualBounds.h;
 
                 if (jumpCursor) {
-                    cursorHandler.placeBeatCursor(beatCursor, beatBoundings, startBeatX);
+                    placement.placeBeatCursor(cursors, beatBoundings, startBeatX);
                 }
 
-                this.uiFacade.beginInvoke(() => {
-                    cursorHandler.transitionBeatCursor(
-                        beatCursor,
-                        beatBoundings,
-                        startBeatX,
-                        nextBeatX,
-                        duration,
-                        cursorMode
-                    );
+                this.platform.beginInvoke(() => {
+                    placement.transitionBeatCursor(cursors, beatBoundings, startBeatX, nextBeatX, duration, cursorMode);
                 });
             } else {
                 duration = 0;
-                cursorHandler.placeBeatCursor(beatCursor, beatBoundings, startBeatX);
+                placement.placeBeatCursor(cursors, beatBoundings, startBeatX);
             }
 
             this._isInitialBeatCursorUpdate = false;
@@ -2501,7 +3535,7 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         // if playing, animate the cursor to the next beat
-        this.uiFacade.removeHighlights();
+        this.surface.renderSurface.removeHighlights();
 
         // actively playing? -> animate cursor and highlight items
         let shouldNotifyBeatChange = false;
@@ -2509,15 +3543,13 @@ export class AlphaTabApiBase<TSettings> {
             if (this.settings.player.enableElementHighlighting) {
                 for (const highlight of beatsToHighlight) {
                     const className: string = BeatContainerGlyph.getGroupId(highlight.beat);
-                    this.uiFacade.highlightElements(className, beat.voice.bar.index);
+                    this.surface.renderSurface.highlight(className, beat.voice.bar.index);
                 }
             }
 
             shouldScroll = !stop;
             shouldNotifyBeatChange = true;
         }
-
-
 
         const handler = this.customScrollHandler ?? this._defaultScrollHandler;
         if (shouldScroll && !this._isBeatMouseDown && handler) {
@@ -2540,6 +3572,11 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * This event is fired when the played beat changed.
+     *
+     * @remarks
+     * It fires together with the update of the cursor: not for bars which are not displayed (see
+     * {@link DisplaySettings.startBar}), and in a hidden browser tab not before the tab is visible again.
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} fire in both cases.
      *
      * @eventProperty
      * @category Events - Player
@@ -2565,7 +3602,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playedBeatChanged.on { beat ->
@@ -2580,7 +3617,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.playedBeatChanged as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'playedBeatChanged', beat);
+        this.platform.triggerEvent('playedBeatChanged', beat);
     }
 
     /**
@@ -2588,6 +3625,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @remarks
      * Unlike the {@link playedBeatChanged} event this event contains the beats of all tracks and voices independent of them being rendered.
+     * It fires together with {@link playedBeatChanged}, so not for bars which are not displayed.
      *
      * @eventProperty
      * @category Events - Player
@@ -2613,7 +3651,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.activeBeatsChanged.on { args ->
@@ -2629,13 +3667,23 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.activeBeatsChanged as EventEmitterOfT<ActiveBeatsChangedEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'activeBeatsChanged', e);
+        this.platform.triggerEvent('activeBeatsChanged', e);
     }
 
     private _isBeatMouseDown: boolean = false;
-    private _isNoteMouseDown: boolean = false;
-    private _selectionStart?: SelectionInfo;
-    private _selectionEnd?: SelectionInfo;
+    private _pressedNote?: Note;
+    /**
+     * The beat of a press which is a click until it reaches another beat.
+     */
+    private _pressedBeat?: Beat;
+    /**
+     * The highlighted beats which are not applied as playback range.
+     */
+    private _selection?: BeatRange;
+    /**
+     * The beats the playback range was applied from, in order.
+     */
+    private _playbackRangeBeats?: BeatRange;
 
     /**
      * This event is fired whenever a the user presses the mouse button on a beat.
@@ -2663,7 +3711,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.beatMouseDown.on { beat ->
@@ -2699,7 +3747,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.beatMouseMove.on { beat ->
@@ -2739,7 +3787,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.beatMouseUp.on { beat ->
@@ -2780,7 +3828,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.noteMouseDown.on { note ->
@@ -2822,7 +3870,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.noteMouseMove.on { note ->
@@ -2866,7 +3914,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.noteMouseUp.on { note ->
@@ -2877,82 +3925,129 @@ export class AlphaTabApiBase<TSettings> {
      */
     public readonly noteMouseUp: IEventEmitterOfT<Note | null> = new EventEmitterOfT<Note | null>();
 
+    /**
+     * This event is fired when the user clicks or taps a beat: a press and release that did not start a selection of a playback range and was not
+     * cancelled. The beat is the one that was pressed. Holding a finger or pen to select is no click.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.BeatClicked.On(beat => api.PlayBeat(beat));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.beatClicked.on { beat -> api.playBeat(beat) }
+     * ```
+     */
+    public readonly beatClicked: IEventEmitterOfT<Beat> = new EventEmitterOfT<Beat>();
+
+    /**
+     * This event is fired when the user clicks or taps a note, after {@link beatClicked}. The note is the one that was pressed. It is only fired if
+     * {@link CoreSettings.includeNoteBounds} is enabled.
+     * @eventProperty
+     * @internal web
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.NoteClicked.On(note => api.PlayNote(note));
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.noteClicked.on { note -> api.playNote(note) }
+     * ```
+     */
+    public readonly noteClicked: IEventEmitterOfT<Note> = new EventEmitterOfT<Note>();
+
     private get _hasCursor() {
         return this.settings.player.playerMode !== PlayerMode.Disabled && this.settings.player.enableCursor;
     }
 
-    private _onBeatMouseDown(originalEvent: IMouseEventArgs, beat: Beat): void {
+    private _onBeatMouseDown(originalEvent: SurfacePointerEventArgs, beat: Beat): void {
+        if (this._isDestroyed) {
+            return;
+        }
+
+        this._pressedBeat = beat;
+        this._isBeatMouseDown = true;
+        (this.beatMouseDown as EventEmitterOfT<Beat>).trigger(beat);
+        this.platform.triggerEvent('beatMouseDown', beat, originalEvent.nativeEvent);
+    }
+
+    private _onNoteMouseDown(originalEvent: SurfacePointerEventArgs, note: Note): void {
+        if (this._isDestroyed) {
+            return;
+        }
+
+        this._pressedNote = note;
+        (this.noteMouseDown as EventEmitterOfT<Note>).trigger(note);
+        this.platform.triggerEvent('noteMouseDown', note, originalEvent.nativeEvent);
+    }
+
+    private _onBeatMouseMove(originalEvent: SurfacePointerEventArgs, beat: Beat): void {
         if (this._isDestroyed) {
             return;
         }
 
         if (this._hasCursor && this.settings.player.enablePlaybackRangeSelection) {
-            this._selectionStart = { beat };
-            this._selectionEnd = undefined;
-        }
-        this._isBeatMouseDown = true;
-        (this.beatMouseDown as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseDown', beat, originalEvent);
-    }
-
-    private _onNoteMouseDown(originalEvent: IMouseEventArgs, note: Note): void {
-        if (this._isDestroyed) {
-            return;
-        }
-
-        this._isNoteMouseDown = true;
-        (this.noteMouseDown as EventEmitterOfT<Note>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseDown', note, originalEvent);
-    }
-
-    private _onBeatMouseMove(originalEvent: IMouseEventArgs, beat: Beat): void {
-        if (this._isDestroyed) {
-            return;
-        }
-
-        if (this.settings.player.enablePlaybackRangeSelection) {
-            if (!this._selectionEnd || this._selectionEnd.beat !== beat) {
-                // ensure we do not clear the selection until we have different beats
-                const hasRange = this._selectionStart?.beat !== beat;
-                if (hasRange) {
-                    this._selectionEnd = { beat };
-                    this._cursorSelectRange(this._selectionStart, this._selectionEnd);
-                }
+            // without both, the selection of this press was cancelled or applied
+            const startBeat = this._pressedBeat ?? this._selection?.startBeat;
+            const isSelected = !this._pressedBeat && this._selection?.endBeat === beat;
+            if (startBeat && startBeat !== beat && !isSelected) {
+                this.highlightPlaybackRange(startBeat, beat);
             }
         }
         (this.beatMouseMove as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseMove', beat, originalEvent);
+        this.platform.triggerEvent('beatMouseMove', beat, originalEvent.nativeEvent);
     }
 
-    private _onNoteMouseMove(originalEvent: IMouseEventArgs, note: Note): void {
+    private _onNoteMouseMove(originalEvent: SurfacePointerEventArgs, note: Note): void {
         if (this._isDestroyed) {
             return;
         }
 
         (this.noteMouseMove as EventEmitterOfT<Note>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseMove', note, originalEvent);
+        this.platform.triggerEvent('noteMouseMove', note, originalEvent.nativeEvent);
     }
 
-    private _onBeatMouseUp(originalEvent: IMouseEventArgs, beat: Beat | null): void {
+    private _onBeatMouseUp(originalEvent: SurfacePointerEventArgs, beat: Beat | null): void {
         if (this._isDestroyed) {
             return;
         }
 
         if (this._hasCursor) {
-            let shouldSeekToBeat = beat && this.settings.player.enableSeekToClick;
+            let seekBeat: Beat | null = beat;
             if (this.settings.player.enablePlaybackRangeSelection) {
-                if (this._internalApplyPlaybackRangeFromHighlight()) {
-                    shouldSeekToBeat = false;
+                if (!this._pressedBeat) {
+                    this.applyPlaybackRangeFromHighlight();
+                    seekBeat = null;
+                } else if (this.settings.player.resetPlaybackRangeOnClick) {
+                    this.playbackRange = null;
+                    seekBeat = this._pressedBeat;
                 }
             }
 
-            if (shouldSeekToBeat) {
-                this._seekToBeat(beat!);
+            if (seekBeat && this.settings.player.enableSeekToClick) {
+                this._seekToBeat(seekBeat);
             }
         }
 
         (this.beatMouseUp as EventEmitterOfT<Beat | null>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseUp', beat, originalEvent);
+        this.platform.triggerEvent('beatMouseUp', beat, originalEvent.nativeEvent);
     }
 
     private _seekToBeat(beat: Beat) {
@@ -2962,12 +4057,9 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         this._currentBeat = null;
-        const realStartMasterBarStart: number = tickCache.getMasterBarStart(beat.voice.bar.masterBar);
-        const startBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(beat);
-        const startBeatPlaybackStart = startBeatPlaybackRange?.startTick ?? beat.playbackStart;
 
         // clamp to playback range
-        let beatTick = realStartMasterBarStart + startBeatPlaybackStart;
+        let beatTick = this._getBeatStart(tickCache, beat);
         const playbackRange = this.playbackRange;
         if (playbackRange) {
             if (beatTick < playbackRange.startTick) {
@@ -2983,114 +4075,98 @@ export class AlphaTabApiBase<TSettings> {
         this.tickPosition = beatTick;
     }
 
-    private _onNoteMouseUp(originalEvent: IMouseEventArgs, note: Note | null): void {
+    private _getBeatStart(tickCache: MidiTickLookup, beat: Beat): number {
+        const beatStart = tickCache.getRelativeBeatPlaybackRange(beat)?.startTick ?? beat.playbackStart;
+        return tickCache.getMasterBarStart(beat.voice.bar.masterBar) + beatStart;
+    }
+
+    private _onNoteMouseUp(originalEvent: SurfacePointerEventArgs, note: Note | null): void {
         if (this._isDestroyed) {
             return;
         }
 
         (this.noteMouseUp as EventEmitterOfT<Note | null>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseUp', note, originalEvent);
+        this.platform.triggerEvent('noteMouseUp', note, originalEvent.nativeEvent);
     }
 
-    private _updateSelectionCursor(range: PlaybackRange | null) {
-        if (!this._tickCache) {
+    private _onClick(beat: Beat, note: Note | undefined): void {
+        if (this._isDestroyed) {
             return;
         }
-        if (range) {
-            const startBeat = this._tickCache.findBeat(this._trackIndexLookup!, range.startTick);
-            const endBeat = this._tickCache.findBeat(this._trackIndexLookup!, range.endTick);
-            if (startBeat && endBeat) {
-                const selectionStart: SelectionInfo = { beat: startBeat.beat };
-                const selectionEnd: SelectionInfo = { beat: endBeat.beat };
-                this._cursorSelectRange(selectionStart, selectionEnd);
-            }
-        } else {
-            this._cursorSelectRange(undefined, undefined);
+
+        (this.beatClicked as EventEmitterOfT<Beat>).trigger(beat);
+        if (note && !this._isDestroyed) {
+            (this.noteClicked as EventEmitterOfT<Note>).trigger(note);
         }
     }
 
     private _setupClickHandling(): void {
-        this.canvasElement.mouseDown.on(e => {
-            if (!e.isLeftMouseButton) {
-                return;
-            }
+        const surface = this.surface;
+        surface.pointerPressed.on(e => {
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {
                 e.preventDefault();
             }
             this._isBeatMouseDown = false;
-            this._isNoteMouseDown = false;
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            this._pressedNote = undefined;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseDown(e, beat);
 
                 if (this.settings.core.includeNoteBounds) {
-                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY);
+                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseDown(e, note);
                     }
                 }
             }
         });
-        this.canvasElement.mouseMove.on(e => {
+        surface.pointerMoved.on(e => {
             if (!this._isBeatMouseDown) {
                 return;
             }
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseMove(e, beat);
 
-                if (this._isNoteMouseDown) {
-                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY);
+                if (this._pressedNote) {
+                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseMove(e, note);
                     }
                 }
             }
         });
-        this.canvasElement.mouseUp.on(e => {
+        surface.pointerReleased.on(e => {
             if (!this._isBeatMouseDown) {
                 return;
             }
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {
                 e.preventDefault();
             }
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
+            // a selection started by this press took the pressed beat over
+            const clickedBeat = e.canClick ? this._pressedBeat : undefined;
+            const clickedNote = this._pressedNote;
             try {
                 this._onBeatMouseUp(e, beat);
 
-                if (this._isNoteMouseDown) {
+                if (this._pressedNote) {
                     if (beat) {
-                        const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY) ?? null;
+                        const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y) ?? null;
                         this._onNoteMouseUp(e, note);
                     } else {
                         this._onNoteMouseUp(e, null);
                     }
                 }
+
+                if (clickedBeat) {
+                    this._onClick(clickedBeat, clickedNote);
+                }
             } finally {
                 this._isBeatMouseDown = false;
-                this._isNoteMouseDown = false;
+                this._pressedNote = undefined;
             }
         });
-    }
-
-    /**
-     * Rebuilds the selection highlight against the current layout. A selection without an end beat yields an empty highlight.
-     */
-    private _refreshSelectionHighlight() {
-        if (!this._selectionStart) {
-            return;
-        }
-        this._selectionStart.bounds = undefined;
-        if (this._selectionEnd) {
-            this._selectionEnd.bounds = undefined;
-        }
-        this._cursorSelectRange(this._selectionStart, this._selectionEnd);
     }
 
     /**
@@ -3099,8 +4175,12 @@ export class AlphaTabApiBase<TSettings> {
      * @param endBeat The end beat where the selection should end.
      *
      * @remarks
-     * Unlike actually setting {@link playbackRange} this method only places the selection markers without actually
-     * changing the playback range. This method can be used when building custom selection systems (e.g. having draggable handles).
+     * This starts a selection: the markers show the given beats instead of the {@link playbackRange}, which does not
+     * change. The selection stays, also across renders, until it is applied with {@link applyPlaybackRangeFromHighlight},
+     * cancelled with {@link clearPlaybackRangeHighlight} or replaced by setting {@link playbackRange}. The markers show
+     * nothing if both beats are the same.
+     *
+     * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
      * @since 1.8.0
@@ -3126,7 +4206,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val startBeat = api.score.tracks[0].staves[0].bars[0].voices[0].beats[0]
@@ -3135,15 +4215,18 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public highlightPlaybackRange(startBeat: Beat, endBeat: Beat) {
-        this._selectionStart = { beat: startBeat };
-        this._selectionEnd = { beat: endBeat };
-        this._cursorSelectRange(this._selectionStart, this._selectionEnd);
+        this._pressedBeat = undefined;
+        this._selection = { startBeat, endBeat };
+        this._updateRangeHighlight();
     }
 
     /**
-     * Applies the playback range from the currently highlighted range.
+     * Applies the current selection as playback range.
      *
      * @remarks
+     * Sets {@link playbackRange} to the beats selected by {@link highlightPlaybackRange}, keeps them highlighted and
+     * moves the playback position to the first one. Without a selection nothing happens.
+     *
      * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
@@ -3172,7 +4255,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val startBeat = api.score.tracks[0].staves[0].bars[0].voices[0].beats[0]
@@ -3182,76 +4265,64 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public applyPlaybackRangeFromHighlight() {
-        this._internalApplyPlaybackRangeFromHighlight();
-    }
-
-    private _internalApplyPlaybackRangeFromHighlight() {
-        if (this._selectionEnd) {
-            const startTick: number =
-                this._tickCache?.getBeatStart(this._selectionStart!.beat) ??
-                this._selectionStart!.beat.absolutePlaybackStart;
-            const endTick: number =
-                this._tickCache?.getBeatStart(this._selectionEnd!.beat) ??
-                this._selectionEnd!.beat.absolutePlaybackStart;
-            if (endTick < startTick) {
-                const t: SelectionInfo = this._selectionStart!;
-                this._selectionStart = this._selectionEnd;
-                this._selectionEnd = t;
-            }
-        } else if (!this.settings.player.resetPlaybackRangeOnClick) {
-            // no new range selected -> do not reset playback range if respective option is set
-            return false;
+        const selection = this._selection;
+        const tickCache = this._tickCache;
+        if (!selection || !tickCache) {
+            return;
         }
 
-        if (this._selectionStart && this._tickCache) {
-            // get the start and stop ticks (which consider properly repeats)
-            const tickCache: MidiTickLookup = this._tickCache;
-            const realStartMasterBarStart: number = tickCache.getMasterBarStart(
-                this._selectionStart.beat.voice.bar.masterBar
-            );
-            const startBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(this._selectionStart.beat);
-            const startBeatPlaybackStart = startBeatPlaybackRange?.startTick ?? this._selectionStart.beat.playbackStart;
-
-            let seekToStart = this.settings.player.enableSeekToClick;
-
-            // set playback range
-            if (this._selectionEnd && this._selectionStart.beat !== this._selectionEnd.beat) {
-                seekToStart = true;
-                const realEndMasterBarStart: number = tickCache.getMasterBarStart(
-                    this._selectionEnd.beat.voice.bar.masterBar
-                );
-                const endBeatPlaybackRange = tickCache.getRelativeBeatPlaybackRange(this._selectionEnd.beat);
-                const endBeatPlaybackEnd =
-                    endBeatPlaybackRange?.endTick ??
-                    this._selectionEnd.beat.playbackStart + this._selectionEnd.beat.playbackDuration;
-                const range = new PlaybackRange();
-                range.startTick = realStartMasterBarStart + startBeatPlaybackStart;
-                range.endTick = realEndMasterBarStart + endBeatPlaybackEnd - 50;
-                this.playbackRange = range;
-            } else if (this.settings.player.resetPlaybackRangeOnClick) {
-                this._selectionStart = undefined;
+        if (selection.startBeat === selection.endBeat) {
+            if (this.settings.player.resetPlaybackRangeOnClick) {
                 this.playbackRange = null;
-                this._cursorSelectRange(this._selectionStart, this._selectionEnd);
+            } else {
+                this.clearPlaybackRangeHighlight();
             }
-
-            if (seekToStart) {
-                this._currentBeat = null; // reset current beat so it is updating the cursor
-                if (this._player.state === PlayerState.Paused) {
-                    this._cursorUpdateTick(realStartMasterBarStart + startBeatPlaybackStart, false, 1);
-                }
-                this.tickPosition = realStartMasterBarStart + startBeatPlaybackStart;
+            if (this.settings.player.enableSeekToClick) {
+                this._seekToBeat(selection.startBeat);
             }
+            return;
         }
 
-        return true;
+        const beats = this._sortBeats(selection);
+        const endBeat = beats.endBeat;
+        const endBeatEnd =
+            tickCache.getRelativeBeatPlaybackRange(endBeat)?.endTick ??
+            endBeat.playbackStart + endBeat.playbackDuration;
+        const range = new PlaybackRange();
+        range.startTick = this._getBeatStart(tickCache, beats.startBeat);
+        range.endTick = tickCache.getMasterBarStart(endBeat.voice.bar.masterBar) + endBeatEnd - 50;
+        const restBars = tickCache.multiBarRestInfo?.get(endBeat.voice.bar.index);
+        if (restBars) {
+            range.endTick = tickCache.getMasterBar(this.score!.masterBars[restBars[restBars.length - 1]]).end - 50;
+        }
+        this._setPlaybackRange(range, beats);
+        this._seekToBeat(beats.startBeat);
     }
 
     /**
-     * Clears the highlight markers marking the currently selected playback range.
+     * Orders the beats by their first playback.
+     */
+    private _sortBeats(beats: BeatRange): BeatRange {
+        const startTick: number =
+            this._tickCache?.getBeatStart(beats.startBeat) ?? beats.startBeat.absolutePlaybackStart;
+        const endTick: number = this._tickCache?.getBeatStart(beats.endBeat) ?? beats.endBeat.absolutePlaybackStart;
+        if (endTick < startTick) {
+            return { startBeat: beats.endBeat, endBeat: beats.startBeat };
+        }
+        return beats;
+    }
+
+    /**
+     * Cancels the current selection.
      *
      * @remarks
-     * Unlike actually setting {@link playbackRange} this method only clears the selection markers without actually
-     * changing the playback range. This method can be used when building custom selection systems (e.g. having draggable handles).
+     * The selection is the one started by {@link highlightPlaybackRange} or by the user dragging over beats, before it is
+     * applied. The highlight markers show the {@link playbackRange} again, or nothing if there is none. Without a
+     * selection nothing happens.
+     *
+     * To remove the playback range together with its highlight, set {@link playbackRange} to `null`.
+     *
+     * This method can be used when building custom selection systems (e.g. having draggable handles).
      *
      * @category Methods - Player
      * @since 1.8.0
@@ -3271,21 +4342,25 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.clearPlaybackRangeHighlight()
      * ```
      */
     public clearPlaybackRangeHighlight() {
-        this._cursorSelectRange(undefined, undefined);
+        if (this._selection) {
+            this._selection = undefined;
+            this._updateRangeHighlight();
+        }
     }
 
     /**
-     * This event is fired the shown highlights for the selected playback range changes.
+     * This event is fired when the highlight of the playback range or of a selection changes.
      *
      * @remarks
-     * This event is fired already during selection and not only when the selection is completed.
+     * This event is fired already during selection and not only when the selection is completed. It is also fired after a
+     * render, with the new positions of the highlight. The arguments are empty when the highlight disappears.
      * This event can be used to place additional custom selection markers (like drag handles).
      *
      * @eventProperty
@@ -3312,7 +4387,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playbackRangeHighlightChanged.on { e ->
@@ -3324,91 +4399,101 @@ export class AlphaTabApiBase<TSettings> {
     public readonly playbackRangeHighlightChanged: IEventEmitterOfT<PlaybackHighlightChangeEventArgs> =
         new EventEmitterOfT<PlaybackHighlightChangeEventArgs>();
 
-    private _cursorSelectRange(startBeat: SelectionInfo | undefined, endBeat: SelectionInfo | undefined): void {
+    /**
+     * Finds the beats to highlight in the given layout: a selection whose beats are shown, otherwise the playback range.
+     */
+    private _findHighlightedBeats(cache: BoundsLookup): BeatRange | undefined {
+        const selection = this._selection;
+        if (selection && this._areBeatsShown(cache, selection)) {
+            return selection.startBeat !== selection.endBeat ? this._sortBeats(selection) : undefined;
+        }
+
+        const tickCache = this._tickCache;
+        const range = tickCache?.playbackRange;
+        if (!range) {
+            return undefined;
+        }
+        let beats = this._playbackRangeBeats;
+        if (!beats || !this._areBeatsShown(cache, beats)) {
+            const startBeat = tickCache!.findBeat(this._trackIndexLookup!, range.startTick)?.beat;
+            const endBeat = tickCache!.findBeat(this._trackIndexLookup!, range.endTick - 1)?.beat;
+            if (!startBeat || !endBeat) {
+                return undefined;
+            }
+            beats = this._sortBeats({ startBeat: startBeat!, endBeat: endBeat! });
+        }
+        return this._areBeatsShown(cache, beats) ? beats : undefined;
+    }
+
+    private _areBeatsShown(cache: BoundsLookup, beats: BeatRange): boolean {
+        return cache.findBeat(beats.startBeat) !== null && cache.findBeat(beats.endBeat) !== null;
+    }
+
+    private _updateRangeHighlight(): void {
         const cache: BoundsLookup | null = this._renderer.boundsLookup;
-        if (!cache) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
-            return;
+        const cursors = this.surface.cursors;
+        const beats = cache && cursors.isVisible ? this._findHighlightedBeats(cache) : undefined;
+        const wasShown = cursors.selectionCount > 0;
+        if (wasShown) {
+            cursors.clearSelection();
         }
-        const selectionWrapper: IContainer | null = this._selectionWrapper;
-        if (!selectionWrapper) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
-            return;
-        }
-
-        selectionWrapper.clear();
-        if (!startBeat || !endBeat || startBeat.beat === endBeat.beat) {
-            (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
+        if (!beats) {
+            if (wasShown) {
+                (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
+            }
             return;
         }
 
-        if (!startBeat.bounds) {
-            startBeat.bounds = cache.findBeat(startBeat.beat) ?? undefined;
-        }
-        if (!endBeat.bounds) {
-            endBeat.bounds = cache.findBeat(endBeat.beat) ?? undefined;
-        }
-
-        const startTick: number = this._tickCache?.getBeatStart(startBeat.beat) ?? startBeat.beat.absolutePlaybackStart;
-        const endTick: number = this._tickCache?.getBeatStart(endBeat.beat) ?? endBeat.beat.absolutePlaybackStart;
-        if (endTick < startTick) {
-            const t: SelectionInfo = startBeat;
-            startBeat = endBeat;
-            endBeat = t;
-        }
+        const startBeat = beats.startBeat;
+        const endBeat = beats.endBeat;
+        const startBounds: BeatBounds = cache!.findBeat(startBeat)!;
+        const endBounds: BeatBounds = cache!.findBeat(endBeat)!;
 
         const eventArgs: PlaybackHighlightChangeEventArgs = {
-            startBeat: startBeat.beat,
-            startBeatBounds: startBeat.bounds,
-            endBeat: endBeat.beat,
-            endBeatBounds: endBeat.bounds,
+            startBeat,
+            startBeatBounds: startBounds,
+            endBeat,
+            endBeatBounds: endBounds,
             highlightBlocks: []
         };
 
-        let startX: number = startBeat.bounds!.realBounds.x;
-        if (startBeat.beat.index === 0) {
-            startX = startBeat.bounds!.barBounds.masterBarBounds.realBounds.x;
+        let startX: number = startBounds.realBounds.x;
+        if (startBeat.index === 0) {
+            startX = startBounds.barBounds.masterBarBounds.realBounds.x;
         }
 
-        let endX: number = endBeat.bounds!.realBounds.x + endBeat.bounds!.realBounds.w;
-        if (endBeat.beat.index === endBeat.beat.voice.beats.length - 1) {
-            endX =
-                endBeat.bounds!.barBounds.masterBarBounds.realBounds.x +
-                endBeat.bounds!.barBounds.masterBarBounds.realBounds.w;
+        // the target of a bend in the SongBook mode is a second box of the beat
+        const endBoxes = endBounds.barBounds.beats.filter(b => b.beat === endBounds.beat);
+        const lastEndBox = endBoxes[endBoxes.length - 1].realBounds;
+        let endX: number = lastEndBox.x + lastEndBox.w;
+        if (endBeat.index === endBeat.voice.beats.length - 1) {
+            endX = endBounds.barBounds.masterBarBounds.realBounds.x + endBounds.barBounds.masterBarBounds.realBounds.w;
         }
         // if the selection goes across multiple staves, we need a special selection highlighting
         if (
-            startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds !==
-            endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds
+            startBounds.barBounds.masterBarBounds.staffSystemBounds !==
+            endBounds.barBounds.masterBarBounds.staffSystemBounds
         ) {
             // from the startbeat to the end of the staff,
             // then fill all staffs until the end-beat staff
             // then from staff-start to the end beat (or to end of bar if it's the last beat)
-            const staffStartX: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x;
+            const staffStartX: number = startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x;
             const staffEndX: number =
-                startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x +
-                startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.w;
-            const startSelection: IContainer = this.uiFacade.createSelectionElement()!;
+                startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x +
+                startBounds.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.w;
             const startSelectionBounds = new Bounds(
                 startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                startBounds.barBounds.masterBarBounds.visualBounds.y,
                 staffEndX - startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                startBounds.barBounds.masterBarBounds.visualBounds.h
             );
-            startSelection.setBounds(
-                startSelectionBounds.x,
-                startSelectionBounds.y,
-                startSelectionBounds.w,
-                startSelectionBounds.h
-            );
+            cursors.addSelection(startSelectionBounds);
             eventArgs.highlightBlocks!.push(startSelectionBounds);
 
-            selectionWrapper.appendChild(startSelection);
-            const staffStartIndex: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
-            const staffEndIndex: number = endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index;
-            for (let staffIndex: number = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
-                const staffBounds: StaffSystemBounds = cache.staffSystems[staffIndex];
-                const middleSelection: IContainer = this.uiFacade.createSelectionElement()!;
+            const staffStartIndex: number = startBounds.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
+            const staffEndIndex: number = endBounds.barBounds.masterBarBounds.staffSystemBounds!.index;
+            for (let staffIndex = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
+                const staffBounds: StaffSystemBounds = cache!.staffSystems[staffIndex];
                 const middleSelectionBounds = new Bounds(
                     staffStartX,
                     staffBounds.visualBounds.y,
@@ -3417,44 +4502,28 @@ export class AlphaTabApiBase<TSettings> {
                 );
                 eventArgs.highlightBlocks!.push(middleSelectionBounds);
 
-                middleSelection.setBounds(
-                    middleSelectionBounds.x,
-                    middleSelectionBounds.y,
-                    middleSelectionBounds.w,
-                    middleSelectionBounds.h
-                );
-                selectionWrapper.appendChild(middleSelection);
+                cursors.addSelection(middleSelectionBounds);
             }
-            const endSelection: IContainer = this.uiFacade.createSelectionElement()!;
             const endSelectionBounds = new Bounds(
                 staffStartX,
-                endBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                endBounds.barBounds.masterBarBounds.visualBounds.y,
                 endX - staffStartX,
-                endBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                endBounds.barBounds.masterBarBounds.visualBounds.h
             );
             eventArgs.highlightBlocks!.push(endSelectionBounds);
 
-            endSelection.setBounds(
-                endSelectionBounds.x,
-                endSelectionBounds.y,
-                endSelectionBounds.w,
-                endSelectionBounds.h
-            );
-            selectionWrapper.appendChild(endSelection);
+            cursors.addSelection(endSelectionBounds);
         } else {
             // if the beats are on the same staff, we simply highlight from the startbeat to endbeat
-            const selection: IContainer = this.uiFacade.createSelectionElement()!;
             const selectionBounds = new Bounds(
                 startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
+                startBounds.barBounds.masterBarBounds.visualBounds.y,
                 endX - startX,
-                startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
+                startBounds.barBounds.masterBarBounds.visualBounds.h
             );
 
-            selection.setBounds(selectionBounds.x, selectionBounds.y, selectionBounds.w, selectionBounds.h);
+            cursors.addSelection(selectionBounds);
             eventArgs.highlightBlocks!.push(selectionBounds);
-
-            selectionWrapper.appendChild(selection);
         }
 
         (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger(eventArgs);
@@ -3491,7 +4560,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.scoreLoaded.on { score ->
@@ -3510,7 +4579,7 @@ export class AlphaTabApiBase<TSettings> {
             return false;
         }
         (this.scoreLoaded as EventEmitterOfT<Score>).trigger(score);
-        this.uiFacade.triggerEvent(this.container, 'scoreLoaded', score);
+        this.platform.triggerEvent('scoreLoaded', score);
         return !this._setupOrDestroyPlayer();
     }
 
@@ -3573,7 +4642,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.resize.on { args ->
@@ -3590,7 +4659,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.resize as EventEmitterOfT<ResizeEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'resize', e);
+        this.platform.triggerEvent('resize', e);
     }
 
     /**
@@ -3622,7 +4691,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.renderStarted.on { resized ->
@@ -3637,7 +4706,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.renderStarted as EventEmitterOfT<boolean>).trigger(resize);
-        this.uiFacade.triggerEvent(this.container, 'renderStarted', resize);
+        this.platform.triggerEvent('renderStarted', resize);
     }
 
     /**
@@ -3670,7 +4739,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.renderFinished.on {
@@ -3686,7 +4755,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(renderingResult);
-        this.uiFacade.triggerEvent(this.container, 'renderFinished', renderingResult);
+        this.platform.triggerEvent('renderFinished', renderingResult);
     }
 
     /**
@@ -3722,7 +4791,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.postRenderFinished.on {
@@ -3740,11 +4809,11 @@ export class AlphaTabApiBase<TSettings> {
         this._beatVisibilityChecker.bounds = this.boundsLookup;
 
         this._currentBeat = null;
-        this._cursorUpdateTick(this._previousTick, false, 1, true, true);
-        this._refreshSelectionHighlight();
+        this._cursorUpdateTick(this._previousTick, false, this.playbackSpeed, false, true);
+        this._updateRangeHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();
-        this.uiFacade.triggerEvent(this.container, 'postRenderFinished', null);
+        this.platform.triggerEvent('postRenderFinished', null);
     }
 
     /**
@@ -3779,7 +4848,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.error.on { error ->
@@ -3798,7 +4867,7 @@ export class AlphaTabApiBase<TSettings> {
         }
         Logger.error('API', 'An unexpected error occurred', error);
         (this.error as EventEmitterOfT<Error>).trigger(error);
-        this.uiFacade.triggerEvent(this.container, 'error', error);
+        this.platform.triggerEvent('error', error);
     }
 
     /**
@@ -3806,6 +4875,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when all required data for playback is loaded and ready. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before this event: without a soundfont the playback is silent, and the sound joins when the soundfont
+     * is loaded. If playback is already running then, it keeps running and this event fires with the sound joining.
      *
      * @eventProperty
      * @category Events - Player
@@ -3831,7 +4903,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playerReady.on {
@@ -3847,7 +4919,7 @@ export class AlphaTabApiBase<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playerReady', null);
+        this.platform.triggerEvent('playerReady', null);
     }
 
     /**
@@ -3887,7 +4959,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playerFinished.on {
@@ -3907,7 +4979,7 @@ export class AlphaTabApiBase<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playerFinished', null);
+        this.platform.triggerEvent('playerFinished', null);
     }
 
     /**
@@ -3937,7 +5009,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...);
      * api.soundFontLoaded.on {
@@ -3953,7 +5025,63 @@ export class AlphaTabApiBase<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'soundFontLoaded', null);
+        this.platform.triggerEvent('soundFontLoaded', null);
+    }
+
+    /**
+     * This event is fired when loading a SoundFont failed.
+     * @remarks
+     * The error is a failed download, data which is no SoundFont, or a SoundFont the platform cannot decode. It is also
+     * reported through {@link error}, which fires first with the same object.
+     *
+     * After a failed download the SoundFonts loaded before stay in use. Data which cannot be read removes them, unless
+     * it was loaded with `append`.
+     *
+     * A handler can load another SoundFont. If that one fails too, the event fires again: stop after a number of tries.
+     * The event is not repeated for handlers registered after the failure.
+     *
+     * @eventProperty
+     * @category Events - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.soundFontLoadFailed.on((error) => {
+     *     showSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.SoundFontLoadFailed.On(error =>
+     * {
+     *     ShowSoundFontError(error);
+     * });
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...);
+     * api.soundFontLoadFailed.on { error ->
+     *     showSoundFontError(error)
+     * }
+     * ```
+     *
+     */
+    public get soundFontLoadFailed(): IEventEmitterOfT<Error> {
+        return this._player.soundFontLoadFailed;
+    }
+    private _onSoundFontLoadFailed(error: Error): void {
+        this.onError(error);
+        if (this._isDestroyed) {
+            return;
+        }
+        this.platform.triggerEvent('soundFontLoadFailed', error);
     }
 
     /**
@@ -3993,7 +5121,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.midiLoad.on { file ->
@@ -4008,7 +5136,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.midiLoad as EventEmitterOfT<MidiFile>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'midiLoad', e);
+        this.platform.triggerEvent('midiLoad', e);
     }
 
     /**
@@ -4040,7 +5168,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.midiLoaded.on { e ->
@@ -4056,11 +5184,17 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.midiLoaded as EventEmitterOfT<PositionChangedEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'midiFileLoaded', e);
+        this.platform.triggerEvent('midiFileLoaded', e);
     }
 
     /**
      * This event is fired when the playback state changed.
+     *
+     * @remarks
+     * It fires before the call of {@link play}, {@link pause}, {@link playPause} or {@link stop} which changes the state
+     * returns. Calls of these methods inside a handler run after the handler.
+     *
+     * With a count-in it fires twice with `PlayerState.Playing`: when the count-in starts and when the song starts.
      *
      * @eventProperty
      * @category Events - Player
@@ -4086,7 +5220,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playerStateChanged.on { args ->
@@ -4105,19 +5239,28 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         if (!e.stopped && e.state === PlayerState.Paused) {
-            const currentBeat = this._currentBeat;
+            const cursorBeat = this._currentBeat;
             const tickCache = this._tickCache;
-            if (currentBeat && tickCache) {
-                this._player.tickPosition = tickCache.getBeatStart(currentBeat.beat);
+            if (cursorBeat && tickCache) {
+                // the cursor may be behind the position, and the position in bars which are not displayed
+                const tick = this._player.tickPosition;
+                const beat = tickCache.findBeatWithChecker(this._beatVisibilityChecker, tick, cursorBeat);
+                if (beat && tick >= beat.start && tick < beat.end) {
+                    this._player.tickPosition = beat.start;
+                }
                 this.scrollToCursor();
             }
         }
 
-        this.uiFacade.triggerEvent(this.container, 'playerStateChanged', e);
+        this.platform.triggerEvent('playerStateChanged', e);
     }
 
     /**
      * This event is fired when the current playback position of the song changed.
+     *
+     * @remarks
+     * It fires several times per second during playback, and for every seek before the call which seeks returns
+     * ({@link PositionChangedEventArgs.isSeek} is `true` then).
      *
      * @eventProperty
      * @category Events - Player
@@ -4143,7 +5286,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playerPositionChanged.on { args ->
@@ -4161,12 +5304,12 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        this.uiFacade.beginInvoke(() => {
+        this.platform.beginInvoke(() => {
             const cursorSpeed = e.modifiedTempo / e.originalTempo;
             this._cursorUpdateTick(e.currentTick, false, cursorSpeed, false, e.isSeek);
         });
 
-        this.uiFacade.triggerEvent(this.container, 'playerPositionChanged', e);
+        this.platform.triggerEvent('playerPositionChanged', e);
     }
 
     /**
@@ -4175,6 +5318,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when the synthesizer played certain midi events. This allows reacing on various low level
      * audio playback elements like notes/rests played or metronome ticks.
+     *
+     * It fires in every player mode when the user hears the events, also when only a backing track or external media is
+     * heard. Only the types in {@link midiEventsPlayedFilter} are reported.
      *
      * Refer to the [related guide](https://www.alphatab.net/docs/guides/handling-midi-events) to learn more about this feature.
      *
@@ -4217,7 +5363,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...);
      * api.midiEventsPlayedFilter = alphaTab.collections.List<alphaTab.midi.MidiEventType>( alphaTab.midi.MidiEventType.AlphaTabMetronome )
@@ -4256,7 +5402,7 @@ export class AlphaTabApiBase<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'midiEventsPlayed', e);
+        this.platform.triggerEvent('midiEventsPlayed', e);
     }
 
     /**
@@ -4297,7 +5443,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.playbackRangeChanged.on { args ->
@@ -4318,7 +5464,7 @@ export class AlphaTabApiBase<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playbackRangeChanged', e);
+        this.platform.triggerEvent('playbackRangeChanged', e);
     }
 
     /**
@@ -4348,7 +5494,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * api.SettingsUpdated.on {
@@ -4363,7 +5509,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         (this.settingsUpdated as EventEmitter).trigger();
-        this.uiFacade.triggerEvent(this.container, 'settingsUpdated', null);
+        this.platform.triggerEvent('settingsUpdated', null);
     }
 
     /**
@@ -4377,6 +5523,8 @@ export class AlphaTabApiBase<TSettings> {
      * the sound is played.
      *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.enumerateOutputDevices}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4403,7 +5551,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * fun init() = kotlinx.coroutines.runBlocking {
      *   val api = AlphaTabApi<MyControl>(...)
@@ -4418,7 +5566,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
-        return await this._player.output.enumerateOutputDevices();
+        return await this._player.enumerateOutputDevices();
     }
 
     /**
@@ -4428,7 +5576,12 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Use {@link enumerateOutputDevices} to load the list of available devices.
      *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the device applies to the media and to the synthesizer playing with it.
+     *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.setOutputDevice}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4455,7 +5608,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * fun init() = kotlinx.coroutines.runBlocking {
      *   val api = AlphaTabApi<MyControl>(...)
@@ -4470,7 +5623,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
-        await this._player.output.setOutputDevice(device);
+        await this._player.setOutputDevice(device);
     }
 
     /**
@@ -4482,6 +5635,8 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Assumes {@link setOutputDevice} has been used.
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.getOutputDevice}).
      *
      * @category Methods - Player
      * @since 1.5.0
@@ -4501,7 +5656,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      *
      * @example
-     * Android
+     * Kotlin
      * ```kotlin
      * fun init() = kotlinx.coroutines.runBlocking {
      *   val api = AlphaTabApi<MyControl>(...)
@@ -4511,7 +5666,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      */
     public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
-        return await this._player.output.getOutputDevice();
+        return await this._player.getOutputDevice();
     }
 
     /**
@@ -4521,6 +5676,8 @@ export class AlphaTabApiBase<TSettings> {
      * This method works with any PlayerMode active but changing the mode during export can lead to unexpected side effects.
      *
      * See [Audio Export](https://www.alphatab.net/docs/guides/audio-export) for further guidance how to use this feature.
+     *
+     * The song is generated from the current score.
      *
      * @param options The export options.
      * @category Methods - Player
@@ -4533,14 +5690,13 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         let exporter: IAudioExporterWorker;
-
-        switch (this._actualPlayerMode) {
-            case PlayerMode.EnabledSynthesizer:
-                exporter = this.uiFacade.createWorkerAudioExporter(this._player.instance!);
-                break;
-            default:
-                exporter = this.uiFacade.createWorkerAudioExporter(null);
-                break;
+        if (this._player.instance) {
+            exporter = this._player.createAudioExporter();
+        } else {
+            if (!options.soundFonts && this._actualPlayerMode !== PlayerMode.EnabledSynthesizer) {
+                Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
+            }
+            exporter = this.platform.createWorkerAudioExporter(null);
         }
 
         const score = this.score!;
@@ -4557,13 +5713,34 @@ export class AlphaTabApiBase<TSettings> {
         optionsWithChannels.useSyncPoints = options.useSyncPoints;
         optionsWithChannels.masterVolume = options.masterVolume;
         optionsWithChannels.metronomeVolume = options.metronomeVolume;
-        optionsWithChannels.playbackRange = options.playbackRange;
+        if (options.playbackRange) {
+            optionsWithChannels.playbackRange = AlphaSynthWrapper.shiftPlaybackRangeToPlayer(
+                options.playbackRange,
+                handler.tickShift
+            )!;
+        }
 
         for (const [trackIndex, volume] of options.trackVolume) {
             if (trackIndex < this.score.tracks.length) {
                 const track = this.score.tracks[trackIndex];
                 optionsWithChannels.trackVolume.set(track.playbackInfo.primaryChannel, volume);
                 optionsWithChannels.trackVolume.set(track.playbackInfo.secondaryChannel, volume);
+            }
+        }
+
+        for (const [trackIndex, program] of options.trackProgram) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackProgram.set(track.playbackInfo.primaryChannel, program);
+                optionsWithChannels.trackProgram.set(track.playbackInfo.secondaryChannel, program);
+            }
+        }
+
+        for (const [trackIndex, balance] of options.trackBalance) {
+            if (trackIndex < this.score.tracks.length) {
+                const track = this.score.tracks[trackIndex];
+                optionsWithChannels.trackBalance.set(track.playbackInfo.primaryChannel, balance);
+                optionsWithChannels.trackBalance.set(track.playbackInfo.secondaryChannel, balance);
             }
         }
 
@@ -4575,7 +5752,12 @@ export class AlphaTabApiBase<TSettings> {
             }
         }
 
-        await exporter.initialize(optionsWithChannels, midiFile, generator.syncPoints, generator.transpositionPitches);
+        const syncPoints = AlphaSynthWrapper.shiftSyncPointsToPlayer(
+            generator.syncPoints,
+            handler.tickShift,
+            generator.tickLookup.timeShift
+        );
+        await exporter.initialize(optionsWithChannels, midiFile, syncPoints, generator.transpositionPitches);
 
         return exporter;
     }

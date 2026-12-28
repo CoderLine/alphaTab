@@ -182,6 +182,8 @@ export class AlphaTex1LanguageDefinitions {
         ['hidedynamics', null],
         ['usesystemsignseparator', null],
         ['tuningdisplaymode', [[[[100, 107], 0, ['score', 'staff']]]]],
+        ['lyricsplacement', [[[[100, 107], 0, ['below', 'above', 'hidden']]]]],
+        ['fullbarcenteringmode', [[[[100, 107], 0, ['none', 'rests', 'notesandrests']]]]],
         ['multibarrest', null],
         ['bracketextendmode', [[[[100, 107], 0, ['nobrackets', 'groupstaves', 'groupsimilarinstruments']]]]],
         ['singletracktracknamepolicy', [[[[100, 107], 0, ['hidden', 'firstsystem', 'allsystems']]]]],
@@ -233,7 +235,8 @@ export class AlphaTex1LanguageDefinitions {
         ['displaytranspose', [[[[106], 0]]]],
         ['transpose', [[[[106], 0]]]],
         ['instrument', [[[[106], 0]], [[[107, 100], 0]], [[[100], 0, ['percussion']]]]],
-        ['staffdisplay', [[[[100, 107], 5, ['score', 'tabs', 'slash', 'numbered']]]]]
+        ['staffdisplay', [[[[100, 107], 5, ['score', 'tabs', 'slash', 'numbered']]]]],
+        ['staffrole', [[[[100, 107], 0, ['regular', 'alternate', 'cue', 'ossia', 'editorial']]]]]
     ]);
     public static readonly structuralMetaDataSignatures = AlphaTex1LanguageDefinitions._signatures([
         [
@@ -505,8 +508,8 @@ export class AlphaTex1LanguageDefinitions {
                 ['defaultsystemslayout', [[[[106], 0]]]],
                 ['solo', null],
                 ['mute', null],
-                ['volume', [[[[106], 0]]]],
-                ['balance', [[[[106], 0]]]],
+                ['volume', [[[[106], 2]]]],
+                ['balance', [[[[106], 2]]]],
                 ['instrument', [[[[106], 0]], [[[107, 100], 0]], [[[100], 0, ['percussion']]]]],
                 ['bank', [[[[106], 0]]]],
                 ['multibarrest', null]
@@ -540,6 +543,8 @@ export class AlphaTex1LanguageDefinitions {
         ['hidedynamics', null],
         ['usesystemsignseparator', null],
         ['tuningdisplaymode', null],
+        ['lyricsplacement', null],
+        ['fullbarcenteringmode', null],
         ['multibarrest', null],
         ['bracketextendmode', null],
         ['singletracktracknamepolicy', null],
@@ -582,7 +587,8 @@ export class AlphaTex1LanguageDefinitions {
                 ['restsplacement', [[[[100, 107], 0, ['allstaves', 'primary']]]]],
                 ['restssystems', [[[[100, 107], 0, ['allsystems', 'firstsystemonly']]]]],
                 ['barnumber', [[[[100, 107], 0, ['allbars', 'firstofsystem', 'hide']]]]],
-                ['rhythm', [[[[100, 107], 0, ['hidden', 'showwithbeams', 'showwithbars', 'automatic']]]]]
+                ['rhythm', [[[[100, 107], 0, ['hidden', 'showwithbeams', 'showwithbars', 'automatic']]]]],
+                ['notes', [[[[100, 107], 0, ['allnotes', 'singlenote']]]]]
             ]
         ],
         [
@@ -612,7 +618,7 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['capo', null],
-        ['lyrics', null],
+        ['lyrics', [['voice', [[[[106], 0]]]]]],
         ['articulation', null],
         ['displaytranspose', null],
         ['transpose', null],
@@ -645,9 +651,11 @@ export class AlphaTex1LanguageDefinitions {
                 ['restsplacement', [[[[100, 107], 0, ['allstaves', 'primary']]]]],
                 ['restssystems', [[[[100, 107], 0, ['allsystems', 'firstsystemonly']]]]],
                 ['barnumber', [[[[100, 107], 0, ['allbars', 'firstofsystem', 'hide']]]]],
-                ['rhythm', [[[[100, 107], 0, ['hidden', 'showwithbeams', 'showwithbars', 'automatic']]]]]
+                ['rhythm', [[[[100, 107], 0, ['hidden', 'showwithbeams', 'showwithbars', 'automatic']]]]],
+                ['notes', [[[[100, 107], 0, ['allnotes', 'singlenote']]]]]
             ]
         ],
+        ['staffrole', null],
         ['ts', null],
         ['ro', null],
         ['rc', null],
@@ -744,7 +752,7 @@ export class AlphaTex1LanguageDefinitions {
         ['glpt', null],
         ['waho', null],
         ['wahc', null],
-        ['legatoorigin', null],
+        ['legatoorigin', [[[[100, 107], 1, ['up', 'down']]]]],
         ['timer', null],
         [
             'tu',
@@ -811,6 +819,8 @@ export class AlphaTex1LanguageDefinitions {
         ['ad', [[[[106], 1]]]],
         ['ch', [[[[107, 100], 0]]]],
         ['gr', [[[[100, 107], 1, ['onbeat', 'beforebeat', 'bendgrace', 'ob', 'bb', 'b']]]]],
+        ['graceslash', [[[[100], 1, ['true', 'false']]]]],
+        ['size', [[[[100, 107], 0, ['full', 'cue']]]]],
         [
             'dy',
             [
@@ -864,8 +874,8 @@ export class AlphaTex1LanguageDefinitions {
                 ]
             ]
         ],
-        ['volume', [[[[106], 0]]]],
-        ['balance', [[[[106], 0]]]],
+        ['volume', [[[[106], 2]]]],
+        ['balance', [[[[106], 2]]]],
         [
             'tp',
             [
@@ -928,7 +938,8 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['beam', [[[[100, 107], 0, ['invert', 'up', 'down', 'auto', 'split', 'merge', 'splitsecondary']]]]],
-        ['restdisplaypitch', [[[[100], 0]]]]
+        ['restdisplaypitch', [[[[100], 0]]]],
+        ['displayduration', [[[[106], 2]]]]
     ]);
     public static readonly noteProperties = AlphaTex1LanguageDefinitions._props([
         ['nh', null],
@@ -939,15 +950,15 @@ export class AlphaTex1LanguageDefinitions {
         ['fh', [[[[106], 3]]]],
         ['v', null],
         ['vw', null],
-        ['sl', null],
-        ['ss', null],
+        ['sl', [[], [[[107], 0]]]],
+        ['ss', [[], [[[107], 0]]]],
         ['sib', null],
         ['sia', null],
         ['sou', null],
         ['sod', null],
         ['psu', null],
         ['psd', null],
-        ['h', null],
+        ['h', [[], [[[107], 0]]]],
         ['lht', null],
         ['g', null],
         ['ac', null],
@@ -958,15 +969,16 @@ export class AlphaTex1LanguageDefinitions {
             [
                 [
                     [[106], 0],
-                    [[106], 1, ['16', '32', '64']]
+                    [[106], 1, ['2', '4', '8', '16', '32', '64']]
                 ]
             ]
         ],
         ['pm', null],
         ['st', null],
+        ['sti', null],
         ['lr', null],
         ['x', null],
-        ['t', null],
+        ['t', [[[[100, 107], 1, ['up', 'down']]]]],
         ['turn', null],
         ['iturn', null],
         ['umordent', null],
@@ -1057,7 +1069,24 @@ export class AlphaTex1LanguageDefinitions {
                 ]
             ]
         ],
-        ['slur', [[[[107], 0]], [[[100], 0]]]],
-        ['-', null]
+        [
+            'slur',
+            [
+                [
+                    [[107], 0],
+                    [[100, 107], 1, ['up', 'down']]
+                ],
+                [
+                    [[100], 0],
+                    [[100, 107], 1, ['up', 'down']]
+                ]
+            ]
+        ],
+        ['-', [[[[100, 107], 1, ['up', 'down']]]]],
+        ['playbackvelocity', [[[[106], 0]]]],
+        ['playbackvelocitygain', [[[[106], 2]]]],
+        ['playbackstartoffset', [[[[106], 2]]]],
+        ['durationpercent', [[[[106], 2]]]],
+        ['playbackendoffset', [[[[106], 2]]]]
     ]);
 }

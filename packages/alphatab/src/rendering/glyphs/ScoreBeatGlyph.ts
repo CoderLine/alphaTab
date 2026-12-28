@@ -1,6 +1,5 @@
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { Logger } from '@coderline/alphatab/Logger';
-import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
-import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
@@ -10,10 +9,9 @@ import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { type NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
-import { AccentuationGlyph } from '@coderline/alphatab/rendering/glyphs/AccentuationGlyph';
-import { ArticStaccatoAboveGlyph } from '@coderline/alphatab/rendering/glyphs/ArticStaccatoAboveGlyph';
 import { AugmentationDotGlyph } from '@coderline/alphatab/rendering/glyphs/AugmentationDotGlyph';
 import { BeatOnNoteGlyphBase } from '@coderline/alphatab/rendering/glyphs/BeatOnNoteGlyphBase';
 import { DeadNoteHeadGlyph } from '@coderline/alphatab/rendering/glyphs/DeadNoteHeadGlyph';
@@ -34,8 +32,9 @@ import { SlashNoteHeadGlyph } from '@coderline/alphatab/rendering/glyphs/SlashNo
 import { StringNumberContainerGlyph } from '@coderline/alphatab/rendering/glyphs/StringNumberContainerGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import type { ScoreBeatContainerGlyph } from '@coderline/alphatab/rendering/ScoreBeatContainerGlyph';
+import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
+import { ArticulationMark, ArticulationMarks } from '@coderline/alphatab/rendering/utils/ArticulationMarks';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
-import { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
 
@@ -43,9 +42,12 @@ import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IB
  * @internal
  */
 export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
-    private _collisionOffset: number = Number.NaN;
     private _skipPaint: boolean = false;
     private _whammy?: ScoreWhammyBarGlyph;
+
+    public get whammy(): ScoreWhammyBarGlyph | undefined {
+        return this._whammy;
+    }
 
     public noteHeads: ScoreNoteChordGlyph | null = null;
     public restGlyph: ScoreRestGlyph | null = null;
@@ -67,32 +69,30 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         }
     }
 
-    public override getBoundingBoxTop(): number {
-        let y = this.y;
+    /** The top of the note heads or the rest, without the whammy helper notes. */
+    public getNotesBoundingBoxTop(): number {
         if (this.noteHeads) {
-            y = this.noteHeads.getBoundingBoxTop();
-        } else if (this.restGlyph) {
-            y = this.restGlyph.getBoundingBoxTop();
+            return this.y + this.noteHeads.getBoundingBoxTop();
         }
+        return this.restGlyph ? this.y + this.restGlyph.getBoundingBoxTop() : this.y;
+    }
 
-        if (this._whammy?.hasBoundingBox) {
-            y = Math.min(y, this._whammy.getEstimatedBoundingBoxTop());
+    /** The bottom of the note heads or the rest, without the whammy helper notes. */
+    public getNotesBoundingBoxBottom(): number {
+        if (this.noteHeads) {
+            return this.y + this.noteHeads.getBoundingBoxBottom();
         }
-        return y;
+        return this.restGlyph ? this.y + this.restGlyph.getBoundingBoxBottom() : this.y + this.height;
+    }
+
+    public override getBoundingBoxTop(): number {
+        const y = this.getNotesBoundingBoxTop();
+        return this._whammy?.hasBoundingBox ? Math.min(y, this._whammy.getEstimatedBoundingBoxTop()) : y;
     }
 
     public override getBoundingBoxBottom(): number {
-        let y = this.y + this.height;
-        if (this.noteHeads) {
-            y = this.noteHeads.getBoundingBoxBottom();
-        } else if (this.restGlyph) {
-            y = this.restGlyph.getBoundingBoxBottom();
-        }
-
-        if (this._whammy?.hasBoundingBox) {
-            y = Math.max(y, this._whammy.getEstimatedBoundingBoxBottom());
-        }
-        return y;
+        const y = this.getNotesBoundingBoxBottom();
+        return this._whammy?.hasBoundingBox ? Math.max(y, this._whammy.getEstimatedBoundingBoxBottom()) : y;
     }
 
     public override getLowestNoteY(requestedPosition: NoteYPosition): number {
@@ -125,28 +125,98 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         return this.getRestGlyphY(this.restGlyph, requestedPosition);
     }
 
-    public applyRestCollisionOffset() {
-        if (!this.restGlyph) {
+    private get _hasManualRestPosition(): boolean {
+        const beat = this.container.beat;
+        return !Number.isNaN(beat.restDisplayTone) && !Number.isNaN(beat.restDisplayOctave);
+    }
+
+    private get _isAutomaticRest(): boolean {
+        return this.restGlyph !== null && !this._hasManualRestPosition;
+    }
+
+    private _isStemUp(): boolean {
+        return (this.renderer as ScoreBarRenderer).getBeatDirection(this.container.beat) === BeamDirection.Up;
+    }
+
+    /**
+     * Reserves the beat for the rests of the other voices at its time. Equal rests at one position are drawn once. A
+     * rest without a manual position first moves in whole stave spaces towards the side of its voice until it clears
+     * what is reserved already (Behind Bars pp. 36-37: upper-part rests above, lower-part rests below).
+     */
+    private _placeAmongVoices(): void {
+        const beat = this.container.beat;
+        // grace notes have the time of the beat they lead to, but their own space before it
+        if (beat.isEmpty || beat.graceType !== GraceType.None) {
             return;
         }
-        if (Number.isNaN(this._collisionOffset)) {
-            this._collisionOffset = this.renderer.collisionHelper.applyRestCollisionOffset(
-                this.container.beat,
-                this.restGlyph.y,
-                (this.renderer as ScoreBarRenderer).getScoreHeight(1)
-            );
-            this.y += this._collisionOffset;
-            const existingRests = this.renderer.collisionHelper.restDurationsByDisplayTime;
-            if (
-                existingRests !== null &&
-                existingRests.has(this.container.beat.playbackStart) &&
-                existingRests.get(this.container.beat.playbackStart)!.has(this.container.beat.playbackDuration) &&
-                existingRests.get(this.container.beat.playbackStart)!.get(this.container.beat.playbackDuration) !==
-                    this.container.beat.id
-            ) {
+        const restGlyph = this.restGlyph;
+        if (restGlyph) {
+            const collisionHelper = this.renderer.collisionHelper;
+            if (!collisionHelper.registerRest(restGlyph)) {
                 this._skipPaint = true;
+                return;
+            }
+            if (this._isAutomaticRest) {
+                const staveSpace = (this.renderer as ScoreBarRenderer).getScoreHeight(2);
+                this.y += collisionHelper.getFreeOffset(
+                    beat,
+                    restGlyph.getBoundingBoxTop(),
+                    restGlyph.getBoundingBoxBottom(),
+                    this._isStemUp() ? -staveSpace : staveSpace
+                );
             }
         }
+        this._reserveSlot();
+    }
+
+    private _addRestLegerLine(): void {
+        const restGlyph = this.restGlyph;
+        const sr = this.renderer as ScoreBarRenderer;
+        if (!restGlyph || sr.drawnLineCount === 0) {
+            return;
+        }
+        const position = sr.getLinePosition(this.y + restGlyph.y);
+        // a double whole rest stands between its line and the one above
+        const topPosition = this.container.beat.duration === Duration.DoubleWhole ? position - 2 : position;
+        if (position % 2 === 0 && (sr.isLedgerPosition(position) || sr.isLedgerPosition(topPosition))) {
+            restGlyph.addLegerLine();
+        }
+    }
+
+    /**
+     * Reserves the extent of the notes or the rest with their stem and tuplet. Notes without a stem count with the
+     * stem they would have, so that the rests of the other voices keep to their side of the notes.
+     */
+    private _reserveSlot(): void {
+        const sr = this.renderer as ScoreBarRenderer;
+        const beat = this.container.beat;
+        const stemUp = this._isStemUp();
+        let top: number;
+        let bottom: number;
+        if (this.noteHeads) {
+            top = this.getHighestNoteY(stemUp ? NoteYPosition.TopWithStem : NoteYPosition.Top);
+            bottom = this.getLowestNoteY(stemUp ? NoteYPosition.Bottom : NoteYPosition.BottomWithStem);
+        } else {
+            top = this.getNotesBoundingBoxTop();
+            bottom = this.getNotesBoundingBoxBottom();
+        }
+        if (this.noteHeads && sr.isBeamedToNext(beat)) {
+            // the edge at the stems, the inner lines of a beam of 16ths or shorter notes do not count
+            const thickness = sr.getScoreHeight(1);
+            const beam = stemUp ? top : bottom - thickness;
+            sr.collisionHelper.beams.push(beat.displayStart, beat.displayEnd, beam, beam + thickness);
+        }
+        if (beat.hasTuplet) {
+            const tuplet = sr.tupletOffset + sr.tupletSize;
+            // over a rest, the tuplet is outside the staff
+            if (stemUp) {
+                top = (this.restGlyph ? Math.min(top, sr.getScoreY(0)) : top) - tuplet;
+            } else {
+                const lastLine = sr.getScoreY((sr.bar.staff.standardNotationLineCount - 1) * 2);
+                bottom = (this.restGlyph ? Math.max(bottom, lastLine) : bottom) + tuplet;
+            }
+        }
+        this.renderer.collisionHelper.reserveBeatSlot(beat, top, bottom);
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
@@ -156,7 +226,10 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
     }
 
     public doMultiVoiceLayout(): void {
-        this.applyRestCollisionOffset();
+        if (this._isAutomaticRest) {
+            this._placeAmongVoices();
+            this._addRestLegerLine();
+        }
         this.noteHeads?.doMultiVoiceLayout();
         this._whammy?.doMultiVoiceLayout();
 
@@ -182,6 +255,13 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         this._createGlyphs();
         super.doLayout();
         this._updatePositions();
+        // the other rests follow in the multi-voice layout, once all notes and manual rests are reserved
+        if (!this._isAutomaticRest) {
+            if (this.renderer.bar.isMultiVoice) {
+                this._placeAmongVoices();
+            }
+            this._addRestLegerLine();
+        }
     }
 
     private _updatePositions() {
@@ -237,6 +317,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                 ghost = new GhostNoteContainerGlyph(false);
                 ghost.renderer = this.renderer;
             }
+            this._createArticulationGlyphs(noteHeads);
             for (const note of notes) {
                 if (note.isVisible) {
                     this._createNoteGlyph(note);
@@ -263,7 +344,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         //
         // Note dots
         if (this.container.beat.dots > 0) {
-            for (let i: number = 0; i < this.container.beat.dots; i++) {
+            for (let i = 0; i < this.container.beat.dots; i++) {
                 const group: GlyphGroup = new GlyphGroup(0, 0);
                 group.renderer = this.renderer;
                 for (const note of this.container.beat.notes) {
@@ -279,27 +360,6 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                 this.addEffect(group);
             }
         }
-
-        if (this.renderer.bar.isMultiVoice) {
-            let highestNotePosition = 0;
-            let lowestNotePosition = 0;
-            const direction = sr.getBeatDirection(this.container.beat);
-
-            let offset = 0;
-            if (this.container.beat.hasTuplet) {
-                offset += sr.tupletOffset + sr.tupletSize;
-            }
-
-            if (direction === BeamDirection.Up) {
-                highestNotePosition = this.getHighestNoteY(NoteYPosition.TopWithStem) - offset;
-                lowestNotePosition = this.getLowestNoteY(NoteYPosition.Bottom);
-            } else {
-                highestNotePosition = this.getHighestNoteY(NoteYPosition.Top);
-                lowestNotePosition = this.getLowestNoteY(NoteYPosition.BottomWithStem) + offset;
-            }
-
-            this.renderer.collisionHelper.reserveBeatSlot(this.container.beat, highestNotePosition, lowestNotePosition);
-        }
     }
 
     private _createRestGlyphs() {
@@ -308,7 +368,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         const lineCount = this.renderer.bar.staff.standardNotationLineCount;
 
         let steps: number;
-        if (!Number.isNaN(beat.restDisplayTone) && !Number.isNaN(beat.restDisplayOctave)) {
+        if (this._hasManualRestPosition) {
             // Per-beat override: same step as a note at that pitch. SMuFL rest glyphs use the same
             // baseline convention as note heads, so no further adjustment is applied.
             steps = AccidentalHelper.calculateRestDisplaySteps(sr.bar, beat.restDisplayTone, beat.restDisplayOctave);
@@ -323,27 +383,17 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             }
         }
 
-        const restGlyph = new ScoreRestGlyph(0, sr.getScoreY(steps), this.container.beat.duration);
+        const scale = this.container.scale;
+        const restGlyph = new ScoreRestGlyph(0, sr.getScoreY(steps), this.container.beat.duration, scale);
         this.restGlyph = restGlyph;
         restGlyph.beat = this.container.beat;
         restGlyph.renderer = this.renderer;
-
-        if (this.renderer.bar.isMultiVoice) {
-            if (this.container.beat.voice.index === 0) {
-                const restSizes = BeamingHelper.computeLineHeightsForRest(this.container.beat.duration);
-                const restTop = restGlyph.y - sr.getScoreHeight(restSizes[0]);
-                const restBottom = restGlyph.y + sr.getScoreHeight(restSizes[1]);
-                this.renderer.collisionHelper.reserveBeatSlot(this.container.beat, restTop, restBottom);
-            } else {
-                this.renderer.collisionHelper.registerRest(this.container.beat);
-            }
-        }
 
         //
         // Note dots
         //
         if (this.container.beat.dots > 0) {
-            for (let i: number = 0; i < this.container.beat.dots; i++) {
+            for (let i = 0; i < this.container.beat.dots; i++) {
                 const group: GlyphGroup = new GlyphGroup(0, 0);
                 group.renderer = this.renderer;
                 this._createBeatDot(steps, group);
@@ -354,17 +404,17 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
 
     private _createBeatDot(line: number, group: GlyphGroup) {
         const sr: ScoreBarRenderer = this.renderer as ScoreBarRenderer;
-        const g = new AugmentationDotGlyph(0, sr.getScoreY(line));
+        const g = new AugmentationDotGlyph(0, sr.getScoreY(line), this.container.scale);
         group.addGlyph(g);
         return g;
     }
 
     private _createNoteHeadGlyph(n: Note): NoteHeadGlyphBase {
-        const isGrace: boolean = this.container.beat.graceType !== GraceType.None;
+        const scale = this.container.scale;
 
         const style = n.style;
         if (style?.noteHead !== undefined) {
-            const noteHead = new NoteHeadGlyph(0, 0, n.beat.duration, isGrace);
+            const noteHead = new NoteHeadGlyph(0, 0, n.beat.duration, scale);
             // NOTE: sizes are not yet perfect
             // will be done in https://github.com/CoderLine/alphaTab/issues/1949
             noteHead.symbol = style!.noteHead!;
@@ -379,22 +429,22 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         if (n.beat.voice.bar.staff.isPercussion) {
             const articulation = PercussionMapper.getArticulation(n);
             if (articulation) {
-                return new PercussionNoteHeadGlyph(0, 0, articulation, n.beat.duration, isGrace);
+                return new PercussionNoteHeadGlyph(0, 0, articulation, n.beat.duration, scale);
             }
             Logger.warning('Rendering', `No articulation found for percussion instrument ${n.percussionArticulation}`);
         }
 
         if (n.isDead) {
-            return new DeadNoteHeadGlyph(0, 0, isGrace);
+            return new DeadNoteHeadGlyph(0, 0, scale);
         }
         if (n.beat.graceType === GraceType.BendGrace) {
-            return new NoteHeadGlyph(0, 0, Duration.Quarter, true);
+            return new NoteHeadGlyph(0, 0, Duration.Quarter, EngravingSettings.GraceScale);
         }
         if (n.harmonicType === HarmonicType.Natural) {
-            return new DiamondNoteHeadGlyph(0, 0, n.beat.duration, isGrace);
+            return new DiamondNoteHeadGlyph(0, 0, n.beat.duration, scale);
         }
 
-        return new NoteHeadGlyph(0, 0, n.beat.duration, isGrace);
+        return new NoteHeadGlyph(0, 0, n.beat.duration, scale);
     }
 
     private _createNoteGlyph(n: Note): void {
@@ -418,12 +468,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         if (!n.beat.slashed && n.harmonicType !== HarmonicType.None && n.harmonicType !== HarmonicType.Natural) {
             // create harmonic note head.
             const harmonicFret: number = n.displayValue + n.harmonicPitch;
-            const harmonicsGlyph = new DiamondNoteHeadGlyph(
-                0,
-                0,
-                n.beat.duration,
-                this.container.beat.graceType !== GraceType.None
-            );
+            const harmonicsGlyph = new DiamondNoteHeadGlyph(0, 0, n.beat.duration, this.container.scale);
             harmonicsGlyph.colorOverride = noteHeadGlyph.colorOverride;
             steps = sr.accidentalHelper.getNoteStepsForValue(harmonicFret, false);
             harmonicsGlyph.y = sr.getScoreY(steps);
@@ -434,18 +479,6 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         const noteHeads = this.noteHeads!;
         const outsideIsBelow = sr.getBeatDirection(this.container.beat) === BeamDirection.Up;
 
-        if (n.isStaccato && !noteHeads.belowBeatEffects.has('Staccato')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Staccato', new ArticStaccatoAboveGlyph(0, 0));
-        }
-        if (n.accentuated === AccentuationType.Normal && !noteHeads.belowBeatEffects.has('Accent')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Accent', new AccentuationGlyph(0, 0, n));
-        }
-        if (n.accentuated === AccentuationType.Heavy && !noteHeads.belowBeatEffects.has('HAccent')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('HAccent', new AccentuationGlyph(0, 0, n));
-        }
-        if (n.accentuated === AccentuationType.Tenuto && !noteHeads.belowBeatEffects.has('Tenuto')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Tenuto', new AccentuationGlyph(0, 0, n));
-        }
         if (n.showStringNumber && !Number.isNaN(n.string)) {
             const aboveBeatEffects = noteHeads.aboveBeatEffects;
             let container: StringNumberContainerGlyph;
@@ -455,7 +488,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             } else {
                 container = aboveBeatEffects.get('StringNumber')! as StringNumberContainerGlyph;
             }
-            container.addString(n.string, n.realValue);
+            container.addString(n.string, n.realValue, n);
         }
         if (n.isPercussion) {
             const articulation = PercussionMapper.getArticulation(n);
@@ -482,7 +515,17 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                         effectContainer.set('PictEdgeOfCymbal', new PictEdgeOfCymbalGlyph(0, 0));
                         break;
                     case MusicFontSymbol.ArticStaccatoAbove:
-                        effectContainer.set('ArticStaccatoAbove', new ArticStaccatoAboveGlyph(0, 0));
+                        const staccatoKey = ArticulationMark[ArticulationMark.Staccato];
+                        if (
+                            this._articulationsVisible &&
+                            !noteHeads.aboveBeatEffects.has(staccatoKey) &&
+                            !noteHeads.belowBeatEffects.has(staccatoKey)
+                        ) {
+                            effectContainer.set(
+                                staccatoKey,
+                                ArticulationMarks.createGlyph(ArticulationMark.Staccato, !isBelow)
+                            );
+                        }
                         break;
                     case MusicFontSymbol.StringsUpBow:
                         effectContainer.set('StringsUpBow', new PickStrokeGlyph(0, 0, PickStroke.Up));
@@ -494,6 +537,28 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                         effectContainer.set('GuitarGolpe', new GuitarGolpeGlyph(0, 0, true));
                         break;
                 }
+            }
+        }
+    }
+
+    private get _articulationsVisible(): boolean {
+        return this.renderer.settings.notation.isNotationElementVisible(NotationElement.EffectArticulations);
+    }
+
+    private _createArticulationGlyphs(noteHeads: ScoreNoteChordGlyph) {
+        if (!this._articulationsVisible) {
+            return;
+        }
+        const marks = ArticulationMarks.ofBeat(this.container.beat);
+        if (marks === 0) {
+            return;
+        }
+        const sr = this.renderer as ScoreBarRenderer;
+        const outsideIsBelow = sr.getBeatDirection(this.container.beat) === BeamDirection.Up;
+        const effects = ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow);
+        for (const mark of ArticulationMarks.stackOrder) {
+            if (ArticulationMarks.has(marks, mark)) {
+                effects.set(ArticulationMark[mark], ArticulationMarks.createGlyph(mark, !outsideIsBelow));
             }
         }
     }

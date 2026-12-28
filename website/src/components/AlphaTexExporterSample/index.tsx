@@ -17,7 +17,7 @@ function openInputFile(api: alphaTab.AlphaTabApi) {
     const input = document.createElement('input');
     input.type = 'file';
     if (!isIOS()) {
-        input.accept = '.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxml,.xml,.capx';
+        input.accept = '.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxml,.xml,.capx,.tef';
     }
     input.onchange = () => {
         if (input.files?.length === 1) {
@@ -34,12 +34,8 @@ const AlphaTexExporterInner: FC = () => {
     const [alphaTex, setAlphaTex] = useState('');
 
     useAlphaTabEvent('scoreLoaded', (score: alphaTab.model.Score) => {
-        const exporter = new alphaTab.exporter.AlphaTexExporter();
-        const exportSettings = new alphaTab.Settings();
-        exportSettings.exporter.comments = true;
-        exportSettings.exporter.indent = 2;
-
-        setAlphaTex(exporter.exportToString(score, exportSettings));
+        const exporter = new alphaTab.exporter.AlphaTexExporter({ comments: true, indent: 2 });
+        setAlphaTex(exporter.exportToString(score, api!.settings));
     });
 
     const onDragOver = (e: React.DragEvent) => {

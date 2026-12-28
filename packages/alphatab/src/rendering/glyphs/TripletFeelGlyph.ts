@@ -53,11 +53,13 @@ export class TripletFeelGlyph extends EffectGlyph {
         // `width = 0` for rhythmic spacing; pre-compute the paint width once for bbox.
         const noteSpacing = this.renderer.smuflMetrics.glyphWidths.get(MusicFontSymbol.MetNoteQuarterUp)! * noteScale;
         const groups = TripletFeelGlyph._resolveGroups(this._tripletFeel);
-        const canvas = this.renderer.scoreRenderer.canvas!;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
         canvas.font = this.renderer.resources.elementFonts.get(NotationElement.EffectTripletFeel)!;
-        const parenOpenW = canvas.measureText('( ').width;
-        const equalsW = canvas.measureText(' = ').width;
-        const parenCloseW = canvas.measureText(' )').width;
+        const measures = scoreRenderer.textMeasures;
+        const parenOpenW = measures.measure(canvas, '( ').width;
+        const equalsW = measures.measure(canvas, ' = ').width;
+        const parenCloseW = measures.measure(canvas, ' )').width;
         const group1W = TripletFeelGlyph._groupAdvance(groups.left, noteSpacing);
         const group2W = TripletFeelGlyph._groupAdvance(groups.right, noteSpacing);
         this._paintWidth = parenOpenW + group1W + equalsW + group2W + parenCloseW;
@@ -168,12 +170,12 @@ export class TripletFeelGlyph extends EffectGlyph {
         canvas.font = this.renderer.resources.elementFonts.get(NotationElement.EffectTripletFeel)!;
 
         canvas.fillText('(', cx, textY);
-        cx += canvas.measureText('( ').width;
+        cx += this.renderer.scoreRenderer.textMeasures.measure(canvas, '( ').width;
 
         cx = this._drawGroup(cx, noteY + this._tupletHeight, canvas, leftNotes);
 
         canvas.fillText(' = ', cx, textY);
-        cx += canvas.measureText(' = ').width;
+        cx += this.renderer.scoreRenderer.textMeasures.measure(canvas, ' = ').width;
 
         cx = this._drawGroup(cx, noteY + this._tupletHeight, canvas, rightNotes);
 

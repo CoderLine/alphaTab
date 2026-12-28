@@ -1,0 +1,229 @@
+---
+title: "Effects and own sounds"
+description: "Send the sound of the synthesizer through a filter, a reverb or a level meter, and play your own sounds in time with the song."
+sidebar_custom_props:
+  feature_chapter: mixer
+  feature_order: 30
+  feature_platforms: [web]
+keywords:
+  - alphaTab
+  - effect
+  - filter
+  - low-pass
+  - reverb
+  - equalizer
+  - level meter
+  - own sound
+  - click
+  - Web Audio
+---
+
+import { FilterDemo } from '@site/src/components/PlaySync';
+
+You want the song to sound as if it comes from the next room, show a level meter, or play a sound of your own at the start of every bar. On the web, you can put any node of the [Web Audio API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API) between alphaTab and the speakers, and play your own sounds next to the song.
+
+The demo sends the song through a low-pass filter. Start the song and switch the filter on:
+
+<FilterDemo />
+
+## Add an effect {#effect}
+
+Two members of `api.player.output` connect alphaTab with your nodes:
+
+- **[`context`](/docs/reference/types/synth/iwebaudiosynthoutput#context)** is the `AudioContext` alphaTab plays into. Create your nodes with it.
+- **[`destination`](/docs/reference/types/synth/iwebaudiosynthoutput#destination)** is the node that gets the sound. Assign your effect to switch it on, and `null` to switch it off. Both work while the song plays.
+
+```html
+<button id="play">Play / pause</button>
+<label><input id="filter" type="checkbox"> Low-pass filter</label>
+<label>Cutoff <input id="cutoff" type="range" min="200" max="4000" step="50" value="500"></label>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+const output = api.player.output;
+const cutoff = document.querySelector('#cutoff');
+
+const filter = output.context.createBiquadFilter();
+filter.type = 'lowpass';
+filter.frequency.value = cutoff.valueAsNumber;
+filter.connect(output.context.destination);
+
+document.querySelector('#play').addEventListener('click', () => api.playPause());
+document.querySelector('#filter').addEventListener('change', (e) => {
+  output.destination = e.target.checked ? filter : null;
+});
+cutoff.addEventListener('input', () => {
+  filter.frequency.value = cutoff.valueAsNumber;
+});
+```
+
+In TypeScript, cast the output: `api.player!.output as alphaTab.synth.IWebAudioSynthOutput`.
+
+Other effects work the same way:
+
+| You want | Node |
+| --- | --- |
+| a low-pass, a high-pass or an equalizer | one or more [`BiquadFilterNode`](https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode) |
+| more reverb | [`ConvolverNode`](https://developer.mozilla.org/en-US/docs/Web/API/ConvolverNode) with the recording of a room |
+| an even volume | [`DynamicsCompressorNode`](https://developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode) |
+| a level meter | [`AnalyserNode`](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode) |
+
+To use several nodes, connect them in a row, connect the last one to `context.destination` and assign the first one to `output.destination`.
+
+An effect changes everything the synthesizer plays, the metronome and the count-in too. You cannot add an effect to a single track. For the volume and the balance of a track, use the [mixer](./per-track-mixing).
+
+## Show the level {#level-meter}
+
+An `AnalyserNode` passes the sound on unchanged and lets you read it. Add this code to the example above, and `<meter id="level" max="1"></meter>` to the page:
+
+```js
+const analyser = output.context.createAnalyser();
+analyser.connect(output.context.destination);
+output.destination = analyser;
+
+const level = document.querySelector('#level');
+const samples = new Float32Array(analyser.fftSize);
+
+function showLevel() {
+  analyser.getFloatTimeDomainData(samples);
+  level.value = samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+  requestAnimationFrame(showLevel);
+}
+showLevel();
+```
+
+## Play your own sound {#own-sound}
+
+Use the same `context` for your own sounds, for example a "well done" after an exercise. Add this code to the example above, and `<button id="well-done">Well done</button>` to the page:
+
+```js
+let wellDone = null;
+fetch('/sounds/well-done.mp3')
+  .then((response) => response.arrayBuffer())
+  .then((data) => output.context.decodeAudioData(data))
+  .then((buffer) => {
+    wellDone = buffer;
+  });
+
+document.querySelector('#well-done').addEventListener('click', () => {
+  output.activate();
+  const source = output.context.createBufferSource();
+  source.buffer = wellDone;
+  source.connect(output.context.destination);
+  source.start();
+});
+```
+
+`activate()` starts the context if nothing has played yet. The browser allows this only in a click or touch handler. Do not close the context, alphaTab does that.
+
+## Play your own sound in time with the song {#in-time}
+
+A sound needs a moment from the browser to the ear. If you start it in the handler of an event, it is late. So plan it ahead, and start it earlier by this latency.
+
+This example plays a bell at the start of every bar:
+
+```html
+<button id="play">Play / pause</button>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+document.querySelector('#play').addEventListener('click', () => api.playPause());
+
+const { context } = api.player.output;
+let bell = null;
+fetch('/sounds/bell.mp3')
+  .then((response) => response.arrayBuffer())
+  .then((data) => context.decodeAudioData(data))
+  .then((buffer) => {
+    bell = buffer;
+  });
+
+// When the bell sounds, in milliseconds of the song.
+let times = [];
+api.midiLoad.on(() => {
+  times = api.tickCache.masterBars.map((bar) => bar.startTime);
+});
+
+let planned = [];
+let plannedUntil = -1;
+let position = 0;
+
+function clearPlan() {
+  for (const source of planned) {
+    source.stop();
+  }
+  planned = [];
+  plannedUntil = -1;
+}
+
+api.playerStateChanged.on(clearPlan);
+api.playerPositionChanged.on((args) => {
+  // After a seek or at the start of a loop, plan again.
+  if (args.isSeek || args.currentTime < position) {
+    clearPlan();
+  }
+  position = args.currentTime;
+  if (!bell || args.isSeek || api.playerState !== alphaTab.synth.PlayerState.Playing) {
+    return;
+  }
+
+  const latency = (context.outputLatency ?? 0) + context.baseLatency;
+  for (const time of times) {
+    // Seconds until this moment of the song is heard.
+    const delay = (time / api.playbackSpeed - position) / 1000;
+    if (time > plannedUntil && delay > latency && delay < latency + 0.3) {
+      const source = context.createBufferSource();
+      source.buffer = bell;
+      source.connect(context.destination);
+      source.start(context.currentTime + delay - latency);
+      planned.push(source);
+      plannedUntil = time;
+    }
+  }
+});
+```
+
+Fill `times` with the moments you need, for example with the start of the bars that have a `bar.masterBar.section`. [Times of bars and beats](/docs/guides/times-of-bars-and-beats) shows how to get the time of a bar, a beat or a tick.
+
+The first moment after a start, a seek or the jump of a loop comes too early for a planned sound, so the example leaves out a bell there. For a click on every beat, use the [metronome](./count-in-and-metronome): it is in time from the first beat on.
+
+The cursor and all position events already follow what the user hears. Subtract the latency only from the start of your own sounds.
+
+## When the player changes {#player-changes}
+
+`context` and `destination` belong to one player. Read `api.player.output` again, create your nodes again and assign `destination` again after you
+
+- change [`player.playerMode`](/docs/reference/settings/player/playermode), or
+- turn [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) off and on.
+
+Until the synthesizer is on again, `context` is `null`. In the mode `EnabledAutomatic`, the player exists only after a song is loaded, and a song with a recording gets another player. Create the nodes in [`playerReady`](/docs/reference/api/playerready) there.
+
+A [recording](./backing-track-audio) or a [video](./video-sync) does not go through `context`, so these effects do not change it.
+
+## Where to look next
+
+- [Web Audio and AudioWorklet](./web-audio-and-audioworklet) — start the sound from a click, and play on iPhones.
+- [Per-track mixing](./per-track-mixing) — volume, balance and instrument of each track.
+- [Count-in and metronome](./count-in-and-metronome) — the built-in clicks.
+- [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput) in the reference.

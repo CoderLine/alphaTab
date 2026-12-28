@@ -1,0 +1,73 @@
+---
+title: Add rhythm
+sidebar_position: 3
+description: Give alphaTex notes their length with durations, dots, rests and ties, and use the current duration that carries over from note to note.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - rhythm
+  - duration
+  - rest
+  - tie
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you give the notes different lengths, add silence and hold a note longer.
+
+You learn:
+
+- how a duration such as `:8` sets the length of the following notes;
+- how dots, rests and ties change the rhythm;
+- how alphaTex remembers the current duration.
+
+## Durations
+
+A duration says what fraction of a whole note a note lasts. alphaTex writes it as a number: `1` is a whole note, `2` a half, `4` a quarter, `8` an eighth and `16` a sixteenth. A quarter note is one count of a bar in 4/4 time, so a bar holds four quarters, eight eighths, or any mix that adds up to the same.
+
+Write `:` and the number before a note to set the duration for this note and every note after it:
+
+<AlphaTexLivePreview showCode={false} initialTex={`:2 C4 :4 E4 :8 G4 G4`} />
+
+`:2` makes C4 a half note. `:4` switches to quarters for E4, and `:8` to eighths for both G4. Together they fill one bar: a half (2 counts), a quarter (1) and two eighths (½ each).
+
+## The current duration
+
+alphaTex keeps one current duration. It starts as a quarter, which is why the notes of the previous step were quarters, and every `:` changes it for everything that follows. You only write a duration where the rhythm changes.
+
+A second way to write a duration is a dot and the number right after the note: `C4.2`. It also changes the current duration, so the next notes keep it until you write another one.
+
+To repeat a note, write `*` and a count after it: `C4 * 4` is the same as `C4 C4 C4 C4`.
+
+## Dots, rests and ties
+
+- Dots: a dot after a note makes it half as long again. Add the property `{d}` after the note: `C4.4 {d}` lasts one and a half counts.
+- Rests: `r` is a rest, a moment of silence. It takes a duration like a note: `r.2` is a half rest.
+- Ties: a tie joins a note to the one before, so the pitch sounds once and is held. Write `-` in place of the note. On a guitar, add the string: `-.3`.
+
+<AlphaTexLivePreview showCode={false} initialTex={`C4.4 {d} D4.8 E4.4 r |
+:2 G4 :4 - r`} />
+
+The first bar has a dotted quarter, an eighth, a quarter and a quarter rest. In the second bar G4 sounds for a half note tied to a quarter, three counts in total, followed by a quarter rest. The `|` between them starts a new bar; the next step explains bars.
+
+## Try it
+
+Write one bar with this rhythm: a quarter C4, two eighth notes D4 and E4, then a half note F4. Write each duration only where it changes.
+
+<details>
+<summary>Solution</summary>
+
+```plain title="Solution"
+:4 C4 :8 D4 E4 :2 F4
+```
+
+`:4` is optional here, because the current duration starts as a quarter. `C4 D4.8 E4 F4.2` gives the same rhythm.
+
+</details>
+
+## Go further
+
+- [Beats](/docs/alphatex/document-structure#beats): every part of a beat, including the duration change and the multiplier.
+- [Tuplets](/docs/alphatex/beat-properties#tu): triplets and other tuplets with the `tu` property.
+- [Tied notes](/docs/alphatex/note-properties#t): the rules alphaTab follows to find the note a tie belongs to.

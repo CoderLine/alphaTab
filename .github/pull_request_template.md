@@ -15,7 +15,6 @@ Fixes #
 <!-- Describe the proposed changes. Explain WHY, not just WHAT. -->
 
 ### Checklist
-- [ ] I consent that this change becomes part of alphaTab under its current or any future open source license
 - [ ] This PR is linked to an accepted issue (see above)
 - [ ] Changes are implemented
 - [ ] New tests were added <!-- if not, please explain why; we typically expect new tests for PRs -->

@@ -1,8 +1,13 @@
 import path from "path";
 import url from "url";
-import ts, { JSDocParsingMode } from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 import { generateSettings } from "./generate-settings.mjs";
-import { GenerateContext, repositoryRoot } from "./typeschema.mjs";
+import {
+  GenerateContext,
+  repositoryRoot,
+  type DeclarationStatement,
+} from "./typeschema.mjs";
 import { generateTypeDocs } from "./generate-typedocs.mjs";
 import { cconsole, TypeReferencedCodeToken } from "./generate-common.mjs";
 import { generateApiDocs } from "./generate-api.mjs";
@@ -14,21 +19,16 @@ const alphaTabEntryFile = url.fileURLToPath(
 const alphaTabDir = path.resolve(alphaTabEntryFile, "..", "..");
 
 const dts = path.resolve(alphaTabDir, "dist", "alphaTab.d.ts");
-const host = ts.createCompilerHost({}, true);
-host.jsDocParsingMode = JSDocParsingMode.ParseAll;
-
-const program = ts.createProgram({
-  rootNames: [dts],
-  options: {},
-  host: host,
-});
+using api = new API({ cwd: repositoryRoot });
+using program = api.createProgram([dts], {});
 
 const ast = program.getSourceFile(dts);
 
-const lookup = new Map<string, ts.DeclarationStatement>();
+const lookup = new Map<string, DeclarationStatement>();
 
 const context: GenerateContext = {
-  checker: program.getTypeChecker(),
+  api,
+  checker: program.getProject().checker,
   dts: dts,
   flatExports: new Map(),
   nameToExportName: new Map(),
@@ -42,7 +42,7 @@ function walkModuleDeclaration(
   handler: (
     exportName: string,
     internalName: string,
-    d: ts.DeclarationStatement
+    d: DeclarationStatement
   ) => void
 ) {
   if (!d.body || !ts.isModuleBlock(d.body)) {
@@ -90,13 +90,13 @@ function walkModuleDeclaration(
 }
 
 async function walkExports(
-  d: ts.DeclarationStatement,
+  d: DeclarationStatement,
   exportName: string,
   internalName: string,
   handler: (
     exportName: string,
     internalName: string,
-    d: ts.DeclarationStatement
+    d: DeclarationStatement
   ) => void
 ) {
   if (!d.name || !ts.isIdentifier(d.name)) {
@@ -110,7 +110,7 @@ async function walkExports(
   }
 }
 
-const exports: { d: ts.DeclarationStatement; identifier: string }[] = [];
+const exports: { d: DeclarationStatement; identifier: string }[] = [];
 for (const d of ast!.statements) {
   if (!ts.isDeclarationStatement(d) || !ts.canHaveModifiers(d)) {
     continue;
@@ -119,12 +119,8 @@ for (const d of ast!.statements) {
     (m) => m.kind === ts.SyntaxKind.ExportKeyword
   );
 
-  let identifier = "";
-  if (d.name) {
-    if (ts.isIdentifier(d.name)) {
-      identifier = d.name.text;
-    }
-  }
+  const name = ts.getNameOfDeclaration(d);
+  const identifier = name && ts.isIdentifier(name) ? name.text : "";
 
   if (identifier) {
     lookup.set(identifier, d);

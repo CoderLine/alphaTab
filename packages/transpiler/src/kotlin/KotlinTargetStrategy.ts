@@ -1,9 +1,9 @@
-import type * as ts from 'typescript';
 import { makeTypeName, toIdentifier, toPascalCase } from '../casing';
 import type EmitterContextBase from '../EmitterContextBase';
 import type * as cs from '../ir/Ir';
 import type { TargetStrategy } from '../TargetStrategy';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import type * as ts from '../typescript';
 import type KotlinEmitterContext from './KotlinEmitterContext';
 
 /**
@@ -50,7 +50,8 @@ export default class KotlinTargetStrategy implements TargetStrategy {
     }
 
     public toNamespaceNameCase(text: string): string {
-        return text;
+        // package segments must be identifiers: `test-helpers` -> `testHelpers`
+        return text.replace(/-+([A-Za-z0-9])?/g, (_m, c: string | undefined) => (c ? c.toUpperCase() : ''));
     }
 
     public toTypeNameCase(text: string): string {
@@ -69,6 +70,10 @@ export default class KotlinTargetStrategy implements TargetStrategy {
 
     public makeExceptionType(): string {
         return this.makeTypeName('kotlin.Throwable');
+    }
+
+    public makeIntegerMinMaxFunction(name: string): string {
+        return `${name}Of`;
     }
 
     public makeIterableType(): string {
@@ -110,7 +115,7 @@ export default class KotlinTargetStrategy implements TargetStrategy {
     }
 
     public getNameFromSymbol(symbol: ts.Symbol): string {
-        const parent = 'parent' in symbol ? (symbol.parent as ts.Symbol) : undefined;
+        const parent = this._ctx.types.getParentOfSymbol(symbol);
 
         if (symbol.name === 'dispose' && (!parent || parent.name === 'SymbolConstructor')) {
             return 'close';

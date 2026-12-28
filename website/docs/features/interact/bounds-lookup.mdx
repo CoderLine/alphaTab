@@ -1,6 +1,6 @@
 ---
 title: "Bounds lookup"
-description: "`api.boundsLookup` maps every rendered beat and note to a screen rectangle so you can hit-test and paint overlays on top of the score."
+description: "Find the position and size of every bar, beat and note on the screen, to place your own elements on the score or to find the beat under the pointer."
 sidebar_custom_props:
   feature_chapter: bounds
   feature_order: 10
@@ -14,7 +14,7 @@ keywords:
 
 import { BoundsLookupViewer } from '@site/src/components/BoundsLookupViewer';
 
-Live annotations pinned above a beat, a lasso selector across a phrase, a live-comment marker that follows the notation through re-layouts — any UI that has to line up with the rendered score reads from the same lookup. After every render, `api.boundsLookup` exposes a hierarchical index of the rendered geometry — staff systems, master bars, bars, beats, notes — with pixel-accurate rectangles at every level. Use it to hit-test a mouse position, place an overlay on a beat, or draw a custom marker on top of the notation.
+A comment pinned to a beat, a frame around a phrase, a marker that shows where the teacher points: to place your own elements on the score, you need to know where its beats are. After every render, [`api.boundsLookup`](/docs/reference/api/boundslookup) contains the position and size of all systems, bars, beats and notes. It also answers the opposite question: which beat is at this position? Pick a level below to see its rectangles.
 
 <BoundsLookupViewer>{`
 \\track "Guitar"
@@ -22,62 +22,134 @@ Live annotations pinned above a beat, a lasso selector across a phrase, a live-c
 15.2 17.2 15.2 17.2 |
 `}</BoundsLookupViewer>
 
-## The hierarchy
+## Draw an overlay {#draw-an-overlay}
 
-`boundsLookup.staffSystems` is the root. Each level below narrows the region:
+Find the bounds of the beat in `postRenderFinished` and place your element there. The event fires after every render, so the element follows the beat when the size of the page changes. The positions are relative to the element alphaTab renders into, so give it `position: relative` and put your element inside.
 
-- **`staffSystems`** — the rows of staves flowing down the page.
-- **`bars(1)`** — a master bar across every track's staves.
-- **`bars(2)`** — a single track's slice of that master bar.
-- **`beats`** — the beats inside that bar.
-- **`notes`** — the individual note heads or tab numbers. Only populated when `core.includeNoteBounds` is `true`.
-
-Every level exposes two rectangles: `visualBounds` (the inked area) and `realBounds` (the inked area plus surrounding whitespace up to neighboring elements). Note bounds additionally carry `noteHeadBounds`.
-
-## Look up a position
-
-`getBeatAtPos(x, y)` returns the beat under a screen coordinate. `getNoteAtPos(beat, x, y)` narrows it to the note head or tab number when per-note bounds are enabled. `findBeat(beat)` goes the other direction — give it a `Beat`, get its rectangle back.
-
-## Draw an overlay
-
-Wait for `postRenderFinished`, read `boundsLookup`, find the target beat, and place an absolutely positioned element on top of the render container.
+```html
+<div id="alphaTab" style="position: relative"></div>
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
+const container = document.getElementById('alphaTab');
 const api = new alphaTab.AlphaTabApi(container, {
   core: { file: '/scores/song.gp' },
 });
 
-api.postRenderFinished.on(() => {
-  const lookup = api.boundsLookup;
-  if (!lookup) {
-    return;
-  }
-  const firstBeat = api.score.tracks[0].staves[0].bars[0].voices[0].beats[0];
-  const bounds = lookup.findBeat(firstBeat);
-  if (!bounds) {
-    return;
-  }
+const marker = document.createElement('div');
+marker.style.position = 'absolute';
+marker.style.background = 'rgba(66, 109, 157, 0.25)';
+marker.style.pointerEvents = 'none';
+container.append(marker);
 
-  const marker = document.createElement('div');
-  marker.style.position = 'absolute';
-  marker.style.left = `${bounds.visualBounds.x}px`;
-  marker.style.top = `${bounds.visualBounds.y}px`;
-  marker.style.width = `${bounds.visualBounds.w}px`;
-  marker.style.height = `${bounds.visualBounds.h}px`;
-  marker.style.background = 'rgba(66, 109, 157, 0.25)';
-  marker.style.pointerEvents = 'none';
-  container.appendChild(marker);
+api.postRenderFinished.on(() => {
+  // the first beat of bar 3
+  const beat = api.tracks[0].staves[0].bars[2].voices[0].beats[0];
+  const bounds = api.boundsLookup.findBeat(beat);
+  marker.hidden = !bounds;
+  if (bounds) {
+    const { x, y, w, h } = bounds.visualBounds;
+    marker.style.left = `${x}px`;
+    marker.style.top = `${y}px`;
+    marker.style.width = `${w}px`;
+    marker.style.height = `${h}px`;
+  }
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target. Every other line runs unchanged on all three runtimes.
+`findBeat()` returns `null` for a beat that is not displayed. To color the notes themselves, [style the beat](./styling-single-beats) instead.
+
+## Look up a position {#look-up-a-position}
+
+For clicks, use the [beat and note events](./reacting-to-beat-and-note-clicks). They already give you the beat. For other cases, such as dropping an item on the score, two methods find what is at a position:
+
+- `getBeatAtPos(x, y)` returns the beat.
+- `getNoteAtPos(beat, x, y)` returns the note of this beat. It needs [`core.includeNoteBounds`](./beat-visibility-and-note-bounds).
+
+## The levels {#levels}
+
+`boundsLookup.staffSystems` is the root. Each level contains the next one:
+
+- **`staffSystems`** — the rows of the score.
+- **`bars`** of a system — one bar across all tracks and staves.
+- **`bars`** of such a bar — the same bar on a single staff.
+- **`beats`** — the beats of the bar on this staff.
+- **`notes`** — the note heads or tab numbers, with `core.includeNoteBounds` turned on.
+
+If your score shows [multi-bar rests](/docs/features/render/multi-bar-rests), some bars are not in the lookup. The whole rest is one bar with the index of its first bar, and each voice has one beat as wide as the rest. `findMasterBarByIndex()` returns `null` for the other bars of the rest.
+
+Every level has two rectangles. `visualBounds` is the drawn area: use it for frames and markers. `realBounds` includes the space up to the neighbors: use it for areas that react to the pointer. For a bar on a staff, both are the area of the staff from its top to its bottom line.
+
+## Staff kinds and staff lines {#staff-kinds-and-staff-lines}
+
+A staff shown as standard notation and tablature has two bars in the lookup, one for each. Their `staffId` tells them apart:
+
+| `staffId` | Staff | Staff lines |
+| --- | --- | --- |
+| `score` | standard notation | `staff.standardNotationLineCount`, five by default |
+| `tab` | tablature | one per string, `staff.tuning.length` |
+| `slash` | slash notation | one, in the middle of the staff |
+| `numbered` | numbered notation | none |
+
+An editor uses the staff lines to find the string or the pitch for a new note. `firstLineY` is the top line, `lineSpacing` the distance between two lines, and `getLineY(line)` returns the position of a line. The next example shows which string or step the user clicks:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp' },
+});
+
+function findBar(x, y) {
+  for (const system of api.boundsLookup.staffSystems) {
+    for (const masterBar of system.bars) {
+      for (const bar of masterBar.bars) {
+        const b = bar.realBounds;
+        // one line of space, so that notes above and below the staff count too
+        const margin = bar.lineSpacing;
+        if (x >= b.x && x <= b.x + b.w && y >= b.y - margin && y <= b.y + b.h + margin) {
+          return bar;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+container.addEventListener('click', (e) => {
+  const rect = container.getBoundingClientRect();
+  const y = e.clientY - rect.top;
+  const bar = findBar(e.clientX - rect.left, y);
+  if (!bar) {
+    return;
+  }
+  const line = (y - bar.firstLineY) / bar.lineSpacing;
+  if (bar.staffId === 'tab') {
+    // the bottom line is string 1, the lowest one
+    console.log('string', bar.bar.staff.tuning.length - Math.round(line));
+  } else if (bar.staffId === 'score') {
+    // a step is a line or a space
+    console.log('steps below the top line', Math.round(line * 2));
+  }
+});
+```
+
+## Where the beats of a bar start {#where-the-beats-of-a-bar-start}
+
+To draw a grid or a waveform below the notes, you need the place where the beats of a bar begin, behind the clef and the key and time signatures. It is the smallest `realBounds.x` of the beats on all staves:
+
+```js
+function beatAreaStart(masterBarBounds) {
+  const beats = masterBarBounds.bars.flatMap((bar) => bar.beats);
+  return Math.min(...beats.map((beat) => beat.realBounds.x));
+}
+```
 
 ## Where to look next
 
-- [Beat visibility and note bounds](./beat-visibility-and-note-bounds) — opt into per-note precision and check whether a beat is on-screen.
-- [Reacting to beat and note clicks](./reacting-to-beat-and-note-clicks) — the same lookup powers the built-in click events.
-- [`boundsLookup`](/docs/reference/api/boundslookup) and [`postRenderFinished`](/docs/reference/api/postrenderfinished) in the API reference.
-- [`BoundsLookup`](/docs/reference/types/rendering/boundslookup), [`BeatBounds`](/docs/reference/types/rendering/beatbounds), [`MasterBarBounds`](/docs/reference/types/rendering/masterbarbounds), and [`Bounds`](/docs/reference/types/rendering/bounds) in the types reference.
+- [Beat visibility and note bounds](./beat-visibility-and-note-bounds) — turn on the positions of notes, and check whether a beat is on the screen.
+- [Styling single beats](./styling-single-beats) — color beats with CSS.
+- [`BoundsLookup`](/docs/reference/types/rendering/boundslookup), [`MasterBarBounds`](/docs/reference/types/rendering/masterbarbounds), [`BarBounds`](/docs/reference/types/rendering/barbounds), [`BeatBounds`](/docs/reference/types/rendering/beatbounds) and [`Bounds`](/docs/reference/types/rendering/bounds) in the types reference.

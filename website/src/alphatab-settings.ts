@@ -1,9 +1,13 @@
 import * as alphaTab from '@coderline/alphatab';
 import { applyThemeColors, type UiTheme, useUiEnvironment } from '@coderline/alphatab-ui';
 import { useCallback, useMemo, useRef } from 'react';
+import { applySiteColors } from '@site/src/site-colors';
 
 export interface SiteAlphaTabSettingsOptions {
-    /** Enables playback with the SoundFont the reader picked in the navbar. */
+    /**
+     * Enables playback with the SoundFont the reader picked in the navbar and lets a long score
+     * scroll in a box of its own, so the page stays where it is.
+     */
     player?: boolean;
     /** The demo's own settings patch; it takes precedence over the site's theme colors. */
     settings?: alphaTab.json.SettingsJson;
@@ -19,12 +23,13 @@ type JsonObject = Record<string, unknown>;
 
 let themePatches: Record<UiTheme, alphaTab.json.SettingsJson> | null = null;
 
-// Every color applyThemeColors sets differently per theme, so a theme switch overwrites all of them.
+// Every color that differs per theme, so a theme switch overwrites all of them.
 function themePatch(theme: UiTheme): alphaTab.json.SettingsJson {
     if (!themePatches) {
         const resources = (t: UiTheme) => {
             const settings = new alphaTab.Settings();
             applyThemeColors(settings, t);
+            applySiteColors(settings);
             return settings.display.resources as unknown as JsonObject;
         };
         const light = resources('light');
@@ -73,6 +78,8 @@ export function useSiteAlphaTabSettings(options: SiteAlphaTabSettingsOptions = {
         }
         if (player) {
             settings.player.playerMode = alphaTab.PlayerMode.EnabledAutomatic;
+            // The scroll element is the host of the score, see `.playing-score` in docs.scss.
+            (settings.player.scrollElement as HTMLElement).classList.add('playing-score');
             const soundFont = env.soundFonts?.find(env.playbackPreferences.getSnapshot().soundFontId);
             if (soundFont) {
                 settings.player.soundFont = soundFont.url;

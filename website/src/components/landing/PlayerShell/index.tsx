@@ -43,8 +43,6 @@ export interface PlayerShellProps {
     notationHeader?: React.ReactNode;
     /** Centered over the notation, e.g. while a score loads. */
     notationMessage?: React.ReactNode;
-    /** Fades the notation, e.g. while it no longer matches its source. */
-    notationDimmed?: boolean;
     /** Phone layout: inside the card, above the notation. */
     mobileHeader?: React.ReactNode;
     /** Phone layout: below the card; hidden while maximized. */
@@ -66,7 +64,6 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
     sidebarClassName,
     notationHeader,
     notationMessage,
-    notationDimmed = false,
     mobileHeader,
     mobileFooter,
     active = true,
@@ -129,7 +126,6 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
 
     const flyoutState: SettingsFlyoutState = {
         layoutMode: view.layoutMode,
-        staveProfile: view.staveProfile,
         zoomPct: Math.round(view.scale * 100),
         masterVolumePct: Math.round(view.masterVolume * 100),
         tempoPct: Math.round(view.playbackSpeed * 100),
@@ -138,14 +134,12 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
         metronome: view.metronome,
         highlightCursor: view.highlight,
         loop: view.looping,
-        // `to` is exclusive (alphaTab's endTick = start-of-next-bar), so display it as the last-inclusive musical bar without a +1.
-        loopHint: state.loopRangeBars ? `m.${state.loopRangeBars.from + 1}–${state.loopRangeBars.to}` : null,
+        loopHint: state.loopRangeBars?.bars ? `m.${state.loopRangeBars.bars}` : null,
         playback,
     };
 
     const flyoutHandlers: SettingsFlyoutHandlers = {
         setLayoutMode: (m) => controls?.setLayoutMode(m),
-        setStaveProfile: (p) => controls?.setStaveProfile(p),
         setZoomPct: (v) => controls?.setScale(v / 100),
         setMasterVolumePct: (v) => controls?.setMasterVolume(v / 100),
         setTempoPct: (v) => controls?.setPlaybackSpeed(v / 100),
@@ -162,17 +156,14 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
         },
     };
 
-    const onSeekFraction = (f: number) => controls?.seekToFraction(f);
-    const onSeekBar = (bar: number) => controls?.seekToBar(bar);
     const playDisabled = !playback.isReadyForPlayback;
     const playLabel = playDisabled ? 'Preparing playback' : state.isPlaying ? 'Pause' : 'Play';
-    const totalBarsForScrubber = state.totalBars > 0 ? state.totalBars : 64;
     const maximizeLabel = maximize.isMaximized ? 'Exit full page' : 'Maximize player';
 
     const notation = (
         <>
             {notationHeader}
-            <div className={clsx(isPhone ? styles.mobileNotation : styles.notationArea, notationDimmed && styles.notationDimmed)}>
+            <div className={isPhone ? styles.mobileNotation : styles.notationArea}>
                 {active && <PlayerHost className={styles.notationCanvas} />}
                 {notationMessage && (
                     <div className={styles.notationMessage} aria-hidden="true">{notationMessage}</div>
@@ -250,17 +241,9 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
                                     {playButton}
                                     <span className={styles.timeLabel}>{formatTime(state.currentTime)}</span>
                                     <div className={styles.mobileScrubber}>
-                                        <Scrubber
-                                            totalBars={totalBarsForScrubber}
-                                            currentBar={state.currentBar}
-                                            tempoMarkers={state.tempoMarkers}
-                                            loopRange={state.loopRangeBars}
-                                            onSeek={onSeekFraction}
-                                            onSeekBar={onSeekBar}
-                                            compact
-                                        />
+                                        <Scrubber />
                                     </div>
-                                    <span className={styles.timeLabel}>{formatTime(state.endTime)}</span>
+                                    <span className={clsx(styles.timeLabel, styles.mobileEndTime)}>{formatTime(state.endTime)}</span>
                                     {sourceSwitch && <SourceSwitch playback={playback} compact />}
                                     {toolButtons}
                                 </div>
@@ -281,14 +264,7 @@ export const PlayerShell: React.FC<PlayerShellProps> = ({
                                     {playButton}
                                     <span className={styles.timeLabel}>{formatTime(state.currentTime)}</span>
                                     <div className={styles.scrubber}>
-                                        <Scrubber
-                                            totalBars={totalBarsForScrubber}
-                                            currentBar={state.currentBar}
-                                            tempoMarkers={state.tempoMarkers}
-                                            loopRange={state.loopRangeBars}
-                                            onSeek={onSeekFraction}
-                                            onSeekBar={onSeekBar}
-                                        />
+                                        <Scrubber />
                                     </div>
                                     <span className={styles.timeLabel}>{formatTime(state.endTime)}</span>
                                     {sourceSwitch ? (

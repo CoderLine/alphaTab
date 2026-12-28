@@ -16,6 +16,7 @@ import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -174,6 +175,12 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].notes[0].isHammerPullOrigin).toBe(true);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[1].notes[0].isHammerPullOrigin).toBe(true);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[2].notes[0].hammerPullOrigin).toBeTruthy();
+
+        // Guitar Pro links to the same string on the next beat only, a hammer-on without such a note stays
+        const unconnected = score.tracks[0].staves[0].bars[1].voices[0].beats[2].notes.find(n => n.fret === 18)!;
+        expect(unconnected.isHammerPullOrigin).toBe(true);
+        expect(unconnected.hammerPullDestination).toBe(null);
+        expect(unconnected.effectSlurDestination).toBe(null);
     }
 
     public static checkBend(score: Score): void {
@@ -182,10 +189,10 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].bendPoints![0].offset).toBe(0);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].bendPoints![0].value).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].bendPoints![1].offset).toBe(60);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].bendPoints![1].offset).toBe(15);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].bendPoints![1].value).toBe(4);
 
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints!.length).toBe(7);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints!.length).toBe(6);
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![0].offset).toBe(0);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![0].value).toBe(0);
@@ -204,9 +211,6 @@ export class GpImporterTestHelper {
 
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![5].offset).toBe(50);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![5].value).toBe(4);
-
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![6].offset).toBe(60);
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].bendPoints![6].value).toBe(4);
     }
 
     public static checkTremolo(score: Score): void {
@@ -232,16 +236,13 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![2].offset).toBe(60);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![2].value).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(3);
+        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(2);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].offset).toBe(0);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].value).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].offset).toBe(45);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].offset).toBe(60);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].value).toBe(-4);
     }
 
     public static checkSlides(score: Score): void {
@@ -275,13 +276,20 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].getNoteOnString(6)!.fret).toBe(1);
     }
 
-    public static checkVibrato(score: Score, checkNotes: boolean): void {
-        if (checkNotes) {
-            expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].vibrato).toBe(VibratoType.Slight);
-            expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].vibrato).toBe(VibratoType.Slight);
-        }
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].vibrato).toBe(VibratoType.Slight);
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].vibrato).toBe(VibratoType.Slight);
+    public static checkVibrato(score: Score, tremoloBarVibrato: VibratoType): void {
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.notes[0].vibrato)).toEqual([
+            VibratoType.Slight,
+            VibratoType.Slight,
+            VibratoType.None,
+            VibratoType.None
+        ]);
+        expect(beats.map(b => b.vibrato)).toEqual([
+            VibratoType.None,
+            VibratoType.None,
+            tremoloBarVibrato,
+            tremoloBarVibrato
+        ]);
     }
 
     public static checkTrills(score: Score): void {
@@ -300,7 +308,7 @@ export class GpImporterTestHelper {
 
     public static checkOtherEffects(score: Score, skipInstrumentCheck: boolean = false): void {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].isPalmMute).toBe(true);
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].isStaccato).toBe(true);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].staccato).toBe(StaccatoType.Staccato);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].tap).toBe(true);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].slap).toBe(true);
 

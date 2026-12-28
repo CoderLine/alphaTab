@@ -267,14 +267,14 @@ describe('Skyline — unionShifted', () => {
             fromCb.push({ s: xStart, e: xEnd, h: height });
         });
         const fromIdx: SkylineSegmentExpect[] = [];
-        for (let i: number = 0; i < sky.segmentCount; i = i + 1) {
+        for (let i = 0; i < sky.segmentCount; i = i + 1) {
             fromIdx.push({ s: sky.segmentXStart(i), e: sky.segmentXEnd(i), h: sky.segmentHeight(i) });
         }
         // Per-element scalar comparison (named-record arrays lack structural
         // equality in the C# transpilation target — see SYNTAX.md notes on
         // @record class identity).
         expect(fromIdx.length).toBe(fromCb.length);
-        for (let i: number = 0; i < fromIdx.length; i = i + 1) {
+        for (let i = 0; i < fromIdx.length; i = i + 1) {
             expect(fromIdx[i].s).toBe(fromCb[i].s);
             expect(fromIdx[i].e).toBe(fromCb[i].e);
             expect(fromIdx[i].h).toBe(fromCb[i].h);
@@ -307,11 +307,11 @@ describe('Skyline — reset', () => {
 describe('Skyline — storage', () => {
     it('grows beyond its initial capacity', () => {
         const sky: Skyline = SkylineFixtures.newSkyline(0, 1000);
-        for (let i: number = 0; i < 50; i++) {
+        for (let i = 0; i < 50; i++) {
             sky.insert(i * 10 + 2, i * 10 + 7, i + 1, 0);
         }
         expect(sky.segmentCount).toBe(101);
-        for (let i: number = 0; i < 50; i++) {
+        for (let i = 0; i < 50; i++) {
             expect(sky.placeAbove(i * 10 + 3, i * 10 + 6, 1, 0)).toBe(i + 1);
             expect(sky.placeAbove(i * 10 + 7, i * 10 + 12, 1, 0)).toBe(0);
         }
@@ -322,14 +322,14 @@ describe('Skyline — storage', () => {
         const a: Skyline = new Skyline(0, 1000, scratch);
         const b: Skyline = new Skyline(0, 1000, scratch);
         const src: Skyline = new Skyline(0, 1000, scratch);
-        for (let i: number = 0; i < 20; i++) {
+        for (let i = 0; i < 20; i++) {
             src.insert(i * 10, i * 10 + 5, i + 1, 0);
         }
         a.unionShifted(src, 0);
         b.unionShifted3(src, 300, src, 600, src, 900);
         a.unionShifted(src, 500);
 
-        for (let i: number = 0; i < 20; i++) {
+        for (let i = 0; i < 20; i++) {
             expect(a.placeAbove(i * 10 + 1, i * 10 + 4, 1, 0)).toBe(i + 1);
             expect(a.placeAbove(i * 10 + 501, i * 10 + 504, 1, 0)).toBe(i + 1);
             expect(b.placeAbove(i * 10 + 301, i * 10 + 304, 1, 0)).toBe(i + 1);
@@ -340,6 +340,128 @@ describe('Skyline — storage', () => {
         expect(b.placeAbove(900, 905, 1, 0)).toBe(1);
         expect(b.placeAbove(910, 1000, 1, 0)).toBe(10);
         expect(src.segmentCount).toBe(40);
+    });
+});
+
+/**
+ * Deterministic integer source for the randomized skyline checks.
+ * @internal
+ */
+class SkylineFuzzSource {
+    private _state: number;
+
+    public constructor(seed: number) {
+        this._state = seed;
+    }
+
+    /** An integer in `[min, max]`. */
+    public next(min: number, max: number): number {
+        this._state = (this._state * 48271) % 2147483647;
+        return min + Math.floor((this._state / 2147483647) * (max - min + 1));
+    }
+}
+
+/**
+ * Per-unit-cell model of a skyline over `[0, width)` with integer breakpoints.
+ * @internal
+ */
+class DenseSkyline {
+    public readonly cells: number[] = [];
+
+    public constructor(width: number) {
+        for (let x = 0; x < width; x = x + 1) {
+            this.cells.push(Skyline.none);
+        }
+    }
+
+    public insert(xStart: number, xEnd: number, height: number): void {
+        if (height > 0) {
+            this.insertProfile(xStart, xEnd, height);
+        }
+    }
+
+    public insertProfile(xStart: number, xEnd: number, height: number): void {
+        for (let x = xStart; x < xEnd; x = x + 1) {
+            if (x >= 0 && x < this.cells.length && height > this.cells[x]) {
+                this.cells[x] = height;
+            }
+        }
+    }
+
+    /** Raises every cell `x` to the cell `x - dx` of `other`. */
+    public unionShifted(other: DenseSkyline, dx: number): void {
+        for (let x = 0; x < this.cells.length; x = x + 1) {
+            const o = x - dx;
+            if (o >= 0 && o < other.cells.length && other.cells[o] > this.cells[x]) {
+                this.cells[x] = other.cells[o];
+            }
+        }
+    }
+
+    /** Whether `sky` holds exactly the canonical segments of this model. */
+    public matches(sky: Skyline): boolean {
+        let segment = 0;
+        for (let x = 0; x < this.cells.length; x = x + 1) {
+            if (x > 0 && this.cells[x] === this.cells[x - 1]) {
+                continue;
+            }
+            if (segment >= sky.segmentCount || sky.segmentXStart(segment) !== x) {
+                return false;
+            }
+            if (sky.segmentHeight(segment) !== this.cells[x]) {
+                return false;
+            }
+            segment = segment + 1;
+        }
+        return segment === sky.segmentCount && sky.segmentXEnd(segment - 1) === this.cells.length;
+    }
+}
+
+/**
+ * @internal
+ */
+class SkylineCompare {
+    public static sameSegments(a: Skyline, b: Skyline): boolean {
+        if (a.segmentCount !== b.segmentCount) {
+            return false;
+        }
+        for (let i = 0; i < a.segmentCount; i = i + 1) {
+            if (
+                a.segmentXStart(i) !== b.segmentXStart(i) ||
+                a.segmentXEnd(i) !== b.segmentXEnd(i) ||
+                a.segmentHeight(i) !== b.segmentHeight(i)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Raises `sky` and `dense` by the same random boxes, some reaching outside `[0, 100)`. */
+    public static randomInserts(random: SkylineFuzzSource, sky: Skyline, dense: DenseSkyline, count: number): void {
+        for (let k = 0; k < count; k = k + 1) {
+            const xStart = random.next(-10, 105);
+            const xEnd = xStart + random.next(0, 30);
+            const height = random.next(-1, 8);
+            sky.insert(xStart, xEnd, height, 0);
+            dense.insert(xStart, xEnd, height);
+        }
+    }
+
+}
+
+describe('Skyline — randomized raises', () => {
+    it('inserts match a per-cell model', () => {
+        const random = new SkylineFuzzSource(12345);
+        for (let round = 0; round < 400; round = round + 1) {
+            const sky: Skyline = SkylineFixtures.newSkyline(0, 100);
+            const dense = new DenseSkyline(100);
+            const inserts = random.next(1, 60);
+            for (let k = 0; k < inserts; k = k + 1) {
+                SkylineCompare.randomInserts(random, sky, dense, 1);
+                expect(dense.matches(sky)).toBe(true);
+            }
+        }
     });
 });
 

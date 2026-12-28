@@ -3,7 +3,7 @@
  * during wrapping (revert to the next system) or resizing must update whether
  * they show a bar number.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -16,6 +16,7 @@ import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer'
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -115,9 +116,9 @@ class BarNumberFirstOfSystemHelper {
         VisualTestHelper.prepareSettingsForTest(settings);
         settings.display.layoutMode = layoutMode;
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = widths[0];
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = widths[0];
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let renders = 0;
         const errors: string[] = [];
@@ -151,7 +152,7 @@ class BarNumberFirstOfSystemHelper {
                     if (renders < widths.length) {
                         const next = widths[renders];
                         setTimeout(() => {
-                            uiFacade.rootContainer.width = next;
+                            platform.host.width = next;
                             api.triggerResize();
                         }, 0);
                     } else {

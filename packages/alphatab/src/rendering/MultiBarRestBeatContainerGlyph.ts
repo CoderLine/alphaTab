@@ -24,9 +24,6 @@ export class MultiBarRestBeatContainerGlyph extends BeatContainerGlyphBase {
     public override get absoluteDisplayStart(): number {
         return this.renderer.bar.masterBar.start;
     }
-    public override get beatId(): number {
-        return -1;
-    }
 
     public override get onTimeX(): number {
         return 0;
@@ -142,7 +139,24 @@ export class MultiBarRestBeatContainerGlyph extends BeatContainerGlyphBase {
         this._glyph?.emitSkyline(base);
     }
 
-    public override buildBoundingsLookup(_writer: IBoundsLookupWriter, _cx: number, _cy: number): void {}
+    /**
+     * Writes the first beat of every filled voice, over the whole rest. The tick lookup stretches the same beat.
+     */
+    public override buildBoundingsLookup(writer: IBoundsLookupWriter, cx: number, _cy: number): void {
+        const scale = this.renderer.settings.display.scale;
+        const x = (cx + this.x) * scale;
+        const w = this.width * scale;
+        const g = this._glyph;
+        const visualX = g ? x + g.x * scale : x;
+        const visualW = g ? g.width * scale : w;
+        const bar = this.renderer.bar;
+        for (const index of bar.filledVoices) {
+            const beats = bar.voices[index].beats;
+            if (beats.length > 0) {
+                writer.addBeat(beats[0], visualX, visualW, x, w, x);
+            }
+        }
+    }
 
     public override doLayout(): void {
         if (this.renderer.showMultiBarRest) {

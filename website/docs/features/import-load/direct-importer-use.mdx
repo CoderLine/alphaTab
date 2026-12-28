@@ -27,7 +27,7 @@ Server-side rendering, headless conversion pipelines, bulk model transforms — 
 
 `ScoreLoader` is the public entry point for these cases. It exposes three static methods that cover every input:
 
-- `ScoreLoader.loadScoreFromBytes(bytes, settings?)` — synchronous, format-detected, throws `UnsupportedFormatError` on failure.
+- `ScoreLoader.loadScoreFromBytes(bytes, settings?)` — synchronous, format-detected. It throws an `UnsupportedFormatError` when no importer can read the bytes, or the error of the importer when the file is damaged, for example an `alphaTab.io.EndOfReaderError` for a truncated file.
 - `ScoreLoader.loadAlphaTex(text, settings?)` — synchronous, parses alphaTex directly.
 - `ScoreLoader.loadScoreAsync(url, success, error, settings?)` — the browser fetch path, callback-based.
 
@@ -44,7 +44,7 @@ The bytes method is what you reach for on Node.js and every non-browser runtime.
 - `UnsupportedFormatError` — raised by `ScoreLoader` when no importer accepts the bytes.
 - `alphaTex` — a nested namespace with the lexer / parser primitives for advanced tooling.
 
-The format-specific importers (`Gp7To8Importer`, `Gp3To5Importer`, `MusicXmlImporter`, `CapellaImporter`, `GpxImporter`) are internal — `ScoreLoader.loadScoreFromBytes` selects and drives them for you. Instantiate a `ScoreLoader` or an `AlphaTexImporter`; leave the rest to the loader.
+The format-specific importers (`Gp7To8Importer`, `Gp3To5Importer`, `MusicXmlImporter`, `CapellaImporter`, `TablEditImporter`, `GpxImporter`) are internal — `ScoreLoader.loadScoreFromBytes` selects and drives them for you. Instantiate a `ScoreLoader` or an `AlphaTexImporter`; leave the rest to the loader.
 
 ## Show it in code
 
@@ -62,7 +62,7 @@ for (const track of score.tracks) {
 
 // Round-trip to alphaTex without ever creating an API instance.
 const exporter = new alphaTab.exporter.AlphaTexExporter();
-const tex = exporter.export(score);
+const tex = exporter.exportToString(score);
 ```
 
 No `getAlphaTabContainer()` here — this path never touches a rendering surface. Everything is model-in, model-out.

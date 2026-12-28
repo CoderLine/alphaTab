@@ -35,11 +35,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public open class BaseItem
 {
     public var id: Double = 0.0
@@ -48,8 +47,6 @@ public open class BaseItem
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class SpecialItem: alphaTab.BaseItem
 {
     public var label: String = ""
@@ -59,8 +56,6 @@ public class SpecialItem: alphaTab.BaseItem
     : super()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Casts
 {
     /**

@@ -1,54 +1,84 @@
 ---
-title: "Lazy loading with IntersectionObserver"
-description: "Defer DOM insertion of off-screen rendered chunks so large scores load faster and use less memory."
+title: "Lazy loading"
+description: "alphaTab draws only the visible part of a long score. Turn this off to print the page, take screenshots or work with the SVG elements."
 sidebar_custom_props:
   feature_chapter: scroll
   feature_order: 40
 keywords:
   - alphaTab
-  - lazy-loading
-  - IntersectionObserver
+  - lazy loading
   - performance
+  - print
+  - screenshot
 ---
 
 import { LazyLoadingDemo } from '@site/src/components/LazyLoadingDemo';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-A five-hundred-bar guitar piece rendered as SVG can push tens of thousands of nodes into the DOM. That is expensive to paint, expensive to keep in memory, and slow to open on a phone. Lazy loading holds the off-screen chunks back until an `IntersectionObserver` says they are about to become visible. Scroll the pane below and watch the SVG chunk count climb with lazy loading on, then flip it off to see every chunk mounted at once.
+A long score opens fast because alphaTab draws only the rows the reader sees and those close to them. The others are drawn shortly before they scroll into view. This is on by default. Leave it on for reading and playing. Scroll the score below and watch the number of drawn parts, then turn lazy loading off.
 
 <LazyLoadingDemo showCode={false} tex={Riffs.BACH_PRELUDE_C_LONG} />
 
-## What lazy loading does
+## When to turn it off {#turn-off}
 
-alphaTab breaks rendering into sub-chunks so the UI stays responsive during a long render. `core.enableLazyLoading` controls whether the finished chunks are appended immediately or held back until they are about to become visible.
+Set [`core.enableLazyLoading`](/docs/reference/settings/core/enablelazyloading) to `false` when you need the whole score at once:
 
-- **`true` (default)** — chunks are appended when an `IntersectionObserver` detects they are near the viewport. Off-screen bars stay out of the DOM until the reader scrolls toward them.
-- **`false`** — every rendered chunk is appended to the DOM the moment rendering completes.
+- You print the page itself, or save it as PDF.
+- You take screenshots, for example in an automated test.
+- You measure or change the SVG elements of the score, for example to [style single beats](./styling-single-beats).
 
-Turn it off when the surrounding layout confuses the observer — a hidden tab that keeps the container off-screen forever, a transform-scaled ancestor, a portal into another document — or when you need every bar in the DOM for printing, screenshotting, or measuring.
+You do not need it to [scroll to a bar](./scroll-to-a-bar) or to read positions from the [bounds lookup](./bounds-lookup). Both know the whole score.
 
-The feature is Web-only. Other platforms append all rendered content immediately.
+## Print, PDF and screenshots {#print-pdf-and-screenshots}
 
-## Show it in code
+To print the score, call [`api.print()`](/docs/reference/api/print) from a button. It opens a window with the score laid out for paper, and draws all of it.
+
+To print or capture your own page with the score in it, draw the whole score first. It is complete when [`postRenderFinished`](/docs/reference/api/postrenderfinished) fires. The CSS keeps a row of the score from being cut at the end of a sheet:
+
+```html
+<button id="print-page">Print this page</button>
+<div id="alphaTab"></div>
+```
+
+```css
+@media print {
+  .at-surface {
+    height: auto !important;
+  }
+
+  .at-surface > div {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    break-inside: avoid;
+  }
+}
+```
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: {
-    file: '/scores/song.gp',
-    enableLazyLoading: true,
-  },
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+document.getElementById('print-page').addEventListener('click', () => {
+  const unsubscribe = api.postRenderFinished.on(() => {
+    unsubscribe();
+    window.print();
+  });
+  api.settings.core.enableLazyLoading = false;
+  api.updateSettings();
+  api.render();
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target. Every other line runs unchanged on all three
-runtimes.
+Offer a button for this. When the user prints from the menu of the browser, only the parts drawn so far are on the paper.
+
+For screenshots in a test, create the API object with `enableLazyLoading: false` and take the picture after `postRenderFinished`.
 
 ## Where to look next
 
-- [Auto-scroll modes](./auto-scroll-modes) — how scrolling interacts with lazy rendering.
-- [`enableLazyLoading`](/docs/reference/settings/core/enablelazyloading) in the settings reference.
+- [Styling single beats](./styling-single-beats) — color beats and keep the colors while the user scrolls.
+- [Responsive resize](/docs/features/render/responsive-resize) — how the score follows the width of the page.
+- [Auto-scroll modes](./auto-scroll-modes) — how the score scrolls while the song plays.

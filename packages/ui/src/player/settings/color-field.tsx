@@ -26,10 +26,22 @@ const VIEWPORT_MARGIN = 8;
 
 function parseCssColor(value: string): Rgba {
     const text = value.trim();
+    return parseRgb(text) ?? parseHex(text) ?? parseRgb(resolveCssColor(text)) ?? { r: 0, g: 0, b: 0, a: 1 };
+}
+
+function parseRgb(text: string): Rgba | null {
     const fn = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/i.exec(text);
-    if (fn) { return { r: Number(fn[1]), g: Number(fn[2]), b: Number(fn[3]), a: fn[4] === undefined ? 1 : Number(fn[4]) }; }
-    const hex = parseHex(text);
-    return hex ?? { r: 0, g: 0, b: 0, a: 1 };
+    return fn && { r: Number(fn[1]), g: Number(fn[2]), b: Number(fn[3]), a: fn[4] === undefined ? 1 : Number(fn[4]) };
+}
+
+/** What the page shows for colors like `var(--ink)` or `light-dark(#000, #fff)`. */
+function resolveCssColor(text: string): string {
+    const probe = document.createElement('span');
+    probe.style.color = text;
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
 }
 
 /** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. */

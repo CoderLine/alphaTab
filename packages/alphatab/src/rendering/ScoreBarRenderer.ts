@@ -12,6 +12,7 @@ import { Staff } from '@coderline/alphatab/model/Staff';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
 import { AccidentalGlyph } from '@coderline/alphatab/rendering/glyphs/AccidentalGlyph';
 import { ClefGlyph } from '@coderline/alphatab/rendering/glyphs/ClefGlyph';
 import type { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
@@ -95,6 +96,14 @@ export class ScoreBarRenderer extends LineBarRenderer {
 
     public override get lineSpacing(): number {
         return this.smuflMetrics.oneStaffSpace;
+    }
+
+    public override get curveLineFit(): CurveLineFit {
+        return CurveLineFit.TieEndsAndApexes;
+    }
+
+    public override get tracesContent(): boolean {
+        return true;
     }
 
     public override get heightLineCount(): number {
@@ -189,13 +198,12 @@ export class ScoreBarRenderer extends LineBarRenderer {
         super.applyLayoutingInfo();
         if (this.bar.isMultiVoice) {
             const top: number = this.getScoreY(-2);
-            const bottom: number = this.getScoreY(this.heightLineCount * 2);
             const minMax = this.helpers.collisionHelper.getBeatMinMaxY();
             if (minMax[0] < top) {
                 this.registerOverflowTop(Math.abs(minMax[0]));
             }
-            if (minMax[1] > bottom) {
-                this.registerOverflowBottom(Math.abs(minMax[1]) - bottom);
+            if (minMax[1] > this.height) {
+                this.registerOverflowBottom(minMax[1] - this.height);
             }
         }
     }
@@ -271,20 +279,7 @@ export class ScoreBarRenderer extends LineBarRenderer {
             this._createKeySignatureGlyphs();
         }
         // Time Signature
-        const timeSignatureDisplay = this.resolveTimeSignatureDisplay();
-        if (
-            StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignatureDisplay) &&
-            (!this.bar.previousBar ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureNumerator !==
-                        this.bar.previousBar.masterBar.timeSignatureNumerator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureDenominator !==
-                        this.bar.previousBar.masterBar.timeSignatureDenominator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.isFreeTime &&
-                    this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime))
-        ) {
+        if (this.hasTimeSignature) {
             this._createTimeSignatureGlyphs();
         }
     }
@@ -322,13 +317,13 @@ export class ScoreBarRenderer extends LineBarRenderer {
         // var offsetSymbols = (currentKey <= 7) ? currentKey : currentKey - 7;
         // a sharp keysignature
         if (ModelUtils.keySignatureIsSharp(currentKey)) {
-            for (let i: number = 0; i < Math.abs(currentKey); i++) {
+            for (let i = 0; i < Math.abs(currentKey); i++) {
                 const step: number = ScoreBarRenderer._sharpKsSteps[i] + offsetClef;
                 newGlyphs.push(new AccidentalGlyph(0, this.getScoreY(step), AccidentalType.Sharp, 1));
                 newLines.set(step, true);
             }
         } else {
-            for (let i: number = 0; i < Math.abs(currentKey); i++) {
+            for (let i = 0; i < Math.abs(currentKey); i++) {
                 const step: number = ScoreBarRenderer._flatKsSteps[i] + offsetClef;
                 newGlyphs.push(new AccidentalGlyph(0, this.getScoreY(step), AccidentalType.Flat, 1));
                 newLines.set(step, true);
@@ -340,7 +335,7 @@ export class ScoreBarRenderer extends LineBarRenderer {
             const previousKeyPositions = ModelUtils.keySignatureIsSharp(previousKey)
                 ? ScoreBarRenderer._sharpKsSteps
                 : ScoreBarRenderer._flatKsSteps;
-            for (let i: number = 0; i < naturalizeSymbols; i++) {
+            for (let i = 0; i < naturalizeSymbols; i++) {
                 const step: number = previousKeyPositions[i] + offsetClef;
                 if (!newLines.has(step)) {
                     glyph.addGlyph(
@@ -438,9 +433,19 @@ export class ScoreBarRenderer extends LineBarRenderer {
         if (helper.preferredBeamDirection !== null) {
             return helper.preferredBeamDirection!;
         }
-        // on multi-voice setups secondary voices are always down
-        if (helper.voice.index > 0) {
-            return this._invertBeamDirection(helper, BeamDirection.Down);
+        // rests of several voices keep to the side of the stems before them, the first rests to the first side set
+        const voice = helper.voice!;
+        if (voice.preferredBeamDirection !== null && helper.isRestBeamHelper && voice.bar.isMultiVoice) {
+            const index = helper.beats[0].index;
+            return index > 0
+                ? this.helpers.getBeamingHelperForBeat(voice.beats[index - 1])!.beamDirection
+                : voice.preferredBeamDirection!;
+        }
+        // on multi-voice setups secondary voices are down, except the notes of the third one beside two used voices
+        if (voice.index > 0) {
+            const voices = voice.bar.voices;
+            const isUp = voice.index === 2 && !voices[0].isEmpty && !voices[1].isEmpty && !helper.isRestBeamHelper;
+            return this._invertBeamDirection(helper, isUp ? BeamDirection.Up : BeamDirection.Down);
         }
         // on multi-voice setups primary voices are always up
         if (helper.voice.bar.isMultiVoice) {

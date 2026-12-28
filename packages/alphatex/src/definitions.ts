@@ -44,6 +44,8 @@ import { systemsLayout } from '@coderline/alphatab-alphatex//metadata/score/syst
 import { tab } from '@coderline/alphatab-alphatex//metadata/score/tab';
 import { title } from '@coderline/alphatab-alphatex//metadata/score/title';
 import { tuningDisplayMode } from '@coderline/alphatab-alphatex//metadata/score/tuningdisplaymode';
+import { lyricsPlacement } from '@coderline/alphatab-alphatex/metadata/score/lyricsplacement';
+import { fullBarCenteringMode } from '@coderline/alphatab-alphatex/metadata/score/fullbarcenteringmode';
 import { useSystemSignSeparator } from '@coderline/alphatab-alphatex//metadata/score/usesystemsignseparator';
 import { words } from '@coderline/alphatab-alphatex//metadata/score/words';
 import { wordsAndMusic } from '@coderline/alphatab-alphatex//metadata/score/wordsandmusic';
@@ -78,6 +80,8 @@ import { fo } from '@coderline/alphatab-alphatex//properties/beat/fo';
 import { glpf } from '@coderline/alphatab-alphatex//properties/beat/glpf';
 import { glpt } from '@coderline/alphatab-alphatex//properties/beat/glpt';
 import { gr } from '@coderline/alphatab-alphatex//properties/beat/gr';
+import { graceSlash } from '@coderline/alphatab-alphatex/properties/beat/graceSlash';
+import { size } from '@coderline/alphatab-alphatex/properties/beat/size';
 import { instrument } from '@coderline/alphatab-alphatex//properties/beat/instrument';
 import { legatoOrigin } from '@coderline/alphatab-alphatex//properties/beat/legatoOrigin';
 import { beatLyrics } from '@coderline/alphatab-alphatex//properties/beat/lyrics';
@@ -123,6 +127,11 @@ import { lmordent } from '@coderline/alphatab-alphatex//properties/note/lmordent
 import { lr } from '@coderline/alphatab-alphatex//properties/note/lr';
 import { nh } from '@coderline/alphatab-alphatex//properties/note/nh';
 import { ph } from '@coderline/alphatab-alphatex//properties/note/ph';
+import { durationPercent } from '@coderline/alphatab-alphatex/properties/note/durationPercent';
+import { playbackEndOffset } from '@coderline/alphatab-alphatex/properties/note/playbackEndOffset';
+import { playbackStartOffset } from '@coderline/alphatab-alphatex/properties/note/playbackStartOffset';
+import { playbackVelocity } from '@coderline/alphatab-alphatex/properties/note/playbackVelocity';
+import { playbackVelocityGain } from '@coderline/alphatab-alphatex/properties/note/playbackVelocityGain';
 import { pm } from '@coderline/alphatab-alphatex//properties/note/pm';
 import { psd } from '@coderline/alphatab-alphatex//properties/note/psd';
 import { psu } from '@coderline/alphatab-alphatex//properties/note/psu';
@@ -136,6 +145,7 @@ import { sod } from '@coderline/alphatab-alphatex//properties/note/sod';
 import { sou } from '@coderline/alphatab-alphatex//properties/note/sou';
 import { ss } from '@coderline/alphatab-alphatex//properties/note/ss';
 import { st } from '@coderline/alphatab-alphatex//properties/note/st';
+import { sti } from '@coderline/alphatab-alphatex//properties/note/sti';
 import { string } from '@coderline/alphatab-alphatex//properties/note/string';
 import { tiedNoteDash, t } from '@coderline/alphatab-alphatex//properties/note/t';
 import { ten } from '@coderline/alphatab-alphatex//properties/note/ten';
@@ -159,10 +169,12 @@ import { instrumentMeta } from '@coderline/alphatab-alphatex/metadata/staff/inst
 import type { AlphaTexExample, WithDescription, WithSignatures } from '@coderline/alphatab-alphatex/types';
 import { barNumberDisplay } from '@coderline/alphatab-alphatex/metadata/bar/barnumberdisplay';
 import { beaming } from '@coderline/alphatab-alphatex/metadata/bar/beamingRule';
+import { displayDuration } from '@coderline/alphatab-alphatex/properties/beat/displayDuration';
 import { restDisplayPitch } from '@coderline/alphatab-alphatex/properties/beat/restDisplayPitch';
 import { barNumber } from '@coderline/alphatab-alphatex/metadata/bar/barNumber';
 import { defaultStaffDisplay } from '@coderline/alphatab-alphatex/metadata/score/defaultStaffDisplay';
 import { staffDisplay } from '@coderline/alphatab-alphatex/metadata/staff/staffDisplay';
+import { staffRole } from '@coderline/alphatab-alphatex/metadata/staff/staffRole';
 import { barDisplay } from '@coderline/alphatab-alphatex/metadata/bar/barDisplay';
 
 export const structuralMetaData = metadata(track, staff, voice);
@@ -185,6 +197,8 @@ export const scoreMetaData = metadata(
     hideDynamics,
     useSystemSignSeparator,
     tuningDisplayMode,
+    lyricsPlacement,
+    fullBarCenteringMode,
     multiBarRest,
     bracketExtendMode,
     singleTrackTrackNamePolicy,
@@ -211,7 +225,8 @@ export const staffMetaData = metadata(
     displayTranspose,
     transpose,
     instrumentMeta,
-    staffDisplay
+    staffDisplay,
+    staffRole
 );
 
 export const barMetaData = metadata(
@@ -293,6 +308,8 @@ export const beatProperties = properties(
     ad,
     ch,
     gr,
+    graceSlash,
+    size,
     dy,
     beatTempo,
     volume,
@@ -305,7 +322,8 @@ export const beatProperties = properties(
     bank,
     fermata,
     beam,
-    restDisplayPitch
+    restDisplayPitch,
+    displayDuration
 );
 
 export const noteProperties = properties(
@@ -334,6 +352,7 @@ export const noteProperties = properties(
     tr,
     pm,
     st,
+    sti,
     lr,
     x,
     t,
@@ -349,7 +368,12 @@ export const noteProperties = properties(
     rf,
     acc,
     slur,
-    tiedNoteDash
+    tiedNoteDash,
+    playbackVelocity,
+    playbackVelocityGain,
+    playbackStartOffset,
+    durationPercent,
+    playbackEndOffset
 );
 
 const spaces = /^([ ]+)/;

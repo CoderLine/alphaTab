@@ -1,9 +1,9 @@
 import type { IWriteable } from '@coderline/alphatab/io/IWriteable';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { ControllerType } from '@coderline/alphatab/midi/ControllerType';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
  * Lists all midi event types. Based on the type the instance is a specific subclass.
@@ -442,10 +442,10 @@ export class TempoChangeEvent extends MidiEvent {
     public get microSecondsPerQuarterNote(): number {
         return 60000000 / this.beatsPerMinute;
     }
-/**
+    /**
      * The tempo in microseconds per quarter note (aka USQ). A time format typically for midi.
      */
-    public set microSecondsPerQuarterNote(value : number) {
+    public set microSecondsPerQuarterNote(value: number) {
         this.beatsPerMinute = 60000000 / value;
     }
 
@@ -495,9 +495,10 @@ export class PitchBendEvent extends MidiEvent {
     }
 
     public override writeTo(s: IWriteable): void {
+        const value = Math.min(this.value, SynthConstants.MaxPitchWheel - 1);
         s.writeByte((this.channel & 0x0f) | 0xe0);
-        s.writeByte(this.value & 0x7f);
-        s.writeByte((this.value >> 7) & 0x7f);
+        s.writeByte(value & 0x7f);
+        s.writeByte((value >> 7) & 0x7f);
     }
 
     /**
@@ -531,7 +532,7 @@ export class NoteBendEvent extends MidiEvent {
     public noteKey: number;
 
     /**
-     * The value to which the pitch changes. This value is according to the MIDI specification.
+     * The value to which the pitch changes. This value is according to the MIDI 2.0 specification.
      */
     public value: number;
 
@@ -542,8 +543,13 @@ export class NoteBendEvent extends MidiEvent {
         this.value = value;
     }
 
-    public override writeTo(_s: IWriteable): void {
-        throw new AlphaTabError(AlphaTabErrorType.General, 'Note Bend (Midi2.0) events cannot be exported to SMF1.0');
+    /**
+     * Writes the event as pitch bend of the whole channel, standard MIDI files have no bends of single notes.
+     * @param s The stream to write to.
+     */
+    public override writeTo(s: IWriteable): void {
+        const value = Math.floor((this.value * SynthConstants.MaxPitchWheel) / SynthConstants.MaxPitchWheel20);
+        new PitchBendEvent(this.track, this.tick, this.channel, value).writeTo(s);
     }
 }
 

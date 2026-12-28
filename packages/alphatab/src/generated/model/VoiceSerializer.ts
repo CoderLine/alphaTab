@@ -3,19 +3,19 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Voice } from "@coderline/alphatab/model/Voice";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Beat } from "@coderline/alphatab/model/Beat";
-import { BeatSerializer } from "@coderline/alphatab/generated/model/BeatSerializer";
-import { VoiceStyle } from "@coderline/alphatab/model/Voice";
-import { VoiceStyleSerializer } from "@coderline/alphatab/generated/model/VoiceStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Voice } from '@coderline/alphatab/model/Voice';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Beat } from '@coderline/alphatab/model/Beat';
+import { BeatSerializer } from '@coderline/alphatab/generated/model/BeatSerializer';
+import { VoiceStyle } from '@coderline/alphatab/model/Voice';
+import { VoiceStyleSerializer } from '@coderline/alphatab/generated/model/VoiceStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class VoiceSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "beats", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields(['id', 'beats', 'style']);
     public static read(obj: Voice, reader: IObjectReader): void {
         reader.readRecord(VoiceSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -28,8 +28,7 @@ export class VoiceSerializer {
                 case 2:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new VoiceStyle();
                         VoiceStyleSerializer.read(obj.style, r);
                     }

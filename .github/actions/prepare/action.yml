@@ -1,0 +1,33 @@
+name: Prepare
+description: Stamps the version, installs the given npm workspaces and generates the TypeScript sources.
+inputs:
+  version:
+    description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+    default: ''
+  workspaces:
+    description: The -w arguments of the workspaces to install; empty installs nothing
+    default: ''
+  generate:
+    description: Whether to run generate-typescript
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 'lts/*'
+        cache: ${{ inputs.workspaces != '' && 'npm' || '' }}
+    # unquoted, so 'alpha 123' passes two arguments
+    - if: inputs.version != ''
+      shell: bash
+      run: npm run update-version -- $VERSION
+      env:
+        VERSION: ${{ inputs.version }}
+    - if: inputs.workspaces != ''
+      shell: bash
+      run: npm ci $WORKSPACES --include-workspace-root
+      env:
+        WORKSPACES: ${{ inputs.workspaces }}
+    - if: inputs.generate == 'true'
+      shell: bash
+      run: npm run generate-typescript

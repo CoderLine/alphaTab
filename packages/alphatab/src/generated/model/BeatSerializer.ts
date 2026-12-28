@@ -3,43 +3,100 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Beat } from "@coderline/alphatab/model/Beat";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Note } from "@coderline/alphatab/model/Note";
-import { NoteSerializer } from "@coderline/alphatab/generated/model/NoteSerializer";
-import { BendStyle } from "@coderline/alphatab/model/BendStyle";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Ottavia } from "@coderline/alphatab/model/Ottavia";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { Automation } from "@coderline/alphatab/model/Automation";
-import { AutomationSerializer } from "@coderline/alphatab/generated/model/AutomationSerializer";
-import { FadeType } from "@coderline/alphatab/model/FadeType";
-import { BrushType } from "@coderline/alphatab/model/BrushType";
-import { WhammyType } from "@coderline/alphatab/model/WhammyType";
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import { BendPointSerializer } from "@coderline/alphatab/generated/model/BendPointSerializer";
-import { VibratoType } from "@coderline/alphatab/model/VibratoType";
-import { GraceType } from "@coderline/alphatab/model/GraceType";
-import { PickStroke } from "@coderline/alphatab/model/PickStroke";
-import { TremoloPickingEffect } from "@coderline/alphatab/model/TremoloPickingEffect";
-import { TremoloPickingEffectSerializer } from "@coderline/alphatab/generated/model/TremoloPickingEffectSerializer";
-import { CrescendoType } from "@coderline/alphatab/model/CrescendoType";
-import { GolpeType } from "@coderline/alphatab/model/GolpeType";
-import { DynamicValue } from "@coderline/alphatab/model/DynamicValue";
-import { BeamDirection } from "@coderline/alphatab/rendering/utils/BeamDirection";
-import { BeatBeamingMode } from "@coderline/alphatab/model/Beat";
-import { WahPedal } from "@coderline/alphatab/model/WahPedal";
-import { BarreShape } from "@coderline/alphatab/model/BarreShape";
-import { Rasgueado } from "@coderline/alphatab/model/Rasgueado";
-import { BeatStyle } from "@coderline/alphatab/model/Beat";
-import { BeatStyleSerializer } from "@coderline/alphatab/generated/model/BeatStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Beat } from '@coderline/alphatab/model/Beat';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Note } from '@coderline/alphatab/model/Note';
+import { NoteSerializer } from '@coderline/alphatab/generated/model/NoteSerializer';
+import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Ottavia } from '@coderline/alphatab/model/Ottavia';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { Automation } from '@coderline/alphatab/model/Automation';
+import { AutomationSerializer } from '@coderline/alphatab/generated/model/AutomationSerializer';
+import { FadeType } from '@coderline/alphatab/model/FadeType';
+import { BrushType } from '@coderline/alphatab/model/BrushType';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendPointSerializer } from '@coderline/alphatab/generated/model/BendPointSerializer';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
+import { PickStroke } from '@coderline/alphatab/model/PickStroke';
+import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
+import { TremoloPickingEffectSerializer } from '@coderline/alphatab/generated/model/TremoloPickingEffectSerializer';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
+import { GolpeType } from '@coderline/alphatab/model/GolpeType';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { WahPedal } from '@coderline/alphatab/model/WahPedal';
+import { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
+import { BeatStyle } from '@coderline/alphatab/model/Beat';
+import { BeatStyleSerializer } from '@coderline/alphatab/generated/model/BeatStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BeatSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "notes", "isempty", "whammystyle", "ottava", "islegatoorigin", "duration", "automations", "dots", "fadein", "fade", "lyrics", "pop", "slap", "tap", "text", "slashed", "deadslapped", "restdisplaytone", "restdisplayoctave", "brushtype", "brushduration", "tupletdenominator", "tupletnumerator", "iscontinuedwhammy", "whammybartype", "whammybarpoints", "vibrato", "chordid", "gracetype", "pickstroke", "tremolopicking", "tremolospeed", "crescendo", "displaystart", "playbackstart", "displayduration", "playbackduration", "overridedisplayduration", "golpe", "dynamics", "showdynamics", "invertbeamdirection", "preferredbeamdirection", "beamingmode", "wahpedal", "barrefret", "barreshape", "rasgueado", "showtimer", "timer", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'notes',
+        'isempty',
+        'whammystyle',
+        'ottava',
+        'islegatoorigin',
+        'legatodirection',
+        'duration',
+        'automations',
+        'dots',
+        'fadein',
+        'fade',
+        'lyrics',
+        'pop',
+        'slap',
+        'tap',
+        'text',
+        'slashed',
+        'deadslapped',
+        'restdisplaytone',
+        'restdisplayoctave',
+        'brushtype',
+        'brushduration',
+        'tupletdenominator',
+        'tupletnumerator',
+        'iscontinuedwhammy',
+        'whammybartype',
+        'whammybarpoints',
+        'vibrato',
+        'chordid',
+        'gracetype',
+        'graceslash',
+        'size',
+        'pickstroke',
+        'tremolopicking',
+        'tremolospeed',
+        'crescendo',
+        'displaystart',
+        'playbackstart',
+        'displayduration',
+        'playbackduration',
+        'overridedisplayduration',
+        'golpe',
+        'dynamics',
+        'showdynamics',
+        'invertbeamdirection',
+        'preferredbeamdirection',
+        'beamingmode',
+        'wahpedal',
+        'barrefret',
+        'barreshape',
+        'rasgueado',
+        'showtimer',
+        'timer',
+        'style'
+    ]);
     public static read(obj: Beat, reader: IObjectReader): void {
         reader.readRecord(BeatSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -62,151 +119,159 @@ export class BeatSerializer {
                     obj.isLegatoOrigin = r.readBoolean();
                     return true;
                 case 6:
-                    obj.duration = JsonHelper.parseEnum<Duration>(r.readValue(), Duration)!;
+                    obj.legatoDirection = JsonHelper.parseEnum<BeamDirection>(r.readValue(), BeamDirection) ?? null;
                     return true;
                 case 7:
-                    BeatSerializer._readAutomations(obj, r);
+                    obj.duration = JsonHelper.parseEnum<Duration>(r.readValue(), Duration)!;
                     return true;
                 case 8:
-                    obj.dots = r.readNumber();
+                    BeatSerializer._readAutomations(obj, r);
                     return true;
                 case 9:
-                    obj.fadeIn = r.readBoolean();
+                    obj.dots = r.readNumber();
                     return true;
                 case 10:
-                    obj.fade = JsonHelper.parseEnum<FadeType>(r.readValue(), FadeType)!;
+                    obj.fadeIn = r.readBoolean();
                     return true;
                 case 11:
-                    obj.lyrics = r.readValue() as string[] | null;
+                    obj.fade = JsonHelper.parseEnum<FadeType>(r.readValue(), FadeType)!;
                     return true;
                 case 12:
-                    obj.pop = r.readBoolean();
+                    obj.lyrics = r.readValue() as string[] | null;
                     return true;
                 case 13:
-                    obj.slap = r.readBoolean();
+                    obj.pop = r.readBoolean();
                     return true;
                 case 14:
-                    obj.tap = r.readBoolean();
+                    obj.slap = r.readBoolean();
                     return true;
                 case 15:
-                    obj.text = r.readValue() as string | null;
+                    obj.tap = r.readBoolean();
                     return true;
                 case 16:
-                    obj.slashed = r.readBoolean();
+                    obj.text = r.readValue() as string | null;
                     return true;
                 case 17:
-                    obj.deadSlapped = r.readBoolean();
+                    obj.slashed = r.readBoolean();
                     return true;
                 case 18:
-                    obj.restDisplayTone = r.isNullish() ? Number.NaN : r.readNumber();
+                    obj.deadSlapped = r.readBoolean();
                     return true;
                 case 19:
-                    obj.restDisplayOctave = r.isNullish() ? Number.NaN : r.readNumber();
+                    obj.restDisplayTone = r.isNullish() ? Number.NaN : r.readNumber();
                     return true;
                 case 20:
-                    obj.brushType = JsonHelper.parseEnum<BrushType>(r.readValue(), BrushType)!;
+                    obj.restDisplayOctave = r.isNullish() ? Number.NaN : r.readNumber();
                     return true;
                 case 21:
-                    obj.brushDuration = r.readNumber();
+                    obj.brushType = JsonHelper.parseEnum<BrushType>(r.readValue(), BrushType)!;
                     return true;
                 case 22:
-                    obj.tupletDenominator = r.readNumber();
+                    obj.brushDuration = r.readNumber();
                     return true;
                 case 23:
-                    obj.tupletNumerator = r.readNumber();
+                    obj.tupletDenominator = r.readNumber();
                     return true;
                 case 24:
-                    obj.isContinuedWhammy = r.readBoolean();
+                    obj.tupletNumerator = r.readNumber();
                     return true;
                 case 25:
-                    obj.whammyBarType = JsonHelper.parseEnum<WhammyType>(r.readValue(), WhammyType)!;
+                    obj.isContinuedWhammy = r.readBoolean();
                     return true;
                 case 26:
-                    BeatSerializer._readWhammyBarPoints(obj, r);
+                    obj.whammyBarType = JsonHelper.parseEnum<WhammyType>(r.readValue(), WhammyType)!;
                     return true;
                 case 27:
-                    obj.vibrato = JsonHelper.parseEnum<VibratoType>(r.readValue(), VibratoType)!;
+                    BeatSerializer._readWhammyBarPoints(obj, r);
                     return true;
                 case 28:
-                    obj.chordId = r.readValue() as string | null;
+                    obj.vibrato = JsonHelper.parseEnum<VibratoType>(r.readValue(), VibratoType)!;
                     return true;
                 case 29:
-                    obj.graceType = JsonHelper.parseEnum<GraceType>(r.readValue(), GraceType)!;
+                    obj.chordId = r.readValue() as string | null;
                     return true;
                 case 30:
-                    obj.pickStroke = JsonHelper.parseEnum<PickStroke>(r.readValue(), PickStroke)!;
+                    obj.graceType = JsonHelper.parseEnum<GraceType>(r.readValue(), GraceType)!;
                     return true;
                 case 31:
+                    obj.graceSlash = r.readBoolean();
+                    return true;
+                case 32:
+                    obj.size = JsonHelper.parseEnum<BeatSize>(r.readValue(), BeatSize)!;
+                    return true;
+                case 33:
+                    obj.pickStroke = JsonHelper.parseEnum<PickStroke>(r.readValue(), PickStroke)!;
+                    return true;
+                case 34:
                     if (r.isNullish()) {
                         obj.tremoloPicking = undefined;
-                    }
-                    else {
+                    } else {
                         obj.tremoloPicking = new TremoloPickingEffect();
                         TremoloPickingEffectSerializer.read(obj.tremoloPicking, r);
                     }
                     return true;
-                case 32:
+                case 35:
                     obj.tremoloSpeed = JsonHelper.parseEnum<Duration>(r.readValue(), Duration) ?? null;
                     return true;
-                case 33:
+                case 36:
                     obj.crescendo = JsonHelper.parseEnum<CrescendoType>(r.readValue(), CrescendoType)!;
                     return true;
-                case 34:
+                case 37:
                     obj.displayStart = r.readNumber();
                     return true;
-                case 35:
+                case 38:
                     obj.playbackStart = r.readNumber();
                     return true;
-                case 36:
+                case 39:
                     obj.displayDuration = r.readNumber();
                     return true;
-                case 37:
+                case 40:
                     obj.playbackDuration = r.readNumber();
                     return true;
-                case 38:
+                case 41:
                     obj.overrideDisplayDuration = r.readValue() as number | undefined;
                     return true;
-                case 39:
+                case 42:
                     obj.golpe = JsonHelper.parseEnum<GolpeType>(r.readValue(), GolpeType)!;
                     return true;
-                case 40:
+                case 43:
                     obj.dynamics = JsonHelper.parseEnum<DynamicValue>(r.readValue(), DynamicValue)!;
                     return true;
-                case 41:
+                case 44:
                     obj.showDynamics = r.readValue() as boolean | undefined;
                     return true;
-                case 42:
+                case 45:
                     obj.invertBeamDirection = r.readBoolean();
                     return true;
-                case 43:
-                    obj.preferredBeamDirection = JsonHelper.parseEnum<BeamDirection>(r.readValue(), BeamDirection) ?? null;
-                    return true;
-                case 44:
-                    obj.beamingMode = JsonHelper.parseEnum<BeatBeamingMode>(r.readValue(), BeatBeamingMode)!;
-                    return true;
-                case 45:
-                    obj.wahPedal = JsonHelper.parseEnum<WahPedal>(r.readValue(), WahPedal)!;
-                    return true;
                 case 46:
-                    obj.barreFret = r.readNumber();
+                    obj.preferredBeamDirection =
+                        JsonHelper.parseEnum<BeamDirection>(r.readValue(), BeamDirection) ?? null;
                     return true;
                 case 47:
-                    obj.barreShape = JsonHelper.parseEnum<BarreShape>(r.readValue(), BarreShape)!;
+                    obj.beamingMode = JsonHelper.parseEnum<BeatBeamingMode>(r.readValue(), BeatBeamingMode)!;
                     return true;
                 case 48:
-                    obj.rasgueado = JsonHelper.parseEnum<Rasgueado>(r.readValue(), Rasgueado)!;
+                    obj.wahPedal = JsonHelper.parseEnum<WahPedal>(r.readValue(), WahPedal)!;
                     return true;
                 case 49:
-                    obj.showTimer = r.readBoolean();
+                    obj.barreFret = r.readNumber();
                     return true;
                 case 50:
-                    obj.timer = r.readValue() as number | null;
+                    obj.barreShape = JsonHelper.parseEnum<BarreShape>(r.readValue(), BarreShape)!;
                     return true;
                 case 51:
+                    obj.rasgueado = JsonHelper.parseEnum<Rasgueado>(r.readValue(), Rasgueado)!;
+                    return true;
+                case 52:
+                    obj.showTimer = r.readBoolean();
+                    return true;
+                case 53:
+                    obj.timer = r.readValue() as number | null;
+                    return true;
+                case 54:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new BeatStyle();
                         BeatStyleSerializer.read(obj.style, r);
                     }
@@ -257,68 +322,70 @@ export class BeatSerializer {
         w.numberField(3, obj.whammyStyle as number);
         w.numberField(4, obj.ottava as number);
         w.booleanField(5, obj.isLegatoOrigin);
-        w.numberField(6, obj.duration as number);
-        w.arrayField(7, obj.automations!.length);
+        w.valueField(6, obj.legatoDirection as number | null);
+        w.numberField(7, obj.duration as number);
+        w.arrayField(8, obj.automations!.length);
         for (const i of obj.automations!) {
             AutomationSerializer.write(i, w);
         }
         w.endArray();
-        w.numberField(8, obj.dots);
-        w.numberField(10, obj.fade as number);
-        w.valueField(11, obj.lyrics);
-        w.booleanField(12, obj.pop);
-        w.booleanField(13, obj.slap);
-        w.booleanField(14, obj.tap);
-        w.valueField(15, obj.text);
-        w.booleanField(16, obj.slashed);
-        w.booleanField(17, obj.deadSlapped);
+        w.numberField(9, obj.dots);
+        w.numberField(11, obj.fade as number);
+        w.booleanField(13, obj.pop);
+        w.booleanField(14, obj.slap);
+        w.booleanField(15, obj.tap);
+        w.valueField(16, obj.text);
+        w.booleanField(17, obj.slashed);
+        w.booleanField(18, obj.deadSlapped);
         if (!Number.isNaN(obj.restDisplayTone)) {
-            w.numberField(18, obj.restDisplayTone);
+            w.numberField(19, obj.restDisplayTone);
         }
         if (!Number.isNaN(obj.restDisplayOctave)) {
-            w.numberField(19, obj.restDisplayOctave);
+            w.numberField(20, obj.restDisplayOctave);
         }
-        w.numberField(20, obj.brushType as number);
-        w.numberField(21, obj.brushDuration);
-        w.numberField(22, obj.tupletDenominator);
-        w.numberField(23, obj.tupletNumerator);
-        w.booleanField(24, obj.isContinuedWhammy);
-        w.numberField(25, obj.whammyBarType as number);
+        w.numberField(21, obj.brushType as number);
+        w.numberField(22, obj.brushDuration);
+        w.numberField(23, obj.tupletDenominator);
+        w.numberField(24, obj.tupletNumerator);
+        w.booleanField(25, obj.isContinuedWhammy);
+        w.numberField(26, obj.whammyBarType as number);
         if (obj.whammyBarPoints !== null) {
-            w.arrayField(26, obj.whammyBarPoints!.length);
+            w.arrayField(27, obj.whammyBarPoints!.length);
             for (const i of obj.whammyBarPoints!) {
                 BendPointSerializer.write(i, w);
             }
             w.endArray();
         }
-        w.numberField(27, obj.vibrato as number);
-        w.valueField(28, obj.chordId);
-        w.numberField(29, obj.graceType as number);
-        w.numberField(30, obj.pickStroke as number);
+        w.numberField(28, obj.vibrato as number);
+        w.valueField(29, obj.chordId);
+        w.numberField(30, obj.graceType as number);
+        w.booleanField(31, obj.graceSlash);
+        w.numberField(32, obj.size as number);
+        w.numberField(33, obj.pickStroke as number);
         if (obj.tremoloPicking) {
-            w.field(31);
+            w.field(34);
             TremoloPickingEffectSerializer.write(obj.tremoloPicking, w);
         }
-        w.numberField(33, obj.crescendo as number);
-        w.numberField(34, obj.displayStart);
-        w.numberField(35, obj.playbackStart);
-        w.numberField(36, obj.displayDuration);
-        w.numberField(37, obj.playbackDuration);
-        w.valueField(38, obj.overrideDisplayDuration);
-        w.numberField(39, obj.golpe as number);
-        w.numberField(40, obj.dynamics as number);
-        w.valueField(41, obj.showDynamics);
-        w.booleanField(42, obj.invertBeamDirection);
-        w.valueField(43, obj.preferredBeamDirection as number | null);
-        w.numberField(44, obj.beamingMode as number);
-        w.numberField(45, obj.wahPedal as number);
-        w.numberField(46, obj.barreFret);
-        w.numberField(47, obj.barreShape as number);
-        w.numberField(48, obj.rasgueado as number);
-        w.booleanField(49, obj.showTimer);
-        w.valueField(50, obj.timer);
+        w.numberField(36, obj.crescendo as number);
+        w.numberField(37, obj.displayStart);
+        w.numberField(38, obj.playbackStart);
+        w.numberField(39, obj.displayDuration);
+        w.numberField(40, obj.playbackDuration);
+        w.valueField(41, obj.overrideDisplayDuration);
+        w.numberField(42, obj.golpe as number);
+        w.numberField(43, obj.dynamics as number);
+        w.valueField(44, obj.showDynamics);
+        w.booleanField(45, obj.invertBeamDirection);
+        w.valueField(46, obj.preferredBeamDirection as number | null);
+        w.numberField(47, obj.beamingMode as number);
+        w.numberField(48, obj.wahPedal as number);
+        w.numberField(49, obj.barreFret);
+        w.numberField(50, obj.barreShape as number);
+        w.numberField(51, obj.rasgueado as number);
+        w.booleanField(52, obj.showTimer);
+        w.valueField(53, obj.timer);
         if (obj.style) {
-            w.field(51);
+            w.field(54);
             BeatStyleSerializer.write(obj.style, w);
         }
         w.endObject();

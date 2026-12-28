@@ -1,5 +1,7 @@
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
 import { Environment } from '@coderline/alphatab/Environment';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Duration } from '@coderline/alphatab/model/Duration';
@@ -14,16 +16,16 @@ import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { type EffectBandInfo, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
+import { BowPlacement } from '@coderline/alphatab/rendering/bows/BowPlacement';
 import type { EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import type { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
 import { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
+import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import { ChordDiagramContainerGlyph } from '@coderline/alphatab/rendering/glyphs/ChordDiagramContainerGlyph';
 import { TextGlyph } from '@coderline/alphatab/rendering/glyphs/TextGlyph';
-import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import { TuningContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TuningContainerGlyph';
 import { TuningGlyph } from '@coderline/alphatab/rendering/glyphs/TuningGlyph';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import type { BeamingBounds } from '@coderline/alphatab/rendering/LineBarRenderer';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -34,7 +36,7 @@ import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import type { BeamingRuleLookup } from '@coderline/alphatab/rendering/utils/BeamingRuleLookup';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
-import { TextMeasureCache } from '@coderline/alphatab/rendering/utils/TextMeasureCache';
+import type { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 
@@ -52,6 +54,7 @@ interface LazyPartial {
  * @internal
  */
 export abstract class ScoreLayout {
+    /** The renderers by {@link RenderStaff.staffId} and {@link ModelUtils.barKey}. */
     private _barRendererLookup: Map<string, Map<number, BarRendererBase>> = new Map();
 
     protected pagePadding: number[] | null = null;
@@ -74,24 +77,67 @@ export abstract class ScoreLayout {
      */
     public readonly effectBandRangeScratch: EffectBandXRange = { xStart: 0, xEnd: 0 };
 
-    /** Scratch for the geometry of the tie being laid out, see {@link TieGlyph.newControlPoints}. */
-    public readonly tieControlPoints: number[] = TieGlyph.newControlPoints();
-    /** Scratch for the geometry of the tie being painted, see {@link TieGlyph.paintTie}. */
-    public readonly tiePaintControlPoints: number[] = TieGlyph.newControlPoints();
-
     public readonly effectPlacement: EffectSystemPlacement;
 
-    private _showAttribution: boolean = true;
+    /** Places the ties of each staff as it is finalized. */
+    public readonly bows: BowPlacement = new BowPlacement();
+
+    /**
+     * The attribution of this layout pass, or `null` when the song is rendered without one. Created at the start of
+     * every layout and resize pass.
+     */
+    public attribution: AttributionGlyph | null = null;
+
+    /**
+     * Whether the attribution sits at the end of the first system rather than at its first bar.
+     */
+    public attributionAtSystemEnd: boolean = false;
+
+    /**
+     * Whether the systems of this layout end within the layout width. The horizontal layout has one system without
+     * an end that a reader sees.
+     */
+    protected get systemsHaveEnds(): boolean {
+        return true;
+    }
+
+    /**
+     * The bottom page padding left after the attribution took the height it adds to the first system, so the score
+     * keeps its height.
+     */
+    protected get pagePaddingBottomBesideAttribution(): number {
+        const padding = this.pagePadding![3];
+        const systems = this.systems;
+        return systems.length > 0 ? Math.max(0, padding - systems[0].attributionHeight) : padding;
+    }
 
     /**
      * The index of the bar renderer within each staff of `system` that carries the attribution, or -1.
-     * Whether the attribution is shown at all is decided at the start of every layout and resize pass.
      */
     public attributionRendererIndex(system: StaffSystem): number {
-        return this._showAttribution ? this.getAttributionRendererIndex(system) : -1;
+        if (this.attribution === null || system.index !== 0 || system.masterBarsRenderers.length === 0) {
+            return -1;
+        }
+        return this.attributionAtSystemEnd ? system.masterBarsRenderers.length - 1 : 0;
     }
 
-    protected abstract getAttributionRendererIndex(system: StaffSystem): number;
+    private _prepareAttribution(): void {
+        if (!this._resolveShowAttribution()) {
+            this.attribution = null;
+            return;
+        }
+        const display = this.renderer.settings.display;
+        this.attributionAtSystemEnd =
+            display.attributionPosition === AttributionPosition.FirstSystemEnd && this.systemsHaveEnds;
+        this.attribution = new AttributionGlyph(
+            display.attributionLabel,
+            display.resources.elementFonts.get(NotationElement.BarNumber)!,
+            display.resources.staffLineColor,
+            this.attributionAtSystemEnd,
+            this.renderer.canvas!,
+            this.renderer.textMeasures
+        );
+    }
 
     /**
      * Songs up to this many bars are rendered without attribution, unless more than `_attributionFreeTrackCount`
@@ -124,13 +170,11 @@ export abstract class ScoreLayout {
     }
 
     public abstract get firstBarX(): number;
-    public abstract get supportsResize(): boolean;
 
     /** All staff systems currently held by the layout. Implementations may
      *  return a single-element list when the layout is single-system. */
     public abstract get systems(): StaffSystem[];
 
-    public slurRegistry = new SlurRegistry();
     /**
      * The beaming rule lookups by beaming rules id and rule duration.
      */
@@ -203,9 +247,14 @@ export abstract class ScoreLayout {
     >();
 
     /**
-     * Text measurements of this layout's canvas, reset with every full layout.
+     * The height of the value labels of tablature bends, measured on first use after every full layout; -1 before.
      */
-    public readonly textMeasures: TextMeasureCache = new TextMeasureCache();
+    public tabBendLabelHeight: number = -1;
+
+    /**
+     * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
+     */
+    public readonly lyricsRows: Map<Staff, LyricsRows> = new Map<Staff, LyricsRows>();
 
     /**
      * The effects that can create glyphs, by `2 * RenderStaff.index` (top) and `2 * RenderStaff.index + 1`
@@ -227,9 +276,9 @@ export abstract class ScoreLayout {
     }
 
     public resize(): void {
-        this._showAttribution = this._resolveShowAttribution();
+        this.renderer.textMeasures.beginLayout();
+        this._prepareAttribution();
         this._lazyPartials.clear();
-        this.slurRegistry.clear();
         this._compressedBars.clear();
         Profiler.begin('layout.doResize');
         this.doResize();
@@ -241,9 +290,10 @@ export abstract class ScoreLayout {
     public abstract doUpdateForBars(renderHints: RenderHints): boolean;
 
     public layoutAndRender(renderHints?: RenderHints): void {
-        this._showAttribution = this._resolveShowAttribution();
-        this.slurRegistry.clear();
+        this.renderer.textMeasures.beginLayout();
+        this._prepareAttribution();
         this._compressedBars.clear();
+        this.lyricsRows.clear();
 
         const score: Score = this.renderer.score!;
 
@@ -252,7 +302,8 @@ export abstract class ScoreLayout {
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,
-            this.lastBarIndex
+            this.lastBarIndex,
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
         );
 
         // bars laid out against another reference would be spaced inconsistently
@@ -276,7 +327,7 @@ export abstract class ScoreLayout {
         this._lazyPartials.clear();
         this.beamingRuleLookups.clear();
         this.headerProfiles.clear();
-        this.textMeasures.clear();
+        this.tabBendLabelHeight = -1;
         this.activeEffects.clear();
         this._staffEffectInfos = [];
         this._barRendererLookup.clear();
@@ -322,6 +373,7 @@ export abstract class ScoreLayout {
         args.height *= scale;
         args.totalWidth *= scale;
         args.totalHeight *= scale;
+        args.renderSessionId = this.renderer.renderSessionId;
 
         if (!this.renderer.settings.core.enableLazyLoading) {
             // in case of no lazy loading -> first notify about layout, then directly render
@@ -354,6 +406,8 @@ export abstract class ScoreLayout {
         rendered.totalHeight = args.totalHeight;
         rendered.firstMasterBarIndex = args.firstMasterBarIndex;
         rendered.lastMasterBarIndex = args.lastMasterBarIndex;
+        rendered.renderSessionId = this.renderer.renderSessionId;
+        rendered.renderScale = this.renderer.renderScale;
         rendered.renderResult = canvas.endRender();
         (this.renderer.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(rendered);
     }
@@ -476,6 +530,7 @@ export abstract class ScoreLayout {
 
         const notation = settings.notation;
         const res = settings.display.resources;
+        this.tuningGlyph = null;
         if (notation.isNotationElementVisible(NotationElement.GuitarTuning)) {
             const stavesWithTuning: Staff[] = [];
             for (const track of this.renderer.tracks!) {
@@ -519,8 +574,6 @@ export abstract class ScoreLayout {
                         this.tuningGlyph.addGlyph(item);
                     }
                 }
-            } else {
-                this.tuningGlyph = null;
             }
         }
         // chord diagram glyphs
@@ -582,10 +635,10 @@ export abstract class ScoreLayout {
         // every staff system has the same staves
         const staffEffectInfos = this._staffEffectInfos;
         const reuseEffectInfos = staffEffectInfos.length > 0;
-        for (let trackIndex: number = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
+        for (let trackIndex = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
             const track: Track = this.renderer.tracks![trackIndex];
 
-            for (let staffIndex: number = 0; staffIndex < track.staves.length; staffIndex++) {
+            for (let staffIndex = 0; staffIndex < track.staves.length; staffIndex++) {
                 const staff = track.staves[staffIndex];
 
                 let sharedTopEffects: EffectBandInfo[] = [];
@@ -651,20 +704,17 @@ export abstract class ScoreLayout {
         if (!this._barRendererLookup.has(key)) {
             this._barRendererLookup.set(key, new Map<number, BarRendererBase>());
         }
-        this._barRendererLookup.get(key)!.set(renderer.bar.id, renderer);
+        const renderers = this._barRendererLookup.get(key)!;
+        renderers.set(ModelUtils.barKey(renderer.bar), renderer);
         if (renderer.additionalMultiRestBars) {
             for (const b of renderer.additionalMultiRestBars) {
-                this._barRendererLookup.get(key)!.set(b.id, renderer);
+                renderers.set(ModelUtils.barKey(b), renderer);
             }
         }
     }
 
     public getRendererForBar(key: string, bar: Bar): BarRendererBase | null {
-        const barRendererId: number = bar.id;
-        if (this._barRendererLookup.has(key) && this._barRendererLookup.get(key)!.has(barRendererId)) {
-            return this._barRendererLookup.get(key)!.get(barRendererId)!;
-        }
-        return null;
+        return this._barRendererLookup.get(key)?.get(ModelUtils.barKey(bar)) ?? null;
     }
 
     protected layoutAndRenderBottomScoreInfo(y: number): number {

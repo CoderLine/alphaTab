@@ -155,6 +155,14 @@ export class EngravingSettings {
     public legerLineExtension = 0;
 
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    public lyricLineThickness = 0;
+
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */
@@ -177,6 +185,13 @@ export class EngravingSettings {
      * @smufl 1.4
      */
     public repeatEndingLineThickness = 0;
+
+    /**
+     * The thickness of a slur at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    public slurEndpointThickness = 0;
 
     /**
      * The thickness of the mid-point of a slur (i.e. its thickest point)
@@ -215,7 +230,14 @@ export class EngravingSettings {
     public thinThickBarlineSeparation = 0;
 
     /**
-     * The thickness of the mid-point of a tie
+     * The thickness of a tie at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    public tieEndpointThickness = 0;
+
+    /**
+     * The thickness of the mid-point of a tie. Ties shorter than 4 staff spaces are thinner in the middle.
      * @smufl 1.4
      */
     public tieMidpointThickness = 0;
@@ -319,12 +341,12 @@ export class EngravingSettings {
         this.hairpinThickness = smufl.engravingDefaults.hairpinThickness * this.oneStaffSpace;
         this.legerLineExtension = smufl.engravingDefaults.legerLineExtension * this.oneStaffSpace;
         this.legerLineThickness = smufl.engravingDefaults.legerLineThickness * this.oneStaffSpace;
-        // unused lyricLineThickness
+        // lyricLineThickness stays 0 to follow the lyrics font, the SMuFL default is a staff-relative weight
         this.octaveLineThickness = smufl.engravingDefaults.octaveLineThickness * this.oneStaffSpace;
         this.pedalLineThickness = smufl.engravingDefaults.pedalLineThickness * this.oneStaffSpace;
         this.repeatBarlineDotSeparation = smufl.engravingDefaults.repeatBarlineDotSeparation * this.oneStaffSpace;
         this.repeatEndingLineThickness = smufl.engravingDefaults.repeatEndingLineThickness * this.oneStaffSpace;
-        // unused slurEndpointThickness
+        this.slurEndpointThickness = smufl.engravingDefaults.slurEndpointThickness * this.oneStaffSpace;
         this.slurMidpointThickness = smufl.engravingDefaults.slurMidpointThickness * this.oneStaffSpace;
         this.staffLineThickness = smufl.engravingDefaults.staffLineThickness * this.oneStaffSpace;
         this.stemThickness = smufl.engravingDefaults.stemThickness * this.oneStaffSpace;
@@ -339,7 +361,7 @@ export class EngravingSettings {
             this.thinThickBarlineSeparation = smufl.engravingDefaults.barlineSeparation * this.oneStaffSpace;
         }
 
-        // unused tieEndpointThickness
+        this.tieEndpointThickness = smufl.engravingDefaults.tieEndpointThickness * this.oneStaffSpace;
         this.tieMidpointThickness = smufl.engravingDefaults.tieMidpointThickness * this.oneStaffSpace;
         this.tupletBracketThickness = smufl.engravingDefaults.tupletBracketThickness * this.oneStaffSpace;
 
@@ -503,6 +525,7 @@ export class EngravingSettings {
 
         this.leftHandTabTieWidth = 2.2 * this.oneStaffSpace;
         this.numberedDashGlyphWidth = 1.5 * this.oneStaffSpace;
+        this.numberedChordNoteGap = 0.5 * this.oneStaffSpace;
         this.deadSlappedLineWidth = 0.25 * this.oneStaffSpace;
 
         this.simpleSlideWidth = 1.3 * this.oneStaffSpace;
@@ -619,7 +642,8 @@ export class EngravingSettings {
     public sustainPedalLinePadding = 0;
 
     /**
-     * The height of ties.
+     * The height of the straight slurs drawn for bends and tied bends, and the space numbered notation keeps above
+     * the numbers for ties and slurs.
      */
     public tieHeight = 0;
 
@@ -797,6 +821,7 @@ export class EngravingSettings {
      * The minimum horizontal padding between the content of two adjacent beats
      * (e.g. a notehead and the accidental or grace notes of the following beat).
      * Additional space is only added between beats where their content would come closer than this.
+     * Behind the flag or the numbers of a grace note it applies at the size of the grace note.
      * @remarks
      * Behind Bars: where space is limited, characters should not be closer than 1/2 stave-space and never collide.
      * @since 1.9.0
@@ -826,6 +851,13 @@ export class EngravingSettings {
      * The space needed by flags on the stem-side from top to bottom to place.
      */
     public stemFlagHeight: Map<Duration, number> = new Map<Duration, number>();
+
+    /**
+     * The vertical gap between the stacked numbers of a chord in numbered notation,
+     * measured between the octave dots of the lower and the higher number.
+     * @since 1.10.0
+     */
+    public numberedChordNoteGap = 0;
 
     // Idea: maybe we can encode and pack this large metadata into a more compact format (e.g. BSON or a custom binary blob?)
     // This metadata below is updated automatically from the bravura_metadata.json via npm script
@@ -927,6 +959,14 @@ export class EngravingSettings {
                 articMarcatoBelow: {
                     bBoxNE: [0.94, 0],
                     bBoxSW: [-0.004, -1.016]
+                },
+                articStaccatissimoAbove: {
+                    bBoxNE: [0.4, 1.172],
+                    bBoxSW: [0.004, -0.008]
+                },
+                articStaccatissimoBelow: {
+                    bBoxNE: [0.4, 0],
+                    bBoxSW: [0.004, -1.18]
                 },
                 articStaccatoAbove: {
                     bBoxNE: [0.336, 0.336],
@@ -1772,6 +1812,10 @@ export class EngravingSettings {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, 0]
                 },
+                restDoubleWholeLegerLine: {
+                    bBoxNE: [1.176, 1.056],
+                    bBoxSW: [0, -0.1]
+                },
                 restHBarLeft: {
                     bBoxNE: [1.5, 1.048],
                     bBoxSW: [0, -1.08]
@@ -1788,6 +1832,10 @@ export class EngravingSettings {
                     bBoxNE: [1.128, 0.568],
                     bBoxSW: [0, -0.008]
                 },
+                restHalfLegerLine: {
+                    bBoxNE: [1.596, 0.568],
+                    bBoxSW: [-0.468, -0.052]
+                },
                 restLonga: {
                     bBoxNE: [0.5, 1],
                     bBoxSW: [0, -0.996]
@@ -1799,6 +1847,10 @@ export class EngravingSettings {
                 restWhole: {
                     bBoxNE: [1.128, 0.036],
                     bBoxSW: [0, -0.54]
+                },
+                restWholeLegerLine: {
+                    bBoxNE: [1.596, 0.08],
+                    bBoxSW: [-0.468, -0.54]
                 },
                 segno: {
                     bBoxNE: [2.2, 3.036],

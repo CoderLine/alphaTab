@@ -33,6 +33,8 @@ export interface SoundFontProvider {
     load(id: SoundFontId): Promise<Uint8Array>;
     /** Whether `load(id)` resolves without cache or network access. */
     isInMemory(id: SoundFontId): boolean;
+    /** Makes the default SoundFont available on the device ahead of its first use, where that is reasonable. */
+    prefetch(): void;
     /** Removes every persisted SoundFont. Bytes already handed out stay valid. */
     clearStored(): Promise<void>;
     subscribe(listener: () => void): () => void;
@@ -46,6 +48,25 @@ export interface SoundFontLibraryOptions {
     defaultId?: SoundFontId;
     /** Name of the Cache Storage cache the downloads persist in; `null` keeps them in memory only. */
     cacheName?: string | null;
+}
+
+/** Browsers without idle callbacks (Safari) get this delay after the page load instead. */
+const IDLE_FALLBACK_MS = 1000;
+
+function whenIdle(callback: () => void): void {
+    if (document.readyState !== 'complete') {
+        window.addEventListener('load', () => whenIdle(callback), { once: true });
+    } else if (window.requestIdleCallback) {
+        window.requestIdleCallback(callback);
+    } else {
+        setTimeout(callback, IDLE_FALLBACK_MS);
+    }
+}
+
+/** The user saves data or has a slow connection; only Chromium tells. */
+function isConnectionLimited(): boolean {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    return !!connection?.saveData || (connection?.effectiveType ?? '4g') !== '4g';
 }
 
 function absoluteUrl(url: string): string {
@@ -75,6 +96,7 @@ export class SoundFontLibrary implements SoundFontProvider {
     private readonly inMemory = new Map<SoundFontId, Promise<Uint8Array>>();
     private readonly resolved = new Set<SoundFontId>();
     private probed = false;
+    private prefetchRequested = false;
 
     constructor(options: SoundFontLibraryOptions) {
         if (options.entries.length === 0) {
@@ -123,6 +145,31 @@ export class SoundFontLibrary implements SoundFontProvider {
     /** Whether the bytes are already held in memory, so `load(id)` needs no cache or network access. */
     isInMemory(id: SoundFontId): boolean {
         return this.resolved.has(this.find(id).id);
+    }
+
+    /**
+     * Downloads the default SoundFont into the persistent cache once the page is loaded and idle, unless
+     * it is stored already, cannot be stored, or the connection is limited. The bytes stay in memory only
+     * when storing them fails.
+     */
+    prefetch(): void {
+        if (this.prefetchRequested || isConnectionLimited()) { return; }
+        this.prefetchRequested = true;
+        whenIdle(() => void this.fetchAhead(this.defaultEntry));
+    }
+
+    private async fetchAhead({ id, url }: SoundFontEntry): Promise<void> {
+        const cache = await this.openCache();
+        try {
+            if (!cache || (await cache.keys(absoluteUrl(url))).length > 0 || this.inMemory.has(id)) { return; }
+            await this.load(id);
+            if (this.snapshot[id].status === 'stored') {
+                this.inMemory.delete(id);
+                this.resolved.delete(id);
+            }
+        } catch {
+            // The first use tries again and reports the failure.
+        }
     }
 
     /** Removes every persisted SoundFont. Bytes already handed to players are unaffected. */

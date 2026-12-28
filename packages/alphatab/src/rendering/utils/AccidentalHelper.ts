@@ -2,11 +2,12 @@ import { AccidentalType } from '@coderline/alphatab/model/AccidentalType';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Clef } from '@coderline/alphatab/model/Clef';
-import { ModelUtils, type ResolvedSpelling } from '@coderline/alphatab/model/ModelUtils';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
+import type { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { LineBarRenderer } from '@coderline/alphatab/rendering/LineBarRenderer';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 
@@ -49,10 +50,10 @@ export class AccidentalHelper {
     private static readonly _diatonicSteps: number[] = [0, 1, 2, 3, 4, 5, 6];
 
     private _registeredAccidentals: Map<number, number> | null = null;
-    private _appliedScoreSteps: Map<number, number> | null = null;
+    private _appliedScoreSteps: Map<Note, number> | null = null;
     private _appliedScoreStepsByValue: Map<number, number> | null = null;
     private _notesByValue: Map<number, Note> | null = null;
-    private _beatSteps: Map<number, BeatSteps> | null = null;
+    private _beatSteps: Map<Beat, BeatSteps> | null = null;
 
     /**
      * The beat on which the highest note of this helper was added.
@@ -201,12 +202,12 @@ export class AccidentalHelper {
                     registered = new Map<number, number>();
                     this._registeredAccidentals = registered;
                 }
-                registered.set(steps, spelling.accidentalOffset);
+                registered.set(steps, spelling.alter);
             }
         }
 
         if (note) {
-            this._getAppliedScoreSteps().set(note.id, steps);
+            this._getAppliedScoreSteps().set(note, steps);
 
             let notesByValue = this._notesByValue;
             if (!notesByValue) {
@@ -242,15 +243,15 @@ export class AccidentalHelper {
     private _registerSteps(relatedBeat: Beat, steps: number, note: Note | null) {
         let allBeatSteps = this._beatSteps;
         if (!allBeatSteps) {
-            allBeatSteps = new Map<number, BeatSteps>();
+            allBeatSteps = new Map<Beat, BeatSteps>();
             this._beatSteps = allBeatSteps;
         }
         let beatSteps: BeatSteps;
-        if (allBeatSteps.has(relatedBeat.id)) {
-            beatSteps = allBeatSteps.get(relatedBeat.id)!;
+        if (allBeatSteps.has(relatedBeat)) {
+            beatSteps = allBeatSteps.get(relatedBeat)!;
         } else {
             beatSteps = new BeatSteps();
-            allBeatSteps.set(relatedBeat.id, beatSteps);
+            allBeatSteps.set(relatedBeat, beatSteps);
         }
         if (beatSteps.minSteps === -1000 || steps < beatSteps.minSteps) {
             beatSteps.minSteps = steps;
@@ -264,7 +265,7 @@ export class AccidentalHelper {
 
     private _getBeatSteps(b: Beat): BeatSteps | null {
         const allBeatSteps = this._beatSteps;
-        return allBeatSteps !== null && allBeatSteps.has(b.id) ? allBeatSteps.get(b.id)! : null;
+        return allBeatSteps !== null && allBeatSteps.has(b) ? allBeatSteps.get(b)! : null;
     }
 
     public getMaxSteps(b: Beat): number {
@@ -287,7 +288,7 @@ export class AccidentalHelper {
         return beatSteps ? beatSteps.minStepsNote : null;
     }
 
-    public static calculateNoteSteps(clef: Clef, spelling: ResolvedSpelling): number {
+    public static calculateNoteSteps(clef: Clef, spelling: SpelledPitch): number {
         const clefValue: number = clef as number;
 
         // Initial Position
@@ -295,7 +296,7 @@ export class AccidentalHelper {
         // Move to Octave
         steps -= spelling.octave * AccidentalHelper._stepsPerOctave;
         // Move within octave
-        steps -= AccidentalHelper._diatonicSteps[spelling.degree];
+        steps -= AccidentalHelper._diatonicSteps[spelling.step];
 
         return steps;
     }
@@ -317,21 +318,21 @@ export class AccidentalHelper {
                 break;
         }
 
-        const spelling = ModelUtils.resolveSpelling(bar.keySignature, noteValue, NoteAccidentalMode.Default);
+        const spelling = ModelUtils.resolveSpelling(bar.keySignature, noteValue, NoteAccidentalMode.ForceNatural);
         return AccidentalHelper.calculateNoteSteps(bar.clef, spelling);
     }
 
-    private _getAppliedScoreSteps(): Map<number, number> {
+    private _getAppliedScoreSteps(): Map<Note, number> {
         let appliedScoreSteps = this._appliedScoreSteps;
         if (!appliedScoreSteps) {
-            appliedScoreSteps = new Map<number, number>();
+            appliedScoreSteps = new Map<Note, number>();
             this._appliedScoreSteps = appliedScoreSteps;
         }
         return appliedScoreSteps;
     }
 
     public getNoteSteps(n: Note): number {
-        return this._getAppliedScoreSteps().get(n.id)!;
+        return this._getAppliedScoreSteps().get(n)!;
     }
 
     public getNoteStepsForValue(rawValue: number, searchForNote: boolean = false): number {

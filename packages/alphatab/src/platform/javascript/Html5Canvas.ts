@@ -2,7 +2,9 @@ import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import { type ICanvas, TextAlign, TextBaseline, MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { RenderScaleCanvas } from '@coderline/alphatab/platform/RenderScaleCanvas';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -10,29 +12,41 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @target web
  * @internal
  */
-export class Html5Canvas implements ICanvas {
-    private _measureCanvas: HTMLCanvasElement;
-    private _measureContext: CanvasRenderingContext2D;
+export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
+    private readonly _measurer: Canvas2dTextMeasurer = Canvas2dTextMeasurer.create()!;
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _canvas: HTMLCanvasElement | null = null;
     private _context!: CanvasRenderingContext2D;
     private _color: Color = new Color(0, 0, 0, 0xff);
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicFont?: Font;
+    private _textAlign: TextAlign = TextAlign.Left;
+    private _textBaseline: TextBaseline = TextBaseline.Top;
     private _lineWidth: number = 0;
+    private _settings!: Settings;
+    /** The colors resolved since the start of the render; parts loaded later get the same ones. */
+    private readonly _resolvedColors: Map<string, string> = new Map();
 
-    public settings!: Settings;
+    /**
+     * The element whose styles CSS colors are resolved with; by default the root element of the page.
+     */
+    public container: HTMLElement | null = null;
 
-    public constructor() {
-        this._measureCanvas = document.createElement('canvas');
-        this._measureCanvas.width = 10;
-        this._measureCanvas.height = 10;
-        this._measureCanvas.style.width = '10px';
-        this._measureCanvas.style.height = '10px';
-        this._measureContext = this._measureCanvas.getContext('2d')!;
-        this._measureContext.textBaseline = 'hanging';
+    public get settings(): Settings {
+        return this._settings;
     }
 
-    public destroy() {}
+    /**
+     * Set by the renderer at the start of every render.
+     */
+    public set settings(value: Settings) {
+        this._settings = value;
+        this._resolvedColors.clear();
+    }
+
+    public destroy() {
+        // nothing to do
+    }
 
     public onRenderFinished(): unknown {
         return null;
@@ -46,18 +60,22 @@ export class Html5Canvas implements ICanvas {
             FontWeight.Regular
         );
 
-
         const scale = this.settings.display.scale;
+        const renderScale = this.renderScale > 0 ? this.renderScale : Environment.highDpiFactor;
 
         this._canvas = document.createElement('canvas');
-        this._canvas.width = (width * Environment.highDpiFactor) | 0;
-        this._canvas.height = (height * Environment.highDpiFactor) | 0;
+        this._canvas.width = (width * renderScale) | 0;
+        this._canvas.height = (height * renderScale) | 0;
         this._canvas.style.width = `${width}px`;
         this._canvas.style.height = `${height}px`;
         this._context = this._canvas.getContext('2d')!;
-        this._context.textBaseline = 'hanging';
-        this._context.scale(Environment.highDpiFactor * scale, Environment.highDpiFactor * scale);
+        this.textAlign = TextAlign.Left;
+        this.textBaseline = TextBaseline.Top;
+        // kerns like the measuring context of Canvas2dTextMeasurer.createContext
+        this._context.fontKerning = 'normal';
+        this._context.scale(renderScale * scale, renderScale * scale);
         this._context.lineWidth = this._lineWidth;
+        this._applyColor();
     }
 
     public endRender(): unknown {
@@ -75,8 +93,38 @@ export class Html5Canvas implements ICanvas {
             return;
         }
         this._color = value;
-        this._context.strokeStyle = value.rgba;
-        this._context.fillStyle = value.rgba;
+        this._applyColor();
+    }
+
+    private _applyColor(): void {
+        if (!this._context) {
+            return;
+        }
+        const css = this._color.css;
+        const style = css === null ? this._color.rgba : this._resolveColor(css);
+        this._context.strokeStyle = style;
+        this._context.fillStyle = style;
+    }
+
+    /**
+     * Canvas contexts know no variables, so an element in the container resolves the color. Its `fill` gives the same
+     * result as the SVG engine, also for undefined variables: they are black, while `color` inherits the text color.
+     */
+    private _resolveColor(css: string): string {
+        let resolved = this._resolvedColors.get(css);
+        if (resolved === undefined) {
+            const probe = document.createElement('div');
+            probe.style.display = 'none';
+            probe.style.fill = css;
+            (this.container ?? document.documentElement).appendChild(probe);
+            // contexts ignore values which are no color
+            this._context.fillStyle = Color.BlackRgb;
+            this._context.fillStyle = getComputedStyle(probe).fill;
+            resolved = this._context.fillStyle as string;
+            probe.remove();
+            this._resolvedColors.set(css, resolved);
+        }
+        return resolved;
     }
 
     public get lineWidth(): number {
@@ -156,23 +204,17 @@ export class Html5Canvas implements ICanvas {
         if (this._context) {
             this._context.font = value.toCssString(1);
         }
-        this._measureContext.font = value.toCssString(1);
     }
 
     public get textAlign(): TextAlign {
-        switch (this._context.textAlign) {
-            case 'left':
-                return TextAlign.Left;
-            case 'center':
-                return TextAlign.Center;
-            case 'right':
-                return TextAlign.Right;
-            default:
-                return TextAlign.Left;
-        }
+        return this._textAlign;
     }
 
     public set textAlign(value: TextAlign) {
+        this._textAlign = value;
+        if (!this._context) {
+            return;
+        }
         switch (value) {
             case TextAlign.Left:
                 this._context.textAlign = 'left';
@@ -187,21 +229,14 @@ export class Html5Canvas implements ICanvas {
     }
 
     public get textBaseline(): TextBaseline {
-        switch (this._context.textBaseline) {
-            case 'hanging':
-                return TextBaseline.Top;
-            case 'middle':
-                return TextBaseline.Middle;
-            case 'bottom':
-                return TextBaseline.Bottom;
-            case 'alphabetic':
-                return TextBaseline.Alphabetic;
-            default:
-                return TextBaseline.Top;
-        }
+        return this._textBaseline;
     }
 
     public set textBaseline(value: TextBaseline) {
+        this._textBaseline = value;
+        if (!this._context) {
+            return;
+        }
         switch (value) {
             case TextBaseline.Top:
                 this._context.textBaseline = 'hanging';
@@ -257,8 +292,9 @@ export class Html5Canvas implements ICanvas {
     }
 
     public measureText(text: string): MeasuredText {
-        const metrics = this._measureContext.measureText(text);
-        return new MeasuredText(metrics.width, metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent);
+        const result = this._measured;
+        this._measurer.measureText(text, this._font, result);
+        return result;
     }
 
     public fillMusicFontSymbol(

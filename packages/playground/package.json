@@ -1,6 +1,6 @@
 {
     "name": "@coderline/alphatab-playground",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "description": "A development playground for alphaTab to test features while developing",
     "private": true,
     "type": "module",
@@ -8,12 +8,12 @@
         "@coderline/alphatab": "*",
         "@coderline/alphatab-react": "*",
         "@coderline/alphatab-ui": "*",
-        "@fontsource/noto-sans": "^5.3.0",
-        "@fontsource/noto-serif": "^5.3.0",
+        "@fontsource/noto-sans": "^5.3.1",
+        "@fontsource/noto-serif": "^5.3.1",
         "@popperjs/core": "^2.11.8",
         "@types/serve-static": "^2.2.0",
         "clsx": "^2.1.1",
-        "lucide": "^1.61.0",
+        "lucide": "^1.94.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "serve-static": "^2.2.1"
@@ -26,13 +26,12 @@
         "dev": "vite"
     },
     "devDependencies": {
-        "@types/react": "^19.3.0",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.1.2",
-        "sass": "^1.107.1",
-        "tslib": "^2.8.1",
-        "typescript": "^6.0.3",
-        "vite": "^8.3.5",
-        "vitest": "^5.0.5"
+        "@vitejs/plugin-react": "^6.3.1",
+        "sass": "^2.2.0",
+        "typescript": "7.1.2",
+        "vite": "^8.4.5",
+        "vitest": "^5.1.2"
     }
 }

@@ -7,7 +7,6 @@ import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { LineBarRenderer } from '@coderline/alphatab/rendering//LineBarRenderer';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
-import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import { ScoreTimeSignatureGlyph } from '@coderline/alphatab/rendering/glyphs/ScoreTimeSignatureGlyph';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { SlashBeatContainerGlyph } from '@coderline/alphatab/rendering/SlashBeatContainerGlyph';
@@ -107,19 +106,8 @@ export class SlashBarRenderer extends LineBarRenderer {
         }
     }
 
-    protected override emitHelperSkyline(h: BeamingHelper): void {
-        super.emitHelperSkyline(h);
-        if (h.hasTuplet) {
-            // Tuplets can span multiple helpers — emit once per group, from its first beat.
-            const group = h.beats[0].tupletGroup!;
-            if (group.beats.length > 0 && group.beats[0] === h.beats[0]) {
-                const xStart = this.getBeatX(group.beats[0], BeatXPosition.PreNotes);
-                const xEnd = this.getBeatX(group.beats[group.beats.length - 1], BeatXPosition.PostNotes);
-                if (xEnd > xStart) {
-                    this.insertSkylineTop(xStart, xEnd, this.tupletSize);
-                }
-            }
-        }
+    protected override emitSubclassBarLocalSkyline(): void {
+        this.emitTupletSkyline(this.tupletSize, 0);
     }
 
     public getNoteLine(_note: Note) {
@@ -154,20 +142,7 @@ export class SlashBarRenderer extends LineBarRenderer {
     }
 
     protected override createLinePreBeatGlyphs(): void {
-        const timeSignatureDisplay = this.resolveTimeSignatureDisplay();
-        if (
-            StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignatureDisplay) &&
-            (!this.bar.previousBar ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureNumerator !==
-                        this.bar.previousBar.masterBar.timeSignatureNumerator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.timeSignatureDenominator !==
-                        this.bar.previousBar.masterBar.timeSignatureDenominator) ||
-                (this.bar.previousBar &&
-                    this.bar.masterBar.isFreeTime &&
-                    this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime))
-        ) {
+        if (this.hasTimeSignature) {
             this._createTimeSignatureGlyphs();
         }
     }
@@ -180,9 +155,7 @@ export class SlashBarRenderer extends LineBarRenderer {
             masterBar.timeSignatureNumerator,
             masterBar.timeSignatureDenominator,
             masterBar.timeSignatureCommon,
-            masterBar.isFreeTime &&
-                (masterBar.previousMasterBar == null ||
-                    masterBar.isFreeTime !== masterBar.previousMasterBar!.isFreeTime)
+            this.startsFreeTime
         );
         g.barSubElement = BarSubElement.SlashTimeSignature;
         this.addPreBeatGlyph(g);

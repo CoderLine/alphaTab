@@ -1,3 +1,4 @@
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
@@ -6,6 +7,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import type { TupletGroup } from '@coderline/alphatab/model/TupletGroup';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
@@ -52,10 +54,12 @@ export class BeamingHelper {
     public beats: Beat[] = [];
     public shortestDuration: Duration = Duration.QuadrupleWhole;
 
-    /**
-     * an indicator whether any beat has a tuplet on it.
-     */
-    public hasTuplet: boolean = false;
+    /** The tuplet of the first beat with one; `null` when no beat has a tuplet. */
+    public tupletGroup: TupletGroup | null = null;
+
+    public get hasTuplet(): boolean {
+        return this.tupletGroup !== null;
+    }
 
     public slashBeats: Beat[] | null = null;
     public restBeats: Beat[] | null = null;
@@ -73,6 +77,10 @@ export class BeamingHelper {
      */
     public beamDirection: BeamDirection = BeamDirection.Up;
     public graceType: GraceType = GraceType.None;
+    /**
+     * The factor by which the stems, flags and beams of the beats are drawn.
+     */
+    public scale: number = 1;
 
     public get isRestBeamHelper(): boolean {
         return this.beats.length === 1 && this.beats[0].isRest;
@@ -97,8 +105,11 @@ export class BeamingHelper {
     }
 
     public static beatHasFlag(beat: Beat) {
+        // bend grace beats keep the room of a flag, they are drawn without one
         return (
-            !beat.deadSlapped && !beat.isRest && (beat.duration > Duration.Quarter || beat.graceType !== GraceType.None)
+            !beat.deadSlapped &&
+            !beat.isRest &&
+            (beat.duration > Duration.Quarter || beat.graceType === GraceType.BendGrace)
         );
     }
 
@@ -120,34 +131,6 @@ export class BeamingHelper {
 
     public finish(): void {
         this._renderer.completeBeamingHelper(this);
-    }
-
-    public static computeLineHeightsForRest(duration: Duration): number[] {
-        switch (duration) {
-            case Duration.QuadrupleWhole:
-                return [2, 2];
-            case Duration.DoubleWhole:
-                return [2, 2];
-            case Duration.Whole:
-                return [0, 1];
-            case Duration.Half:
-                return [1, 0];
-            case Duration.Quarter:
-                return [3, 3];
-            case Duration.Eighth:
-                return [2, 2];
-            case Duration.Sixteenth:
-                return [2, 4];
-            case Duration.ThirtySecond:
-                return [4, 4];
-            case Duration.SixtyFourth:
-                return [4, 6];
-            case Duration.OneHundredTwentyEighth:
-                return [6, 6];
-            case Duration.TwoHundredFiftySixth:
-                return [6, 8];
-        }
-        return [0, 0];
     }
 
     public checkBeat(beat: Beat): boolean {
@@ -182,18 +165,27 @@ export class BeamingHelper {
                 this.preferredBeamDirection = beat.preferredBeamDirection;
             }
 
-            if (beat.hasTuplet) {
-                this.hasTuplet = true;
+            if (beat.hasTuplet && this.tupletGroup === null) {
+                this.tupletGroup = beat.tupletGroup;
             }
 
             if (beat.graceType !== GraceType.None) {
                 this.graceType = beat.graceType;
+            }
+            if (this.beats.length === 0 || this.isRestBeamHelper) {
+                this.scale = beat.isCueSized ? EngravingSettings.GraceScale : 1;
             }
 
             if (!beat.isRest) {
                 if (this.beats.length === 0) {
                     this.beats = [beat];
                 } else if (this.isRestBeamHelper) {
+                    // rests before the first note stay in the group, in time order: numbered staves draw their lines
+                    if (this.restBeats) {
+                        this.restBeats.unshift(this.beats[0]);
+                    } else {
+                        this.restBeats = [this.beats[0]];
+                    }
                     this.beats[0] = beat;
                 } else {
                     this.beats.push(beat);
@@ -263,12 +255,13 @@ export class BeamingHelper {
             b1.graceType === GraceType.BendGrace ||
             b2.graceType === GraceType.BendGrace ||
             b1.deadSlapped ||
-            b2.deadSlapped
+            b2.deadSlapped ||
+            b1.isCueSized !== b2.isCueSized
         ) {
             return false;
         }
-        if (b1.graceType !== GraceType.None && b2.graceType !== GraceType.None) {
-            return true;
+        if (b1.graceType !== GraceType.None) {
+            return BeamingHelper._canJoinDuration(b1.duration) && BeamingHelper._canJoinDuration(b2.duration);
         }
         const m1: Bar = b1.voice.bar;
         const m2: Bar = b2.voice.bar;
@@ -279,8 +272,8 @@ export class BeamingHelper {
 
         // get times of those voices and check if the times
         // are in the same division
-        const start1: number = b1.playbackStart;
-        const start2: number = b2.playbackStart;
+        const start1: number = b1.displayStart;
+        const start2: number = b2.displayStart;
         // we can only join 8th, 16th, 32th and 64th voices
         if (!BeamingHelper._canJoinDuration(b1.duration) || !BeamingHelper._canJoinDuration(b2.duration)) {
             return start1 === start2;

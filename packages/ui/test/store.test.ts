@@ -1,7 +1,9 @@
+import * as alphaTab from '@coderline/alphatab';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryPreferences, PlaybackPreferencesStore } from '../src/state/playback/preferences';
+import type { ScoreExportSettingsJson } from '../src/state/exports';
 import { PlayerStore } from '../src/state/store';
-import { asApi, createFakeApi, type FakeApi, scoreFromTex } from './fake-api';
+import { asApi, createFakeApi, type FakeApi, scoreFromTex, tickCacheFor } from './fake-api';
 
 const QUARTER_BAR = 3840;
 
@@ -16,12 +18,14 @@ const TEX = `
 3.4.1 | 3.4.1 | 3.4.1 | \\ts 3 4 3.4.2.
 `;
 
-function createStore(api: FakeApi): PlayerStore {
+function createStore(api: FakeApi, exportSettings?: ScoreExportSettingsJson): PlayerStore {
     return new PlayerStore(asApi(api), {
+        exportSettings,
         base: { theme: 'light', fonts: 'default', suppliedSoundFont: false },
         playback: {
             fixedSource: true,
             ownSoundFont: true,
+            onDemand: false,
             soundFonts: null,
             preferences: new PlaybackPreferencesStore(createMemoryPreferences(), null)
         }
@@ -39,44 +43,88 @@ describe('PlayerStore', () => {
         api.score = score;
         api.tracks = [...score.tracks];
         api.scoreLoaded.trigger(score);
+        api.tickCache = tickCacheFor(score);
+        api.midiLoad.trigger({});
     });
 
     afterEach(() => {
         store.destroy();
     });
 
-    it('derives the bar start ticks from the time signatures', () => {
-        const state = store.getSnapshot();
-        expect(state.totalBars).toBe(4);
-        expect(state.barStartTicks).toEqual([0, QUARTER_BAR, 2 * QUARTER_BAR, 3 * QUARTER_BAR, 3.75 * QUARTER_BAR]);
+    const position = (currentTick: number, currentTime: number, endTime: number) =>
+        api.playerPositionChanged.trigger({ currentTick, currentTime, endTime });
+    const range = (startTick: number, endTick: number) =>
+        api.playbackRangeChanged.trigger({ playbackRange: { startTick, endTick } });
+
+    it('takes the time of the player', () => {
+        position(2.5 * QUARTER_BAR, 4000, 9000);
+        expect(store.getSnapshot()).toMatchObject({ currentTime: 4000, endTime: 9000, totalBars: 4 });
     });
 
-    it('lists a tempo marker per tempo change', () => {
-        expect(store.getSnapshot().tempoMarkers).toEqual([
-            { atBar: 0, bpm: 120 },
-            { atBar: 2, bpm: 90 }
-        ]);
+    it('starts another song at 0 and keeps the duration until its own is known', () => {
+        position(2.5 * QUARTER_BAR, 4000, 9000);
+        api.scoreLoaded.trigger(scoreFromTex(TEX));
+        expect(store.getSnapshot()).toMatchObject({ currentTime: 0, endTime: 9000 });
     });
 
-    it('maps the playback range to bars and back', () => {
-        api.playbackRangeChanged.trigger({ playbackRange: { startTick: QUARTER_BAR, endTick: 3 * QUARTER_BAR } });
-        expect(store.getSnapshot().loopRangeBars).toEqual({ from: 1, to: 3 });
+    it('keeps playing when the song finishes to loop', () => {
+        api.playerStateChanged.trigger({ state: alphaTab.synth.PlayerState.Playing, stopped: false });
+        position(2.5 * QUARTER_BAR, 4000, 9000);
+        api.playerFinished.trigger();
+        expect(store.getSnapshot()).toMatchObject({ isPlaying: true, currentTime: 4000 });
+    });
 
-        store.setLoopRangeBars(2, 0);
-        expect(api.playbackRange).toEqual({ startTick: 0, endTick: 2 * QUARTER_BAR });
-        expect(store.getSnapshot().loopRangeBars).toEqual({ from: 0, to: 2 });
+    it('names the bars of the playback range as numbered in the score', () => {
+        // alphaTab ends a selection shortly before the end of its last bar
+        range(0, 2 * QUARTER_BAR - 50);
+        expect(store.getSnapshot().loopRangeBars?.bars).toBe('1–2');
+        range(QUARTER_BAR, 3 * QUARTER_BAR);
+        expect(store.getSnapshot().loopRangeBars?.bars).toBe('2–3');
+        range(QUARTER_BAR, 2 * QUARTER_BAR);
+        expect(store.getSnapshot().loopRangeBars?.bars).toBe('2');
 
-        store.setLoopRangeBars(null, null);
-        expect(api.playbackRange).toBeNull();
+        const pickup = scoreFromTex('\\ac C4.4 | C4.1 | C4.1');
+        api.tickCache = tickCacheFor(pickup);
+        range(0, QUARTER_BAR);
+        expect(store.getSnapshot().loopRangeBars?.bars).toBe('1');
+        range(0, 0.25 * QUARTER_BAR);
+        expect(store.getSnapshot().loopRangeBars?.bars).toBe('');
+
+        api.playbackRangeChanged.trigger({ playbackRange: null });
         expect(store.getSnapshot().loopRangeBars).toBeNull();
     });
 
-    it('tracks the current bar from the playback position', () => {
-        api.playerPositionChanged.trigger({ currentTick: 2.5 * QUARTER_BAR, currentTime: 4000, endTime: 9000 });
-        const state = store.getSnapshot();
-        expect(state.currentBar).toBe(2);
-        expect(state.currentTime).toBe(4000);
-        expect(state.endTime).toBe(9000);
+    it('provides the song as played once it can be played, and none without a player', () => {
+        api.settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+        api.isReadyForPlayback = false;
+        const loading = createStore(api);
+        api.midiLoad.trigger({});
+        expect(loading.getSnapshot().tickCache).toBeNull();
+        api.isReadyForPlayback = true;
+        api.playerReady.trigger();
+        expect(loading.getSnapshot().tickCache).toBe(api.tickCache);
+
+        // a new player or edited alphaTex replaces it without a gap
+        api.isReadyForPlayback = false;
+        api.playerReady.trigger();
+        expect(loading.getSnapshot().tickCache).toBe(api.tickCache);
+        const score = scoreFromTex(TEX);
+        api.scoreLoaded.trigger(score);
+        api.tickCache = tickCacheFor(score);
+        api.midiLoad.trigger({});
+        expect(loading.getSnapshot().tickCache).toBe(api.tickCache);
+
+        api.settings.player.playerMode = alphaTab.PlayerMode.Disabled;
+        api.scoreLoaded.trigger(score);
+        expect(loading.getSnapshot().tickCache).toBeNull();
+        loading.destroy();
+    });
+
+    it('moves at once when seeking while the player is replaced, also at half speed', () => {
+        store.setPlaybackSpeed(0.5);
+        store.rebuildPlayer();
+        store.seekToTick(QUARTER_BAR);
+        expect(store.getSnapshot().currentTime).toBe(4000);
     });
 
     it('applies the track mix to the synthesizer again after a MIDI load and a new player', () => {
@@ -95,6 +143,52 @@ describe('PlayerStore', () => {
             expect(api.changeTrackVolume).toHaveBeenCalledWith([lead], 0.5);
             expect(api.changeTrackTranspositionPitch).toHaveBeenCalledWith([bass], 2);
         }
+    });
+
+    it('combines the drum tracks, which share a channel', () => {
+        const drums = scoreFromTex(
+            '\\track "Kit 1" \\instrument percussion 38 \\track "Kit 2" \\instrument percussion 36 \\track "Lead" \\instrument 25 C4'
+        );
+        api.score = drums;
+        api.scoreLoaded.trigger(drums);
+        const [kit1, kit2, lead] = drums.tracks;
+        expect(kit1.playbackInfo.primaryChannel).toBe(kit2.playbackInfo.primaryChannel);
+
+        // the state of the channels after all calls, as the synthesizer keeps it
+        const channels = (change: { mock: { calls: unknown[][] } }, track: alphaTab.model.Track) => {
+            let last: unknown;
+            for (const [tracks, value] of change.mock.calls) {
+                for (const t of tracks as alphaTab.model.Track[]) {
+                    if (t.playbackInfo.primaryChannel === track.playbackInfo.primaryChannel) {
+                        last = value;
+                    }
+                }
+            }
+            return last;
+        };
+
+        store.setTrackMute(kit1, true);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackMute, kit1)).toBe(false);
+        store.setTrackMute(kit2, true);
+        expect(channels(api.changeTrackMute, kit1)).toBe(true);
+        expect(channels(api.changeTrackMute, lead)).toBe(false);
+        store.setTrackMute(kit1, false);
+        expect(channels(api.changeTrackMute, kit1)).toBe(false);
+        expect(store.getSnapshot().trackMix[1].mute).toBe(true);
+
+        store.setTrackSolo(kit1, true);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackSolo, kit1)).toBe(true);
+        store.setTrackSolo(kit1, false);
+        expect(channels(api.changeTrackSolo, kit1)).toBe(false);
+
+        // the channel has one volume, the one set last
+        store.setTrackVolume(kit1, 0.25);
+        api.midiLoaded.trigger({});
+        expect(channels(api.changeTrackVolume, kit1)).toBe(0.25);
+        expect(store.getSnapshot().trackMix[1].volume).toBe(0.25);
+        expect(store.getSnapshot().trackMix[2].volume).toBe(1);
     });
 
     it('keeps the mix when the same piece is parsed again and resets it for another one', () => {
@@ -129,5 +223,59 @@ describe('PlayerStore', () => {
         const ok = store.loadTex('3.3.4 3.3.4 3.3.4 3.3.4', { reuseViewport: true });
         expect(ok.rendered).toBe(true);
         expect(api.renderScore).toHaveBeenCalledWith(expect.anything(), undefined, { reuseViewport: true });
+    });
+
+    it('shows nothing of a closed score, also when its player and renderer still report', () => {
+        store.closeScore();
+        position(QUARTER_BAR, 1000, 9000);
+        api.midiLoad.trigger({});
+        api.postRenderFinished.trigger();
+        store.playPause();
+        expect(store.getSnapshot()).toMatchObject({
+            currentScore: null,
+            tracks: [],
+            renderedTracks: [],
+            currentTime: 0,
+            endTime: 0
+        });
+        expect(api.playPause).not.toHaveBeenCalled();
+    });
+
+    it('maps every layout mode to the display settings and back', () => {
+        const { LayoutMode } = alphaTab;
+        const modes = [
+            ['page', LayoutMode.Page],
+            ['parchment', LayoutMode.Parchment],
+            ['scroll', LayoutMode.Horizontal]
+        ] as const;
+        for (const [key, mode] of modes) {
+            store.setLayoutMode(key);
+            expect(api.settings.display.layoutMode).toBe(mode);
+            expect(store.getSnapshot().view.layoutMode).toBe(key);
+        }
+        for (const [key, mode] of modes) {
+            api.settings.display.layoutMode = mode;
+            api.settingsUpdated.trigger();
+            expect(store.getSnapshot().view.layoutMode).toBe(key);
+        }
+    });
+
+    it('exports with its own export options, starting from the construction options', () => {
+        const plain = store.exportAlphaTex();
+        store.exportSettings.alphaTex.comments = true;
+        const commented = store.exportAlphaTex();
+        expect(commented).not.toBe(plain);
+        expect(commented.length).toBeGreaterThan(plain.length);
+        expect(store.createDefaultExportSettings().alphaTex.comments).toBe(false);
+
+        const preset = createStore(api, { alphaTex: { comments: true }, gp7: { showBackingTrackPanel: true } });
+        try {
+            expect(preset.exportAlphaTex()).toBe(commented);
+            expect(preset.exportSettings.gp7.showBackingTrackPanel).toBe(true);
+            expect(preset.createDefaultExportSettings().alphaTex.comments).toBe(true);
+            expect(preset.createDefaultExportSettings()).not.toBe(preset.exportSettings);
+        } finally {
+            preset.destroy();
+        }
     });
 });

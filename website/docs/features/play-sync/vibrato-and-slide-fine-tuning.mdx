@@ -25,13 +25,13 @@ alphaTab distinguishes four vibrato types, each with a wavelength (in MIDI ticks
 - `beatWideLength` / `beatWideAmplitude` — whammy-style wide vibrato over the whole beat. Default `480` / `2`.
 - `beatSlightLength` / `beatSlightAmplitude` — whammy-style subtle vibrato over the whole beat. Default `480` / `2`.
 
-Larger amplitudes push the vibrato further out of tune; shorter wavelengths make it flutter faster. `480` ticks equals one quarter note at the standard resolution.
+Larger amplitudes push the vibrato further out of tune; shorter wavelengths make it flutter faster. A quarter note is `960` ticks, so `480` ticks equal an eighth note.
 
 ## Slides: how far and how long
 
 Simple slides (slide-in-above, slide-in-below, slide-out-above, slide-out-below) are pitch-only ornaments — alphaTab needs to pick an offset and a slice of the note duration to run the slide over.
 
-- `simpleSlidePitchOffset` — quarter-tone offset for simple slides. Default `6` (that is 1.5 semitones, i.e. three fret positions).
+- `simpleSlidePitchOffset` — quarter-tone offset for simple slides. Default `6` (that is three semitones, i.e. three fret positions).
 - `simpleSlideDurationRatio` — the portion of the note duration the slide occupies. Default `0.25`.
 - `shiftSlideDurationRatio` — the portion of the note used by shift and legato slides that connect two notated pitches. Default `0.5`, meaning the slide starts halfway through the source note and lands on the target.
 

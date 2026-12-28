@@ -13,9 +13,8 @@ const RENDER_DEBOUNCE_MS = 120;
 type Overrides = Record<string, SettingValue>;
 type PersistedView = Pick<PlayerViewSettings, 'scale' | 'playbackSpeed' | 'masterVolume' | 'highlight'>;
 
-/** Where a full settings view differs from the base player settings: the notation follows the playback. */
+/** Where a full settings view differs from the base player settings: how the notation follows the playback. */
 function applyFollowPlayback(settings: Settings): void {
-    settings.player.scrollMode = alphaTab.ScrollMode.Continuous;
     // Keeps a bit of the system above the cursor in view instead of scrolling it flush to the top edge.
     settings.player.scrollOffsetY = -24;
 }
@@ -31,7 +30,7 @@ export interface SchemaSettingsOptions {
 
 export interface SchemaSettings {
     groups: SchemaGroup[];
-    /** Layout and stave profile, for the quick section. */
+    /** The layout, for the quick section. */
     quick: SettingsEntry[];
     valueOf: (entry: SchemaEntry) => SettingValue | undefined;
     isOverridden: (entry: SchemaEntry) => boolean;
@@ -45,7 +44,8 @@ export interface SchemaSettings {
 /**
  * The settings model behind {@link SettingsPanel}: every alphaTab setting of the schema, with the
  * overrides persisted in the environment's storage. Overrides survive theme switches and resets of
- * the base settings; stylesheet entries edit the loaded score. Mount once per player.
+ * the base settings; export entries edit the store's export options and stylesheet entries the loaded
+ * score. Mount once per player.
  */
 export function useSchemaSettings({
     onReload,
@@ -78,8 +78,10 @@ export function useSchemaSettings({
         if (!store) { return result; }
         const settings = store.createDefaultSettings();
         applyFollowPlayback(settings);
+        const exportSettings = store.createDefaultExportSettings();
         for (const entry of entries.values()) {
-            if (entry.effect !== 'stylesheet') { result[entry.id] = entry.read(settings); }
+            if (entry.effect === 'export') { result[entry.id] = entry.read(exportSettings); }
+            else if (entry.effect !== 'stylesheet') { result[entry.id] = entry.read(settings); }
         }
         return result;
         // The theme colors and the host layer are part of the defaults.
@@ -88,15 +90,23 @@ export function useSchemaSettings({
     // Re-applied by the store after it rebuilds base settings (theme switch, reset).
     useEffect(() => {
         if (!store) { return; }
-        store.setScrollDuringPlayback(false);
         return store.addSettingsLayer((settings) => {
             applyFollowPlayback(settings);
             for (const [id, value] of Object.entries(overridesRef.current)) {
                 const entry = entries.get(id);
-                if (entry && entry.effect !== 'stylesheet') { entry.write(settings, value, module); }
+                if (entry && entry.effect !== 'stylesheet' && entry.effect !== 'export') { entry.write(settings, value, module); }
             }
         });
     }, [store, module, entries]);
+
+    // The store keeps its export options across settings rebuilds, so they take the overrides once.
+    useEffect(() => {
+        if (!store) { return; }
+        for (const [id, value] of Object.entries(overridesRef.current)) {
+            const entry = entries.get(id);
+            if (entry?.effect === 'export') { entry.write(store.exportSettings, value); }
+        }
+    }, [store, entries]);
 
     const [savedView, setSavedView] = usePersistedState<PersistedView | null>(viewKey, null);
     const viewRestored = useRef(false);
@@ -127,6 +137,10 @@ export function useSchemaSettings({
                 store.mutateScore((s) => entry.write(s, value));
                 return;
             }
+            if (entry.effect === 'export') {
+                entry.write(store.exportSettings, value);
+                return;
+            }
             entry.write(api.settings, value, module);
             switch (entry.effect) {
                 case 'render':
@@ -150,8 +164,6 @@ export function useSchemaSettings({
                     break;
                 case 'reload':
                     onReloadRef.current();
-                    break;
-                case 'none':
                     break;
             }
         },
@@ -187,6 +199,10 @@ export function useSchemaSettings({
         for (const id of Object.keys(overridesRef.current)) {
             const entry = entries.get(id);
             if (!entry || entry.effect === 'stylesheet' || defaults[id] === undefined) { continue; }
+            if (entry.effect === 'export') {
+                entry.write(store.exportSettings, defaults[id]);
+                continue;
+            }
             entry.write(api.settings, defaults[id], module);
             effects.add(entry.effect);
         }
@@ -218,6 +234,6 @@ export function useSchemaSettings({
         setValue,
         resetValue,
         resetAll,
-        overrideCount: Object.keys(overrides).length,
+        overrideCount: Object.keys(overrides).filter((id) => entries.has(id)).length,
     };
 }

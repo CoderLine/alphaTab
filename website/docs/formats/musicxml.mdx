@@ -1,6 +1,6 @@
 ---
 title: MusicXML (.musicxml)
-description: The open file format format for exchanging music notation. 
+description: Which elements of MusicXML files alphaTab reads, shows and plays, and how it builds the rows.
 ---
 
 ## Introduction 
@@ -13,37 +13,76 @@ description: The open file format format for exchanging music notation.
 
 **Compatibility Level:** Mature, good test coverage.
 
-MusicXML is a very complex format allowing the same thing to be specified in multiple different ways. The format itself is very mature and supports a vast amount of 
-notation elements to be described. This also makes it quite complex to handle as applications might have to deal with elements which are not supported by the application itself.
+This page is the detailed list of elements. To load such files in your app, start with [MusicXML](/docs/features/import-load/musicxml).
 
-Unfortunately MusicXML implies a lot of details on the visual arrangements of elements and expect applications like alphaTab to adhere to their layouting principles.  
-With alphaTab not having a strict print-page display (yet) respecting those arrangement aspects is not possible. 
+MusicXML can describe the same thing in several ways, and it separates what is displayed from what is played. 
+alphaTab reads both, so it can show something that the file only describes for the playback.
+If a file gives two tempos at the same position, `sound` is used and not `metronome`.
 
-Additionally MusicXML differenciates between "displayed" music notation and the "sound" of elements which can be potentially inconsistent.
+alphaTab has no pages and does not place elements at the positions written in the file. From the layout of the file it takes the [rows and the relative width of the bars](#rows).
 
-alphaTab does its best to load any semantic information contained in the files (both in visual and sound related elements). 
-Due to this alphaTab might visually indicate some elements which are not visually described in MusicXML. This can be a benefit in some cases. 
+Is something missing, or does a file look wrong? Start a [discussion](https://github.com/CoderLine/alphaTab/discussions).
 
-Feel free to open any [improvement request discussion](https://github.com/CoderLine/alphaTab/discussions) if you have some needs in changed display.
+## Rows and bar widths {#rows}
 
-The table below describes in a [`<supports />`](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/supports/) style fashion which elements and attributes are supported by alphaTab. 
-Be sure to check the [MusicXML reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/) for details on the features.
+A row, or system, is one line of the score. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows the rows of the file. The Page layout and the horizontal layout arrange the bars on their own and ignore them.
+
+### If the rows look different {#rows-different}
+
+| What you see | Reason | What helps |
+| --- | --- | --- |
+| The rows change with the width of the page | The Page layout is active, which is the default. | Use the [Parchment layout](/docs/features/render/parchment-layout). |
+| Every row has 3 bars | The file has no layout information. | Export it again with the layout, or [set your own rows](/docs/features/render/parchment-layout#own-rows). |
+| Some rows are right, others end at a different bar | The file has only some of the breaks. alphaTab calculates the rows between them. | Export it again with all system breaks. |
+| A row has far too many bars | The file says that it lists all breaks, but some are missing. | Export it again with all system breaks, or set your own rows. |
+| A row in the middle of the song is short | In the file, a new page starts after it. | Nothing to do: a page break starts a new row. |
+
+### How alphaTab finds the rows {#rows-rules}
+
+1. A system break or a page break starts a new row: `<print new-system="yes">` or `<print new-page="yes">`. A break in one part counts for all parts.
+2. If the file lists all its breaks, these are all the rows. A file says so with `<supports element="print" attribute="new-system" type="yes" value="yes"/>`. Files before MusicXML 2.0 with breaks are read the same way.
+3. In other files, alphaTab fills the rows between two breaks with bars until the page is full. For this, the file needs the page width in `defaults` and a `width` for every measure between the two breaks.
+4. Without these widths, alphaTab divides the bars between two breaks into rows of up to 3 bars.
+
+A file without any break is filled by its widths too. If it has no widths, every row has 3 bars, or all bars are in one row if the file says that it lists all breaks. With `type="no"` in the `supports` element, a file says that it has no breaks: alphaTab then ignores the widths and uses rule 4. 
+A repeat sign for two measures is never split into two rows when alphaTab calculates the rows.
+
+### How wide the bars are {#bar-widths}
+
+If all measures of a row have a `width`, the bars get the same proportions as in the file. The space for clef, key and time signature at the start of a measure is not counted. If the last row of the file ends early, it ends early in alphaTab too. In rows with missing widths, all bars are equal.
+
+After loading, the result is in [`score.systemsLayout`](/docs/reference/types/model/score/#systemslayout) and in the `displayScale` of each bar. You can [change both](/docs/features/render/parchment-layout#own-rows).
+
+## Files without a time signature {#no-time-signature}
+
+Bars without a time signature are as long as their notes. This is the case before the first time signature and after `senza-misura`. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar.
+
+alphaTab does not draw this calculated time signature. It is hidden in the [display settings of the bar](/docs/features/render/staff-element-display). To show it, set `isVisible` to `true` in a `scoreLoaded` handler:
+
+```js
+api.scoreLoaded.on(score => {
+  for (const bar of score.tracks[0].staves[0].bars) {
+    if (bar.scoreDisplay?.timeSignature) {
+      bar.scoreDisplay.timeSignature.isVisible = true;
+    }
+  }
+});
+```
+
+This is for standard notation. `tabDisplay`, `slashDisplay` and `numberedDisplay` have the same setting. It also shows time signatures that the file hides with `print-object="no"`.
+
+If the first time signature in the file equals the length of the bars directly before it, it is drawn at the first of these bars.
 
 ## Feature Table
 
 **How to read the table:**
 
-* The feature table tries to describe the support matching [MusicXML 4.0 element eference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/).
-* Every group is typically a MusicXML Element describing what attributes and sub-elements are supported.
-* Elements are listed with their exact names, attributes are prefixed with `@`. 
-* If individual attribute values are not supported they might be listed in a format like `@attribute=value`. But for keeping this docs at a managable scale not all details might be listed.
-* The sub-element support indicates whether generally the tag is considered. What parts are supported, are then listed in the dedicated group of the respective tag.
-* Some common attributes are only listed once instead on each element. Some simple elements are listed as part of their parent element, while other element are listed as own feature section.
-* Some attributes we considered not relevant at all are not even listed (e.g. `@id` of `credit`).
-* In case of doubts: 
-    * Consult the MusicXML documentation to learn where elements are used and relevant. 
-    * Consult the [alphaTab Source Code](https://github.com/CoderLine/alphaTab/blob/develop/src/importer/MusicXmlImporter.ts) to see if we are handling elements and attributes. 
-    * Consult the [notes in the MusicXML Test Suite](https://github.com/CoderLine/alphaTab/blob/develop/test/importer/MusicXmlImporterTestSuite.test.ts) to see if we marked some things as not supported or "known issue".
+* The table follows the [MusicXML 4.0 element reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/). Look there for the meaning of an element.
+* Every group is an element with its attributes and sub-elements. Attributes start with `@`. 
+* A sub-element with own details has its own group. Simple ones are only listed in their parent.
+* If only one value of an attribute is not supported, it is listed as `@attribute=value`. Not every value is listed.
+* Common attributes are listed once at the end. Attributes without a meaning for alphaTab are left out, for example `@id` of `credit`.
+* In case of doubt, look into the [importer](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/src/importer/MusicXmlImporter.ts) or the [notes in the MusicXML test suite](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/test/importer/MusicXmlImporterTestSuite.test.ts).
 
 import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, FeatureStatus } from '@site/src/components/FileFormatFeatureTable'
 
@@ -72,8 +111,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-partwise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Decides how the system breaks are read, see Rows and bar widths"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="work" 
@@ -102,7 +141,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only page width, page margins and system margins are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -129,8 +168,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-timewise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Decides how the system breaks are read, see Rows and bar widths"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="work" 
@@ -159,7 +198,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only page width, page margins and system margins are read, see Rows and bar widths"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -306,8 +345,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="supports" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only for element=print attribute=new-system, see Rows and bar widths"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
     </FileFormatFeatureGroup>
@@ -666,7 +705,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="direction" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -675,7 +714,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="attributes" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Attributes before the first note of a measure or after a backup to the measure start apply to the whole measure. Later in the measure only divisions and measure-style apply."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -746,11 +785,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative width (displayScale)"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Gives the rows and the relative bar widths, see Rows and bar widths. If parts have different widths, the first part counts"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative width (\\scale)"]} />
 
     </FileFormatFeatureGroup>
 
@@ -786,11 +825,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative width (displayScale)"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Gives the rows and the relative bar widths, see Rows and bar widths. If parts have different widths, the first part counts"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative width (\\scale)"]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="part (timewise)">
@@ -817,7 +856,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="direction" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -826,7 +865,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="attributes" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Attributes before the first note of a measure or after a backup to the measure start apply to the whole measure. Later in the measure only divisions and measure-style apply."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -875,6 +914,30 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="note">
+        <FileFormatFeatureRow feature="@dynamics"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. A value of 0 makes the note silent (playback velocity 0)."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@attack"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Offsets the start of playback, independent of the release."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@release"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Offsets the end of playback, independent of the attack."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@print-object"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Hidden notes and rests keep their time. The beat of a hidden rest has isEmpty set."]}
+                render={[FeatureStatus.Supported, "1.10.0"]}
+                audio={[FeatureStatus.Partial, "", "A beat with only hidden notes is silent"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="grace" 
                 model={[FeatureStatus.Supported]}
                 reading={[FeatureStatus.Supported]}
@@ -906,11 +969,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 audio={[FeatureStatus.Supported]}
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="cue" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported, "1.10.0", "Stored as playback velocity 0 and the beat size"]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Cue notes are small and silent. Files from Songsterr write the tablature as cue notes"]}
+                render={[FeatureStatus.Supported, "1.10.0", "Drawn at cue size unless type size sets full size"]}
+                audio={[FeatureStatus.Supported, "1.10.0", "Not played"]}
+                tex={[FeatureStatus.Supported, "1.10.0", "As playbackVelocity 0 and size cue"]} />
         <FileFormatFeatureRow feature="duration" 
                 model={[FeatureStatus.Supported]}
                 reading={[FeatureStatus.Supported]}
@@ -997,7 +1060,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="lyric" 
                 model={[FeatureStatus.Supported]}
-                reading={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "One verse per lyric number, staff and voice. Lyrics on rests are dropped; of several lyrics with the same number on one note or chord the first one is used."]}
                 render={[FeatureStatus.Supported]}
                 audio={[FeatureStatus.Supported]}
                 tex={[FeatureStatus.Supported]} />
@@ -1056,17 +1119,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 audio={[FeatureStatus.Supported]}
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@steal-time-following" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Partial]}
+                reading={[FeatureStatus.Partial, "1.10.0", "Any value above 0 makes a grace note on the beat, the percentage is ignored."]}
+                render={[FeatureStatus.Supported]}
+                audio={[FeatureStatus.Partial, "1.10.0"]}
+                tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@steal-time-previous" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Partial]}
+                reading={[FeatureStatus.Partial, "1.10.0", "Any value above 0 makes a grace note before the beat, the percentage is ignored."]}
+                render={[FeatureStatus.Supported]}
+                audio={[FeatureStatus.Partial, "1.10.0"]}
+                tex={[FeatureStatus.Supported]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="pitch">
@@ -1107,17 +1170,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="rest">
         <FileFormatFeatureRow feature="display-step" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Not for hidden rests"]}
+                render={[FeatureStatus.Supported, "1.10.0"]}
+                audio={[FeatureStatus.Ignored]}
+                tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="display-octave" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Not for hidden rests"]}
+                render={[FeatureStatus.Supported, "1.10.0"]}
+                audio={[FeatureStatus.Ignored]}
+                tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@measure" 
                 model={[FeatureStatus.Supported]}
                 reading={[FeatureStatus.Ignored]}
@@ -1128,11 +1191,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="type">
         <FileFormatFeatureRow feature="@size" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported, "1.10.0", "Stored as beat size: full or cue"]}
+                reading={[FeatureStatus.Partial, "1.10.0", "full and large draw the beat at full size, cue and grace-cue at cue size. Without the attribute, cue notes and grace notes are cue-sized."]}
+                render={[FeatureStatus.Supported, "1.10.0", "Noteheads, stems, flags, beams, accidentals, rests, dots, tab numbers and numbered digits. The spacing follows the rhythm, not the size."]}
+                audio={[FeatureStatus.Ignored]}
+                tex={[FeatureStatus.Supported, "1.10.0", "As beat property size"]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="accidental">
@@ -1555,7 +1618,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Supported]}
-                        audio={[FeatureStatus.Supported]}
+                        audio={[FeatureStatus.Partial, "", "The notes of the chord start together."]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="non-arpeggiate" 
                         model={[FeatureStatus.NotSupported]}
@@ -1633,11 +1696,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@orientation" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "On the start of the tie: over places the tie above the notes, under below them. Takes precedence over placement."]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@placement" 
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "On the start of the tie: places the tie above or below the notes."]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="@space-length" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -1709,11 +1778,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@orientation" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "On the start of the slur: over places the slur above the notes, under below them. Takes precedence over placement."]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@placement" 
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "On the start of the slur: places the slur above or below the notes."]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="@space-length" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -2338,13 +2413,13 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="hammer-on" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "", "The start is linked to its stop, also over other notes, if the stop is on the same string or left-hand tapped. A start without stop links to the note on the same string on the next beat (in the SongBook notation mode to the next note on the same string)"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="pull-off" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "", "The start is linked to its stop, also over other notes, if the stop is on the same string or left-hand tapped. A start without stop links to the note on the same string on the next beat (in the SongBook notation mode to the next note on the same string)"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -2449,40 +2524,40 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="articulations">
         <FileFormatFeatureRow feature="accent" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "A mark written only on the first note of a chord applies to the whole chord."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="strong-accent" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "A mark written only on the first note of a chord applies to the whole chord."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="staccato" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "A mark written only on the first note of a chord applies to the whole chord."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="tenuto" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "A mark written only on the first note of a chord applies to the whole chord."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="detached-legato" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="staccatissimo" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0", "Plays a third of the note duration."]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="spiccato" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -2490,29 +2565,29 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="scoop" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="plop" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="doit" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="falloff" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="breath-mark" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -2612,11 +2687,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="arpeggiate">
         <FileFormatFeatureRow feature="@direction" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
                         audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@number" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -2633,29 +2708,29 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="lyric">
         <FileFormatFeatureRow feature="syllabic" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "begin and middle give a hyphen to the next syllable; the last syllabic of an elided lyric counts."]}
+                        render={[FeatureStatus.Supported]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="text" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Read as literal text, a leading - stays part of the syllable."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="elision" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "The parts are joined with U+203F (‿) whatever symbol the file uses."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="extend" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Without type or with type=start the syllable is held up to the next syllable. The last syllable of a verse is held up to the last note with type=continue or type=stop, without such a note up to the next rest. An explicit stop before the next syllable is not modelled. A held syllable inside a word keeps its hyphen."]}
+                        render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="laughing" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -2709,7 +2784,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         reading={[FeatureStatus.Supported]}
                         render={[FeatureStatus.Ignored]}
                         audio={[FeatureStatus.Supported]}
-                        tex={[FeatureStatus.Ignored]} />
+                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="voice" 
                         model={[FeatureStatus.Ignored]}
                         reading={[FeatureStatus.NotSupported, "", "The spec is very vague on how to handle this"]}
@@ -2745,13 +2820,13 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="staff" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Texts, dynamics, pedal and lines"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="sound" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported, "1.9.0", "Jump and marker attributes (dacapo, dalsegno, tocoda, coda, segno, fine) are applied as directions"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Tempo, jumps and markers, midi-instrument, swing and pan"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -2784,7 +2859,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="words" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "The words of one direction are one text, several directions before a note are joined with a space. Texts after the last note of a part are not shown."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Supported]} />
@@ -2838,7 +2913,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="metronome" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported, "1.9.0", "A sound tempo in the same direction takes precedence"]}
+                        reading={[FeatureStatus.Supported, "1.9.0", "A sound tempo at the same position takes precedence"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3437,11 +3512,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="senza-misura" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Supported, "1.10.0"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Imported as free time, until the next time signature"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Drawn as free time, without an own symbol"]}
+                        audio={[FeatureStatus.Supported, "1.10.0"]}
+                        tex={[FeatureStatus.Partial, "1.10.0", "The time signatures calculated from the notes are written as hidden"]} />
         <FileFormatFeatureRow feature="@symbol=common" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -3478,6 +3553,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
+        <FileFormatFeatureRow feature="@print-object" 
+                        model={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "A time signature hidden for all staves of a part is not drawn. One hidden for a single staff (@number) is drawn."]}
+                        render={[FeatureStatus.Supported]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="@number" 
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -3501,7 +3582,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="clef-octave-change" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Partial, "", "-2 as 15mb, -1 as 8vb, 1 as 8va, 2 as 15mb"]}
+                        reading={[FeatureStatus.Partial, "", "-2 as 15mb, -1 as 8vb, 1 as 8va, 2 as 15ma"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3533,11 +3614,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="staff-details">
         <FileFormatFeatureRow feature="staff-type" 
-                        model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
-                        audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Ignored]} />
+                        model={[FeatureStatus.Supported, "1.10.0", "Stored as staff role"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "regular, alternate, cue, ossia, editorial"]}
+                        render={[FeatureStatus.Ignored, "", "The role does not change the display"]}
+                        audio={[FeatureStatus.Supported, "1.10.0", "Only regular staves are played"]}
+                        tex={[FeatureStatus.Supported, "1.10.0", "As \\staffRole"]} />
         <FileFormatFeatureRow feature="staff-lines" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -3552,8 +3633,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="staff-tuning" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
-                        render={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "tuning-step and tuning-alter keep the sharp or flat spelling of each string"]}
+                        render={[FeatureStatus.Supported, "1.10.0", "Strings are labeled with their sharp or flat spelling"]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="capo" 
@@ -3606,13 +3687,13 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="measure-style">
         <FileFormatFeatureRow feature="multiple-rest" 
                         model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported, "", "multibar rests are a global setting whether to automatically apply them"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Used only for the rows of the Parchment layout. Whether alphaTab combines rests is set in the score, see the page Multi-bar rests"]}
                         render={[FeatureStatus.Partial]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="measure-repeat" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Patterns of one or two measures"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3651,7 +3732,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="kind" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "", "The text of the file is used if it has one. Else alphaTab writes its own, for example N.C. for none, 5 for power and Ger⁺⁶ for German"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3662,11 +3743,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="bass" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        model={[FeatureStatus.Partial, "1.10.0", "Part of the chord name"]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
+                        render={[FeatureStatus.Supported, "1.10.0"]}
+                        audio={[FeatureStatus.Ignored]}
+                        tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="degree" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
@@ -3675,7 +3756,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="staff" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Supported, "1.10.0"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3689,10 +3770,10 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="system-layout" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Used only to build the rows"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Only system-margins are read, for the width of the row that starts here"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
+                        audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="staff-layout"
                         model={[FeatureStatus.NotSupported]}
@@ -3731,17 +3812,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@new-page"
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.Partial, "", "Forces line break"]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "", "alphaTab has no pages, a new page starts a new system"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Starts a new system in all parts"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Partial]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "Kept through systemsLayout"]} />
         <FileFormatFeatureRow feature="@new-system"
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported, "", "Forces line break"]}
-                        render={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "yes starts a new system in all parts, also when only one part has the break. no is ignored."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "Kept through systemsLayout"]} />
         <FileFormatFeatureRow feature="@page-number"
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -3879,7 +3960,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@tempo"
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "Also directly in a measure, where no tempo mark is shown. It takes precedence over a metronome at the same position."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -4017,7 +4098,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@default-x" 
                         model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Used only for the relative bar widths. Elements are not placed at these positions"]}
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />

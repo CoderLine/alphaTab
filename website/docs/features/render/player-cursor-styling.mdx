@@ -15,7 +15,7 @@ keywords:
 
 import { PlayerCursorStylingDemo } from '@site/src/components/PlayerCursorStylingDemo';
 
-On the Web platform, alphaTab paints its playback cursor, beat highlight, and range selection as regular DOM elements with stable CSS classes. Style them with the rest of your site's CSS — no JavaScript hooks needed. Reach for it to match your app's brand color on the cursor, or to widen and slow the highlight for a visually-accessible player.
+On the Web platform, alphaTab paints its playback cursor, beat highlight, and range selection as regular DOM elements with stable CSS classes. Style them with the rest of your site's CSS — no JavaScript hooks needed. Use it to give the cursor the brand color of your app, or a stronger highlight for readers with low vision.
 
 <PlayerCursorStylingDemo showCode={false} />
 
@@ -45,12 +45,11 @@ During playback alphaTab positions a `div` behind the currently played bar and a
 
 ## Beat cursor {#cursor-beat}
 
-alphaTab also places a thin `div` at the currently played beat, animates it forward, and marks it with class `at-cursor-beat`. Give it an explicit `width` — without one, the cursor collapses to zero and disappears.
+alphaTab also places a thin `div` at the currently played beat, animates it forward, and marks it with class `at-cursor-beat`. Give it a color with CSS. Its width is fixed; for a wider cursor, use a [custom cursor handler](/docs/features/interact/custom-cursor-handler).
 
 ```css
 .at-cursor-beat {
     background: rgba(64, 64, 255, 0.75);
-    width: 3px;
 }
 ```
 
@@ -71,6 +70,6 @@ When alphaTab renders as SVG in the browser, it tags the SVG groups belonging to
 
 ## Where to look next
 
-- [Score-wide palette](./score-wide-palette) — default colors for staff lines, glyphs, and text.
+- [Colors and dark mode](./score-wide-palette) — default colors for staff lines, glyphs, and text.
 - [Per-element colors](./per-element-colors) — recolor a single notehead, stem, or effect glyph.
 - [`enableCursor`](/docs/reference/settings/player/enablecursor) and [`enableElementHighlighting`](/docs/reference/settings/player/enableelementhighlighting) — toggle the cursor and highlight overlays.

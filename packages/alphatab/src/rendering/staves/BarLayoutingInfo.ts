@@ -93,7 +93,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
     private _onTimePositions: number[] = BarLayoutingInfo._noOnTimePositions;
     private _previousOnTimeForce: number = Number.NaN;
     private _previousOnTimePositions: number[] = BarLayoutingInfo._noOnTimePositions;
-    private _incompleteGraceRodsWidth: number = 0;
+    /** The room before the bar line for the widest grace group without any beat at its time or later in the bar. */
+    private _endingGraceWidth: number = 0;
     private _beatSizes: Map<number, BarLayoutingInfoBeatSizes> = new Map();
 
     /**
@@ -118,6 +119,12 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     /** Precomputed `log2(spacingRatio)`. Default matches `DisplaySettings.spacingRatio = √2`. */
     private readonly _spacingExponent: number;
+
+    // per span rod its start time, end time and the distance required between their on-time positions
+    private readonly _spanRods: number[] = [];
+
+    // per beat with room its start time, the start time of the next beat in its voice and the room
+    private readonly _roomRods: number[] = [];
 
     // Safety floor preventing overlay items from touching at the minimum-force boundary
     // (rare; in normal layouts justification slack dominates).
@@ -315,9 +322,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPreBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const groupId = beat.graceGroup!.id;
-            const graceRod = this.allGraceRods.get(groupId)![beat.graceIndex];
-            return graceRod.preBeatWidth;
+            return this.getGraceRod(beat).preBeatWidth;
         }
         const start: number = beat.absoluteDisplayStart;
         if (!this.springs.has(start)) {
@@ -329,21 +334,27 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     public getPostBeatSize(beat: Beat) {
         if (beat.graceType !== GraceType.None) {
-            const groupId = beat.graceGroup!.id;
-            const graceRod = this.allGraceRods.get(groupId)![beat.graceIndex];
-            return graceRod.postSpringWidth;
+            return this.getGraceRod(beat).postSpringWidth;
         }
         const start: number = beat.absoluteDisplayStart;
         if (!this.springs.has(start)) {
             return 0;
         }
 
-        return this.springs.get(start)!.postSpringWidth;
+        const spring = this.springs.get(start)!;
+        return spring.postSpringWidth + spring.postRoom;
     }
 
-    public incompleteGraceRods: Map<string, Spring[]> = new Map();
-    public allGraceRods: Map<string, Spring[]> = new Map();
+    /**
+     * The rods of the grace beats by their time, the last beat of the group first. The groups of all voices and staves
+     * share them, so that simultaneous grace beats stand above each other.
+     */
+    public allGraceRods: Map<number, Spring[]> = new Map();
     public springs: Map<number, Spring> = new Map();
+
+    public getGraceRod(beat: Beat): Spring {
+        return this.allGraceRods.get(beat.absoluteDisplayStart)![beat.graceGroup!.beats.length - 1 - beat.graceIndex];
+    }
 
     /**
      * @param isEmptyBeat Whether the spring is added for a placeholder beat of an empty voice. Its duration
@@ -375,7 +386,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             this.springs.set(start, spring);
             const timeSorted: Spring[] = this._timeSortedSprings;
             let insertPos: number = timeSorted.length - 1;
-            while (insertPos > 0 && timeSorted[insertPos].timePosition > start) {
+            while (insertPos >= 0 && timeSorted[insertPos].timePosition > start) {
                 insertPos--;
             }
             timeSorted.splice(insertPos + 1, 0, spring);
@@ -409,56 +420,49 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         return spring;
     }
 
-    public addBeatSpring(beat: BeatContainerGlyphBase, preBeatSize: number, postBeatSize: number): void {
+    /**
+     * @param room The room the beat needs between its post-beat content and the next beat in its voice. A grace beat,
+     * standing at a fixed distance from the next one, takes it into its width; any other beat requires it as a minimum
+     * of that distance ({@link Spring.postRoom}), or over the springs of faster notes in between.
+     * @param roomEnd The start of that next beat, the end of the beat for the last one of the voice.
+     */
+    public addBeatSpring(
+        beat: BeatContainerGlyphBase,
+        preBeatSize: number,
+        postBeatSize: number,
+        room: number = 0,
+        roomEnd: number = 0
+    ): void {
         const start: number = beat.absoluteDisplayStart;
         if (beat.graceType !== GraceType.None) {
+            const gracePostBeatSize = postBeatSize + room;
             // For grace beats we just remember the the sizes required for them
             // these sizes are then considered when the target beat is added.
 
-            const groupId = beat.graceGroup!.id;
-
-            if (!this.allGraceRods.has(groupId)) {
-                this.allGraceRods.set(groupId, new Array<Spring>(beat.graceGroup!.beats.length));
+            let graceRods = this.allGraceRods.get(start);
+            if (graceRods === undefined) {
+                graceRods = [];
+                this.allGraceRods.set(start, graceRods);
             }
-
-            if (!beat.graceGroup!.isComplete && !this.incompleteGraceRods.has(groupId)) {
-                this.incompleteGraceRods.set(groupId, new Array<Spring>(beat.graceGroup!.beats.length));
+            const index = beat.graceGroup!.beats.length - 1 - beat.graceIndex;
+            while (graceRods.length <= index) {
+                graceRods.push(new Spring());
             }
-
-            const existingSpring = this.allGraceRods.get(groupId)![beat.graceIndex];
-            if (existingSpring) {
-                if (existingSpring.postSpringWidth < postBeatSize) {
-                    existingSpring.postSpringWidth = postBeatSize;
-                }
-                if (existingSpring.preBeatWidth < preBeatSize) {
-                    existingSpring.preBeatWidth = preBeatSize;
-                }
-            } else {
-                const graceSpring = new Spring();
-                graceSpring.timePosition = start;
-                graceSpring.postSpringWidth = postBeatSize;
-                graceSpring.preBeatWidth = preBeatSize;
-                if (!beat.graceGroup!.isComplete) {
-                    this.incompleteGraceRods.get(groupId)![beat.graceIndex] = graceSpring;
-                }
-                this.allGraceRods.get(groupId)![beat.graceIndex] = graceSpring;
+            const graceRod = graceRods[index];
+            graceRod.postSpringWidth = Math.max(graceRod.postSpringWidth, gracePostBeatSize);
+            graceRod.preBeatWidth = Math.max(graceRod.preBeatWidth, preBeatSize);
+            if (beat.graceIndex > 0) {
+                graceRod.innerPreBeatWidth = Math.max(graceRod.innerPreBeatWidth, preBeatSize);
             }
         } else {
-            let graceBeatSize = 0;
-            if (beat.graceGroup && this.allGraceRods.has(beat.graceGroup.id)) {
-                for (const graceBeat of this.allGraceRods.get(beat.graceGroup.id)!) {
-                    graceBeatSize += graceBeat.springWidth;
-                }
+            // the room of the grace beats before it is added in finish
+            const spring = this.addSpring(start, beat.displayDuration, 0, preBeatSize, postBeatSize, beat.isEmptyBeat);
+            if (room > 0) {
+                this._roomRods.push(start);
+                this._roomRods.push(roomEnd);
+                this._roomRods.push(room);
             }
-
-            beat.spring = this.addSpring(
-                start,
-                beat.displayDuration,
-                graceBeatSize,
-                preBeatSize,
-                postBeatSize,
-                beat.isEmptyBeat
-            );
+            beat.spring = spring;
         }
     }
 
@@ -483,7 +487,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             bandMap.set(timePosition, newRod);
             const timeSorted: OverlayRod[] = bandSorted!;
             let insertPos: number = timeSorted.length - 1;
-            while (insertPos > 0 && timeSorted[insertPos].timePosition > timePosition) {
+            while (insertPos >= 0 && timeSorted[insertPos].timePosition > timePosition) {
                 insertPos--;
             }
             timeSorted.splice(insertPos + 1, 0, newRod);
@@ -497,24 +501,33 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         }
     }
 
+    /** Requires the on-time positions of the beats starting at the times to lie at least `distance` apart. */
+    public addSpanRod(startTime: number, endTime: number, distance: number): void {
+        this.version++;
+        this._spanRods.push(startTime);
+        this._spanRods.push(endTime);
+        this._spanRods.push(distance);
+    }
+
     public finish(): void {
-        for (const [_, s] of this.allGraceRods) {
-            // for grace beats we store the offset
+        this._endingGraceWidth = 0;
+        for (const [start, graceRods] of this.allGraceRods) {
+            // for grace beats we store the distance of their on-time position to the end of the group
             // in the 'graceBeatWidth' for later use during applying
             // beat positions
             let x = 0;
-            for (const sp of s) {
-                x += sp.preBeatWidth;
-                sp.graceBeatWidth = x;
-                x += sp.postSpringWidth;
+            let width = 0;
+            for (const rod of graceRods) {
+                x += rod.postSpringWidth;
+                rod.graceBeatWidth = x;
+                width = Math.max(width, x + rod.preBeatWidth);
+                x += rod.innerPreBeatWidth;
             }
-        }
-        this._incompleteGraceRodsWidth = 0;
-        for (const s of this.incompleteGraceRods.values()) {
-            // padding to the beat before the grace group (see MultiVoiceContainerGlyph)
-            this._incompleteGraceRodsWidth += this.beatContentPadding;
-            for (const sp of s) {
-                this._incompleteGraceRodsWidth += sp.preBeatWidth + sp.postSpringWidth;
+            const target = this.springs.get(start);
+            if (target === undefined) {
+                this._endingGraceWidth = Math.max(this._endingGraceWidth, this.beatContentPadding + width);
+            } else {
+                target.graceBeatWidth = Math.max(target.graceBeatWidth, width);
             }
         }
 
@@ -557,7 +570,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             this.minStretchForce = -1;
             return;
         }
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        for (let i = 0; i < sortedSprings.length; i++) {
             const currentSpring: Spring = sortedSprings[i];
             let duration: number = 0;
             if (i === sortedSprings.length - 1) {
@@ -572,15 +585,20 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
         // calculate the force required to have at least the minimum size.
         this.minStretchForce = 0;
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        this._applyRoomRods(sortedSprings);
+        for (let i = 0; i < sortedSprings.length; i++) {
             const currentSpring = sortedSprings[i];
             let requiredSpace = 0;
 
             if (i === sortedSprings.length - 1) {
-                requiredSpace = currentSpring.postSpringWidth + this.barlineContentPadding;
+                requiredSpace =
+                    currentSpring.postSpringWidth + Math.max(this.barlineContentPadding, currentSpring.postRoom);
             } else {
                 const nextSpring = sortedSprings[i + 1];
-                requiredSpace = currentSpring.postSpringWidth + this.beatContentPadding + nextSpring.preSpringWidth;
+                requiredSpace =
+                    currentSpring.postSpringWidth +
+                    Math.max(this.beatContentPadding, currentSpring.postRoom) +
+                    nextSpring.preSpringWidth;
             }
 
             // the first spring's pre-spring width is not part of the requirement:
@@ -603,7 +621,45 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             this._applyOverlayRodConstraints(rods, sortedSprings, overlayPadding);
         }
 
+        const spanRods = this._spanRods;
+        for (let r = 0; r < spanRods.length; r += 3) {
+            this._applySpanRod(sortedSprings, spanRods[r], spanRods[r + 1], spanRods[r + 2]);
+        }
+
         this._updateSpringsByStretchForce();
+    }
+
+    /** Requires the room of each beat up to the next beat of its voice, over the springs of faster notes in between. */
+    private _applyRoomRods(sortedSprings: Spring[]): void {
+        const rods = this._roomRods;
+        for (let r = 0; r < rods.length; r += 3) {
+            const spring = this.springs.get(rods[r])!;
+            const roomEnd = rods[r + 1];
+            const room = rods[r + 2];
+            const next = spring.index + 1;
+            if (next < sortedSprings.length && sortedSprings[next].timePosition < roomEnd) {
+                const endSize = this.springs.has(roomEnd) ? this.springs.get(roomEnd)!.preSpringWidth : 0;
+                this._applySpanRod(sortedSprings, rods[r], roomEnd, spring.postSpringWidth + room + endSize);
+            } else {
+                spring.postRoom = Math.max(spring.postRoom, room);
+            }
+        }
+    }
+
+    /**
+     * Raises the minimum stretch force so that the on-time positions of the beats starting at `startTime` and
+     * `endTime` lie at least `distance` apart.
+     */
+    private _applySpanRod(sortedSprings: Spring[], startTime: number, endTime: number, distance: number): void {
+        let inverseSum = 0;
+        for (let i = 0; i < sortedSprings.length && sortedSprings[i].timePosition < endTime; i++) {
+            if (sortedSprings[i].timePosition >= startTime) {
+                inverseSum += 1 / sortedSprings[i].springConstant;
+            }
+        }
+        if (inverseSum > 0) {
+            this._updateMinStretchForce(distance / inverseSum);
+        }
     }
 
     private _updateSpringsByStretchForce(): void {
@@ -751,7 +807,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             return -1;
         }
         space -= this._timeSortedSprings[0].preSpringWidth;
-        space -= this._incompleteGraceRodsWidth;
+        space -= this._endingGraceWidth;
         if (space < 0) {
             space = 0;
         }
@@ -798,7 +854,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         if (this._timeSortedSprings.length > 0) {
             width += this._timeSortedSprings[0].preSpringWidth;
         }
-        width += this._incompleteGraceRodsWidth;
+        width += this._endingGraceWidth;
         return width;
     }
 
@@ -844,7 +900,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         }
 
         let springX: number = sortedSprings[0].preSpringWidth;
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        for (let i = 0; i < sortedSprings.length; i++) {
             positions[i] = springX;
             springX += this._calculateSpringWidth(sortedSprings[i], force);
         }

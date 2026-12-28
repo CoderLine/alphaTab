@@ -1,7 +1,7 @@
 /**
  * Profiling instrumentation. Call sites are stripped from production /
  * library / vitest / playground builds by `stripProfilingPlugin` and only
- * retained in the bench harness.
+ * retained in the bench harness and in the C# and Kotlin builds.
  */
 
 /**
@@ -41,11 +41,18 @@ export class Profiler {
     private static readonly _counters = new Map<string, number>();
     private static readonly _stack: ProfilerFrame[] = [];
 
-    // Profiling is diagnostic only and must never break rendering. The stack is shared
-    // across all renderers: on platforms with threads (C#/Kotlin) renders of different
-    // instances can interleave, so unbalanced begin/end calls are tolerated.
+    /**
+     * Whether the calls are recorded. The records are shared by all renderers and not safe for use from several
+     * threads: only enable it while everything renders on one thread.
+     */
+    static isEnabled: boolean = false;
+
+    // Renders of different instances can interleave, so unbalanced begin/end calls are tolerated.
 
     static begin(name: string): void {
+        if (!Profiler.isEnabled) {
+            return;
+        }
         if (Profiler._stack.length >= Profiler._stackLimit) {
             // frames leaked (e.g. interleaved renders), start over
             Profiler._stack.splice(0);
@@ -54,6 +61,9 @@ export class Profiler {
     }
 
     static end(name: string): void {
+        if (!Profiler.isEnabled) {
+            return;
+        }
         // find the matching frame, frames above it were not ended (e.g. interleaved renders)
         const stack = Profiler._stack;
         let index = stack.length - 1;
@@ -80,6 +90,9 @@ export class Profiler {
     }
 
     static bump(name: string, delta: number = 1): void {
+        if (!Profiler.isEnabled) {
+            return;
+        }
         const current = Profiler._counters.has(name) ? Profiler._counters.get(name)! : 0;
         Profiler._counters.set(name, current + delta);
     }

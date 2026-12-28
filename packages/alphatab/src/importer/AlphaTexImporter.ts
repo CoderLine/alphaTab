@@ -11,6 +11,7 @@ import {
     type AlphaTexNoteNode,
     type AlphaTexNumberLiteral,
     type AlphaTexPropertiesNode,
+    type AlphaTexPropertyNode,
     type AlphaTexScoreNode,
     type AlphaTexTextNode
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
@@ -19,6 +20,7 @@ import {
     AlphaTexAccidentalMode,
     type AlphaTexDiagnostic,
     AlphaTexDiagnosticBag,
+    type AlphaTexNoteLink,
     AlphaTexDiagnosticCode,
     AlphaTexDiagnosticsSeverity,
     AlphaTexStaffNoteKind,
@@ -36,19 +38,22 @@ import { UnsupportedFormatError } from '@coderline/alphatab/importer/Unsupported
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { Logger } from '@coderline/alphatab/Logger';
-import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
+import { Automation, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { Bar, type SustainPedalMarker } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { Score } from '@coderline/alphatab/model/Score';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
@@ -144,10 +149,13 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public currentStaff?: Staff;
     public barIndex: number = 0;
     public voiceIndex: number = 0;
+    /** The number of bars up to the last one with a written beat, at least 1. */
+    public writtenBarCount: number = 1;
     public ignoredInitialVoice = false;
     public ignoredInitialStaff = false;
     public ignoredInitialTrack = false;
     public currentDuration = Duration.Quarter;
+    public hasGraceDuration = false;
     public articulationUniqueIdToIndex = new Map<string, number>();
 
     public hasAnyProperData = false;
@@ -155,7 +163,9 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public readonly percussionArticulationNames = new Map<string, string>();
 
     public readonly slurs = new Map<string, Note>();
+    public readonly noteLinks: AlphaTexNoteLink[] = [];
     public readonly lyrics = new Map<number, Lyrics[]>();
+    public readonly beatLyrics = new Map<Beat, Lyrics>();
     public readonly sustainPedalToBeat = new Map<SustainPedalMarker, Beat>();
     public readonly staffTuningApplied = new Set<Staff>();
     public readonly staffNoteKind = new Map<Staff, AlphaTexStaffNoteKind>();
@@ -166,11 +176,20 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public readonly syncPoints: FlatSyncPoint[] = [];
 
     public currentDynamics = DynamicValue.F;
+    /**
+     * The last dynamics written in the voices of the staff. They differ from {@link shownDynamics} until the marking
+     * reaches a note.
+     */
+    public readonly writtenDynamics = new Map<number, DynamicValue>();
+    public readonly shownDynamics = new Map<number, DynamicValue>();
     public accidentalMode = AlphaTexAccidentalMode.Explicit;
     public voiceMode = AlphaTexVoiceMode.StaffWise;
     public currentTupletNumerator = -1;
     public currentTupletDenominator = -1;
     public scoreNode: AlphaTexScoreNode | undefined;
+    public beatNodes?: Map<Beat, AlphaTexAstNode>;
+    public noteNodes?: Map<Note, AlphaTexNoteNode>;
+    public voiceNodes?: Map<Voice, AlphaTexBarNode>;
 }
 
 /**
@@ -215,6 +234,18 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
     public logErrors: boolean = false;
 
+    /**
+     * Whether {@link readScore} records the syntax node each beat, note and voice was imported from, in
+     * {@link IAlphaTexImporterState.beatNodes}, {@link IAlphaTexImporterState.noteNodes} and
+     * {@link IAlphaTexImporterState.voiceNodes} of {@link state}.
+     * @remarks
+     * Editors use these links to map between positions in the alphaTex source and elements of the score,
+     * e.g. to move the caret to the beat clicked in the rendered score.
+     * @defaultValue `false`
+     * @since 1.10.0
+     */
+    public recordSourceNodes: boolean = false;
+
     public readonly semanticDiagnostics = new AlphaTexDiagnosticBag();
 
     public addSemanticDiagnostic(diagnostic: AlphaTexDiagnostic) {
@@ -231,6 +262,11 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
     public readScore(): Score {
         this._state = new AlphaTexImportState();
+        if (this.recordSourceNodes) {
+            this._state.beatNodes = new Map<Beat, AlphaTexAstNode>();
+            this._state.noteNodes = new Map<Note, AlphaTexNoteNode>();
+            this._state.voiceNodes = new Map<Voice, AlphaTexBarNode>();
+        }
         this._createDefaultScore();
 
         if (this.data.length > 0) {
@@ -271,6 +307,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         // validating and using them
 
         this._bars(scoreNode);
+        this._linkNotes();
 
         if (this.semanticDiagnostics.hasErrors) {
             if (this._state.hasAnyProperData) {
@@ -292,11 +329,22 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         ModelUtils.consolidate(this._state.score);
         this._state.score.finish(this.settings);
-        ModelUtils.trimEmptyBarsAtEnd(this._state.score);
+        this._ensureInitialTempo();
+        ModelUtils.trimEmptyBarsAtEnd(this._state.score, this._state.writtenBarCount);
         this._state.score.rebuildRepeatGroups();
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
         for (const [track, lyrics] of this._state.lyrics) {
             this._state.score.tracks[track].applyLyrics(lyrics);
+        }
+        for (const [beat, syllables] of this._state.beatLyrics) {
+            const staff = beat.voice.bar.staff;
+            for (let i = 0; i < syllables.syllableCount; i++) {
+                const text = syllables.getSyllable(i);
+                const connector = syllables.getConnector(i);
+                if (text.length > 0 || connector !== LyricsConnector.None) {
+                    staff.getOrAddVerse(beat.voice.index, i, beat.voice.bar.index).setSyllableAt(beat, text, connector);
+                }
+            }
         }
         for (const [sustainPedal, beat] of this._state.sustainPedalToBeat) {
             if (sustainPedal.ratioPosition < 1) {
@@ -304,6 +352,19 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             }
         }
         return this._state.score;
+    }
+
+    /**
+     * Ensures the song starts with a tempo: without `\tempo` it plays at 120 BPM until the first beat tempo change.
+     * @remarks
+     * Beat tempo changes get their position only when the score is finished, so {@link ModelUtils.consolidate}
+     * takes a change on a later beat of the first bar for the initial tempo.
+     */
+    private _ensureInitialTempo(): void {
+        const firstBar = this._state.score.masterBars[0];
+        if (!firstBar.tempoAutomations.some(a => a.ratioPosition === 0)) {
+            firstBar.tempoAutomations.splice(0, 0, Automation.buildTempoAutomation(false, 0, 120, 2, false));
+        }
     }
 
     private _createDefaultScore(): void {
@@ -326,7 +387,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         this._state.score.addTrack(this._state.currentTrack);
         this._state.lyrics.set(this._state.currentTrack.index, []);
-        this._state.currentDynamics = DynamicValue.F;
         this._state.currentTupletDenominator = -1;
         this._state.currentTupletNumerator = -1;
     }
@@ -338,10 +398,114 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._handleTransposition(this._state.currentStaff!);
         }
 
+        this._linkNotes();
         this._state.currentStaff = staff;
         this._state.slurs.clear();
         this._state.barIndex = 0;
         this._state.voiceIndex = 0;
+        this._state.writtenDynamics.clear();
+        this._state.shownDynamics.clear();
+    }
+
+    /**
+     * Links the notes of {@link IAlphaTexImporterState.noteLinks} that name the same property and ID, in pairs in source
+     * order. The earlier note of a pair in the score is the origin of the hammer-on, pull-off or slide.
+     */
+    private _linkNotes(): void {
+        const open = new Map<string, AlphaTexNoteLink>();
+        for (const link of this._state.noteLinks) {
+            const key = AlphaTexImporter._noteLinkKey(link.property);
+            if (open.has(key)) {
+                const first = open.get(key)!;
+                open.delete(key);
+                this._linkNotePair(first, link);
+            } else {
+                open.set(key, link);
+            }
+        }
+        for (const link of open.values()) {
+            this._noteLinkError(link, 'No other note of the staff has this link ID.');
+        }
+        this._state.noteLinks.splice(0, this._state.noteLinks.length);
+    }
+
+    private static _noteLinkKey(property: AlphaTexPropertyNode): string {
+        return `${property.property.text.toLowerCase()} ${AlphaTexImporter._noteLinkId(property)}`;
+    }
+
+    private static _noteLinkId(property: AlphaTexPropertyNode): string {
+        return (property.arguments!.arguments[0] as AlphaTexTextNode).text;
+    }
+
+    private _linkNotePair(first: AlphaTexNoteLink, second: AlphaTexNoteLink): void {
+        const firstIsOrigin = AlphaTexImporter._startsBefore(first.note.beat, second.note.beat);
+        if (!firstIsOrigin && !AlphaTexImporter._startsBefore(second.note.beat, first.note.beat)) {
+            this._noteLinkError(second, 'The two notes with this link ID must be on beats one after the other.');
+            return;
+        }
+        const origin = firstIsOrigin ? first.note : second.note;
+        const target = firstIsOrigin ? second.note : first.note;
+        switch (first.property.property.text.toLowerCase()) {
+            case 'h':
+                if (!Note.canHammerPullTo(origin, target)) {
+                    this._noteLinkError(
+                        second,
+                        'A hammer-on or pull-off leads to a note on the same string or to a left-hand tapped note.'
+                    );
+                    return;
+                }
+                origin.isHammerPullOrigin = true;
+                origin.hammerPullDestination = target;
+                break;
+            default:
+                if (origin.isStringed && target.isStringed && origin.string !== target.string) {
+                    this._noteLinkError(second, 'A slide leads to a note on the same string.');
+                    return;
+                }
+                origin.slideOutType =
+                    first.property.property.text.toLowerCase() === 'ss' ? SlideOutType.Shift : SlideOutType.Legato;
+                origin.slideTarget = target;
+                break;
+        }
+    }
+
+    private _noteLinkError(link: AlphaTexNoteLink, message: string): void {
+        this.addSemanticDiagnostic({
+            code: AlphaTexDiagnosticCode.AT222,
+            message: `Invalid link '${link.property.property.text} "${AlphaTexImporter._noteLinkId(link.property)}"': ${message}`,
+            severity: AlphaTexDiagnosticsSeverity.Error,
+            start: link.property.start,
+            end: link.property.end
+        });
+    }
+
+    /**
+     * Whether the first beat starts before the second one, both on the same staff. Beats of different voices in one
+     * bar are compared by their position in the bar, which is not computed yet.
+     */
+    private static _startsBefore(first: Beat, second: Beat): boolean {
+        const firstBar = first.voice.bar.index;
+        const secondBar = second.voice.bar.index;
+        if (firstBar !== secondBar) {
+            return firstBar < secondBar;
+        }
+        if (first.voice === second.voice) {
+            return first.index < second.index;
+        }
+        return AlphaTexImporter._startInBar(first) < AlphaTexImporter._startInBar(second);
+    }
+
+    private static _startInBar(beat: Beat): number {
+        let start = 0;
+        for (const b of beat.voice.beats) {
+            if (b === beat) {
+                break;
+            }
+            if (b.graceType === GraceType.None) {
+                start += b.calculateDuration(1);
+            }
+        }
+        return start;
     }
 
     private _bars(node: AlphaTexScoreNode) {
@@ -386,16 +550,24 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             bar.clef = this._state.staffInitialClef.get(this._state.currentStaff!)!;
         }
 
+        while (bar.voices.length <= this._state.voiceIndex) {
+            bar.addVoice(new Voice());
+        }
         const voice: Voice = bar.voices[this._state.voiceIndex];
+        this._state.voiceNodes?.set(voice, node);
+        this._state.currentDynamics = this._state.writtenDynamics.has(this._state.voiceIndex)
+            ? this._state.writtenDynamics.get(this._state.voiceIndex)!
+            : DynamicValue.F;
 
         for (const b of node.beats) {
             this._beat(voice, b);
         }
 
-        if (voice.beats.length === 0) {
+        if (voice.index === 0 && voice.beats.length === 0) {
             const emptyBeat = new Beat();
             emptyBeat.isEmpty = true;
             voice.addBeat(emptyBeat);
+            this._state.beatNodes?.set(emptyBeat, node);
         }
     }
 
@@ -410,6 +582,8 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         const beat = new Beat();
         voice.addBeat(beat);
+        this._state.beatNodes?.set(beat, node);
+        this._state.writtenBarCount = Math.max(this._state.writtenBarCount, voice.bar.index + 1);
 
         if (node.notes) {
             for (const n of node.notes!.notes) {
@@ -440,8 +614,45 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._beatEffects(beat, node.beatEffects!);
         }
 
-        for (let i: number = 0; i < beatRepeat - 1; i++) {
-            voice.addBeat(BeatCloner.clone(beat));
+        beat.isEmpty = !node.rest && beat.notes.length === 0 && !beat.deadSlapped;
+
+        // a marking written on a rest is the one of the next note, a repeated one is not shown again
+        const voiceIndex = this._state.voiceIndex;
+        if (beat.showDynamics === true) {
+            this._state.writtenDynamics.set(voiceIndex, beat.dynamics);
+        }
+        beat.showDynamics =
+            !beat.isRest &&
+            this._state.writtenDynamics.has(voiceIndex) &&
+            (!this._state.shownDynamics.has(voiceIndex) ||
+                this._state.writtenDynamics.get(voiceIndex)! !== this._state.shownDynamics.get(voiceIndex)!);
+        if (beat.showDynamics === true) {
+            this._state.shownDynamics.set(voiceIndex, this._state.writtenDynamics.get(voiceIndex)!);
+        }
+
+        const noteNodes = this._state.noteNodes;
+        for (let i = 0; i < beatRepeat - 1; i++) {
+            const repeated = BeatCloner.clone(beat);
+            repeated.showDynamics = false;
+            voice.addBeat(repeated);
+            this._state.beatNodes?.set(repeated, node);
+            if (noteNodes) {
+                for (let n = 0; n < beat.notes.length; n++) {
+                    if (noteNodes.has(beat.notes[n])) {
+                        noteNodes.set(repeated.notes[n], noteNodes.get(beat.notes[n])!);
+                    }
+                }
+            }
+        }
+
+        if (beat.graceType !== GraceType.None) {
+            // only a duration written on a grace beat is meant for it, it counts for the rest of its group
+            const startsGroup = beat.index === 0 || voice.beats[beat.index - 1].graceType === GraceType.None;
+            const hasDuration = node.durationValue !== undefined;
+            this._state.hasGraceDuration = hasDuration || (!startsGroup && this._state.hasGraceDuration);
+            if (!this._state.hasGraceDuration) {
+                voice.setDefaultGraceDurations();
+            }
         }
     }
 
@@ -458,7 +669,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                     const knownProps = Array.from(this._handler.knownBeatProperties).join(',');
                     this.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
-                        message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                        message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                         severity: AlphaTexDiagnosticsSeverity.Error,
                         start: p.start,
                         end: p.end
@@ -489,7 +700,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         const knownProps = Array.from(this._handler.knownBeatDurationProperties).join(',');
                         this.addSemanticDiagnostic({
                             code: AlphaTexDiagnosticCode.AT212,
-                            message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                            message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                             severity: AlphaTexDiagnosticsSeverity.Error,
                             start: p.start,
                             end: p.end
@@ -575,13 +786,13 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         detectedNoteKind = undefined; // don't know on those notes
                     }
                 } else {
-                    const tuning = ModelUtils.parseTuning(str);
-                    if (tuning) {
+                    const pitch = ModelUtils.parsePitch(str);
+                    if (pitch) {
                         detectedNoteKind = AlphaTexStaffNoteKind.Pitched;
-                        octave = tuning.octave;
-                        tone = tuning.tone.noteValue;
+                        octave = pitch.noteOctave;
+                        tone = pitch.noteTone;
                         if (this._state.accidentalMode === AlphaTexAccidentalMode.Explicit) {
-                            accidentalMode = tuning.tone.accidentalMode;
+                            accidentalMode = pitch.accidentalMode;
                         }
                     } else {
                         detectedNoteKind = AlphaTexStaffNoteKind.Articulation;
@@ -698,9 +909,8 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                     if (this._state.articulationUniqueIdToIndex.has(articulationValue)) {
                         articulationIndex = this._state.articulationUniqueIdToIndex.get(articulationValue)!;
                     } else {
-                        articulationIndex = this._state.currentTrack!.percussionArticulations.length;
                         const articulation = PercussionMapper.getInstrumentArticulationByUniqueId(articulationValue);
-                        if (articulation === null) {
+                        if (!articulation) {
                             this.addSemanticDiagnostic({
                                 code: AlphaTexDiagnosticCode.AT209,
                                 message: `Unexpected articulation value '${numericValue}', expected: oneOf(${Array.from(PercussionMapper.instrumentArticulations.keys()).join(',')}).`,
@@ -711,7 +921,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                             return;
                         }
 
-                        this._state.currentTrack!.percussionArticulations.push(articulation!);
+                        articulationIndex = this._state.currentTrack!.getOrRegisterPercussionArticulation(articulation);
                         this._state.articulationUniqueIdToIndex.set(articulationValue, articulationIndex);
                     }
                     note.percussionArticulation = articulationIndex;
@@ -748,6 +958,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         }
 
         beat.addNote(note);
+        this._state.noteNodes?.set(note, node);
         this._state.hasAnyProperData = true;
 
         //
@@ -809,7 +1020,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         .join(',');
                     this.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
-                        message: `Unrecogized property '${p.property.text}', expected one of ${knownProps}`,
+                        message: `Unrecognized property '${p.property.text}', expected one of ${knownProps}`,
                         severity: AlphaTexDiagnosticsSeverity.Error,
                         start: p.start,
                         end: p.end
@@ -893,10 +1104,12 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                 staff.stringTuning.tunings = [64, 57, 50, 43];
             } else {
                 // any non-guitar instrument -> use guitar 6 string tuning
-                if (
-                    this._state.staffNoteKind.has(staff) &&
-                    this._state.staffNoteKind.get(staff)! === AlphaTexStaffNoteKind.Fretted
-                ) {
+                const staffNoteKind = this.getStaffNoteKind(staff);
+                if (staffNoteKind === undefined) {
+                    // decided by the first note
+                    return;
+                }
+                if (staffNoteKind === AlphaTexStaffNoteKind.Fretted) {
                     staff.stringTuning = Tuning.getDefaultTuningFor(6)!;
                 }
             }
@@ -993,6 +1206,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         break;
                     case ApplyStructuralMetaDataResult.AppliedNewVoice:
                         hadNewVoice = true;
+                        bar.reset();
                         break;
                 }
 
@@ -1002,9 +1216,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                             // need initial bar
                             const initialBar: Bar = new Bar();
                             previousStaff.addBar(initialBar);
-
-                            const initialVoice: Voice = new Voice();
-                            initialBar.addVoice(initialVoice);
 
                             if (previousStaff.bars.length > this._state.score.masterBars.length) {
                                 const master = new MasterBar();
@@ -1065,13 +1276,11 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
     }
 
     private _getBar(staff: Staff): Bar {
-        // existing bar? -> e.g. in multi-voice setups where we fill empty voices later
+        // existing bar? -> e.g. in multi-voice setups where we fill later voices
         if (this._state.barIndex < staff.bars.length) {
             const bar = staff.bars[this._state.barIndex];
             return bar;
         }
-
-        const voiceCount = staff.bars.length === 0 ? this._state.voiceIndex + 1 : staff.bars[0].voices.length;
 
         // need new bar
         const newBar: Bar = new Bar();
@@ -1086,11 +1295,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         if (newBar.index > 0) {
             newBar.clef = newBar.previousBar!.clef;
-        }
-
-        for (let i = 0; i < voiceCount; i++) {
-            const voice: Voice = new Voice();
-            newBar.addVoice(voice);
         }
 
         if (this._state.currentStaff!.bars.length > this._state.score.masterBars.length) {
@@ -1118,8 +1322,6 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             if (previousWasPercussion) {
                 this.applyPercussionStaff(this._state.currentStaff!);
             }
-
-            this._state.currentDynamics = DynamicValue.F;
         } else {
             this._state.ignoredInitialStaff = true;
         }
@@ -1168,7 +1370,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         if (this._state.barIndex < this._state.currentStaff!.bars.length) {
                             // bar exists -> check if empty
                             const bar = this._state.currentStaff!.bars[this._state.barIndex];
-                            shouldIgnoreInitialVoice = bar.voices[0].isEmpty;
+                            shouldIgnoreInitialVoice = bar.voices.length === 0 || bar.voices[0].isEmpty;
                         } else {
                             // bar doesn't exist yet
                             shouldIgnoreInitialVoice = true;
@@ -1199,14 +1401,5 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                 this._state.currentTupletNumerator = -1;
                 break;
         }
-
-        // create all missing voices
-        for (const b of this._state.currentStaff!.bars) {
-            while (b.voices.length <= this._state.voiceIndex) {
-                b.addVoice(new Voice());
-            }
-        }
-
-        // create voices
     }
 }

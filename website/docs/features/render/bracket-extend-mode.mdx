@@ -41,7 +41,6 @@ const api = new alphaTab.AlphaTabApi(container, {
 api.scoreLoaded.on((score) => {
   score.stylesheet.bracketExtendMode =
     alphaTab.model.BracketExtendMode.GroupSimilarInstruments;
-  api.render();
 });
 ```
 
@@ -54,4 +53,4 @@ api.scoreLoaded.on((score) => {
 - [System sign separator](/docs/features/render/system-sign-separator) — the right-edge marker of a system boundary.
 - [`bracketExtendMode`](/docs/reference/types/model/renderstylesheet/#bracketextendmode) and [`showSingleStaffBrackets`](/docs/reference/types/model/renderstylesheet/#showsinglestaffbrackets) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
 - [`BracketExtendMode`](/docs/reference/types/model/bracketextendmode) — the enum reference.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

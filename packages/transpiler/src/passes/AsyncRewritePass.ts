@@ -1,8 +1,8 @@
-import ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -30,7 +30,7 @@ import type { IrPass } from './IrPass';
  *
  * This pass walks every IR node once after transform, finds every
  * `InvocationExpression` whose `tsNode` is a `ts.CallExpression`,
- * replays the same predicate against `context.typeChecker`, and
+ * replays the same predicate against `context.types`, and
  * mutates the invocation in place:
  *
  *  - **Wrap**: rewrite the invocation's `expression` / `arguments` to
@@ -118,27 +118,35 @@ export class AsyncRewritePass implements IrPass {
 
     private _rewrite(invocation: cs.InvocationExpression, context: EmitterContextBase): void {
         const expression = invocation.tsNode as ts.CallExpression | ts.NewExpression;
-        const returnType = context.typeChecker.getTypeAtLocation(expression);
-        if (returnType?.symbol?.name !== TsBuiltin.Promise) {
+        const returnType = context.types.getTypeAtLocation(expression);
+        if (context.types.getSymbolOfType(returnType)?.name !== TsBuiltin.Promise) {
             return;
         }
 
-        const method = context.typeChecker.getSymbolAtLocation(expression.expression);
-        if ((method as any)?.parent?.name === TsBuiltin.Promise) {
-            // Calling `.then()` / `.catch()` on a Promise — leave alone.
+        // the IR parent also covers awaits synthesized by the transform (promise-returning tests)
+        const isAwaited =
+            ts.isAwaitExpression(expression.parent) || (!!invocation.parent && cs.isAwaitExpression(invocation.parent));
+
+        const method = context.types.getSymbolAtLocation(expression.expression);
+        if (context.types.getParentOfSymbol(method)?.name === TsBuiltin.Promise) {
+            // `.then()` / `.catch()` on a Promise return a `Deferred<T>`
+            if (isAwaited) {
+                this._wrapInAwait(invocation);
+            }
             return;
         }
 
+        // `@async` makes interface signatures `suspend`; a tagged class method with a Promise
+        // body still returns its `Deferred<T>` (see the async-tag fixture).
+        const methodDeclaration = context.types.getValueDeclaration(method);
         const isSuspend =
-            method?.valueDeclaration &&
-            ((method.valueDeclaration as ts.MethodDeclaration).modifiers?.some(
-                m => m.kind === ts.SyntaxKind.AsyncKeyword
-            ) ||
-                hasTag(method.valueDeclaration, JsDocTag.async));
+            methodDeclaration &&
+            ((methodDeclaration as ts.MethodDeclaration).modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ||
+                (ts.isMethodSignatureDeclaration(methodDeclaration) && hasTag(methodDeclaration, JsDocTag.async)));
 
-        if (!ts.isAwaitExpression(expression.parent) && isSuspend) {
+        if (!isAwaited && isSuspend) {
             this._wrapInSuspendToDeferred(invocation, context);
-        } else if (ts.isAwaitExpression(expression.parent) && !isSuspend) {
+        } else if (isAwaited && !isSuspend) {
             this._wrapInAwait(invocation);
         }
     }
@@ -249,8 +257,8 @@ export class AsyncRewritePass implements IrPass {
             return;
         }
         const operandTsNode = operand.tsNode as ts.Expression;
-        const operandType = context.typeChecker.getTypeAtLocation(operandTsNode);
-        if (operandType?.symbol?.name !== TsBuiltin.Promise) {
+        const operandType = context.types.getTypeAtLocation(operandTsNode);
+        if (context.types.getSymbolOfType(operandType)?.name !== TsBuiltin.Promise) {
             return;
         }
 

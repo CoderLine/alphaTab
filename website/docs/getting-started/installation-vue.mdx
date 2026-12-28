@@ -52,7 +52,7 @@ onMounted(() => {
         player: {
             enablePlayer: true,
             enableCursor: true,
-            soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf2`
+            soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`
         }
     });
     instance.playerReady.on(() => (playerReady.value = true));
@@ -132,7 +132,7 @@ onMounted(async () => {
         player: {
             enablePlayer: true,
             enableCursor: true,
-            soundFont: `${app.baseURL}soundfont/sonivox.sf2`
+            soundFont: `${app.baseURL}soundfont/default.sf3`
         }
     });
     instance.playerReady.on(() => (playerReady.value = true));
@@ -168,6 +168,6 @@ Use it from `app/app.vue`:
 - **`nextTick()`.** A `.client` component renders its template only after it is mounted, so the template ref is set one tick later.
 - **Base URL.** The paths are prefixed with `useRuntimeConfig().app.baseURL` and follow a custom base URL such as `NUXT_APP_BASE_URL=/sub/`.
 
-`nuxt build` warns that a chunk is larger than 500 kB; that is alphaTab's core, about 300 kB gzipped.
+`nuxt build` warns that a chunk is larger than 500 kB; that is alphaTab's core, about 420 kB gzipped. Set `vite.build.chunkSizeWarningLimit` to `2000` in `nuxt.config.ts` to silence the warning.
 
 Samples: [`nuxt-4`](https://github.com/CoderLine/alphaTabSamplesWeb/tree/main/src/nuxt-4), [`nuxt-3`](https://github.com/CoderLine/alphaTabSamplesWeb/tree/main/src/nuxt-3).

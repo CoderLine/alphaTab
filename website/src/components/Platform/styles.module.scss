@@ -1,0 +1,126 @@
+// Visibility and the selected segment follow <html data-platform> (set by the inline script in
+// docusaurus.config.mts before the first paint), not React state, so the server-rendered HTML
+// shows the stored platform without a flash. Without the attribute the js variant shows.
+$platforms: js, net, kotlin;
+$switch-height: 3rem;
+
+@each $platform in $platforms {
+  :global(html[data-platform='#{$platform}']) .platformBlock:not([data-platform-only~='#{$platform}']) {
+    display: none;
+  }
+
+  :global(html[data-platform='#{$platform}']) .segment[data-platform-value='#{$platform}'] {
+    background: var(--ifm-color-primary);
+    color: var(--ifm-color-primary-contrast-foreground, var(--ifm-color-white));
+  }
+}
+
+:global(html:not([data-platform])) {
+  .platformBlock:not([data-platform-only~='js']) {
+    display: none;
+  }
+
+  .segment[data-platform-value='js'] {
+    background: var(--ifm-color-primary);
+    color: var(--ifm-color-primary-contrast-foreground, var(--ifm-color-white));
+  }
+}
+
+// Headings scrolled to by an anchor stay visible below the sticky switch.
+:global(html):has(.switchBar) :global(.anchor) {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + #{$switch-height} + 0.5rem);
+}
+
+.switchBar {
+  position: sticky;
+  top: var(--ifm-navbar-height);
+  z-index: calc(var(--ifm-z-index-fixed) - 1);
+  display: flex;
+  align-items: center;
+  min-height: $switch-height;
+  margin-bottom: var(--ifm-spacing-vertical);
+  // The page background (body), so content scrolling underneath stays hidden.
+  background: var(--at-bg);
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.legend {
+  font-size: 0.8rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  color: var(--ifm-color-emphasis-700);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  overflow: hidden;
+}
+
+.segment {
+  position: relative;
+  color: var(--ifm-font-color-base);
+  cursor: pointer;
+  transition: background-color var(--ifm-transition-fast), color var(--ifm-transition-fast);
+
+  & + & {
+    border-left: 1px solid var(--ifm-color-emphasis-300);
+  }
+
+  &:hover {
+    background: var(--ifm-color-emphasis-100);
+  }
+}
+
+// Visually hidden but focusable: the native radios provide arrow-key selection and semantics.
+.input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmentLabel {
+  display: block;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.input:focus-visible + .segmentLabel {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -4px;
+  border-radius: var(--ifm-global-radius);
+}
+
+.image {
+  margin-bottom: var(--ifm-leading);
+
+  img {
+    display: block;
+    height: auto;
+    margin-inline: auto;
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: var(--ifm-global-radius);
+  }
+}
+
+.desktop {
+  max-width: min(100%, 800px);
+}
+
+.phone {
+  max-width: min(100%, 320px);
+}

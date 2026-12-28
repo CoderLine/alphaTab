@@ -15,5 +15,10 @@ export enum OverlayRodPolicy {
     /**
      * The glyph extends to the left of the beat anchor (right-aligned text).
      */
-    Right = 2
+    Right = 2,
+    /**
+     * The glyph's bounding box gives the extents left and right of the beat anchor, the glyph's x.
+     * Glyphs with a `NaN` box contribute no rod.
+     */
+    BoundingBox = 3
 }

@@ -34,7 +34,6 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 api.scoreLoaded.on((score) => {
   score.stylesheet.useSystemSignSeparator = true;
-  api.render();
 });
 ```
 
@@ -45,4 +44,4 @@ api.scoreLoaded.on((score) => {
 - [Bracket extend mode](/docs/features/render/bracket-extend-mode) — the left-edge marker of a system boundary.
 - [Density and spacing](/docs/features/render/density-and-spacing) — controls how much vertical space sits between systems.
 - [`useSystemSignSeparator`](/docs/reference/types/model/renderstylesheet/#usesystemsignseparator) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

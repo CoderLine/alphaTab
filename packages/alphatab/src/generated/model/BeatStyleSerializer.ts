@@ -3,18 +3,18 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { BeatStyle } from "@coderline/alphatab/model/Beat";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { BeatSubElement } from "@coderline/alphatab/model/Beat";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { BeatStyle } from '@coderline/alphatab/model/Beat';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { BeatSubElement } from '@coderline/alphatab/model/Beat';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BeatStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["colors"]);
+    private static readonly _fields: RecordFields = new RecordFields(['colors']);
     public static read(obj: BeatStyle, reader: IObjectReader): void {
         reader.readRecord(BeatStyleSerializer._fields, (id, k, r) => {
             switch (id) {

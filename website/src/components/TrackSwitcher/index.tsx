@@ -9,7 +9,6 @@ import {
   useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
-import styles from "./styles.module.scss";
 
 export interface TrackSwitcherProps {
   showCode?: boolean;
@@ -21,6 +20,7 @@ interface TrackInfo {
 }
 
 const NO_TRACKS: alphaTab.model.Track[] = [];
+const BAR_RANGE_SETTINGS: alphaTab.json.SettingsJson = { display: { startBar: 29, barCount: 4 } };
 
 const Inner: React.FC = () => {
   const api = useAlphaTabApi();
@@ -78,46 +78,42 @@ const Inner: React.FC = () => {
 
   return (
     <>
-      <div className={styles.controls}>
+      <div className="demo-controls">
         {tracks.length === 0 ? (
-          <span className={styles.placeholder}>Loading tracks…</span>
+          <span>Loading tracks…</span>
         ) : (
           <>
-            <div className={styles.presets}>
-              <button
-                type="button"
-                className="button button--sm button--secondary"
-                onClick={() => showOnly([0])}
-              >
-                Show track 1
-              </button>
-              <button
-                type="button"
-                className="button button--sm button--secondary"
-                onClick={() => showOnly([0, 1].filter((i) => i < tracks.length))}
-              >
-                Show 1 + 2
-              </button>
-              <button
-                type="button"
-                className="button button--sm button--secondary"
-                onClick={showAll}
-              >
-                Show all
-              </button>
-            </div>
-            <div className={styles.checkboxes}>
-              {tracks.map((t) => (
-                <label key={t.index} className={styles.checkbox}>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(t.index)}
-                    onChange={() => toggle(t.index)}
-                  />
-                  <span>{t.name}</span>
-                </label>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => showOnly([0])}
+            >
+              Show track 1
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => showOnly([0, 1].filter((i) => i < tracks.length))}
+            >
+              Show 1 + 2
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={showAll}
+            >
+              Show all
+            </button>
+            {tracks.map((t) => (
+              <label key={t.index}>
+                <input
+                  type="checkbox"
+                  checked={selected.has(t.index)}
+                  onChange={() => toggle(t.index)}
+                />
+                {t.name}
+              </label>
+            ))}
           </>
         )}
       </div>
@@ -129,7 +125,7 @@ const Inner: React.FC = () => {
 export const TrackSwitcher: React.FC<TrackSwitcherProps> = ({
   showCode = true,
 }) => {
-  const site = useSiteAlphaTabSettings();
+  const site = useSiteAlphaTabSettings({ settings: BAR_RANGE_SETTINGS });
   const code = `const api = new alphaTab.AlphaTabApi(container, {
   core: {
     file: '/scores/song.gp5',
@@ -145,10 +141,9 @@ api.scoreLoaded.on((score) => {
 api.renderTracks([api.score.tracks[0], api.score.tracks[1]]);`;
 
   return (
-    <div className={styles.demo}>
-      {/* Bach Prelude BWV 999 — PD single/multi-staff piece already shipped in the repo. */}
+    <div>
       <AlphaTabProvider
-        file="/files/Bach_Prelude_BWV999.gp"
+        file="/files/iron-waltz-band.gp"
         tracks={[0]}
         configureSettings={site.configureSettings}
         settings={site.settings}

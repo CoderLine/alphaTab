@@ -1,13 +1,15 @@
 import * as alphaTab from '@coderline/alphatab';
+import { enumParameter } from '@coderline/alphatab-alphatex/enum';
 import type {
     MetadataTagDefinition,
+    ParameterDefinition,
     PropertyDefinition,
     SignatureDefinition
 } from '@coderline/alphatab-alphatex/types';
 
 export const generalMidiInstruments = [
     'Acoustic Grand Piano',
-    'Bright Grand Piano',
+    'Bright Acoustic Piano',
     'Electric Grand Piano',
     'Honky tonk Piano',
     'Electric Piano 1',
@@ -174,4 +176,16 @@ export function booleanSignatures(
         overload(types.Ident, 'true', 'false', ''),
         overload(types.Number, '1', '0', '')
     ];
+}
+
+/**
+ * The optional `up`/`down` argument forcing the direction of a tie, slur or legato slur.
+ */
+export function curveDirectionParameter(curve: string): ParameterDefinition {
+    return {
+        name: 'direction',
+        shortDescription: `Places the ${curve} above or below the notes. Without it, alphaTab decides the direction.`,
+        parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Optional,
+        ...enumParameter('BeamDirection')
+    };
 }

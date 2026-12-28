@@ -7,6 +7,12 @@ import path from 'node:path';
  * @internal
  */
 export class ScoreCorpus {
+    /**
+     * Whether tests that check a few chosen scores by default should run over all test data instead
+     * (environment variable `ALPHATAB_FULL_CORPUS=1`).
+     */
+    public static readonly full = process.env.ALPHATAB_FULL_CORPUS === '1';
+
     public static readonly referenceScores = [
         { name: 'canon', file: 'test-data/guitarpro5/canon.gp5' },
         { name: 'full-song', file: 'test-data/audio/full-song.gp5' },

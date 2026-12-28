@@ -15,81 +15,231 @@ keywords:
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Embedding alphaTab in a native Android app goes through `AlphaTabView` — a Kotlin `View` you position via XML or code that hosts the same rendering and playback engine as the web build. Every score format alphaTab supports, every setting, and every event on `AlphaTabApi` is available exactly as it is elsewhere.
+You have an Android app with Views and XML layouts and want to show and play scores in it. `AlphaTabView` shows the score, the cursors and the selection. Everything else is on its engine, the `api` property: loading, playback, settings and events. For apps with Jetpack Compose, use the [Compose control](/docs/features/extend/compose-android).
 
 <AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
 
-Rendered here on the Web backend. On Android, `AlphaTabView` produces the identical output through the same `AlphaTabApi` surface — see the Kotlin below.
+This demo runs in the browser. On Android, `AlphaTabView` draws the same score.
 
-## Add the view to a layout
+## Install
 
-Declare the control inside any Android layout XML. Give it an id so the activity can obtain a reference:
+```kotlin
+dependencies {
+    implementation("net.alphatab:alphaTab:{{alphaTabVersion}}")
+}
+```
+
+The app needs minSdk 26 and compileSdk 37 or newer. [Installation (Kotlin)](/docs/getting-started/installation-kotlin#install) shows the setup for Groovy and Maven.
+
+## Show a score {#add-the-view-to-a-layout}
+
+Put the view into a layout and give it an id. With an id, the score and the playback survive a rotation.
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:alphaTab="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <Button
+        android:id="@+id/play_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Play" />
 
     <alphaTab.AlphaTabView
         android:id="@+id/alphatab_view"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        alphaTab:alphaTabFile="scores/song.gp"
+        alphaTab:alphaTabTrackSelection="all" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>
 ```
 
-## Drive it from Kotlin
+| Attribute | Meaning |
+|---|---|
+| `alphaTab:alphaTabFile` | The score: the path of a file in the assets of the app, the absolute path of a file, or a `content:`, `file:`, `android.resource:` or `http(s):` URI. |
+| `alphaTab:alphaTabTex` | alphaTex, shown when no `alphaTab:alphaTabFile` is set. |
+| `alphaTab:alphaTabTrackSelection` | Track indexes such as `0,1`, or `all`. Default: the first track. |
+| `alphaTab:alphaTabLayoutMode` | `page`, `horizontal` or `parchment`, see [`display.layoutMode`](/docs/reference/settings/display/layoutmode). |
+| `alphaTab:alphaTabScale` | The zoom, see [`display.scale`](/docs/reference/settings/display/scale). |
+| `alphaTab:alphaTabPlayerMode` | For example `enabledSynthesizer` or `disabled`, see [`player.playerMode`](/docs/reference/settings/player/playermode). |
+| `alphaTab:alphaTabBarCursorFillColor`, `alphaTab:alphaTabBeatCursorFillColor`, `alphaTab:alphaTabSelectionFillColor` | The colors of the bar cursor, the beat cursor and the selected range. |
 
-Resolve the view, reach for its `api` property, and use the same `AlphaTabApi` surface the other platforms expose. Loading, rendering, event subscription, and playback all run through it:
+To style all views of the app at once, set the theme attribute `alphaTabViewStyle`.
+
+### Set the score in code {#source-tracks-and-state}
+
+If the user picks the song, set `source` and `trackSelection` instead of the attributes:
 
 ```kotlin
+import alphaTab.AlphaTabSource
 import alphaTab.AlphaTabView
+import alphaTab.TrackSelection
+import alphaTab.indexes
+import alphaTab.url
+import android.net.Uri
+
+fun showSong(view: AlphaTabView, uri: Uri) {
+    view.source = AlphaTabSource.url(uri)
+    view.trackSelection = TrackSelection.indexes(0, 1)
+}
+```
+
+| Source | Loads |
+|---|---|
+| `AlphaTabSource.url(uri)` | A `Uri` or a URI string, with the schemes of `alphaTab:alphaTabFile`. Without a scheme, it is the path of an asset, or with a leading `/` the path of a file. `http(s):` needs the `INTERNET` permission. |
+| `AlphaTabSource.asset(path)` | A file in the assets of the app. |
+| `AlphaTabSource.bytes(data)` | The bytes of a file in any format alphaTab reads. |
+| `AlphaTabSource.open { stream }` | The `InputStream` your function opens. alphaTab closes it. |
+| `AlphaTabSource.score(score)` | A `Score` you loaded or built yourself. |
+| `AlphaTabSource.tex(tex)` | alphaTex. |
+
+`TrackSelection.first` is the default; `all`, `indexes(…)` and `tracks(…)` select others. Some of these functions are Kotlin extensions, which need an import such as `alphaTab.url` or `alphaTab.indexes`. [Configuration (Android)](/docs/getting-started/configuration-android#source-and-tracks) lists all members of both types.
+
+You can set the same source again, for example after a rotation: the score does not load twice.
+
+## In a view model
+
+An engine in your own `ViewModel` is useful when the view model controls the playback. Create it with `createApi`, set it as the `api` of the view, and destroy it in `onCleared`:
+
+```kotlin
+import alphaTab.AlphaTabSource
+import alphaTab.AlphaTabView
+import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.lifecycle.AndroidViewModel
 
-class MainActivity : ComponentActivity() {
-    private lateinit var alphaTabView: AlphaTabView
+class ScoreViewModel(app: Application) : AndroidViewModel(app) {
+    val api = AlphaTabView.createApi(app)
+
+    override fun onCleared() = api.destroy()
+}
+
+class ScoreActivity : ComponentActivity() {
+    private val viewModel: ScoreViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        alphaTabView = findViewById(R.id.alphatab_view)
-        val api = alphaTabView.api
+        val view = findViewById<AlphaTabView>(R.id.alphatab_view)
+        view.api = viewModel.api // before the other properties, which would create an engine of the view
+        view.source = AlphaTabSource.asset("scores/song.gp")
+    }
+}
+```
 
-        api.load("file:///android_asset/scores/song.gp")
+The attributes for the score and the tracks also apply to an engine of your own. The attributes for the settings do not: pass the settings to `createApi`. After a rotation, the song does not load again.
 
-        api.scoreLoaded.on { score ->
-            // apply styles, subscribe to playback events, adjust settings
+## Settings
+
+The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `updateSettings`. It applies the changes and renders the score once:
+
+```kotlin
+view.api.updateSettings {
+    it.display.scale = 1.2
+}
+```
+
+The view draws images; the SVG engine does not work in it.
+
+## Playback and state
+
+`view.state` tells your UI what the player does: `score`, `tracks`, `playerState`, `isReadyForPlayback`, `position`, `playbackRange`, `isRendering` and `error`. Its event `changed` names the value that changed. This activity controls the button of the layout above:
+
+```kotlin
+import alphaTab.AlphaTabStateProperty
+import alphaTab.AlphaTabView
+import alphaTab.asFlow
+import alphaTab.synth.PlayerState
+import android.os.Bundle
+import android.widget.Button
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val view = findViewById<AlphaTabView>(R.id.alphatab_view)
+        val playButton = findViewById<Button>(R.id.play_button)
+        val state = view.state
+
+        fun update() {
+            title = state.score?.title ?: ""
+            playButton.isEnabled = state.isReadyForPlayback
+            playButton.text = if (state.playerState == PlayerState.Playing) "Pause" else "Play"
+        }
+
+        playButton.setOnClickListener { view.api.playPause() }
+        update()
+        lifecycleScope.launch {
+            state.changed.asFlow()
+                .filter { it != AlphaTabStateProperty.Position }
+                .collect { update() }
         }
     }
 }
 ```
 
-## Jetpack Compose
+`asFlow()` works with every event of the engine, for example `view.api.playedBeatChanged.asFlow()`. The flow ends with the activity, so the old activity does not stay in memory after a rotation. For events that come very often, such as `playerPositionChanged`, add `conflate()`.
 
-There is no first-party Compose control today. Wrap `AlphaTabView` in an `AndroidView` composable to embed it inside a Compose tree:
+For everything beyond that, use the engine: `playbackSpeed`, `isLooping`, `playbackRange`, `changeTrackMute` and every other member of the [API](/docs/reference/api).
+
+## Lifetime {#lifetime}
+
+- With an id, the view keeps its engine across rotations: the score, the playback and the selection stay. The engine ends with the activity or fragment.
+- Without an id, every new view creates an engine and loads the score again.
+- When you remove the view from the window, for example in a `ViewPager2`, playback continues. When its fragment goes to the back stack, playback [pauses](#audio). The view shows the score again when it comes back.
+- When Android ended your app in the background, the view restores the song, the tracks, the position, the selected range, the speed and the scroll position. The song is restored for URIs, assets and alphaTex. Set other sources again in `onCreate`. Playback does not start on its own.
+- An engine [in your view model](#in-a-view-model) is yours: the view never destroys it. After Android ended your app, only its scroll position is restored, not the song, the position, the selected range and the speed.
+
+## Audio
+
+The view plays with the [default SoundFont](/docs/getting-started/installation-kotlin#default-soundfont). To play with another one, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts). [Backing tracks](/docs/features/play-sync/backing-track-audio) can have every format that Android plays.
+
+Playback pauses when another app starts to play or the headphones are unplugged. After a short interruption, such as a notification sound, it continues. If your app manages the audio focus itself, for example with a `MediaSession`, set `view.handleAudioFocus = false`.
+
+Playback also pauses when the app goes to the background, but not on a rotation. To keep playing in the background, set `view.pauseOnBackground = false`.
+
+## Scrolling, taps and colors
+
+The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. It also works inside a `CoordinatorLayout` with a collapsing app bar. A tap seeks to the beat, and a long press followed by a drag selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction) and [change the time of the long press](/docs/reference/settings/player/touchholdtimeinmilliseconds).
+
+To react to a tap yourself, collect the events of the engine:
 
 ```kotlin
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.viewinterop.AndroidView
-
-@Composable
-fun AlphaTabScore(onReady: (alphaTab.AlphaTabView) -> Unit) {
-    AndroidView(
-        factory = { context -> alphaTab.AlphaTabView(context).also(onReady) },
-    )
+lifecycleScope.launch {
+    view.api.beatClicked.asFlow().collect { beat -> view.api.playBeat(beat) }
 }
+```
+
+`noteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
+
+The cursors and the selection lie below the notation. Set their colors with the attributes above, or in code with `barCursorFillColor`, `beatCursorFillColor` and `selectionFillColor`. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
+
+## Inside a Compose screen {#jetpack-compose}
+
+To keep an existing `AlphaTabView` screen while the app moves to Compose, place the view with `AndroidView`. Give it an id here as well:
+
+```kotlin
+AndroidView(factory = { context -> AlphaTabView(context).apply { id = R.id.alphatab_view } })
 ```
 
 ## Where to look next
 
-- [Installation (Android)](/docs/getting-started/installation-android) — Gradle setup, Maven coordinates, and the first-render walkthrough.
-- [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia) — how to register titles, lyrics, and fingering fonts on the Android Skia backend.
-- [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) — the sibling native hosts on .NET.
-- [Custom UI facade](/docs/features/extend/custom-ui-facade) — if you need alphaTab in a UI framework it has no shipped control for.
-- [alphaTabSamplesAndroid](https://github.com/CoderLine/alphaTabSamplesAndroid) — worked sample activities that exercise the full API surface.
+- [Installation (Kotlin)](/docs/getting-started/installation-kotlin#render-on-android): Gradle setup and the first render with both Android controls.
+- [Configuration (Android)](/docs/getting-started/configuration-android): settings, events and the API in Kotlin.
+- [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia): register fonts for titles, lyrics and fingerings.
+- [alphaTabSamplesAndroid](https://github.com/CoderLine/alphaTabSamplesAndroid): sample activities.

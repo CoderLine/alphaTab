@@ -50,7 +50,6 @@ api.scoreLoaded.on((score) => {
       staff.showTablature = false;
     }
   }
-  api.render();
 });
 ```
 
@@ -61,4 +60,3 @@ api.scoreLoaded.on((score) => {
 - [Guitar tablature](/docs/features/render/guitar-tablature) — pair the standard staff with a tab staff.
 - [Multi-track and grand staff](/docs/features/render/multi-track-rendering) — combining multiple standard staves for piano or ensemble scores.
 - [`Staff.showStandardNotation`](/docs/reference/types/model/staff), [`Staff.standardNotationLineCount`](/docs/reference/types/model/staff), and [`Staff.displayTranspositionPitch`](/docs/reference/types/model/staff) in the model reference.
-- [`display.staveProfile`](/docs/reference/settings/display/staveprofile) — pick a preset combination of staves at construction time.

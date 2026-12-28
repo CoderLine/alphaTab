@@ -3,18 +3,18 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { VoiceStyle } from "@coderline/alphatab/model/Voice";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { VoiceSubElement } from "@coderline/alphatab/model/Voice";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { VoiceStyle } from '@coderline/alphatab/model/Voice';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { VoiceSubElement } from '@coderline/alphatab/model/Voice';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class VoiceStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["colors"]);
+    private static readonly _fields: RecordFields = new RecordFields(['colors']);
     public static read(obj: VoiceStyle, reader: IObjectReader): void {
         reader.readRecord(VoiceStyleSerializer._fields, (id, k, r) => {
             switch (id) {

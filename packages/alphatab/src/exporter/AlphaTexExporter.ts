@@ -1,11 +1,17 @@
 import { Environment } from '@coderline/alphatab/Environment';
+import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { ScoreExporter } from '@coderline/alphatab/exporter/ScoreExporter';
+import type { AlphaTexExporterSettingsJson } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsJson';
+import { AlphaTexExporterSettingsSerializer } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsSerializer';
 import { AlphaTex1LanguageHandler } from '@coderline/alphatab/importer/alphaTex/AlphaTex1LanguageHandler';
 import {
+    type AlphaTexArgumentList,
+    type AlphaTexAtTokenNode,
     type AlphaTexBarNode,
     type AlphaTexBeatDurationChangeNode,
     type AlphaTexBeatNode,
     type AlphaTexComment,
+    type AlphaTexDotTokenNode,
     type AlphaTexIdentifier,
     type AlphaTexMetaDataNode,
     AlphaTexNodeType,
@@ -16,21 +22,20 @@ import {
     type AlphaTexPropertyNode,
     type AlphaTexScoreNode,
     type AlphaTexStringLiteral,
-    type AlphaTexArgumentList,
-    type IAlphaTexAstNode,
-    type AlphaTexDotTokenNode,
-    type AlphaTexAtTokenNode
+    type IAlphaTexAstNode
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
 import type { IAlphaTexLanguageImportHandler } from '@coderline/alphatab/importer/alphaTex/IAlphaTexLanguageImportHandler';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { NoteLinkNumbers } from '@coderline/alphatab/model/NoteLinkNumbers';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
-import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -38,10 +43,15 @@ import { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 class AlphaTexWriter {
-    public tex: string = '';
+    private readonly _tex: StringBuilder = new StringBuilder();
+    private _endsWithSpace: boolean = false;
     public isStartOfLine: boolean = true;
     public indentString: string = '';
     public currentIndent: number = 0;
+
+    public get tex(): string {
+        return this._tex.toString();
+    }
 
     public indent() {
         if (this.indentString.length > 0) {
@@ -55,11 +65,18 @@ class AlphaTexWriter {
         }
     }
 
+    private _append(text: string) {
+        if (text.length > 0) {
+            this._tex.append(text);
+            this._endsWithSpace = text.charCodeAt(text.length - 1) === 0x20 /* space */;
+        }
+    }
+
     private _preWrite() {
         // indent if needed
         if (this.isStartOfLine && this.indentString.length > 0) {
             for (let i = 0; i < this.currentIndent; i++) {
-                this.tex += this.indentString;
+                this._append(this.indentString);
             }
         }
         this.isStartOfLine = false;
@@ -67,26 +84,26 @@ class AlphaTexWriter {
 
     public write(text: string) {
         this._preWrite();
-        this.tex += text;
+        this._append(text);
         this.isStartOfLine = false;
     }
 
     public writeString(text: string) {
         this._preWrite();
-        this.tex += Environment.quoteJsonString(text);
+        this._append(Environment.quoteJsonString(text));
     }
 
     public writeLine(text?: string) {
         this._preWrite();
         if (text !== undefined) {
-            this.tex += text;
+            this._append(text);
         }
 
         // if not formatted, only add a space at the end
         if (this.indentString.length > 0) {
-            this.tex += '\n';
-        } else if (!this.tex.endsWith(' ')) {
-            this.tex += ' ';
+            this._append('\n');
+        } else if (!this._endsWithSpace) {
+            this._append(' ');
         }
         this.isStartOfLine = true;
     }
@@ -103,10 +120,10 @@ class AlphaTexPrinter {
         return this._writer.tex;
     }
 
-    constructor(settings: Settings) {
+    constructor(indent: number, comments: boolean) {
         const writer = new AlphaTexWriter();
-        this._comments = settings.exporter.comments;
-        writer.indentString = settings.exporter.indent > 0 ? ' '.repeat(settings.exporter.indent) : '';
+        this._comments = comments;
+        writer.indentString = indent > 0 ? ' '.repeat(indent) : '';
         this._writer = writer;
     }
 
@@ -429,7 +446,8 @@ class AlphaTexPrinter {
                 txt = ` ${txt}`;
             }
 
-            if (c.multiLine) {
+            // without formatting everything is on one line, which a single line comment would end
+            if (c.multiLine || this._writer.indentString.length === 0) {
                 if (!txt.endsWith(' ')) {
                     txt += ' ';
                 }
@@ -448,6 +466,31 @@ class AlphaTexPrinter {
  */
 export class AlphaTexExporter extends ScoreExporter {
     private _handler: IAlphaTexLanguageImportHandler = AlphaTex1LanguageHandler.instance;
+    private _linkNumbers: NoteLinkNumbers = new NoteLinkNumbers();
+
+    /**
+     * The settings this exporter writes with.
+     * @remarks
+     * A value left at its default here falls back to the deprecated {@link Settings.exporter} value
+     * of the settings passed to the export.
+     * @since 1.10.0
+     */
+    public readonly exporterSettings: AlphaTexExporterSettings;
+
+    /**
+     * Initializes a new instance of the {@link AlphaTexExporter} class.
+     * @param settings The settings to export with. An instance is used as-is, a JSON object is filled
+     * into new settings with default values.
+     */
+    public constructor(settings: AlphaTexExporterSettingsJson | AlphaTexExporterSettings | null = null) {
+        super();
+        if (settings instanceof AlphaTexExporterSettings) {
+            this.exporterSettings = settings;
+        } else {
+            this.exporterSettings = new AlphaTexExporterSettings();
+            AlphaTexExporterSettingsSerializer.fromJson(this.exporterSettings, settings);
+        }
+    }
 
     public get name(): string {
         return 'alphaTex';
@@ -464,7 +507,14 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     public scoreToAlphaTexString(score: Score): string {
-        const printer = new AlphaTexPrinter(this.settings);
+        this._linkNumbers = new NoteLinkNumbers();
+        const own = this.exporterSettings;
+        const defaults = new AlphaTexExporterSettings();
+        const deprecated = this.settings.exporter;
+        const printer = new AlphaTexPrinter(
+            own.indent !== defaults.indent ? own.indent : deprecated.indent,
+            own.comments !== defaults.comments ? own.comments : deprecated.comments
+        );
         printer.writeScoreNode(this._score(score));
         return printer.tex;
     }
@@ -538,26 +588,16 @@ export class AlphaTexExporter extends ScoreExporter {
             pipe: undefined
         };
 
-        if (!data.isEmpty) {
-            const voice = data.voices[voiceIndex];
-            if (voice.isEmpty) {
-                bar.trailingComments = [
-                    {
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} no contents`
-                    }
-                ];
-            } else {
-                for (const b of voice.beats) {
-                    bar.beats.push(this._beat(b));
-                }
-                if (bar.beats.length > 0) {
-                    bar.beats[0].leadingComments ??= [];
-                    bar.beats[0].leadingComments.unshift({
-                        multiLine: false,
-                        text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
-                    });
-                }
+        if (voiceIndex < data.voices.length && AlphaTex1LanguageHandler.isVoiceWritten(data.voices[voiceIndex])) {
+            for (const b of data.voices[voiceIndex].beats) {
+                bar.beats.push(this._beat(b));
+            }
+            if (bar.beats.length > 0) {
+                bar.beats[0].leadingComments ??= [];
+                bar.beats[0].leadingComments.unshift({
+                    multiLine: false,
+                    text: `Bar ${data.index + 1} / Voice ${voiceIndex + 1} contents`
+                });
             }
         } else {
             bar.trailingComments = [
@@ -586,7 +626,7 @@ export class AlphaTexExporter extends ScoreExporter {
             beatEffects: undefined
         };
 
-        if (data.isRest) {
+        if (data.isRest && !data.isEmpty) {
             beat.rest = {
                 nodeType: AlphaTexNodeType.Ident,
                 text: 'r'
@@ -677,7 +717,7 @@ export class AlphaTexExporter extends ScoreExporter {
         } else if (data.isPiano) {
             note.noteValue = {
                 nodeType: AlphaTexNodeType.Ident,
-                text: Tuning.getTextForTuning(data.realValueWithoutHarmonic, true)
+                text: SpelledPitch.formatValue(data.calculateRealValue(false, false), true, true)
             } as AlphaTexIdentifier;
         } else if (data.isStringed) {
             note.noteValue = {
@@ -702,7 +742,7 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     private _noteEffects(data: Note): AlphaTexPropertiesNode | undefined {
-        const properties = this._handler.buildNoteEffects(data);
+        const properties = this._handler.buildNoteEffects(data, this.settings, this._linkNumbers);
         return properties.length > 0
             ? {
                   nodeType: AlphaTexNodeType.Props,

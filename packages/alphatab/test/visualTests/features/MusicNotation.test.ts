@@ -112,6 +112,18 @@ describe('MusicNotationTests', () => {
         await VisualTestHelper.runVisualTest('music-notation/rest-collisions.gp');
     });
 
+    it('rest-collision-whammy-predive', async () => {
+        // the rest of the second voice clears the pre-dive line leading into the note of the first voice
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff {score}
+            \\voice e5.4{tb predive (-8 -8)} e5.4{tb predive (-4 -4)} a4.4{tb predive (-8 -8)} e5.4
+            \\voice r.4 r.4 r.4 c4.4
+            `,
+            'test-data/visual-tests/music-notation/rest-collision-whammy-predive.png'
+        );
+    });
+
     it('brushes', async () => {
         await VisualTestHelper.runVisualTest('music-notation/brushes.gp');
     });

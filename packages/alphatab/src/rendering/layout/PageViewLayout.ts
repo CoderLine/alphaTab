@@ -24,4 +24,8 @@ export class PageViewLayout extends VerticalLayoutBase {
     protected override get shouldApplyBarScale(): boolean {
         return this.renderer.settings.display.systemsLayoutMode === SystemsLayoutMode.UseModelLayout;
     }
+
+    protected override get shouldApplyLineBreaks(): boolean {
+        return false;
+    }
 }

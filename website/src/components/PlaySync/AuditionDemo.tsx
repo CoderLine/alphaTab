@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
-import styles from './styles.module.scss';
 
 export interface AuditionDemoProps {
   file?: string;
@@ -32,11 +31,11 @@ const AuditionControls: React.FC = () => {
   });
 
   return (
-    <div className={styles.extras}>
+    <div className="demo-controls">
       <span>
         Click a beat to hear it. Click one note in a chord to audition that single note.
       </span>
-      <span className={styles.badge}>Last auditioned: {lastLabel}</span>
+      <span className="demo-value">Last auditioned: {lastLabel}</span>
     </div>
   );
 };
@@ -48,7 +47,7 @@ export const AuditionDemo: React.FC<AuditionDemoProps> = ({
 }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         configureSettings={site.configureSettings}

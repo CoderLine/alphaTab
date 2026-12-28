@@ -175,7 +175,11 @@ export class ScoreChordNoteHeadInfo {
                 break;
             case NoteHeadIntersectionKind.EndsTouchingOuter:
                 if (mainGroup.direction === BeamDirection.Up) {
-                    if (mainGroup.displacedNotes) {
+                    const displacedNotes = mainGroup.displacedNotes;
+                    if (displacedNotes !== null && displacedNotes.some(n => n.steps === mainGroup.maxStep)) {
+                        // a unison of two up-stemmed voices has a note head on both sides of the stem
+                        noteGroup.multiVoiceShiftX = mainGroup.maxX - noteGroup.minX + spacing;
+                    } else if (displacedNotes) {
                         noteGroup.multiVoiceShiftX = mainGroup.stemX;
                     } else {
                         const diff = mainGroup.stemX - noteGroup.stemX;
@@ -456,11 +460,10 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     /**
      * The main note head of the given note, `null` if the note has none in this chord.
      */
-    protected getNoteGlyph(note: Note): NoteHeadGlyphBase | null {
+    public getNoteGlyph(note: Note): NoteHeadGlyphBase | null {
         const infos = this._infos;
         for (let i = 0, j = infos.length; i < j; i++) {
-            const n = infos[i].note;
-            if (n !== null && n.id === note.id) {
+            if (infos[i].note === note) {
                 return infos[i];
             }
         }
@@ -660,10 +663,14 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     }
 
     private static _hasCollision(infos: NoteHeadGlyphBase[], info: NoteHeadGlyphBase) {
+        // empty note heads (e.g. of drum keys without a note head) leave the others in place
+        if (info.width === 0) {
+            return false;
+        }
         const steps = info.steps;
         for (let i = 0, j = infos.length; i < j; i++) {
             const s = infos[i].steps;
-            if (s === steps || s === steps + 1 || s === steps - 1) {
+            if (infos[i].width > 0 && (s === steps || s === steps + 1 || s === steps - 1)) {
                 return true;
             }
         }

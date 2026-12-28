@@ -63,6 +63,8 @@ api.scoreLoaded.on((score) => {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
+On the web, the colors can also be CSS colors that follow the theme of your page, such as `Color.fromJson('var(--wrong-note, #c00)')`. See [CSS colors and dark mode](./score-wide-palette#css-colors).
+
 ## Where to look next
 
 - [Coloring guide](/docs/guides/coloring) — the deep walkthrough with every sub-element enumerated and worked examples.

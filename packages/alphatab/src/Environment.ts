@@ -1,3 +1,6 @@
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SynthProcessor } from '@coderline/alphasynth/webaudio/SynthProcessor';
+import { SynthWorkerHost } from '@coderline/alphasynth/webaudio/SynthWorkerHost';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
@@ -7,26 +10,26 @@ import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { GpxImporter } from '@coderline/alphatab/importer/GpxImporter';
 import { MusicXmlImporter } from '@coderline/alphatab/importer/MusicXmlImporter';
 import type { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
+import { TablEditImporter } from '@coderline/alphatab/importer/TablEditImporter';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Font } from '@coderline/alphatab/model/Font';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
-import { AlphaSynthWebWorklet } from '@coderline/alphatab/platform/javascript/AlphaSynthAudioWorkletOutput';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
+import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
-import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
+import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
-import { AlphaSynthWebWorker } from '@coderline/alphatab/platform/worker/AlphaSynthWebWorker';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
-import type {
-    IAlphaTabWorkerGlobalScope
-} from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import type { IAlphaTabWorkerGlobalScope } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
 import { alternateEndingsEffectInfo } from '@coderline/alphatab/rendering/effects/AlternateEndingsEffectInfo';
+import { articulationEffectInfo } from '@coderline/alphatab/rendering/effects/ArticulationEffectInfo';
 import { barNumberEffectInfo } from '@coderline/alphatab/rendering/effects/BarNumberEffectInfo';
 import { beatBarreEffectInfo } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
 import { beatTimerEffectInfo } from '@coderline/alphatab/rendering/effects/BeatTimerEffectInfo';
@@ -35,6 +38,10 @@ import { chordsEffectInfo } from '@coderline/alphatab/rendering/effects/ChordsEf
 import { crescendoEffectInfo } from '@coderline/alphatab/rendering/effects/CrescendoEffectInfo';
 import { directionsEffectInfo } from '@coderline/alphatab/rendering/effects/DirectionsEffectInfo';
 import { dynamicsEffectInfo } from '@coderline/alphatab/rendering/effects/DynamicsEffectInfo';
+import {
+    hammerPullLabelEffectInfo,
+    slideLabelEffectInfo
+} from '@coderline/alphatab/rendering/effects/EffectSlurLabelEffectInfo';
 import { fadeEffectInfo } from '@coderline/alphatab/rendering/effects/FadeEffectInfo';
 import { fermataEffectInfo } from '@coderline/alphatab/rendering/effects/FermataEffectInfo';
 import { fingeringEffectInfo } from '@coderline/alphatab/rendering/effects/FingeringEffectInfo';
@@ -43,7 +50,7 @@ import { createGolpeEffectInfo } from '@coderline/alphatab/rendering/effects/Gol
 import { createHarmonicsEffectInfo } from '@coderline/alphatab/rendering/effects/HarmonicsEffectInfo';
 import { leftHandTapEffectInfo } from '@coderline/alphatab/rendering/effects/LeftHandTapEffectInfo';
 import { letRingEffectInfo } from '@coderline/alphatab/rendering/effects/LetRingEffectInfo';
-import { lyricsEffectInfo } from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
+import { lyricsAboveEffectInfo, lyricsBelowEffectInfo } from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
 import { markerEffectInfo } from '@coderline/alphatab/rendering/effects/MarkerEffectInfo';
 import { noteOrnamentEffectInfo } from '@coderline/alphatab/rendering/effects/NoteOrnamentEffectInfo';
 import { numberedBarKeySignatureEffectInfo } from '@coderline/alphatab/rendering/effects/NumberedBarKeySignatureEffectInfo';
@@ -58,7 +65,6 @@ import { createSlightNoteVibratoEffectInfo } from '@coderline/alphatab/rendering
 import { sustainPedalEffectInfo } from '@coderline/alphatab/rendering/effects/SustainPedalEffectInfo';
 import { tabWhammyEffectInfo } from '@coderline/alphatab/rendering/effects/TabWhammyEffectInfo';
 import { tapEffectInfo } from '@coderline/alphatab/rendering/effects/TapEffectInfo';
-import { hammerPullLabelEffectInfo, slideLabelEffectInfo } from '@coderline/alphatab/rendering/effects/EffectSlurLabelEffectInfo';
 import { tempoEffectInfo } from '@coderline/alphatab/rendering/effects/TempoEffectInfo';
 import { textEffectInfo } from '@coderline/alphatab/rendering/effects/TextEffectInfo';
 import { trillEffectInfo } from '@coderline/alphatab/rendering/effects/TrillEffectInfo';
@@ -93,12 +99,21 @@ export class LayoutEngineFactory {
      */
     public readonly vertical: boolean;
     /**
+     * Whether a width change lays the score out again; otherwise a resize keeps the layout as it is.
+     */
+    public readonly supportsResize: boolean;
+    /**
      * Creates a new layout instance.
      */
     public readonly createLayout: (renderer: ScoreRenderer) => ScoreLayout;
 
-    public constructor(vertical: boolean, createLayout: (renderer: ScoreRenderer) => ScoreLayout) {
+    public constructor(
+        vertical: boolean,
+        supportsResize: boolean,
+        createLayout: (renderer: ScoreRenderer) => ScoreLayout
+    ) {
         this.vertical = vertical;
+        this.supportsResize = supportsResize;
         this.createLayout = createLayout;
     }
 }
@@ -115,6 +130,13 @@ export class RenderEngineFactory {
      */
     public readonly supportsWorkers: boolean;
     public readonly createCanvas: () => ICanvas;
+
+    /**
+     * Whether the images of the engine depend on the render scale, so a change of the device scale renders them
+     * again.
+     * @internal
+     */
+    public isRenderScaleSensitive: boolean = true;
 
     public constructor(supportsWorkers: boolean, canvas: () => ICanvas) {
         this.supportsWorkers = supportsWorkers;
@@ -337,33 +359,19 @@ export class Environment {
         return null;
     }
 
-    /**
-     * @target web
-     */
-    private static _registerJQueryPlugin(): void {
-        if (!Environment.isRunningInWorker && Environment.globalThis && 'jQuery' in Environment.globalThis) {
-            const jquery: any = Environment.globalThis.jQuery;
-            const api: JQueryAlphaTab = new JQueryAlphaTab();
-            jquery.fn.alphaTab = function (this: any, method: string) {
-                // biome-ignore lint/complexity/noArguments: Legacy jQuery plugin argument forwarding
-                const args = Array.prototype.slice.call(arguments, 1);
-                // if only a single element is affected, we use this
-                if (this.length === 1) {
-                    return api.exec(this[0], method, args);
-                }
-                // if multiple elements are affected we provide chaining
-                return this.each((_i: number, e: HTMLElement) => {
-                    api.exec(e, method, args);
-                });
-            };
-            jquery.alphaTab = {
-                restore: JQueryAlphaTab.restore
-            };
-            jquery.fn.alphaTab.fn = api;
-        }
-    }
-
     public static readonly renderEngines: Map<string, RenderEngineFactory> = Environment._createDefaultRenderEngines();
+
+    /**
+     * A custom text measurer for the SVG render engine, which cannot measure text on its own.
+     * When set, it is asked first for every text the SVG engine measures. If it returns `false`, alphaTab measures
+     * the text with the first built-in text engine available (a canvas in browsers, else alphaSkia when enabled),
+     * or else with font size tables.
+     * Other render engines measure with the engine they draw with and ignore it.
+     * A renderer measures each text and font once per layout and keeps short texts, such as fret and bar numbers,
+     * across renders and scores; assigning another measurer drops all measurements.
+     * @since 1.10.0
+     */
+    public static textMeasurer: ITextMeasurer | null = null;
 
     /**
      * @internal
@@ -404,19 +412,19 @@ export class Environment {
             new Gp7To8Importer(),
             new MusicXmlImporter(),
             new CapellaImporter(),
+            new TablEditImporter(),
             new AlphaTexImporter()
         ];
     }
 
     private static _createDefaultRenderEngines(): Map<string, RenderEngineFactory> {
         const renderEngines = new Map<string, RenderEngineFactory>();
-        renderEngines.set(
-            'svg',
-            new RenderEngineFactory(true, () => {
-                return new CssFontSvgCanvas();
-            })
-        );
-        renderEngines.set('default', renderEngines.get('svg')!);
+        const svg = new RenderEngineFactory(true, () => {
+            return new CssFontSvgCanvas();
+        });
+        svg.isRenderScaleSensitive = false;
+        renderEngines.set('svg', svg);
+        renderEngines.set('default', svg);
 
         renderEngines.set(
             'skia',
@@ -448,6 +456,26 @@ export class Environment {
     }
 
     /**
+     * Registers a font file for measuring text in the background worker of the SVG render engine.
+     * alphaTab sends the files of the page's `@font-face` fonts to the worker on its own. Fonts it cannot read,
+     * like a `FontFace` created in JavaScript or a stylesheet it may not fetch, are measured less precisely unless
+     * they are registered here. A family with registered faces is not looked up in the page's stylesheets.
+     * The font is not added to the page. Register fonts before creating the `AlphaTabApi`.
+     * @param family The CSS family name under which the page uses the font.
+     * @param source Like for `new FontFace()`: the font file, or a URL or CSS `src` value.
+     * @param descriptors Like for `new FontFace()`: the style, weight and further descriptors of the face.
+     * @since 1.10.0
+     * @target web
+     */
+    public static registerFontFace(
+        family: string,
+        source: string | ArrayBuffer | ArrayBufferView,
+        descriptors?: FontFaceDescriptors
+    ): void {
+        WebFontCollector.registerFontFace(family, source, descriptors);
+    }
+
+    /**
      * @target web
      * @partial
      */
@@ -467,6 +495,8 @@ export class Environment {
         //
         // Slash
         new SlashBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tempoEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: tripletFeelEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: markerEffectInfo, mode: EffectBandMode.SharedTop },
@@ -476,12 +506,16 @@ export class Environment {
             { effect: beatTimerEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: chordsEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: alternateEndingsEffectInfo, mode: EffectBandMode.SharedTop, order: 1000 },
-            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 }
+            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
         // Score (standard notation)
         new ScoreBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: capoEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: fermataEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: beatBarreEffectInfo, mode: EffectBandMode.SharedTop },
@@ -526,25 +560,28 @@ export class Environment {
 
             { effect: createGolpeEffectInfo(GolpeType.Thumb), mode: EffectBandMode.OwnedBottom },
             { effect: crescendoEffectInfo, mode: EffectBandMode.SharedBottom },
-            // NOTE: all octave signs are currently shown above, but 8vb could be shown as 8va below the staff
-            // { effect: new OttaviaEffectInfo(false), mode: EffectBandMode.SharedBottom },
             { effect: dynamicsEffectInfo, mode: EffectBandMode.SharedBottom },
-            { effect: sustainPedalEffectInfo, mode: EffectBandMode.SharedBottom }
+            { effect: sustainPedalEffectInfo, mode: EffectBandMode.SharedBottom },
+            { effect: createOttaviaEffectInfo(false), mode: EffectBandMode.OwnedBottom }
         ]),
 
         //
         // Numbered
         new NumberedBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: numberedBarKeySignatureEffectInfo, mode: EffectBandMode.OwnedTop, order: 1000 },
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
-            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop }
+            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
         // Tabs
         new TabBarRendererFactory([
-            { effect: lyricsEffectInfo, mode: EffectBandMode.SharedTop },
-
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tabWhammyEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: trillEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: wideBeatVibratoEffectInfo, mode: EffectBandMode.OwnedTop },
@@ -570,9 +607,10 @@ export class Environment {
                 mode: EffectBandMode.OwnedTop,
                 shouldCreate: staff => !staff.showStandardNotation
             },
-            // last = closest to the staff: H/P directly above the staff, sl. stacked above
+            // last = closest to the staff: articulations directly above the staff, H/P and sl. stacked above
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop },
 
             {
                 effect: createGolpeEffectInfo(GolpeType.Thumb),
@@ -605,24 +643,32 @@ export class Environment {
         // default layout engines
         engines.set(
             LayoutMode.Page,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new PageViewLayout(r);
             })
         );
         engines.set(
             LayoutMode.Horizontal,
-            new LayoutEngineFactory(false, r => {
+            new LayoutEngineFactory(false, false, r => {
                 return new HorizontalScreenLayout(r);
             })
         );
         engines.set(
             LayoutMode.Parchment,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new ParchmentLayout(r);
             })
         );
         return engines;
     }
+
+    /**
+     * The setups of web modules which {@link initializeMain} runs in the browser, such as the registration of the
+     * jQuery plugin. Modules add themselves when they are loaded.
+     * @target web
+     * @internal
+     */
+    public static readonly mainThreadInitializers: (() => void)[] = [];
 
     /**
      * @target web
@@ -637,13 +683,17 @@ export class Environment {
 
         // browser polyfills
         if (Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule) {
-            Environment._registerJQueryPlugin();
+            for (const initializer of Environment.mainThreadInitializers) {
+                initializer();
+            }
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 
-        BrowserUiFacade.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
-        BrowserUiFacade.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
-        BrowserUiFacade.createAlphaSynthAudioWorklet = createAudioWorklet;
+        const createWatched = (name: string) => (settings: Settings, onStartFailed: (error: Error) => void) =>
+            WebWorkerFactories.watchStart(createWebWorker(settings, name), name, onStartFailed);
+        WebWorkerFactories.createAlphaTabWebWorker = createWatched('alphaTab Renderer');
+        WebWorkerFactories.createAlphaSynthWebWorker = createWatched('alphaSynth Worker');
+        WebWorkerFactories.createAlphaSynthAudioWorklet = createAudioWorklet;
     }
 
     /**
@@ -673,7 +723,7 @@ export class Environment {
             );
         }
         AlphaTabWebWorker.init();
-        AlphaSynthWebWorker.init();
+        SynthWorkerHost.install(Environment.globalThis, new VorbisDecoder());
     }
 
     /**
@@ -686,7 +736,7 @@ export class Environment {
                 'Not running in audio worklet, cannot run worklet initialization'
             );
         }
-        AlphaSynthWebWorklet.init();
+        SynthProcessor.register(WebSynthOutputFactory.ProcessorName);
     }
 
     /**

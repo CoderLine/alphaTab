@@ -3,33 +3,52 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Bar } from "@coderline/alphatab/model/Bar";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Clef } from "@coderline/alphatab/model/Clef";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Ottavia } from "@coderline/alphatab/model/Ottavia";
-import { Voice } from "@coderline/alphatab/model/Voice";
-import { VoiceSerializer } from "@coderline/alphatab/generated/model/VoiceSerializer";
-import { SimileMark } from "@coderline/alphatab/model/SimileMark";
-import { SustainPedalMarker } from "@coderline/alphatab/model/Bar";
-import { SustainPedalMarkerSerializer } from "@coderline/alphatab/generated/model/SustainPedalMarkerSerializer";
-import { BarLineStyle } from "@coderline/alphatab/model/Bar";
-import { KeySignature } from "@coderline/alphatab/model/KeySignature";
-import { KeySignatureType } from "@coderline/alphatab/model/KeySignatureType";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { ScoreBarOverrideSerializer } from "@coderline/alphatab/generated/model/ScoreBarOverrideSerializer";
-import { TabBarOverrideSerializer } from "@coderline/alphatab/generated/model/TabBarOverrideSerializer";
-import { SlashBarOverrideSerializer } from "@coderline/alphatab/generated/model/SlashBarOverrideSerializer";
-import { NumberedBarOverrideSerializer } from "@coderline/alphatab/generated/model/NumberedBarOverrideSerializer";
-import { BarStyle } from "@coderline/alphatab/model/Bar";
-import { BarStyleSerializer } from "@coderline/alphatab/generated/model/BarStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Bar } from '@coderline/alphatab/model/Bar';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Clef } from '@coderline/alphatab/model/Clef';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Ottavia } from '@coderline/alphatab/model/Ottavia';
+import { Voice } from '@coderline/alphatab/model/Voice';
+import { VoiceSerializer } from '@coderline/alphatab/generated/model/VoiceSerializer';
+import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { SustainPedalMarker } from '@coderline/alphatab/model/Bar';
+import { SustainPedalMarkerSerializer } from '@coderline/alphatab/generated/model/SustainPedalMarkerSerializer';
+import { BarLineStyle } from '@coderline/alphatab/model/Bar';
+import { KeySignature } from '@coderline/alphatab/model/KeySignature';
+import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { ScoreBarOverrideSerializer } from '@coderline/alphatab/generated/model/ScoreBarOverrideSerializer';
+import { TabBarOverrideSerializer } from '@coderline/alphatab/generated/model/TabBarOverrideSerializer';
+import { SlashBarOverrideSerializer } from '@coderline/alphatab/generated/model/SlashBarOverrideSerializer';
+import { NumberedBarOverrideSerializer } from '@coderline/alphatab/generated/model/NumberedBarOverrideSerializer';
+import { BarStyle } from '@coderline/alphatab/model/Bar';
+import { BarStyleSerializer } from '@coderline/alphatab/generated/model/BarStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BarSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "clef", "clefottava", "voices", "similemark", "displayscale", "displaywidth", "sustainpedals", "barlineleft", "barlineright", "keysignature", "keysignaturetype", "barnumberdisplay", "scoredisplay", "tabdisplay", "slashdisplay", "numbereddisplay", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'clef',
+        'clefottava',
+        'voices',
+        'similemark',
+        'displayscale',
+        'displaywidth',
+        'sustainpedals',
+        'barlineleft',
+        'barlineright',
+        'keysignature',
+        'keysignaturetype',
+        'barnumberdisplay',
+        'scoredisplay',
+        'tabdisplay',
+        'slashdisplay',
+        'numbereddisplay',
+        'style'
+    ]);
     public static read(obj: Bar, reader: IObjectReader): void {
         reader.readRecord(BarSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -75,8 +94,7 @@ export class BarSerializer {
                 case 13:
                     if (r.isNullish()) {
                         obj.scoreDisplay = undefined;
-                    }
-                    else {
+                    } else {
                         obj.scoreDisplay = {};
                         ScoreBarOverrideSerializer.readFlexible(obj.scoreDisplay, r);
                     }
@@ -84,8 +102,7 @@ export class BarSerializer {
                 case 14:
                     if (r.isNullish()) {
                         obj.tabDisplay = undefined;
-                    }
-                    else {
+                    } else {
                         obj.tabDisplay = {};
                         TabBarOverrideSerializer.readFlexible(obj.tabDisplay, r);
                     }
@@ -93,8 +110,7 @@ export class BarSerializer {
                 case 15:
                     if (r.isNullish()) {
                         obj.slashDisplay = undefined;
-                    }
-                    else {
+                    } else {
                         obj.slashDisplay = {};
                         SlashBarOverrideSerializer.readFlexible(obj.slashDisplay, r);
                     }
@@ -102,8 +118,7 @@ export class BarSerializer {
                 case 16:
                     if (r.isNullish()) {
                         obj.numberedDisplay = undefined;
-                    }
-                    else {
+                    } else {
                         obj.numberedDisplay = {};
                         NumberedBarOverrideSerializer.readFlexible(obj.numberedDisplay, r);
                     }
@@ -111,8 +126,7 @@ export class BarSerializer {
                 case 17:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new BarStyle();
                         BarStyleSerializer.read(obj.style, r);
                     }

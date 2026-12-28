@@ -2,7 +2,6 @@
  * The helper note heads of bends and whammys are laid out again by every finalize pass, so their layout must give
  * the same result on every call.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -11,6 +10,7 @@ import { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -26,9 +26,9 @@ class BendNoteHeadGroupLayoutHelper {
         const score = importer.readScore();
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
         const found: ScoreBarRenderer[] = [];
         try {
             await new Promise<void>((resolve, reject) => {
@@ -114,10 +114,11 @@ describe('BendNoteHeadGroupLayout', () => {
         const parenthesisWithAccidental = BendNoteHeadGroupLayoutHelper.layoutRepeatedly(r3, 61, true);
         const r4 = await BendNoteHeadGroupLayoutHelper.renderFirstScoreBar(tex);
         const parenthesisWithoutAccidental = BendNoteHeadGroupLayoutHelper.layoutRepeatedly(r4, 62, true);
-        // the accidental moves the note head by the same amount with and without parenthesis
+        // without a parenthesis the accidental starts the group; behind a parenthesis it keeps one more padding
+        const padding = r1.smuflMetrics.bendNoteHeadElementPadding;
         expect(parenthesisWithAccidental[1]).toBeGreaterThan(parenthesisWithoutAccidental[1]);
         expect(plainWithAccidental[1] - plainWithoutAccidental[1]).toBeCloseTo(
-            parenthesisWithAccidental[1] - parenthesisWithoutAccidental[1],
+            parenthesisWithAccidental[1] - parenthesisWithoutAccidental[1] - padding,
             6
         );
     });

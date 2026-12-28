@@ -1,11 +1,12 @@
-import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Color } from '@coderline/alphatab/model/Color';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulationCloner } from '@coderline/alphatab/generated/model/InstrumentArticulationCloner';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 
 /**
@@ -77,6 +78,10 @@ export class Track {
 
     /**
      * Gets or sets the display color defined for this track.
+     * @remarks
+     * Apps can use it to mark the track in their UI, the notation is not drawn in it. The Guitar Pro and alphaTex formats
+     * hold an RGB color here: with a CSS color ({@link Color.css}) the Guitar Pro export writes the default color, and
+     * the alphaTex export leaves the color out.
      */
     public color: Color = new Color(200, 0, 0, 255);
 
@@ -111,7 +116,7 @@ export class Track {
     public systemsLayout: number[] = [];
 
     /**
-     * Defines on which bars specifically a line break is forced.
+     * Defines on which bars specifically a line break is forced. Only the Parchment layout applies them.
      * @json_add addLineBreaks
      */
     public lineBreaks?: Set<number>;
@@ -159,21 +164,46 @@ export class Track {
     }
 
     /**
-     * Returns the index of `articulation` in {@link percussionArticulations},
-     * appending it (deduplicated by `uniqueId`) when not yet present. Callers store the
-     * returned index in {@link Note.percussionArticulation}.
+     * Returns the index of the articulation with the `uniqueId` of `articulation` in
+     * {@link percussionArticulations}, appending a copy of `articulation` when not yet present.
+     * Callers store the returned index in {@link Note.percussionArticulation}.
+     * @remarks
+     * The track owns its articulations: changing a registered articulation affects only this track,
+     * never `articulation` or the default drum kit it may come from.
      * @since 1.9.0
      */
     public getOrRegisterPercussionArticulation(articulation: InstrumentArticulation): number {
-        const uniqueId = articulation.uniqueId;
         for (let i = 0; i < this.percussionArticulations.length; i++) {
-            if (this.percussionArticulations[i].uniqueId === uniqueId) {
+            const registered = this.percussionArticulations[i];
+            if (registered.id === articulation.id && registered.elementType === articulation.elementType) {
                 return i;
             }
         }
         const index = this.percussionArticulations.length;
-        this.percussionArticulations.push(articulation);
+        this.percussionArticulations.push(InstrumentArticulationCloner.clone(articulation));
         return index;
+    }
+
+    /**
+     * Adds every articulation of the default Guitar Pro drum kit to {@link percussionArticulations}. Articulations
+     * the track has already are kept with their positions, only the missing ones are added at the end.
+     * @remarks
+     * Call it before you add notes: once the track has articulations, {@link Note.percussionArticulation} is a position
+     * in this list. Notes which were given the id of a sound before then show and play another sound; the method does
+     * not convert them.
+     * @example
+     * JavaScript
+     * ```js
+     * track.registerDefaultPercussionArticulations();
+     * const kit = track.percussionArticulations;
+     * note.percussionArticulation = kit.findIndex(a => a.id === 42); // closed hi-hat
+     * ```
+     * @since 1.10.0
+     */
+    public registerDefaultPercussionArticulations(): void {
+        for (const articulation of PercussionMapper.instrumentArticulations.values()) {
+            this.getOrRegisterPercussionArticulation(articulation);
+        }
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
@@ -183,41 +213,41 @@ export class Track {
                 this.shortName = this.shortName.substr(0, Track._shortNameMaxLength);
             }
         }
-        for(const s of this.staves){
+        for (const s of this.staves) {
             s.finish(settings, sharedDataBag);
-            if(s.isPercussion){
-                this.playbackInfo.program = 0;
-            }
         }
     }
 
+    /**
+     * Sets the verses of the first staff. Existing verses of the first voice are replaced in order, the others
+     * are kept.
+     * @param lyrics The verses to set; the list itself is not changed.
+     * @deprecated Set `staves[0].lyrics` instead.
+     */
     public applyLyrics(lyrics: Lyrics[]): void {
-        for (const lyric of lyrics) {
-            lyric.finish();
+        const count = lyrics.length;
+        if (count === 0) {
+            return;
         }
+        const verses = lyrics.slice();
         const staff: Staff = this.staves[0];
-        for (let li: number = 0; li < lyrics.length; li++) {
-            const lyric: Lyrics = lyrics[li];
-            if (lyric.startBar >= 0 && lyric.startBar < staff.bars.length) {
-                let beat: Beat | null = staff.bars[lyric.startBar].voices[0].beats[0];
-                for (let ci: number = 0; ci < lyric.chunks.length && beat; ci++) {
-                    // skip rests and empty beats
-                    while (beat && (beat.isEmpty || beat.isRest)) {
-                        beat = beat.nextBeat;
+        for (const verse of verses) {
+            verse.staff = staff;
+        }
+        const existing = staff.lyrics;
+        if (existing !== null) {
+            let rank = 0;
+            for (const verse of existing) {
+                if (verse.voice !== 0) {
+                    verses.push(verse);
+                } else {
+                    if (rank >= count) {
+                        verses.push(verse);
                     }
-                    // mismatch between chunks and beats might lead to missing beats
-                    if (beat) {
-                        // initialize lyrics list for beat if required
-                        if (!beat.lyrics) {
-                            beat.lyrics = new Array<string>(lyrics.length);
-                            beat.lyrics.fill('');
-                        }
-                        // assign chunk
-                        beat.lyrics[li] = lyric.chunks[ci];
-                        beat = beat.nextBeat;
-                    }
+                    rank++;
                 }
             }
         }
+        staff.lyrics = verses;
     }
 }

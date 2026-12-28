@@ -1,5 +1,5 @@
 import React from 'react';
-import type * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '@coderline/alphatab';
 import { CompactPlayer } from '@coderline/alphatab-ui';
 
 export interface AlphaTabProps {
@@ -10,6 +10,15 @@ export interface AlphaTabProps {
   /** Adds a transport row and enables playback; off by default. */
   player?: boolean | 'true' | 'false';
   children?: string | React.ReactElement;
+}
+
+/** Fails the website build on a sample with invalid alphaTex. */
+function assertValidTex(tex: string) {
+  try {
+    alphaTab.importer.ScoreLoader.loadAlphaTex(tex);
+  } catch (e) {
+    throw new Error(`Invalid alphaTex sample: ${(e as Error).cause ?? e}\n${tex}`);
+  }
 }
 
 /**
@@ -31,13 +40,20 @@ export const AlphaTab: React.FC<AlphaTabProps> = ({
         ? children
         : undefined;
 
+  if (texContent !== undefined && typeof window === 'undefined') {
+    assertValidTex(texContent);
+  }
+
+  const isPlayer = player === true || player === 'true';
   return (
     <CompactPlayer
       file={file}
       tex={texContent}
       tracks={tracks}
-      settings={settings}
-      player={player === true || player === 'true'}
+      // Drawing short scores takes less time and memory than a worker for each of them.
+      settings={{ ...settings, core: { useWorkers: false, ...settings?.core } }}
+      player={isPlayer}
+      scoreClassName={isPlayer ? 'playing-score' : 'still-score'}
     />
   );
 };

@@ -11,13 +11,18 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
 export class TabRestGlyph extends MusicFontGlyph {
     private _isVisibleRest: boolean;
 
-    public constructor(x: number, y: number, isVisibleRest: boolean, duration: Duration) {
-        super(x, y, 1, ScoreRestGlyph.getSymbol(duration));
+    public constructor(x: number, y: number, isVisibleRest: boolean, duration: Duration, scale: number) {
+        super(x, y, scale, ScoreRestGlyph.getSymbol(duration));
         this._isVisibleRest = isVisibleRest;
     }
 
     public override doLayout(): void {
         super.doLayout();
+    }
+
+    public override getBoundingBoxTop(): number {
+        // cue-sized rests are placed and collide by their scaled extent
+        return this.y - this.offsetY - this.renderer.smuflMetrics.glyphTop.get(this.symbol)! * this.glyphScale;
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {

@@ -1,18 +1,23 @@
 .wrapper {
     display: block;
 
+    audio {
+        width: 100%;
+    }
+
+    // The box of the video is the picture, without bars at its sides, and leaves room for the score.
+    .video {
+        width: min(100%, 40rem);
+        aspect-ratio: auto 16 / 9;
+        margin-bottom: 0.5rem;
+    }
+
     audio,
     .video {
-        width: 100%;
         // Let the browser adapt the native audio/video controls to the active theme.
         color-scheme: light dark;
         border-radius: 6px;
         background: var(--ifm-background-surface-color);
-    }
-
-    .video {
-        max-height: 420px;
-        margin-bottom: 0.5rem;
     }
 }
 

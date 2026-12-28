@@ -21,7 +21,7 @@ export class Crc32 {
         return table;
     }
 
-    private _crc: number = -1;
+    private _crc: int32 = -1;
 
     /**
      * The checksum of the data added so far (signed 32-bit integer).
@@ -42,9 +42,10 @@ export class Crc32 {
             table = Crc32._buildTable();
             Crc32._table = table;
         }
-        let c = this._crc;
-        const end = offset + count;
-        for (let i = offset; i < end; i++) {
+        let c: int32 = this._crc;
+        const start: int32 = offset | 0;
+        const end: int32 = start + (count | 0);
+        for (let i = start; i < end; i++) {
             c = table[(c ^ data[i]) & 0xff] ^ ((c >> 8) & 0xffffff);
         }
         this._crc = c;

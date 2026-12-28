@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 import styles from './styles.module.scss';
 
 /**
@@ -16,6 +17,11 @@ import styles from './styles.module.scss';
  *   advances relative to the constant-tempo audio.
  */
 type Shape = 'linear' | 'backloaded';
+
+const SHAPES: [Shape, string][] = [
+    ['linear', 'Linear map'],
+    ['backloaded', 'Back-loaded (70/30)']
+];
 
 const SCORE_URL = '/files/Bach_Prelude_BWV999.gp';
 const AUDIO_URL = '/files/Bach_Prelude_BWV999_original.ogg';
@@ -84,6 +90,14 @@ const InnerBridge: React.FC<{
     useEffect(() => {
         if (!api || !audio.current) { return; }
         const el = audio.current;
+        // An iPhone loads the audio when it starts. A time set before that blocks it.
+        let startTime: number | null = null;
+        const applyStartTime = () => {
+            if (startTime !== null) {
+                el.currentTime = startTime;
+                startTime = null;
+            }
+        };
         const handler: alphaTab.synth.IExternalMediaHandler = {
             get backingTrackDuration() {
                 const d = el.duration ?? 0;
@@ -93,8 +107,11 @@ const InnerBridge: React.FC<{
             set playbackRate(v) { el.playbackRate = v; },
             get masterVolume() { return el.volume ?? 1; },
             set masterVolume(v) { el.volume = v; },
-            seekTo(t) { el.currentTime = t / 1000; },
-            play() { el.play(); },
+            seekTo(t) {
+                startTime = t / 1000;
+                if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) { applyStartTime(); }
+            },
+            play() { applyStartTime(); el.play(); },
             pause() { el.pause(); },
         };
         const onTimeUpdate = () => {
@@ -116,6 +133,7 @@ const InnerBridge: React.FC<{
             }
         };
         onLoadedMeta();
+        el.addEventListener('loadeddata', applyStartTime);
         el.addEventListener('timeupdate', onTimeUpdate);
         el.addEventListener('seeked', onSeeked);
         el.addEventListener('play', onPlay);
@@ -126,6 +144,7 @@ const InnerBridge: React.FC<{
         (api.player!.output as alphaTab.synth.IExternalMediaSynthOutput).handler = handler;
         return () => {
             window.clearInterval(updateTimer.current);
+            el.removeEventListener('loadeddata', applyStartTime);
             el.removeEventListener('timeupdate', onTimeUpdate);
             el.removeEventListener('seeked', onSeeked);
             el.removeEventListener('play', onPlay);
@@ -149,28 +168,9 @@ export const SyncPointsRuntimeDemo: React.FC = () => {
     return (
         <div className={styles.wrapper}>
             <audio ref={audioRef} src={AUDIO_URL} controls />
-            <div className={styles.controls}>
-                <label>
-                    <input
-                        type="radio"
-                        name="shape"
-                        checked={shape === 'linear'}
-                        onChange={() => setShape('linear')}
-                    />
-                    <span>Linear map</span>
-                </label>
-                <label>
-                    <input
-                        type="radio"
-                        name="shape"
-                        checked={shape === 'backloaded'}
-                        onChange={() => setShape('backloaded')}
-                    />
-                    <span>Back-loaded (70/30)</span>
-                </label>
-                <span className={styles.badge}>
-                    Playing: <code>{shape}</code> — flip while paused or during playback; the cursor re-aligns immediately.
-                </span>
+            <div className="demo-controls">
+                <DemoChoice label="Sync points" options={SHAPES} value={shape} onChange={setShape} />
+                <span>Switch while paused or during playback, the cursor aligns at once.</span>
             </div>
             <AlphaTabProvider
                 file={SCORE_URL}

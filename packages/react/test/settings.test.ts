@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import { diffSettings, settingsEqual, snapshotSettings } from '@coderline/alphatab-react/settings';
 import { describe, expect, it } from 'vitest';
 
@@ -85,6 +86,23 @@ describe('diffSettings', () => {
         const previous: Record<string, unknown> = { x: 1 };
         previous.self = previous;
         expect(diffSettings(previous, next)).toEqual({ x: 2 });
+    });
+});
+
+describe('maps of another window', () => {
+    // like a window, a node:vm context has its own constructors
+    const other = vm.runInNewContext('({ Map })') as { Map: MapConstructor };
+
+    it('are compared by entries and copied', () => {
+        const map = new other.Map([['a', 1]]);
+        expect(map).not.toBeInstanceOf(Map);
+        expect(settingsEqual(map, new Map([['a', 1]]))).toBe(true);
+        expect(settingsEqual(map, new other.Map([['a', 2]]))).toBe(false);
+        expect(settingsEqual(map, {})).toBe(false);
+
+        const copy = snapshotSettings(map);
+        map.set('a', 2);
+        expect(copy.get('a')).toBe(1);
     });
 });
 

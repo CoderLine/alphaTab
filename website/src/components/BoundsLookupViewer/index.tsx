@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as alphaTab from "@coderline/alphatab";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
-import styles from "./styles.module.scss";
+import { DemoChoice } from '@site/src/components/DemoChoice';
 
 enum GuideType {
   VisualBounds = 0,
@@ -17,6 +17,20 @@ enum GuideElements {
   Notes = 4,
   BeatTime = 5,
 }
+
+const TYPES = [
+  [GuideType.VisualBounds, "Visual"],
+  [GuideType.RealBounds, "Real"],
+] as const;
+
+const ELEMENTS = [
+  [GuideElements.StaffSystems, "Staff systems"],
+  [GuideElements.MasterBars, "Master bars"],
+  [GuideElements.Bars, "Bars"],
+  [GuideElements.Beats, "Beats"],
+  [GuideElements.BeatTime, "Beat time"],
+  [GuideElements.Notes, "Notes"],
+] as const;
 
 export interface BoundsLookupViewerProps {
   children: string | React.ReactElement;
@@ -188,75 +202,14 @@ export const BoundsLookupViewer: React.FC<BoundsLookupViewerProps> = ({
     GuideElements.StaffSystems
   );
 
-  const typeClass = (ownType: GuideType) => {
-    return ownType === selectedType ? " pills__item--active" : "";
-  };
-
-  const elementClass = (ownElements: GuideElements) => {
-    return ownElements === selectedElements ? " pills__item--active" : "";
-  };
-
   const tex = typeof children === "string" ? children : undefined;
   const site = useSiteAlphaTabSettings({ settings: NOTE_BOUNDS_SETTINGS });
 
   return (
     <>
-      <div className={styles.toolbar}>
-        <ul className="pills">
-          <li
-            className={`pills__item ${typeClass(GuideType.VisualBounds)}`}
-            onClick={() => setSelectedType(GuideType.VisualBounds)}
-          >
-            Visual Bounds
-          </li>
-          <li
-            className={`pills__item ${typeClass(GuideType.RealBounds)}`}
-            onClick={() => setSelectedType(GuideType.RealBounds)}
-          >
-            Real Bounds
-          </li>
-        </ul>
-        <span>|</span>
-        <ul className="pills">
-          <li
-            className={`pills__item ${elementClass(
-              GuideElements.StaffSystems
-            )}`}
-            onClick={() => setSelectedElements(GuideElements.StaffSystems)}
-          >
-            Staff System
-          </li>
-          <li
-            className={`pills__item ${elementClass(GuideElements.MasterBars)}`}
-            onClick={() => setSelectedElements(GuideElements.MasterBars)}
-          >
-            Master Bars
-          </li>
-          <li
-            className={`pills__item ${elementClass(GuideElements.Bars)}`}
-            onClick={() => setSelectedElements(GuideElements.Bars)}
-          >
-            Bars
-          </li>
-          <li
-            className={`pills__item ${elementClass(GuideElements.Beats)}`}
-            onClick={() => setSelectedElements(GuideElements.Beats)}
-          >
-            Beats
-          </li>
-          <li
-            className={`pills__item ${elementClass(GuideElements.BeatTime)}`}
-            onClick={() => setSelectedElements(GuideElements.BeatTime)}
-          >
-            Beat Time
-          </li>
-          <li
-            className={`pills__item ${elementClass(GuideElements.Notes)}`}
-            onClick={() => setSelectedElements(GuideElements.Notes)}
-          >
-            Notes
-          </li>
-        </ul>
+      <div className="demo-controls">
+        <DemoChoice label="Bounds" options={TYPES} value={selectedType} onChange={setSelectedType} />
+        <DemoChoice label="Of" options={ELEMENTS} value={selectedElements} onChange={setSelectedElements} />
       </div>
       <AlphaTabProvider
         tex={tex}

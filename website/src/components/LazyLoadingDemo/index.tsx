@@ -6,10 +6,9 @@ import {
     AlphaTabHost,
     AlphaTabProvider,
     useAlphaTabApi,
-    useAlphaTabEventValue,
 } from "@coderline/alphatab-react";
-import { IconPause, IconPlay } from "@coderline/alphatab-ui";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
+import { DemoPlayButton } from "@site/src/components/DemoPlayButton";
 import styles from "./styles.module.scss";
 
 export interface LazyLoadingDemoProps {
@@ -35,12 +34,6 @@ interface InnerProps {
 }
 
 const Inner: React.FC<InnerProps> = ({ renderCountVisible }) => {
-    const api = useAlphaTabApi();
-    const isPlaying =
-        useAlphaTabEventValue(
-            "playerStateChanged",
-            (e) => e.state === alphaTab.synth.PlayerState.Playing,
-        ) ?? false;
     const canvasWrapRef = useRef<HTMLDivElement>(null);
     const [lazy, setLazy] = useState(true);
     const [chunkCount, setChunkCount] = useState(0);
@@ -59,37 +52,17 @@ const Inner: React.FC<InnerProps> = ({ renderCountVisible }) => {
     }, []);
 
     return (
-        <div className={styles.wrapper}>
-            <div className={styles.toolbar}>
-                <button
-                    className="button button--primary"
-                    onClick={() => api?.playPause()}
-                    aria-label={isPlaying ? "Pause" : "Play"}
-                >
-                    {isPlaying ? <IconPause aria-hidden="true" /> : <IconPlay aria-hidden="true" />}
-                </button>
-                <ul className={`pills ${styles.pills}`}>
-                    <li
-                        className={`pills__item ${
-                            lazy ? "pills__item--active" : ""
-                        }`}
-                        onClick={() => setLazy(true)}
-                    >
-                        Lazy loading: on
-                    </li>
-                    <li
-                        className={`pills__item ${
-                            !lazy ? "pills__item--active" : ""
-                        }`}
-                        onClick={() => setLazy(false)}
-                    >
-                        Lazy loading: off
-                    </li>
-                </ul>
+        <div>
+            <div className="demo-controls">
+                <DemoPlayButton />
+                <label>
+                    <input type="checkbox" checked={lazy} onChange={(e) => setLazy(e.target.checked)} />
+                    Lazy loading
+                </label>
                 {renderCountVisible && (
-                    <div className={styles.counter}>
-                        SVG chunks in DOM: <strong>{chunkCount}</strong>
-                    </div>
+                    <span>
+                        SVG chunks in DOM: <span className="demo-value">{chunkCount}</span>
+                    </span>
                 )}
             </div>
             <ApplyLazyLoading lazy={lazy} />

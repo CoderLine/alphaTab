@@ -1,14 +1,16 @@
-import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
+import { type GpifInstrumentSet, GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
+import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { type Automation, AutomationType } from '@coderline/alphatab/model/Automation';
-import { type Bar, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
+import { type Bar, BarLineStyle, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
-import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Clef } from '@coderline/alphatab/model/Clef';
@@ -26,11 +28,12 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -41,8 +44,9 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
-import type { Track } from '@coderline/alphatab/model/Track';
+import { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -53,6 +57,155 @@ import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynt
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import { XmlNode, XmlNodeType } from '@coderline/alphatab/xml/XmlNode';
+
+/**
+ * The sound, volume and balance changes of a track at a position, -1 or null for the parts that do not change.
+ * @internal
+ */
+class GpifWriterTrackChange {
+    public barIndex: number;
+    /**
+     * The position in quarter notes from the start of the bar.
+     */
+    public position: number;
+    public program: number = -1;
+    public bank: number = -1;
+    public volume: Automation | null = null;
+    public balance: Automation | null = null;
+
+    public constructor(barIndex: number, position: number) {
+        this.barIndex = barIndex;
+        this.position = position;
+    }
+
+    public get isAtStart(): boolean {
+        return this.barIndex === 0 && this.position <= 0;
+    }
+
+    public get changesSound(): boolean {
+        return this.program >= 0 || this.bank >= 0;
+    }
+
+    /**
+     * The sound playing after this change of the given sound.
+     */
+    public soundAfter(sounds: GpifSoundList, current: GpifSoundEntry): GpifSoundEntry {
+        return sounds.get(
+            this.program >= 0 ? this.program : current.program,
+            this.bank >= 0 ? this.bank : current.bank
+        );
+    }
+}
+
+/**
+ * @internal
+ */
+class GpifSoundEntry {
+    public name: string = '';
+    public label: string = '';
+    public path: string = '';
+    public role: string = 'User';
+    public program: number = 0;
+    public bank: number = 0;
+}
+
+/**
+ * The `<Sounds>` of a track, one per program and bank, written as they are first used.
+ * Names are unique: a further sound with the label of an earlier one is named like Guitar Pro does, `label(1)`.
+ * @internal
+ */
+class GpifSoundList {
+    private readonly _track: Track;
+    private readonly _soundsNode: XmlNode;
+    private readonly _byKey: Map<string, GpifSoundEntry> = new Map<string, GpifSoundEntry>();
+    private readonly _labelCount: Map<string, number> = new Map<string, number>();
+
+    public constructor(track: Track, soundsNode: XmlNode) {
+        this._track = track;
+        this._soundsNode = soundsNode;
+    }
+
+    public get(program: number, bank: number): GpifSoundEntry {
+        const key = `${program};${bank}`;
+        if (this._byKey.has(key)) {
+            return this._byKey.get(key)!;
+        }
+
+        const sound = new GpifSoundEntry();
+        sound.program = program;
+        sound.bank = bank;
+        sound.label = this._track.isPercussion ? 'Drumkit' : GeneralMidi.getName(program);
+        sound.path = GpifSoundMapper.getSoundPath(this._track, program);
+        const count = this._labelCount.has(sound.label) ? this._labelCount.get(sound.label)! : 0;
+        sound.name = count === 0 ? sound.label : `${sound.label}(${count})`;
+        this._labelCount.set(sound.label, count + 1);
+        this._byKey.set(key, sound);
+
+        const soundNode = this._soundsNode.addElement('Sound');
+        soundNode.addElement('Name').setCData(sound.name);
+        soundNode.addElement('Label').setCData(sound.label);
+        // Guitar Pro reads the path and role only from text, the names and the automation value only from CDATA
+        soundNode.addElement('Path').innerText = sound.path;
+        soundNode.addElement('Role').innerText = sound.role;
+        const midi = soundNode.addElement('MIDI');
+        const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
+        midi.addElement('LSB').innerText = lsbMsb[0].toString();
+        midi.addElement('MSB').innerText = lsbMsb[1].toString();
+        midi.addElement('Program').innerText = program.toString();
+        if (this._track.isPercussion) {
+            // without an RSE patch Guitar Pro takes the path of the program, a piano for program 0
+            soundNode.addElement('RSE').addElement('SoundbankPatch').innerText = GpifSoundMapper.drumKitSoundbankPatch;
+        }
+        return sound;
+    }
+}
+
+/**
+ * The volume or balance automations in the channel strip of a track. Guitar Pro ignores a single one, so the value the
+ * track starts with is written together with the first change after it.
+ * @internal
+ */
+class GpifMixAutomations {
+    private readonly _channelStrip: XmlNode;
+    private readonly _type: string;
+    private _isStartLinear: boolean = false;
+    private _isStartWritten: boolean = false;
+
+    /**
+     * The value the track starts with.
+     */
+    public startValue: number;
+
+    public constructor(channelStrip: XmlNode, type: string, startValue: number) {
+        this._channelStrip = channelStrip;
+        this._type = type;
+        this.startValue = startValue;
+    }
+
+    /**
+     * Writes a change. Changes are written in the order they are played.
+     */
+    public write(change: GpifWriterTrackChange, ratioPosition: number, automation: Automation): void {
+        if (change.isAtStart) {
+            this.startValue = automation.value;
+            this._isStartLinear = automation.isLinear;
+            return;
+        }
+        if (!this._isStartWritten) {
+            this._isStartWritten = true;
+            this._write(0, 0, this.startValue, this._isStartLinear);
+        }
+        this._write(change.barIndex, ratioPosition, automation.value, automation.isLinear);
+    }
+
+    private _write(barIndex: number, ratioPosition: number, value: number, isLinear: boolean): void {
+        const automations =
+            this._channelStrip.findChildElement('Automations') ?? this._channelStrip.addElement('Automations');
+        GpifWriter.writeTrackAutomation(automations, this._type, isLinear, barIndex, ratioPosition).addElement(
+            'Value'
+        ).innerText = (value / 16).toString();
+    }
+}
 
 /**
  * This class can write a score.gpif XML from a given score model.
@@ -66,12 +219,25 @@ export class GpifWriter {
 
     private _rhythmIdLookup: Map<string, string> = new Map<string, string>();
     private _tuningByStaff: Map<Staff, number[]> = new Map<Staff, number[]>();
+    private _instrumentSetNodeByTrack: Map<Track, XmlNode> = new Map<Track, XmlNode>();
+
+    // The ids of the next elements to write. Parents are written directly before their children, so the ids of the
+    // children start at the current values.
+    private _nextBarId: number = 0;
+    private _nextVoiceId: number = 0;
+    private _nextBeatId: number = 0;
+    private _nextNoteId: number = 0;
 
     public writeXml(score: Score): string {
         const xmlDocument = new XmlDocument();
 
         this._rhythmIdLookup = new Map<string, string>();
         this._tuningByStaff = new Map<Staff, number[]>();
+        this._instrumentSetNodeByTrack = new Map<Track, XmlNode>();
+        this._nextBarId = 0;
+        this._nextVoiceId = 0;
+        this._nextBeatId = 0;
+        this._nextNoteId = 0;
 
         this._writeDom(xmlDocument, score);
 
@@ -108,8 +274,9 @@ export class GpifWriter {
         const notes = gpif.addElement('Notes');
         const rhythms = gpif.addElement('Rhythms');
 
-        for (const tracks of score.tracks) {
-            for (const staff of tracks.staves) {
+        for (const track of score.tracks) {
+            const instrumentSet = GpifSoundMapper.buildInstrumentSet(track);
+            for (const staff of track.staves) {
                 const needsFingering = ModelUtils.staffNotesAreNotStringed(staff);
                 const assignersByVoiceIndex = needsFingering ? new Map<number, FingeringAssigner>() : null;
                 const stringedTuning = needsFingering ? this._tuningByStaff.get(staff)! : null;
@@ -117,8 +284,8 @@ export class GpifWriter {
                 // routes through staff.tuning — needs to match the tuning we
                 // gave the assigner. The notes are modified, hence the
                 // Gp7Exporter passes a copy of the input score.
-                const savedTunings = staff.tuning;
-                if (needsFingering && stringedTuning !== null && savedTunings.length === 0) {
+                const savedPitches = staff.stringTuning.pitches;
+                if (needsFingering && stringedTuning !== null && savedPitches.length === 0) {
                     staff.stringTuning.tunings = stringedTuning.slice();
                 }
 
@@ -136,22 +303,25 @@ export class GpifWriter {
                             }
                         }
 
-                        this._writeVoiceNode(voices, voice);
+                        const voiceBeats = GpifWriter._fillGaps(voice);
+                        this._writeVoiceNode(voices, voiceBeats);
 
-                        for (const beat of voice.beats) {
+                        for (const beat of voiceBeats) {
                             if (assigner !== null) {
                                 assigner.assign(beat);
                             }
                             this._writeBeatNode(beats, beat, rhythms);
 
                             for (const note of beat.notes) {
-                                this._writeNoteNode(notes, note);
+                                this._writeNoteNode(notes, note, instrumentSet);
                             }
                         }
                     }
                 }
-                staff.stringTuning.tunings = savedTunings;
+                staff.stringTuning.pitches = savedPitches;
             }
+            // the notes can add sounds to the instrument set
+            this._writeInstrumentSetNode(this._instrumentSetNodeByTrack.get(track)!, instrumentSet);
         }
     }
 
@@ -165,6 +335,7 @@ export class GpifWriter {
         asset.attributes.set('id', this._backingTrackAssetId!);
 
         this.backingTrackAssetFileName = 'Content/Assets/backing-track';
+        asset.addElement('OriginalFilePath').setCData(score.backingTrack.originalFilePath);
         asset.addElement('EmbeddedFilePath').setCData(this.backingTrackAssetFileName!);
     }
 
@@ -187,16 +358,17 @@ export class GpifWriter {
         backingTrackNode.addElement('Name').setCData('Audio Track');
         backingTrackNode.addElement('ShortName').setCData('a.track');
         backingTrackNode.addElement('PlaybackState').innerText = 'Default';
-        backingTrackNode.addElement('Enabled').innerText = 'true';
-        backingTrackNode.addElement('Source').innerText = 'Local';
-        backingTrackNode.addElement('AssetId').innerText = backingTrackAssetId;
 
         const channelStrip = backingTrackNode.addElement('ChannelStrip');
         channelStrip.addElement('Parameters').innerText =
             '0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.000000 0.500000 0.500000 0.800000 0.500000 0.500000 0.500000';
-        channelStrip.addElement('YouTubeVideoUrl').innerText = '';
-        channelStrip.addElement('Filter').innerText = '6';
-        channelStrip.addElement('FramesPerPixel').innerText = '400';
+
+        backingTrackNode.addElement('Enabled').innerText = 'true';
+        backingTrackNode.addElement('Source').innerText = 'Local';
+        backingTrackNode.addElement('AssetId').innerText = backingTrackAssetId;
+        backingTrackNode.addElement('YouTubeVideoUrl').innerText = '';
+        backingTrackNode.addElement('Filter').innerText = '6';
+        backingTrackNode.addElement('FramesPerPixel').innerText = '400';
 
         const framePadding = this._backingTrackFramePadding !== undefined ? this._backingTrackFramePadding! : 0;
         backingTrackNode.addElement('FramePadding').innerText = `${framePadding}`;
@@ -204,9 +376,9 @@ export class GpifWriter {
         backingTrackNode.addElement('Cents').innerText = '0';
     }
 
-    private _writeNoteNode(parent: XmlNode, note: Note) {
+    private _writeNoteNode(parent: XmlNode, note: Note, instrumentSet: GpifInstrumentSet) {
         const noteNode = parent.addElement('Note');
-        noteNode.attributes.set('id', note.id.toString());
+        noteNode.attributes.set('id', (this._nextNoteId++).toString());
 
         this._writeNoteProperties(noteNode, note);
 
@@ -223,8 +395,13 @@ export class GpifWriter {
         }
 
         let accentFlags = 0;
-        if (note.isStaccato) {
-            accentFlags |= 1;
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                accentFlags |= 0x01;
+                break;
+            case StaccatoType.Staccatissimo:
+                accentFlags |= 0x02;
+                break;
         }
         switch (note.accentuated) {
             case AccentuationType.Normal:
@@ -242,11 +419,15 @@ export class GpifWriter {
             noteNode.addElement('Accent').innerText = accentFlags.toString();
         }
 
-        if (note.isTieOrigin || note.isTieDestination) {
+        const isTieOrigin = GpifWriter._isInVoiceOf(note, note.tieDestination);
+        const isTieDestination = GpifWriter._isInVoiceOf(note, note.tieOrigin);
+        if (isTieOrigin || isTieDestination) {
             const tie = noteNode.addElement('Tie');
-            tie.attributes.set('origin', note.isTieOrigin ? 'true' : 'false');
-            tie.attributes.set('destination', note.isTieDestination ? 'true' : 'false');
+            tie.attributes.set('origin', isTieOrigin ? 'true' : 'false');
+            tie.attributes.set('destination', isTieDestination ? 'true' : 'false');
         }
+
+        this._writeNotePlayback(noteNode, note);
 
         switch (note.vibrato) {
             case VibratoType.Slight:
@@ -294,15 +475,75 @@ export class GpifWriter {
             }
         }
 
-        if (note.percussionArticulation >= 0) {
-            noteNode.addElement('InstrumentArticulation').innerText = note.percussionArticulation.toString();
-        } else {
-            noteNode.addElement('InstrumentArticulation').innerText = '0';
-        }
+        noteNode.addElement('InstrumentArticulation').innerText = GpifSoundMapper.getArticulationIndex(
+            instrumentSet,
+            note
+        ).toString();
 
         if (note.ornament !== NoteOrnament.None) {
             noteNode.addElement('Ornament').innerText = NoteOrnament[note.ornament];
         }
+
+        if (note.isTrill) {
+            // Guitar Pro plays a trill without speed as 64th notes
+            const ticks = Math.round((MidiUtils.toTicks(note.trillSpeed) * 480) / MidiUtils.QuarterTime);
+            this._writeSimpleXPropertyNode(noteNode.addElement('XProperties'), '688062467', 'Int', ticks.toString());
+        }
+    }
+
+    /**
+     * Writes the audio settings in Guitar Pro's own order and after `Accent`:
+     * Guitar Pro resets the relative velocity when it reads an accent afterwards.
+     */
+    private _writeNotePlayback(noteNode: XmlNode, note: Note) {
+        const offset = Math.round((note.playbackStartOffset * 480) / MidiUtils.QuarterTime);
+
+        // In Guitar Pro let ring and a custom duration exclude each other, let ring keeps the full length.
+        if (!note.isLetRing) {
+            // GPIF shifts both ends together. Fold the remaining release adjustment into
+            // the duration ratio, relative to the length the ratio applies to.
+            let duration = note.durationPercent;
+            const endAdjustment = note.playbackEndOffset - (offset * MidiUtils.QuarterTime) / 480;
+            const span = GpifWriter._playbackSpan(note);
+            if (endAdjustment !== 0 && span > 0) {
+                duration += endAdjustment / span;
+            }
+            if (duration > 0 && duration !== 1) {
+                noteNode.addElement('Duration').innerText = duration.toString();
+            }
+        }
+        if (note.playbackVelocityGain !== 0) {
+            noteNode.addElement('RelativeVelocity').innerText = note.playbackVelocityGain.toString();
+        }
+        if (offset !== 0) {
+            noteNode.addElement('Offset').innerText = offset.toString();
+        }
+        const velocity = note.playbackVelocity;
+        if (velocity !== null) {
+            noteNode.addElement('Velocity').innerText = velocity.toString();
+        }
+    }
+
+    /**
+     * Whether the note at the other end of a tie is in the same voice. Guitar Pro has no ties between voices, both
+     * notes are struck there.
+     */
+    private static _isInVoiceOf(note: Note, tied: Note | null): boolean {
+        return tied !== null && tied.beat.voice.index === note.beat.voice.index;
+    }
+
+    /**
+     * The nominal playback length the duration ratio of the note applies to: the whole tied note for a tie origin.
+     */
+    private static _playbackSpan(note: Note): number {
+        if (GpifWriter._isInVoiceOf(note, note.tieOrigin)) {
+            return note.beat.playbackDuration;
+        }
+        let last: Note = note;
+        while (GpifWriter._isInVoiceOf(note, last.tieDestination)) {
+            last = last.tieDestination!;
+        }
+        return last.beat.absolutePlaybackStart + last.beat.playbackDuration - note.beat.absolutePlaybackStart;
     }
 
     private _writeNoteProperties(parent: XmlNode, note: Note) {
@@ -320,7 +561,7 @@ export class GpifWriter {
         } else if (note.isStringed) {
             this._writeSimplePropertyNode(properties, 'String', 'String', (note.string - 1).toString());
             this._writeSimplePropertyNode(properties, 'Fret', 'Fret', note.fret.toString());
-            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValue.toString());
+            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValueWithoutHarmonic.toString());
             if (note.showStringNumber) {
                 this._writeSimplePropertyNode(properties, 'ShowStringNumber', 'Enable', null);
             }
@@ -329,7 +570,7 @@ export class GpifWriter {
         if (note.isPiano) {
             this._writeSimplePropertyNode(properties, 'Octave', 'Number', note.octave.toString());
             this._writeSimplePropertyNode(properties, 'Tone', 'Step', note.tone.toString());
-            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValue.toString());
+            this._writeSimplePropertyNode(properties, 'Midi', 'Number', note.realValueWithoutHarmonic.toString());
         }
 
         if (note.beat.tap) {
@@ -372,7 +613,7 @@ export class GpifWriter {
         }
 
         if (note.hasBend) {
-            this._writeBend(properties, note);
+            this._writeBend(properties, note.bendPoints!);
         }
 
         if (note.isHammerPullOrigin) {
@@ -429,7 +670,7 @@ export class GpifWriter {
             this._writePitchForValue(
                 properties,
                 'TransposedPitch',
-                note.displayValueWithoutBend,
+                note.realValueWithoutHarmonic - note.beat.voice.bar.staff.displayTranspositionPitch,
                 note.accidentalMode,
                 note.beat.voice.bar.keySignature
             );
@@ -450,7 +691,6 @@ export class GpifWriter {
         }
     }
 
-    private static readonly _steps: string[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
     private static readonly _accidentals: string[] = ['bb', 'b', '', '#', 'x'];
 
     private _writePitchForValue(
@@ -465,9 +705,9 @@ export class GpifWriter {
         this._writePitch(
             properties,
             propertyName,
-            GpifWriter._steps[spelling.degree],
+            SpelledPitch.stepName(spelling.step),
             (spelling.octave + 1).toString(),
-            GpifWriter._accidentals[spelling.accidentalOffset + 2]
+            GpifWriter._accidentals[spelling.alter + 2]
         );
     }
 
@@ -482,83 +722,50 @@ export class GpifWriter {
         pitch.addElement('Octave').innerText = octave;
     }
 
-    private _writeBend(properties: XmlNode, note: Note) {
-        if (note.hasBend && note.bendPoints!.length <= 4) {
-            this._writeStandardBend(properties, note.bendPoints!);
-        }
-    }
-
-    private _writeStandardBend(properties: XmlNode, bendPoints: BendPoint[]) {
+    private _writeBend(properties: XmlNode, bendPoints: BendPoint[]) {
         this._writeSimplePropertyNode(properties, 'Bended', 'Enable', null);
 
-        const bendOrigin = bendPoints[0];
-        const bendDestination = bendPoints[bendPoints.length - 1];
-        let bendMiddle1: BendPoint;
-        let bendMiddle2: BendPoint;
+        const curve = GpifWriter._toGuitarProCurve(bendPoints);
+        this._writeBendProperty(properties, 'BendDestinationOffset', this._toBendOffset(curve[3].offset));
+        this._writeBendProperty(properties, 'BendDestinationValue', this._toBendValue(curve[3].value));
+        this._writeBendProperty(properties, 'BendMiddleOffset1', this._toBendOffset(curve[1].offset));
+        this._writeBendProperty(properties, 'BendMiddleOffset2', this._toBendOffset(curve[2].offset));
+        this._writeBendProperty(properties, 'BendMiddleValue', this._toBendValue(curve[1].value));
+        this._writeBendProperty(properties, 'BendOriginOffset', this._toBendOffset(curve[0].offset));
+        this._writeBendProperty(properties, 'BendOriginValue', this._toBendValue(curve[0].value));
+    }
 
-        switch (bendPoints.length) {
-            case 4:
-                bendMiddle1 = bendPoints[1];
-                bendMiddle2 = bendPoints[2];
-                break;
-            case 3:
-                bendMiddle1 = bendPoints[1];
-                bendMiddle2 = bendPoints[1];
-                break;
-            // case 2:
-            default:
-                bendMiddle1 = new BendPoint(
-                    (bendOrigin.offset + bendDestination.offset) / 2,
-                    (bendOrigin.value + bendDestination.value) / 2
-                );
-                bendMiddle2 = bendMiddle1;
-                break;
+    private _writeBendProperty(properties: XmlNode, name: string, value: number) {
+        this._writeSimplePropertyNode(properties, name, 'Float', value.toString());
+    }
+
+    /**
+     * Reduces a bend or whammy curve to the points Guitar Pro stores: origin, start and end of one held value and
+     * destination. The held value is the one farthest from the origin, as Guitar Pro converts the curves of older files.
+     */
+    private static _toGuitarProCurve(points: BendPoint[]): BendPoint[] {
+        const origin = points[0];
+        const destination = points[points.length - 1];
+        if (points.length < 3) {
+            const middle = new BendPoint(
+                (origin.offset + destination.offset) / 2,
+                (origin.value + destination.value) / 2
+            );
+            return [origin, middle, middle, destination];
         }
 
-        this._writeSimplePropertyNode(
-            properties,
-            'BendDestinationOffset',
-            'Float',
-            this._toBendOffset(bendDestination.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendDestinationValue',
-            'Float',
-            this._toBendValue(bendDestination.value).toString()
-        );
-
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleOffset1',
-            'Float',
-            this._toBendOffset(bendMiddle1.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleOffset2',
-            'Float',
-            this._toBendOffset(bendMiddle2.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendMiddleValue',
-            'Float',
-            this._toBendValue(bendMiddle1.value).toString()
-        );
-
-        this._writeSimplePropertyNode(
-            properties,
-            'BendOriginOffset',
-            'Float',
-            this._toBendOffset(bendOrigin.offset).toString()
-        );
-        this._writeSimplePropertyNode(
-            properties,
-            'BendOriginValue',
-            'Float',
-            this._toBendValue(bendOrigin.value).toString()
-        );
+        let holdStart = points[1];
+        let holdEnd = points[1];
+        for (let i = 2; i < points.length - 1; i++) {
+            const point = points[i];
+            if (Math.abs(point.value - origin.value) > Math.abs(holdStart.value - origin.value)) {
+                holdStart = point;
+                holdEnd = point;
+            } else if (point.value === holdStart.value) {
+                holdEnd = point;
+            }
+        }
+        return [origin, holdStart, holdEnd, destination];
     }
 
     private _toBendValue(value: number) {
@@ -573,7 +780,7 @@ export class GpifWriter {
 
     private _writeBeatNode(parent: XmlNode, beat: Beat, rhythms: XmlNode) {
         const beatNode = parent.addElement('Beat');
-        beatNode.attributes.set('id', beat.id.toString());
+        beatNode.attributes.set('id', (this._nextBeatId++).toString());
 
         beatNode.addElement('Dynamic').innerText = DynamicValue[beat.dynamics];
         if (beat.fade !== FadeType.None) {
@@ -620,7 +827,7 @@ export class GpifWriter {
             beatNode.addElement('Ottavia').innerText = Ottavia[beat.ottava].substr(1);
         }
         if (beat.hasWhammyBar) {
-            this._writeWhammyNode(beatNode, beat);
+            this._writeWhammyNode(beatNode, beat.whammyBarPoints!);
         }
 
         if (beat.isLegatoOrigin || beat.isLegatoDestination) {
@@ -652,7 +859,7 @@ export class GpifWriter {
             beatNode.addElement('DeadSlapped');
         }
         if (beat.notes.length > 0) {
-            beatNode.addElement('Notes').innerText = beat.notes.map(n => n.id).join(' ');
+            beatNode.addElement('Notes').innerText = beat.notes.map((_, i) => this._nextNoteId + i).join(' ');
         }
 
         if (beat.golpe !== GolpeType.None) {
@@ -670,16 +877,48 @@ export class GpifWriter {
         this._writeBeatProperties(beatNode, beat);
         this._writeBeatXProperties(beatNode, beat);
 
-        if (beat.lyrics && beat.lyrics.length > 0) {
-            this._writeBeatLyrics(beatNode, beat.lyrics);
-        }
+        this._writeBeatLyrics(beatNode, beat);
     }
 
-    private _writeBeatLyrics(beatNode: XmlNode, lyrics: string[]) {
+    /**
+     * Writes the syllables of the beat as dispatched by Guitar Pro: one line per verse of the first voice of
+     * the first staff, the syllable with its connector.
+     */
+    private _writeBeatLyrics(beatNode: XmlNode, beat: Beat) {
+        const staff = beat.voice.bar.staff;
+        const verses = staff.lyrics;
+        if (verses === null || staff.index !== 0 || beat.voice.index !== 0) {
+            return;
+        }
+        let hasSyllable = false;
+        for (const verse of verses) {
+            if (
+                verse.voice === 0 &&
+                (verse.getSyllableAt(beat).length > 0 || verse.getConnectorAt(beat) !== LyricsConnector.None)
+            ) {
+                hasSyllable = true;
+                break;
+            }
+        }
+        if (!hasSyllable) {
+            return;
+        }
+
         const lyricsNode = beatNode.addElement('Lyrics');
-        for (const l of lyrics) {
-            const line = lyricsNode.addElement('Line');
-            line.setCData(l);
+        for (const verse of verses) {
+            if (verse.voice !== 0) {
+                continue;
+            }
+            let text = verse.getSyllableAt(beat);
+            switch (verse.getConnectorAt(beat)) {
+                case LyricsConnector.Hyphen:
+                    text += '-';
+                    break;
+                case LyricsConnector.Extender:
+                    text += '_';
+                    break;
+            }
+            lyricsNode.addElement('Line').setCData(text);
         }
     }
 
@@ -817,7 +1056,11 @@ export class GpifWriter {
     }
 
     private _writeRhythm(parent: XmlNode, beat: Beat, rhythms: XmlNode) {
-        const rhythmId = `${beat.duration}_${beat.dots}_${beat.tupletNumerator}_${beat.tupletDenominator}';`;
+        // the rhythm of a grace beat is the playback time of its group, a 32nd note as in new grace notes of Guitar Pro
+        const isGrace = beat.graceType !== GraceType.None;
+        const duration = isGrace ? Duration.ThirtySecond : beat.duration;
+        const dots = isGrace ? 0 : beat.dots;
+        const rhythmId = `${duration}_${dots}_${beat.tupletNumerator}_${beat.tupletDenominator}';`;
 
         let rhythm: string;
         if (!this._rhythmIdLookup.has(rhythmId)) {
@@ -832,12 +1075,12 @@ export class GpifWriter {
                 tupletNode.attributes.set('num', beat.tupletNumerator.toString());
                 tupletNode.attributes.set('den', beat.tupletDenominator.toString());
             }
-            if (beat.dots > 0) {
-                rhythmNode.addElement('AugmentationDot').attributes.set('count', beat.dots.toString());
+            if (dots > 0) {
+                rhythmNode.addElement('AugmentationDot').attributes.set('count', dots.toString());
             }
 
             let noteValue = 'Quarter';
-            switch (beat.duration) {
+            switch (duration) {
                 case Duration.QuadrupleWhole:
                     noteValue = 'Long';
                     break;
@@ -880,47 +1123,19 @@ export class GpifWriter {
         parent.addElement('Rhythm').attributes.set('ref', rhythm);
     }
 
-    private _writeWhammyNode(parent: XmlNode, beat: Beat) {
-        if (beat.hasWhammyBar && beat.whammyBarPoints!.length <= 4) {
-            this._writeStandardWhammy(parent, beat.whammyBarPoints!);
-        }
-    }
-
-    private _writeStandardWhammy(parent: XmlNode, whammyBarPoints: BendPoint[]) {
+    private _writeWhammyNode(parent: XmlNode, whammyBarPoints: BendPoint[]) {
         const whammyNode = parent.addElement('Whammy');
-        const whammyOrigin = whammyBarPoints[0];
-        const whammyDestination = whammyBarPoints[whammyBarPoints.length - 1];
-        let whammyMiddle1: BendPoint;
-        let whammyMiddle2: BendPoint;
+        const curve = GpifWriter._toGuitarProCurve(whammyBarPoints);
 
-        switch (whammyBarPoints.length) {
-            case 4:
-                whammyMiddle1 = whammyBarPoints[1];
-                whammyMiddle2 = whammyBarPoints[2];
-                break;
-            case 3:
-                whammyMiddle1 = whammyBarPoints[1];
-                whammyMiddle2 = whammyBarPoints[1];
-                break;
-            // case 2:
-            default:
-                whammyMiddle1 = new BendPoint(
-                    (whammyOrigin.offset + whammyDestination.offset) / 2,
-                    (whammyOrigin.value + whammyDestination.value) / 2
-                );
-                whammyMiddle2 = whammyMiddle1;
-                break;
-        }
+        whammyNode.attributes.set('destinationOffset', this._toBendOffset(curve[3].offset).toString());
+        whammyNode.attributes.set('destinationValue', this._toBendValue(curve[3].value).toString());
 
-        whammyNode.attributes.set('destinationOffset', this._toBendOffset(whammyDestination.offset).toString());
-        whammyNode.attributes.set('destinationValue', this._toBendValue(whammyDestination.value).toString());
+        whammyNode.attributes.set('middleOffset1', this._toBendOffset(curve[1].offset).toString());
+        whammyNode.attributes.set('middleOffset2', this._toBendOffset(curve[2].offset).toString());
+        whammyNode.attributes.set('middleValue', this._toBendValue(curve[1].value).toString());
 
-        whammyNode.attributes.set('middleOffset1', this._toBendOffset(whammyMiddle1.offset).toString());
-        whammyNode.attributes.set('middleOffset2', this._toBendOffset(whammyMiddle2.offset).toString());
-        whammyNode.attributes.set('middleValue', this._toBendValue(whammyMiddle1.value).toString());
-
-        whammyNode.attributes.set('originOffset', this._toBendOffset(whammyOrigin.offset).toString());
-        whammyNode.attributes.set('originValue', this._toBendValue(whammyOrigin.value).toString());
+        whammyNode.attributes.set('originOffset', this._toBendOffset(curve[0].offset).toString());
+        whammyNode.attributes.set('originValue', this._toBendValue(curve[0].value).toString());
     }
 
     private _writeScoreNode(parent: XmlNode, score: Score) {
@@ -989,6 +1204,7 @@ export class GpifWriter {
             MidiFileGenerator.buildModifiedTempoLookup(score)
         );
 
+        let barStartTempo = score.tempo;
         for (const mb of score.masterBars) {
             for (const automation of mb.tempoAutomations) {
                 const tempoAutomation = automations.addElement('Automation');
@@ -1015,9 +1231,12 @@ export class GpifWriter {
 
                     value.addElement('BarIndex').innerText = mb.index.toString();
                     value.addElement('BarOccurrence').innerText = syncPoint.syncPointValue!.barOccurence.toString();
-                    value.addElement('ModifiedTempo').innerText = modifiedTempoLookup.value
-                        .get(syncPoint)!
-                        .syncBpm.toString();
+                    // a sync point of a bar pass that never plays has no segment: the tempo of the score applies
+                    const played = modifiedTempoLookup.value.get(syncPoint);
+                    const modifiedTempo = played
+                        ? played.syncBpm
+                        : GpifWriter._tempoAt(mb, syncPoint.ratioPosition, barStartTempo);
+                    value.addElement('ModifiedTempo').innerText = modifiedTempo.toString();
                     value.addElement('OriginalTempo').innerText = score.tempo.toString();
                     let frameOffset =
                         ((syncPoint.syncPointValue!.millisecondOffset - millisecondPadding) / 1000) *
@@ -1026,7 +1245,21 @@ export class GpifWriter {
                     value.addElement('FrameOffset').innerText = frameOffset.toString();
                 }
             }
+            barStartTempo = GpifWriter._tempoAt(mb, 1, barStartTempo);
         }
+    }
+
+    /** The tempo in effect at `ratioPosition` of `masterBar`, given the tempo in effect at its start. */
+    private static _tempoAt(masterBar: MasterBar, ratioPosition: number, startTempo: number): number {
+        let tempo = startTempo;
+        let position = -1;
+        for (const automation of masterBar.tempoAutomations) {
+            if (automation.ratioPosition <= ratioPosition && automation.ratioPosition >= position) {
+                tempo = automation.value;
+                position = automation.ratioPosition;
+            }
+        }
+        return tempo;
     }
 
     private _writeAudioTracksNode(parent: XmlNode, _score: Score) {
@@ -1047,7 +1280,8 @@ export class GpifWriter {
 
         trackNode.addElement('Name').setCData(track.name);
         trackNode.addElement('ShortName').setCData(track.shortName);
-        trackNode.addElement('Color').innerText = `${track.color.r} ${track.color.g} ${track.color.b}`;
+        const color = track.color.css === null ? track.color : new Track().color;
+        trackNode.addElement('Color').innerText = `${color.r} ${color.g} ${color.b}`;
 
         // this typo is on purpose, guitar pro bug to have SystemsDefautLayout instead of SystemsDefaultLayout
         trackNode.addElement('SystemsDefautLayout').innerText = track.defaultSystemsLayout.toString();
@@ -1063,10 +1297,11 @@ export class GpifWriter {
 
         trackNode.addElement('IconId').innerText = GpifSoundMapper.getIconId(track.playbackInfo).toString();
 
-        this._writeInstrumentSetNode(trackNode, track);
+        this._instrumentSetNodeByTrack.set(track, trackNode.addElement('InstrumentSet'));
         this._writeTransposeNode(trackNode, track);
 
-        this._writeRseNode(trackNode, track);
+        const changes = GpifWriter._collectTrackChanges(track);
+        this._writeRseNode(trackNode, track, changes);
 
         trackNode.addElement('ForcedSound').innerText = '-1';
 
@@ -1086,102 +1321,32 @@ export class GpifWriter {
 
         this._writeStavesNode(trackNode, track);
 
-        this._writeSoundsAndAutomations(trackNode, track);
+        this._writeSoundsAndAutomations(trackNode, track, changes);
     }
 
-    private _writeSoundAndAutomation(
-        soundsNode: XmlNode,
-        automationsNode: XmlNode,
-        name: string,
-        path: string,
-        role: string,
-        barIndex: number,
-        program: number,
-        bank: number,
-        ratioPosition: number = 0
-    ) {
-        const soundNode = soundsNode.addElement('Sound');
-        soundNode.addElement('Name').setCData(name);
-        soundNode.addElement('Label').setCData(name);
-        soundNode.addElement('Path').setCData(path);
-        soundNode.addElement('Role').setCData(role);
-
-        const midi = soundNode.addElement('MIDI');
-        const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
-        midi.addElement('LSB').innerText = lsbMsb[0].toString();
-        midi.addElement('MSB').innerText = lsbMsb[1].toString();
-        midi.addElement('Program').innerText = program.toString();
-
-        const automationNode = automationsNode.addElement('Automation');
-        automationNode.addElement('Type').innerText = 'Sound';
-        automationNode.addElement('Linear').innerText = 'false';
-        automationNode.addElement('Bar').innerText = barIndex.toString();
-        automationNode.addElement('Position').innerText = ratioPosition.toString();
-        automationNode.addElement('Visible').innerText = 'true';
-        automationNode.addElement('Value').setCData(`${path};${name};${role}`);
-    }
-
-    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track) {
+    private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track, changes: GpifWriterTrackChange[]) {
         const soundsNode = trackNode.addElement('Sounds');
         const automationsNode = trackNode.addElement('Automations');
 
         if (track.staves.length > 0 && track.staves[0].bars.length > 0) {
-            const trackSoundName = `Track_${track.index}_Initial`;
-            const trackSoundPath = `Midi/${track.playbackInfo.program}`;
-            const trackSoundRole = 'Factory';
-            let trackSoundWritten = false;
+            // the playback information is the first sound, as in the files Guitar Pro writes
+            const sounds = new GpifSoundList(track, soundsNode);
+            let current = sounds.get(track.playbackInfo.program, track.playbackInfo.bank);
 
-            let bank = track.playbackInfo.bank;
+            // the automation at the start of the first bar names the starting sound; a change at the very
+            // start of the track is the sound it starts with
+            let firstChange = 0;
+            if (changes.length > 0 && changes[0].isAtStart) {
+                current = changes[0].soundAfter(sounds, current);
+                firstChange = 1;
+            }
+            GpifWriter._writeSoundAutomation(automationsNode, 0, 0, current);
 
-            for (const staff of track.staves) {
-                for (const bar of staff.bars) {
-                    for (const voice of bar.voices) {
-                        for (const beat of voice.beats) {
-                            const soundAutomation = beat.getAutomation(AutomationType.Instrument);
-                            const isTrackSound = bar.index === 0 && beat.index === 0;
-
-                            const bankAutomation = beat.getAutomation(AutomationType.Bank);
-                            if (bankAutomation) {
-                                bank = bankAutomation.value;
-                            }
-
-                            if (soundAutomation) {
-                                const name = isTrackSound ? trackSoundName : `ProgramChange_${beat.id}`;
-                                const path = isTrackSound ? trackSoundPath : `Midi/${soundAutomation.value}`;
-                                const role = isTrackSound ? trackSoundRole : 'User';
-
-                                if (!isTrackSound && !trackSoundWritten) {
-                                    this._writeSoundAndAutomation(
-                                        soundsNode,
-                                        automationsNode,
-                                        trackSoundName,
-                                        trackSoundPath,
-                                        trackSoundRole,
-                                        track.staves[0].bars[0].index,
-                                        track.playbackInfo.program,
-                                        track.playbackInfo.bank
-                                    );
-                                    trackSoundWritten = true;
-                                }
-
-                                this._writeSoundAndAutomation(
-                                    soundsNode,
-                                    automationsNode,
-                                    name,
-                                    path,
-                                    role,
-                                    bar.index,
-                                    soundAutomation.value,
-                                    bank,
-                                    soundAutomation.ratioPosition
-                                );
-
-                                if (isTrackSound) {
-                                    trackSoundWritten = true;
-                                }
-                            }
-                        }
-                    }
+            for (let i = firstChange; i < changes.length; i++) {
+                const change = changes[i];
+                if (change.changesSound) {
+                    current = change.soundAfter(sounds, current);
+                    GpifWriter._writeSoundAutomation(automationsNode, change.barIndex, change.position, current);
                 }
             }
         }
@@ -1190,12 +1355,13 @@ export class GpifWriter {
             for (const b of s.bars) {
                 for (const sustainPedal of b.sustainPedals) {
                     if (sustainPedal.pedalType !== SustainPedalMarkerType.Hold) {
-                        const automation = automationsNode.addElement('Automation');
-                        automation.addElement('Type').innerText = 'SustainPedal';
-                        automation.addElement('Linear').innerText = 'false';
-                        automation.addElement('Bar').innerText = b.index.toString();
-                        automation.addElement('Position').innerText = sustainPedal.ratioPosition.toString();
-                        automation.addElement('Visible').innerText = 'true';
+                        const automation = GpifWriter.writeTrackAutomation(
+                            automationsNode,
+                            'SustainPedal',
+                            false,
+                            b.index,
+                            sustainPedal.ratioPosition
+                        );
                         switch (sustainPedal.pedalType) {
                             case SustainPedalMarkerType.Down:
                                 automation.addElement('Value').innerText = '0 1';
@@ -1210,6 +1376,105 @@ export class GpifWriter {
         }
     }
 
+    private static _writeSoundAutomation(
+        automationsNode: XmlNode,
+        barIndex: number,
+        position: number,
+        sound: GpifSoundEntry
+    ) {
+        const automation = GpifWriter.writeTrackAutomation(automationsNode, 'Sound', false, barIndex, position);
+        automation.addElement('Value').setCData(`${sound.path};${sound.name};${sound.role}`);
+    }
+
+    public static writeTrackAutomation(
+        automationsNode: XmlNode,
+        type: string,
+        isLinear: boolean,
+        barIndex: number,
+        position: number
+    ): XmlNode {
+        const automation = automationsNode.addElement('Automation');
+        automation.addElement('Type').innerText = type;
+        automation.addElement('Linear').innerText = isLinear ? 'true' : 'false';
+        automation.addElement('Bar').innerText = barIndex.toString();
+        automation.addElement('Position').innerText = position.toString();
+        automation.addElement('Visible').innerText = 'true';
+        return automation;
+    }
+
+    /**
+     * The sound, volume and balance changes of all staves and voices of the track in the order they are played,
+     * one per position.
+     */
+    private static _collectTrackChanges(track: Track): GpifWriterTrackChange[] {
+        const changes: GpifWriterTrackChange[] = [];
+        const changesByPosition = new Map<string, GpifWriterTrackChange>();
+        for (const staff of track.staves) {
+            for (const bar of staff.bars) {
+                for (const voice of bar.voices) {
+                    for (const beat of voice.beats) {
+                        for (const automation of beat.automations) {
+                            if (
+                                automation.type === AutomationType.Tempo ||
+                                automation.type === AutomationType.SyncPoint
+                            ) {
+                                continue;
+                            }
+                            const position = GpifWriter._changePosition(beat);
+                            const key = `${bar.index}:${position}`;
+                            let change: GpifWriterTrackChange;
+                            if (changesByPosition.has(key)) {
+                                change = changesByPosition.get(key)!;
+                            } else {
+                                change = new GpifWriterTrackChange(bar.index, position);
+                                changesByPosition.set(key, change);
+                                changes.push(change);
+                            }
+                            switch (automation.type) {
+                                case AutomationType.Instrument:
+                                    change.program = automation.value;
+                                    break;
+                                case AutomationType.Bank:
+                                    change.bank = automation.value;
+                                    break;
+                                case AutomationType.Volume:
+                                    change.volume = automation;
+                                    break;
+                                case AutomationType.Balance:
+                                    change.balance = automation;
+                                    break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
+        return changes;
+    }
+
+    /**
+     * The position of a change on a beat in quarter notes from the bar start, for a grace note before a beat
+     * the one Guitar Pro gives it.
+     */
+    private static _changePosition(beat: Beat): number {
+        const group = beat.graceGroup;
+        if (beat.graceType === GraceType.BeforeBeat && group && group.isComplete) {
+            const main = group.beats[group.beats.length - 1].nextBeat;
+            if (main && main.voice === beat.voice) {
+                const position = GpifParser.graceSoundChangePosition(
+                    main.playbackStart / MidiUtils.QuarterTime,
+                    beat.graceIndex,
+                    group.beats.length
+                );
+                if (position >= 0) {
+                    return position;
+                }
+            }
+        }
+        return beat.playbackStart / MidiUtils.QuarterTime;
+    }
+
     private _writeMidiConnectionNode(trackNode: XmlNode, track: Track) {
         const midiConnection = trackNode.addElement('MidiConnection');
         midiConnection.addElement('Port').innerText = track.playbackInfo.port.toString();
@@ -1218,16 +1483,29 @@ export class GpifWriter {
         midiConnection.addElement('ForeOneChannelPerString').innerText = 'false';
     }
 
-    private _writeRseNode(trackNode: XmlNode, track: Track) {
+    private _writeRseNode(trackNode: XmlNode, track: Track, changes: GpifWriterTrackChange[]) {
         const rse = trackNode.addElement('RSE');
 
         const channelStrip = rse.addElement('ChannelStrip');
         channelStrip.attributes.set('version', 'E56');
 
         const channelStripParameters = channelStrip.addElement('Parameters');
-        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${
-            track.playbackInfo.balance / 16
-        } ${track.playbackInfo.volume / 16} 0.5 0.5 0.5`;
+        const info = track.playbackInfo;
+        const balance = new GpifMixAutomations(channelStrip, 'DSPParam_11', info.balance);
+        const volume = new GpifMixAutomations(channelStrip, 'DSPParam_12', info.volume);
+        for (const change of changes) {
+            const barDuration = track.score.masterBars[change.barIndex].calculateDuration(false);
+            const ratioPosition = (change.position * MidiUtils.QuarterTime) / barDuration;
+            if (change.balance) {
+                balance.write(change, ratioPosition, change.balance);
+            }
+            if (change.volume) {
+                volume.write(change, ratioPosition, change.volume);
+            }
+        }
+        channelStripParameters.innerText = `0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5 ${balance.startValue / 16} ${
+            volume.startValue / 16
+        } 0.5 0.5 0.5`;
     }
 
     private _writeStavesNode(trackNode: XmlNode, track: Track) {
@@ -1242,7 +1520,7 @@ export class GpifWriter {
         const properties = staffNode.addElement('Properties');
 
         this._writeSimplePropertyNode(properties, 'CapoFret', 'Fret', staff.capo.toString());
-        this._writeSimplePropertyNode(properties, 'FretCount', 'Fret', '24');
+        this._writeSimplePropertyNode(properties, 'FretCount', 'Number', '24');
 
         // GP7/8 requires every staff to carry a stringed tuning.
         let tuning = staff.tuning;
@@ -1252,13 +1530,13 @@ export class GpifWriter {
                 tuning = [0, 0, 0, 0, 0, 0];
                 tuningName = '';
             } else if (ModelUtils.staffNotesAreNotStringed(staff)) {
-                const staffTuning =
-                    staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
+                const staffTuning = staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
                 tuning = staffTuning!.tunings;
                 tuningName = staffTuning!.name;
             }
         }
         this._tuningByStaff.set(staff, tuning);
+        const isTuningFlat = GpifWriter._isTuningFlat(staff, tuning);
 
         if (tuning.length > 0) {
             const tuningProperty = properties.addElement('Property');
@@ -1266,56 +1544,58 @@ export class GpifWriter {
             tuningProperty.addElement('Pitches').innerText = tuning.slice().reverse().join(' ');
             tuningProperty.addElement('Label').setCData(tuningName);
             tuningProperty.addElement('LabelVisible').innerText = tuningName ? 'true' : 'false';
-            tuningProperty.addElement('Flat');
+            if (isTuningFlat) {
+                tuningProperty.addElement('Flat');
+            }
 
             if (staff.isPercussion) {
                 tuningProperty.addElement('Instrument').innerText = 'Undefined';
             } else {
                 switch (tuning.length) {
-                case 3:
-                    tuningProperty.addElement('Instrument').innerText = 'Shamisen';
-                    break;
-                case 4:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else if (staff.track.playbackInfo.program === 42) {
-                        tuningProperty.addElement('Instrument').innerText = 'Cello';
-                    } else if (staff.track.playbackInfo.program === 43) {
-                        tuningProperty.addElement('Instrument').innerText = 'Contrabass';
-                    } else if (staff.track.playbackInfo.program === 40) {
-                        tuningProperty.addElement('Instrument').innerText = 'Violin';
-                    } else if (staff.track.playbackInfo.program === 41) {
-                        tuningProperty.addElement('Instrument').innerText = 'Viola';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    }
-                    break;
-                case 5:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    }
-                    break;
-                case 6:
-                    if (staff.track.playbackInfo.program === 105) {
-                        tuningProperty.addElement('Instrument').innerText = 'Banjo';
-                    } else if (staff.track.playbackInfo.program <= 39) {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    } else {
+                    case 3:
+                        tuningProperty.addElement('Instrument').innerText = 'Shamisen';
+                        break;
+                    case 4:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else if (staff.track.playbackInfo.program === 42) {
+                            tuningProperty.addElement('Instrument').innerText = 'Cello';
+                        } else if (staff.track.playbackInfo.program === 43) {
+                            tuningProperty.addElement('Instrument').innerText = 'Contrabass';
+                        } else if (staff.track.playbackInfo.program === 40) {
+                            tuningProperty.addElement('Instrument').innerText = 'Violin';
+                        } else if (staff.track.playbackInfo.program === 41) {
+                            tuningProperty.addElement('Instrument').innerText = 'Viola';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        }
+                        break;
+                    case 5:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        }
+                        break;
+                    case 6:
+                        if (staff.track.playbackInfo.program === 105) {
+                            tuningProperty.addElement('Instrument').innerText = 'Banjo';
+                        } else if (GeneralMidi.isBass(staff.track.playbackInfo.program)) {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Guitar';
+                        }
+                        break;
+                    case 7:
+                        if (GeneralMidi.isBass(staff.track.playbackInfo.program)) {
+                            tuningProperty.addElement('Instrument').innerText = 'Bass';
+                        } else {
+                            tuningProperty.addElement('Instrument').innerText = 'Guitar';
+                        }
+                        break;
+                    default:
                         tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    }
-                    break;
-                case 7:
-                    if (staff.track.playbackInfo.program <= 39) {
-                        tuningProperty.addElement('Instrument').innerText = 'Bass';
-                    } else {
-                        tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    }
-                    break;
-                default:
-                    tuningProperty.addElement('Instrument').innerText = 'Guitar';
-                    break;
+                        break;
                 }
             }
         }
@@ -1328,10 +1608,34 @@ export class GpifWriter {
             staff.tuning.map(_ => '0').join('')
         );
 
-        this._writeSimplePropertyNode(properties, 'TuningFlat', 'Enable', null);
+        if (isTuningFlat) {
+            this._writeSimplePropertyNode(properties, 'TuningFlat', 'Enable', null);
+        }
 
         this._writeDiagramCollection(properties, staff, 'DiagramCollection');
         this._writeDiagramCollection(properties, staff, 'DiagramWorkingSet');
+    }
+
+    /**
+     * Guitar Pro stores one sharp or flat preference per tuning.
+     * Sharps are written if every string with an accidental is spelled with a sharp, otherwise flats.
+     */
+    private static _isTuningFlat(staff: Staff, tuning: number[]): boolean {
+        const stringTuning = staff.stringTuning;
+        if (tuning !== stringTuning.tunings) {
+            return true;
+        }
+        let hasSharp = false;
+        for (const pitch of stringTuning.pitches) {
+            const alter = pitch.alter;
+            if (alter < 0) {
+                return true;
+            }
+            if (alter > 0) {
+                hasSharp = true;
+            }
+        }
+        return !hasSharp;
     }
 
     private _writeDiagramCollection(properties: XmlNode, staff: Staff, name: string) {
@@ -1481,38 +1785,15 @@ export class GpifWriter {
         const lyrics = trackNode.addElement('Lyrics');
         lyrics.attributes.set('dispatched', 'true');
 
-        const lines: Lyrics[] = [];
-
-        for (const bar of track.staves[0].bars) {
-            for (const voice of bar.voices) {
-                if (!voice.isEmpty) {
-                    for (const beat of voice.beats) {
-                        if (beat.lyrics) {
-                            for (let l = 0; l < beat.lyrics.length; l++) {
-                                // initial create of the lines
-                                while (l >= lines.length) {
-                                    const newLyrics = new Lyrics();
-                                    newLyrics.startBar = bar.index;
-                                    newLyrics.text = '[Empty]';
-                                    lines.push(newLyrics);
-                                }
-
-                                const line = lines[l];
-                                line.text =
-                                    line.text === '[Empty]'
-                                        ? beat.lyrics[l]
-                                        : `${line.text} ${beat.lyrics[l].split(' ').join('+')}`;
-                            }
-                        }
-                    }
+        const verses = track.staves[0].lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                if (verse.voice === 0) {
+                    const line = lyrics.addElement('Line');
+                    line.addElement('Text').setCData(GuitarProLyrics.fromLyricSyntax(verse.text));
+                    line.addElement('Offset').innerText = Math.max(0, verse.startBar).toString();
                 }
             }
-        }
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lyrics.addElement('Line');
-            line.addElement('Text').setCData(lines[i].text);
-            line.addElement('Offset').innerText = lines[i].startBar.toString();
         }
     }
 
@@ -1526,10 +1807,7 @@ export class GpifWriter {
         transpose.addElement('Octave').innerText = octaveTranspose.toString();
     }
 
-    private _writeInstrumentSetNode(trackNode: XmlNode, track: Track) {
-        const instrumentSet = GpifSoundMapper.buildInstrumentSet(track);
-        const instrumentSetNode = trackNode.addElement('InstrumentSet');
-
+    private _writeInstrumentSetNode(instrumentSetNode: XmlNode, instrumentSet: GpifInstrumentSet) {
         instrumentSetNode.addElement('Name').innerText = instrumentSet.name;
         instrumentSetNode.addElement('Type').innerText = instrumentSet.type;
         instrumentSetNode.addElement('LineCount').innerText = instrumentSet.lineCount.toString();
@@ -1548,9 +1826,9 @@ export class GpifWriter {
                 articulationNode.addElement('Name').innerText = articulation.name;
                 articulationNode.addElement('StaffLine').innerText = articulation.staffLine.toString();
                 articulationNode.addElement('Noteheads').innerText = [
-                    this._mapMusicSymbol(articulation.noteHeads[0]),
-                    this._mapMusicSymbol(articulation.noteHeads[1]),
-                    this._mapMusicSymbol(articulation.noteHeads[2])
+                    this._mapNoteHead(articulation.noteHeads[0]),
+                    this._mapNoteHead(articulation.noteHeads[1]),
+                    this._mapNoteHead(articulation.noteHeads[2])
                 ].join(' ');
                 switch (articulation.techniqueSymbolPlacement) {
                     case TechniqueSymbolPlacement.Below:
@@ -1576,6 +1854,11 @@ export class GpifWriter {
                 articulationNode.addElement('OutputMidiNumber').innerText = articulation.outputMidiNumber.toString();
             }
         }
+    }
+
+    private _mapNoteHead(symbol: MusicFontSymbol): string {
+        // Guitar Pro crashes on empty names
+        return this._mapMusicSymbol(symbol === MusicFontSymbol.None ? MusicFontSymbol.NoteheadNull : symbol);
     }
 
     private _mapMusicSymbol(symbol: MusicFontSymbol): string {
@@ -1624,15 +1907,23 @@ export class GpifWriter {
         }
 
         const bars: string[] = [];
+        let firstBarId = 0;
         for (const tracks of masterBar.score.tracks) {
             for (const staves of tracks.staves) {
-                bars.push(staves.bars[masterBar.index].id.toString());
+                bars.push((firstBarId + staves.bars[masterBar.index].index).toString());
+                firstBarId += staves.bars.length;
             }
         }
 
         masterBarNode.addElement('Bars').innerText = bars.join(' ');
 
-        if (masterBar.isDoubleBar) {
+        // Guitar Pro has double bars only for all tracks together
+        const isDoubleBar =
+            masterBar.isDoubleBar ||
+            masterBar.score.tracks.every(t =>
+                t.staves.every(s => s.bars[masterBar.index].barLineRight === BarLineStyle.LightLight)
+            );
+        if (isDoubleBar) {
             masterBarNode.addElement('DoubleBar');
         }
         if (masterBar.isSectionStart) {
@@ -1650,18 +1941,12 @@ export class GpifWriter {
             }
         }
 
-        if (masterBar.alternateEndings > 0) {
-            let remainingBits = masterBar.alternateEndings;
-
+        if (masterBar.alternateEndings !== 0) {
             const alternateEndings: number[] = [];
-            let bit = 0;
-            while (remainingBits > 0) {
-                if (((remainingBits >> bit) & 0x01) === 0x01) {
+            for (let bit = 0; bit < 32; bit++) {
+                if ((masterBar.alternateEndings & (1 << bit)) !== 0) {
                     alternateEndings.push(bit + 1);
-                    // clear bit
-                    remainingBits &= ~(1 << bit);
                 }
-                bit++;
             }
 
             masterBarNode.addElement('AlternateEndings').innerText = alternateEndings.join(' ');
@@ -1827,7 +2112,7 @@ export class GpifWriter {
 
     private _writeBarNode(parent: XmlNode, bar: Bar): Voice[] {
         const barNode = parent.addElement('Bar');
-        barNode.attributes.set('id', bar.id.toString());
+        barNode.attributes.set('id', (this._nextBarId++).toString());
 
         // Guitar Pro's format requires exactly 4 voice slots per bar. Preserve
         // voice positions when they fit (index < 4); non-empty voices at index
@@ -1840,11 +2125,11 @@ export class GpifWriter {
         for (let i = 0; i < bar.voices.length; i++) {
             const v = bar.voices[i];
             if (i < 4) {
-                if (!v.isEmpty) {
-                    slots[i] = v.id.toString();
+                if (GpifWriter._isVoiceWritten(v)) {
+                    slots[i] = (this._nextVoiceId + activeVoices.length).toString();
                     activeVoices.push(v);
                 }
-            } else if (!v.isEmpty) {
+            } else if (GpifWriter._isVoiceWritten(v)) {
                 overflowVoices.push(v);
             }
         }
@@ -1852,7 +2137,7 @@ export class GpifWriter {
         for (const v of overflowVoices) {
             const freeSlot = slots.indexOf('-1');
             if (freeSlot >= 0) {
-                slots[freeSlot] = v.id.toString();
+                slots[freeSlot] = (this._nextVoiceId + activeVoices.length).toString();
                 activeVoices.push(v);
             } else {
                 dropped++;
@@ -1861,7 +2146,7 @@ export class GpifWriter {
         if (dropped > 0) {
             Logger.warning(
                 'GpifWriter',
-                `Bar ${bar.id} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
+                `Bar ${bar.index + 1} has ${activeVoices.length + dropped} non-empty voices; Guitar Pro supports max 4. Dropping ${dropped}.`
             );
         }
         barNode.addElement('Voices').innerText = slots.join(' ');
@@ -1875,12 +2160,121 @@ export class GpifWriter {
         return activeVoices;
     }
 
-    private _writeVoiceNode(parent: XmlNode, voice: Voice) {
-        if (voice.isEmpty) {
-            return;
-        }
+    /**
+     * Voices of empty beats are written for their texts, as rests. Hidden notes would become visible, and the single
+     * beat of an unused bar would become a rest which does not fill it.
+     */
+    private static _isVoiceWritten(voice: Voice): boolean {
+        return (
+            !voice.isEmpty ||
+            (ModelUtils.hasAnnotations(voice) &&
+                voice.beats.every(b => b.notes.length === 0) &&
+                (voice.beats.length > 1 || voice.beats[0].isFullBarRest))
+        );
+    }
+
+    private _writeVoiceNode(parent: XmlNode, voiceBeats: Beat[]) {
         const voiceNode = parent.addElement('Voice');
-        voiceNode.attributes.set('id', voice.id.toString());
-        voiceNode.addElement('Beats').innerText = voice.beats.map(v => v.id).join(' ');
+        voiceNode.attributes.set('id', (this._nextVoiceId++).toString());
+        voiceNode.addElement('Beats').innerText = voiceBeats.map((_, i) => this._nextBeatId + i).join(' ');
+    }
+
+    /**
+     * The beats of the voice with rests in place of the gaps. In Guitar Pro the beats of a voice follow each other,
+     * a pause exists only as rests.
+     */
+    private static _fillGaps(voice: Voice): Beat[] {
+        const beats: Beat[] = [];
+        for (const beat of voice.beats) {
+            if (beat.isEmpty && beat.notes.length === 0 && ModelUtils.hasCustomDuration(beat)) {
+                GpifWriter._addGapRests(beats, beat);
+            } else {
+                beats.push(beat);
+            }
+        }
+        return beats;
+    }
+
+    private static readonly _gapTuplets: number[][] = [
+        [1, 1],
+        [3, 2],
+        [5, 4],
+        [7, 4],
+        [9, 8],
+        [11, 8],
+        [13, 8]
+    ];
+
+    /**
+     * Fills the whole quarters of the gap with plain rests and the parts of a quarter around them with the first
+     * tuplet which has rests for both ends.
+     */
+    private static _addGapRests(beats: Beat[], gap: Beat) {
+        const quarter = MidiUtils.QuarterTime;
+        const gapEnd = Math.round(gap.displayStart + gap.displayDuration);
+        let start = Math.round(gap.displayStart);
+        while (start < gapEnd) {
+            const quarterStart = start - (start % quarter);
+            let end = gapEnd - (gapEnd % quarter);
+            if (start > quarterStart || end === start) {
+                end = Math.min(gapEnd, quarterStart + quarter);
+            }
+
+            let tuplet = GpifWriter._gapTuplets[0];
+            for (const t of GpifWriter._gapTuplets) {
+                if (
+                    GpifWriter._isRestPosition(start - quarterStart, t) &&
+                    GpifWriter._isRestPosition(end - quarterStart, t)
+                ) {
+                    tuplet = t;
+                    break;
+                }
+            }
+            const offset = tuplet[0] === 1 ? 0 : quarterStart;
+            GpifWriter._addRests(
+                beats,
+                gap,
+                GpifWriter._toRestPosition(start - offset, tuplet),
+                GpifWriter._toRestPosition(end - offset, tuplet),
+                tuplet
+            );
+            start = end;
+        }
+    }
+
+    /**
+     * The closest position on the grid of 256th notes, in the ticks the notes of the tuplet have without it.
+     */
+    private static _toRestPosition(ticks: number, tuplet: number[]): number {
+        const shortest = MidiUtils.toTicks(Duration.TwoHundredFiftySixth);
+        return Math.round((ticks * tuplet[0]) / tuplet[1] / shortest) * shortest;
+    }
+
+    private static _isRestPosition(ticks: number, tuplet: number[]): boolean {
+        // positions of tuplets are not always whole ticks
+        return Math.abs((ticks * tuplet[0]) / tuplet[1] - GpifWriter._toRestPosition(ticks, tuplet)) <= 1;
+    }
+
+    /**
+     * Adds rests from start to end, each at a multiple of its own length.
+     */
+    private static _addRests(beats: Beat[], gap: Beat, start: number, end: number, tuplet: number[]) {
+        let position = start;
+        while (position < end) {
+            let duration = Duration.Whole;
+            while (position % MidiUtils.toTicks(duration) !== 0 || position + MidiUtils.toTicks(duration) > end) {
+                duration = (duration * 2) as Duration;
+            }
+            const rest = new Beat();
+            rest.voice = gap.voice;
+            rest.dynamics = gap.dynamics;
+            rest.duration = duration;
+            if (tuplet[0] > 1) {
+                rest.tupletNumerator = tuplet[0];
+                rest.tupletDenominator = tuplet[1];
+            }
+            beats.push(rest);
+            position += MidiUtils.toTicks(duration);
+        }
     }
 }

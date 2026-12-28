@@ -34,24 +34,27 @@ Each track keeps its own tuning label, transposition, and staff configuration. A
 
 ## Show it in code
 
+The page starts with the first two tracks. A button shows all tracks of the song:
+
+```html
+<button id="all-tracks">Show all tracks</button>
+<div id="alphaTab"></div>
+```
+
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: {
     file: '/scores/song.gp',
     tracks: [0, 1],
   },
 });
 
-api.scoreLoaded.on((score) => {
-  // Switch to the piano alone at runtime.
-  api.renderTracks([score.tracks[2]]);
+document.getElementById('all-tracks').addEventListener('click', () => {
+  api.renderTracks(api.score.tracks);
 });
 ```
-
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
 ## Where to look next
 

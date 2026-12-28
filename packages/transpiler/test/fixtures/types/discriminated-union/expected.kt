@@ -35,22 +35,19 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
 /**
  * A discriminated union for shape commands.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface ShapeCommand
 {
     public var kind: String
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class ShapeCommandCircle: ShapeCommand
 {
     public override var kind: String = "shape.circle"
@@ -62,8 +59,6 @@ public class ShapeCommandCircle: ShapeCommand
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class ShapeCommandRect: ShapeCommand
 {
     public override var kind: String = "shape.rect"
@@ -78,8 +73,6 @@ public class ShapeCommandRect: ShapeCommand
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class ShapeCommandPoint: ShapeCommand
 {
     public override var kind: String = "shape.point"
@@ -88,8 +81,6 @@ public class ShapeCommandPoint: ShapeCommand
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class ShapeProcessor
 {
     /**

@@ -1,9 +1,11 @@
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import type { Note } from '@coderline/alphatab/model/Note';
+import { Note } from '@coderline/alphatab/model/Note';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
  * @internal
@@ -17,7 +19,9 @@ export enum MusicXmlNoteLinkType {
      * A trill or vibrato line from the origin to the destination note within the voice.
      * The value is the trill step, -1 for a vibrato line (wavy line without trill mark).
      */
-    WavyLine = 4
+    WavyLine = 4,
+    HammerOn = 5,
+    PullOff = 6
 }
 
 /**
@@ -32,6 +36,10 @@ export interface MusicXmlNoteLink {
     key: string;
     voice: string;
     value: number;
+    /**
+     * The curve direction written on the start of a tie or slur.
+     */
+    direction: BeamDirection | null;
     origin: Note;
     destination: Note | null;
 }
@@ -48,7 +56,14 @@ export class MusicXmlNoteLinks {
     /**
      * @param voice The raw MusicXML voice of the note.
      */
-    public start(type: MusicXmlNoteLinkType, key: string, origin: Note, voice: string, value: number) {
+    public start(
+        type: MusicXmlNoteLinkType,
+        key: string,
+        origin: Note,
+        voice: string,
+        value: number,
+        direction: BeamDirection | null = null
+    ) {
         // the same link started again without stop (notes of the same chord can start multiple links)
         for (let i = 0; i < this._open.length; i++) {
             const open = this._open[i];
@@ -64,7 +79,15 @@ export class MusicXmlNoteLinks {
                 break;
             }
         }
-        this._open.push({ type: type, key: key, voice: voice, value: value, origin: origin, destination: null });
+        this._open.push({
+            type: type,
+            key: key,
+            voice: voice,
+            value: value,
+            direction: direction,
+            origin: origin,
+            destination: null
+        });
     }
 
     /**
@@ -115,14 +138,38 @@ export class MusicXmlNoteLinks {
      * Adds a link on a single note (e.g. a trill mark without line).
      */
     public single(type: MusicXmlNoteLinkType, note: Note, value: number) {
-        this._links.push({ type: type, key: '', voice: '', value: value, origin: note, destination: note });
+        this._links.push({
+            type: type,
+            key: '',
+            voice: '',
+            value: value,
+            direction: null,
+            origin: note,
+            destination: note
+        });
     }
 
-    public apply() {
+    /**
+     * @param settings The settings the score is finished with, which define the hammer-on destinations derived without
+     * stop.
+     */
+    public apply(settings: Settings) {
         for (const open of this._open) {
             this._unclosed(open);
         }
         this._open = [];
+
+        // slurs written along a hammer-on or pull-off check its destination
+        for (const link of this._links) {
+            if (
+                (link.type === MusicXmlNoteLinkType.HammerOn || link.type === MusicXmlNoteLinkType.PullOff) &&
+                MusicXmlNoteLinks._isLinkable(link.origin, link.destination!) &&
+                Note.canHammerPullTo(link.origin, link.destination!)
+            ) {
+                link.origin.hammerPullDestination = link.destination!;
+                link.destination!.hammerPullOrigin = link.origin;
+            }
+        }
 
         for (const link of this._links) {
             const origin = link.origin;
@@ -132,11 +179,12 @@ export class MusicXmlNoteLinks {
                     if (destination !== null && MusicXmlNoteLinks._isLinkable(origin, destination!)) {
                         destination!.isTieDestination = true;
                         destination!.tieOrigin = origin;
+                        destination!.tieDirection = link.direction;
                     }
                     break;
                 case MusicXmlNoteLinkType.Slur:
                     if (MusicXmlNoteLinks._isLinkable(origin, link.destination!)) {
-                        MusicXmlNoteLinks._applySlur(origin, link.destination!);
+                        MusicXmlNoteLinks._applySlur(origin, link.destination!, link.direction, settings);
                     }
                     break;
                 case MusicXmlNoteLinkType.Slide:
@@ -171,17 +219,17 @@ export class MusicXmlNoteLinks {
         }
     }
 
-    private static _applySlur(origin: Note, destination: Note) {
+    private static _applySlur(origin: Note, destination: Note, direction: BeamDirection | null, settings: Settings) {
         // hammer-ons and pull-offs are drawn with their own slur, exporters write both (e.g. MuseScore)
-        if (
-            origin.isHammerPullOrigin &&
-            destination.string === origin.string &&
-            MusicXmlNoteLinks._nextBeat(origin.beat, true) === destination.beat
-        ) {
+        const hammerPullDestination = origin.isHammerPullOrigin
+            ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin, settings))
+            : null;
+        if (hammerPullDestination === destination) {
             return;
         }
         destination.isSlurDestination = true;
         origin.slurDestination = destination;
+        origin.slurDirection = direction;
         destination.slurOrigin = origin;
     }
 
@@ -260,10 +308,12 @@ export class MusicXmlNoteLinks {
                 index++;
             }
             const staff = bar.staff;
-            if (bar.index + 1 >= staff.bars.length || voice.index >= staff.bars[bar.index + 1].voices.length) {
-                return null;
-            }
-            bar = staff.bars[bar.index + 1];
+            do {
+                if (bar.index + 1 >= staff.bars.length) {
+                    return null;
+                }
+                bar = staff.bars[bar.index + 1];
+            } while (voice.index >= bar.voices.length);
             beats = bar.voices[voice.index].beats;
             index = 0;
         }
@@ -285,7 +335,7 @@ export class MusicXmlNoteLinks {
             isLinkable = beats.indexOf(originBeat) < beats.indexOf(destinationBeat);
         }
         if (!isLinkable) {
-            Logger.warning('MusicXML', 'Ignoring link to a note before its origin');
+            Logger.debug('MusicXML', 'Ignoring link to a note before its origin');
         }
         return isLinkable;
     }

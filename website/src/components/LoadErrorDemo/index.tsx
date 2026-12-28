@@ -21,9 +21,13 @@ interface ErrorRecord {
 }
 
 const VALID_URL = "/files/features/Chords.gp5";
-const WRONG_URL = "/files/does-not-exist.gp";
-const WRONG_FORMAT_URL = "/files/sonivox_musescore.sf2";
+// no server has a name that ends with .invalid (RFC 2606)
+const WRONG_URL = "https://alphatab.invalid/song.gp";
+const WRONG_FORMAT_URL = "/img/alphaTab.png";
 const BAD_TEX = '\\title unterminated :garbage';
+
+// the production build shortens the names of the classes, but not the names under which alphaTab exports them
+const EXPORTS = Object.entries({ ...alphaTab, ...alphaTab.importer, ...alphaTab.io });
 
 function classifyErrorType(err: unknown): string {
   const type = (err as { type?: unknown } | null)?.type;
@@ -36,12 +40,9 @@ function classifyErrorType(err: unknown): string {
 }
 
 function classifyError(err: unknown): ErrorRecord {
-  const asError = err as {
-    constructor?: { name?: string };
-    message?: string;
-  } | null;
+  const asError = err as { message?: string } | null;
   return {
-    className: asError?.constructor?.name ?? "Error",
+    className: EXPORTS.find(([, value]) => value === asError?.constructor)?.[0] ?? "Error",
     message: asError?.message ?? String(err),
     typeName: classifyErrorType(err),
   };
@@ -91,10 +92,10 @@ const Inner: React.FC<InnerProps> = ({
 
   return (
     <>
-      <div className={styles.buttons}>
+      <div className="demo-controls">
         <button
           type="button"
-          className="button button--sm button--primary"
+          className="button button--primary"
           onClick={loadValid}
           disabled={!api}
         >
@@ -102,7 +103,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadWrongUrl}
           disabled={!api}
         >
@@ -110,7 +111,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadWrongFormat}
           disabled={!api}
         >
@@ -118,7 +119,7 @@ const Inner: React.FC<InnerProps> = ({
         </button>
         <button
           type="button"
-          className="button button--sm button--secondary"
+          className="button button--secondary"
           onClick={loadBadTex}
           disabled={!api}
         >
@@ -168,9 +169,9 @@ export const LoadErrorDemo: React.FC<LoadErrorDemoProps> = ({
 
   const code = `api.error.on((error) => {
   if (error instanceof alphaTab.importer.UnsupportedFormatError) {
-    // wrong file type
-  } else if (error instanceof alphaTab.FormatError) {
-    // malformed content (bad alphaTex, corrupted GP archive)
+    // wrong file type or bad alphaTex
+  } else if (error.type === alphaTab.AlphaTabErrorType.Format) {
+    // damaged file, for example a truncated GP archive
   } else if (error instanceof alphaTab.FileLoadError) {
     // network / HTTP failure — inspect error.xhr.status
   } else {
@@ -179,7 +180,7 @@ export const LoadErrorDemo: React.FC<LoadErrorDemoProps> = ({
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         file={VALID_URL}
         configureSettings={site.configureSettings}

@@ -1,0 +1,153 @@
+---
+title: Times of Bars and Beats
+description: "Find out at which second a bar or beat is played, and which one is played at a given second."
+keywords:
+  - alphaTab
+  - tick cache
+  - timeline
+  - bar times
+  - waveform
+  - repeats
+---
+
+You build a timeline, lyrics that follow the song, or markers on a waveform. For this you need to know at which second a bar starts, or which beat is played at second 42. alphaTab knows these times as soon as a song is loaded, also when nothing plays yet.
+
+The times are in the tick cache, [`api.tickCache`](/docs/reference/api/tickcache). alphaTab fills it before it fires [`midiLoad`](/docs/reference/api/midiload). The player must be enabled, but you do not have to wait for the SoundFont.
+
+## List the times of all bars {#all-bars}
+
+`api.tickCache.masterBars` contains all bars in the order they are played. A bar in a repeat is in the list once for each pass. This example builds a list of bars with their start times, and a click jumps to the bar:
+
+```html
+<ol id="bars"></ol>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+const list = document.querySelector('#bars');
+
+api.midiLoad.on(() => {
+  list.replaceChildren();
+  for (const bar of api.tickCache.masterBars) {
+    const button = document.createElement('button');
+    const seconds = (bar.startTime / 1000).toFixed(1);
+    button.textContent = `Bar ${bar.masterBar.index + 1} at ${seconds} s`;
+    button.addEventListener('click', () => {
+      api.tickPosition = bar.start;
+    });
+
+    const item = document.createElement('li');
+    item.append(button);
+    list.append(item);
+  }
+});
+```
+
+Each entry has `start` and `end` in ticks, and `startTime` and `endTime` in milliseconds. For a list of song parts, use only the bars with a `bar.masterBar.section`.
+
+The times are those at normal speed. When the user changes the playback speed, divide them by `api.playbackSpeed` to compare them with [`api.timePosition`](/docs/reference/api/timeposition).
+
+## At which second does bar 17 start?
+
+```js
+const bar = api.score.masterBars[16];
+const milliseconds = api.tickCache.getMasterBarStartTime(bar);
+```
+
+`api.tickCache.getBeatStartTime(beat)` returns the time of a beat. Both return the first pass of a repeat.
+
+## Which bar and beat is at second 42?
+
+```js
+const tick = api.tickCache.timeToTick(42000);
+const firstTrack = new Set([0]);
+
+const result = api.tickCache.findBeat(firstTrack, tick);
+if (result) {
+  console.log(`Bar ${result.beat.voice.bar.index + 1}, beat ${result.beat.index + 1}`);
+}
+```
+
+`findBeat` searches in the tracks with the given indexes. It returns `null` after the end of the song. For the position of the player, use `api.tickPosition` as the tick.
+
+## Times of a recording {#recording}
+
+A recording does not follow the written tempo exactly, so its times are different. Bars and beats have a second pair of times for it, which come from the [sync points](/docs/features/play-sync/sync-points-at-runtime):
+
+| Time in the song | Time in the recording or video |
+| --- | --- |
+| `bar.startTime`, `bar.endTime` | `bar.startSyncTime`, `bar.endSyncTime` |
+| `getMasterBarStartTime(bar)` | `getMasterBarStartTime(bar, true)` |
+| `getBeatStartTime(beat)` | `getBeatStartTime(beat, true)` |
+| `timeToTick(time)`, `tickToTime(tick)` | `timeToTick(time, true)`, `tickToTime(tick, true)` |
+
+This function draws a line for each bar on a waveform. `waveform` is an element with `position: relative`, `duration` the length of the recording in milliseconds:
+
+```js
+function drawBarMarkers(waveform, duration) {
+  for (const marker of waveform.querySelectorAll('.bar-marker')) {
+    marker.remove();
+  }
+  for (const bar of api.tickCache.masterBars) {
+    const marker = document.createElement('div');
+    marker.className = 'bar-marker';
+    marker.style.cssText = 'position: absolute; top: 0; bottom: 0; border-left: 1px solid';
+    marker.style.left = `${(bar.startSyncTime / duration) * 100}%`;
+    waveform.append(marker);
+  }
+}
+```
+
+Call it in `midiLoad`, and again after [`api.updateSyncPoints()`](/docs/reference/api/updatesyncpoints).
+
+## Seek into a pass of a repeat {#seeking-in-a-pass}
+
+A click on a beat always jumps to its first pass. To jump to another pass, search the bar in the list and add the start of the beat inside the bar:
+
+```js
+// pass: 0 is the first time the bar is played, 1 the second time
+function goToBeat(beat, pass) {
+  const passes = api.tickCache.masterBars.filter((b) => b.masterBar === beat.voice.bar.masterBar);
+  const range = api.tickCache.getRelativeBeatPlaybackRange(beat);
+  if (range && pass < passes.length) {
+    api.tickPosition = passes[pass].start + range.startTick;
+  }
+}
+```
+
+## Without a score on the page
+
+In a build script or on a server, [`MidiFileGenerator`](/docs/reference/types/midi/midifilegenerator) creates the same tick cache. Its `tickLookup` has all the members on this page:
+
+```js
+import * as fs from 'node:fs';
+import * as alphaTab from '@coderline/alphatab';
+
+const bytes = new Uint8Array(fs.readFileSync('song.gp'));
+const settings = new alphaTab.Settings();
+const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytes, settings);
+
+const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(new alphaTab.midi.MidiFile());
+const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
+generator.generate();
+
+for (const bar of generator.tickLookup.masterBars) {
+  console.log(bar.masterBar.index + 1, bar.startTime);
+}
+```
+
+## Where to look next
+
+- [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time) — build a progress bar.
+- [Song length](./song-details.mdx#song-length) — show how long a song is.
+- [`MidiTickLookup`](/docs/reference/types/midi/miditicklookup), [`MasterBarTickLookup`](/docs/reference/types/midi/masterbarticklookup) and [`BeatTickLookup`](/docs/reference/types/midi/beatticklookup) in the reference.

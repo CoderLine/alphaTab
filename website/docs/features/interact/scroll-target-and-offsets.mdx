@@ -25,31 +25,41 @@ A sticky toolbar above the score, a chord chart docked to the top, a lyrics rail
 
 `player.scrollElement` names the element alphaTab scrolls. Two forms:
 
-- A **CSS selector string** — resolved once, at API construction time. Default is `html,body` so the browser window scrolls.
+- A **CSS selector string** — the first matching element scrolls. Default is `html,body` so the browser window scrolls.
 - An **`HTMLElement`** — the direct reference. Use this when the container sits inside a scrollable panel: pass the panel, not the container.
 
 Point it at whichever ancestor actually has `overflow: auto`. Point it at the wrong element and the score stays put.
 
+You can change the setting later. The next scroll uses the new element.
+
 ## Offsets
 
-`player.scrollOffsetX` and `player.scrollOffsetY` add padding between the played bar and the edge of the scroll container. Positive values push the bar away from the top-left corner. Use them to leave room for a sticky toolbar, a chord chart, or a lyrics rail.
+`player.scrollOffsetX` and `player.scrollOffsetY` are added to the scroll position. Negative values leave room between the edge of the scroll container and the played bar: `scrollOffsetY: -80` shows the bar 80 pixels below the top edge. Use them for a sticky toolbar, a chord chart, or a lyrics rail that covers part of the container.
+
+Content that scrolls together with the score, such as a page header or a title above it, needs no offset. alphaTab adds its size in every scroll mode.
 
 ## Native vs custom smoothing
 
-`player.nativeBrowserSmoothScroll` defaults to `true`. alphaTab hands the scroll to the browser's built-in smooth-scroll implementation. It respects the reader's `prefers-reduced-motion` and integrates with browser gestures.
+`player.nativeBrowserSmoothScroll` defaults to `true`. alphaTab hands the scroll to the browser's built-in smooth scrolling. Keep it unless you want to choose the duration.
 
 Set it to `false` and alphaTab animates the scroll itself over `player.scrollSpeed` milliseconds (default `300`). The custom animation is what `scrollSpeed` controls — with native smoothing on, the browser picks the duration and `scrollSpeed` has no effect.
 
 ## Show it in code
 
+```html
+<div id="score-scroll-pane" style="height: 400px; overflow: auto">
+  <div id="alphaTab"></div>
+</div>
+```
+
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
     scrollElement: document.getElementById('score-scroll-pane'),
     scrollOffsetY: -80,
     nativeBrowserSmoothScroll: false,
@@ -58,12 +68,9 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target. Every other line runs unchanged on all three
-runtimes.
-
 ## Where to look next
 
 - [Auto-scroll modes](./auto-scroll-modes) — pick when the scroll fires.
+- [Scroll to a bar](./scroll-to-a-bar) — jump to a section or a bar number, with the same offsets.
 - [A custom scroll handler](./custom-scroll-handler) — replace the scroll strategy.
 - [`scrollElement`](/docs/reference/settings/player/scrollelement), [`scrollOffsetX`](/docs/reference/settings/player/scrolloffsetx), [`scrollOffsetY`](/docs/reference/settings/player/scrolloffsety), [`scrollSpeed`](/docs/reference/settings/player/scrollspeed), [`nativeBrowserSmoothScroll`](/docs/reference/settings/player/nativebrowsersmoothscroll) in the reference.

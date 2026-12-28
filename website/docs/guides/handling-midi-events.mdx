@@ -13,10 +13,9 @@ events like the metronome or the count-in sounds which will trigger a special no
 
 You can learn more about midi all across the internet, here some links for further reading: 
 
-* https://www.midi.org/images/easyblog_articles/47/audio_midi.pdf
 * https://www.midi.org/midi-articles/about-midi-part-3-midi-messages
 * https://www.midi.org/midi-articles/about-midi-part-4-midi-files
-* Official Specs: https://www.midi.org/specifications
+* Official Specs: https://midi.org/specs
 
 When building applications or websites with alphaTab you might need to know during playback that certain midi events 
 were processed and played. The most obvious example is handling the metronome. You might want to 
@@ -71,7 +70,7 @@ From this starting point we will be adding the logic.
 <head>
     <meta charset="utf-8" />
     <!-- Using the alpha builds for testing here -->
-    <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@alpha/dist/alphaTab.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/alphaTab.min.js"></script>
     <style>
         html,
         body {
@@ -109,7 +108,6 @@ From this starting point we will be adding the logic.
         .at-cursor-beat {
             /* Defines the beat cursor */
             background: rgba(64, 64, 255, 0.75);
-            width: 3px;
         }
 
         .at-highlight * {
@@ -142,7 +140,7 @@ From this starting point we will be adding the logic.
             player: {
                 playerMode: alphaTab.PlayerMode.EnabledAutomatic,
                 scrollOffsetY: -30,
-                soundFont: "https://cdn.jsdelivr.net/npm/@coderline/alphatab@alpha/dist/soundfont/sonivox.sf2"
+                soundFont: "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/soundfont/default.sf3"
             }
         });
         api.metronomeVolume = 1;
@@ -157,7 +155,7 @@ From this starting point we will be adding the logic.
 
 ### Simple counter
 
-First we will add the code to add the counter. For this we will listen to the `SystemExclusive2` event by adding it to the filter and subscribing 
+First we will add the code to add the counter. For this we will listen to the `AlphaTabMetronome` event by adding it to the filter and subscribing 
 to the event. Without the filter, the event will not fire. For performance reasons alphaTab signales only events which have been registered, not all events
 which are played. 
 
@@ -254,7 +252,7 @@ also cause some performance degredation and as there is a bit audio latency invo
 <head>
     <meta charset="utf-8" />
     <!-- Using the alpha builds for testing here -->
-    <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@alpha/dist/alphaTab.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/alphaTab.min.js"></script>
     <style>
         html,
         body {
@@ -292,7 +290,6 @@ also cause some performance degredation and as there is a bit audio latency invo
         .at-cursor-beat {
             /* Defines the beat cursor */
             background: rgba(64, 64, 255, 0.75);
-            width: 3px;
         }
 
         .at-highlight * {
@@ -325,7 +322,7 @@ also cause some performance degredation and as there is a bit audio latency invo
             player: {
                 playerMode: alphaTab.PlayerMode.EnabledAutomatic,
                 scrollOffsetY: -30,
-                soundFont: "https://cdn.jsdelivr.net/npm/@coderline/alphatab@alpha/dist/soundfont/sonivox.sf2"
+                soundFont: "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/soundfont/default.sf3"
             }
         });
         api.metronomeVolume = 1;
@@ -338,7 +335,7 @@ also cause some performance degredation and as there is a bit audio latency invo
         const counterSpan = document.getElementById('counter');
         const andSpan = document.getElementById('and');
 
-        api.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.SystemExclusive2];
+        api.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.AlphaTabMetronome];
 
         andSpan.style.display = 'none'; // hide 'and' at start
         api.playerStateChanged.on(e => {

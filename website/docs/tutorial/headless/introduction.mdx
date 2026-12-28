@@ -1,0 +1,150 @@
+---
+title: Render scores without a UI
+sidebar_label: Introduction
+sidebar_position: 1
+description: What you build in the headless tutorial, a command-line program that reads music files and renders them as SVG and PNG images in Node.js, .NET or on the JVM, and what each step teaches.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - server-side rendering
+  - command line
+  - Node.js
+  - .NET
+  - JVM
+  - SVG
+  - PNG
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+
+<PlatformSwitch variant="runtime" />
+
+In this tutorial you build a command-line program that reads a music file, prints what is in it and renders it as SVG and PNG images, without a browser, a window or any other user interface.
+
+You learn:
+
+- which parts of alphaTab work without a UI, and how they differ from the API object of an app;
+- how alphaTab turns a file into a `Score`, the data model your code can read;
+- how the `ScoreRenderer` lays out a song and hands you the music sheet in chunks;
+- how the render engines differ: SVG text, or PNG images drawn by alphaSkia, and the fonts each one needs.
+
+## When to render without a UI
+
+An app shows music sheets with the alphaTab control, which also scrolls, plays and highlights. Other programs only need the picture or the content of a song:
+
+- a web server that creates a preview image when a user uploads a Guitar Pro file;
+- a build job that renders every song of a lesson library to images for a printed book or an e-book;
+- a test that compares rendered images to catch layout changes;
+- a tool that lists the tracks, tempo and length of every file in a folder.
+
+These programs run as a console program, a service or a script. There is no screen to draw on and no user to wait for, so they use the classes the alphaTab control is built on directly.
+
+## What you build
+
+The program is called `score-tool`. Each step adds a feature, and the last step turns it into a small command-line tool: you pass a music file, an output folder and an image width, and it writes one PNG thumbnail per track of the song.
+
+<Platform only="js">
+
+```bash
+node index.js iron-waltz.gp thumbnails 800
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run -- iron-waltz.gp thumbnails 800
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run --args="iron-waltz.gp thumbnails 800"
+```
+
+</Platform>
+
+```text
+Iron Waltz: 5 tracks
+Wrote thumbnails/1-lead-guitar.png (800x668 pixels)
+Wrote thumbnails/2-rhythm-guitar.png (800x608 pixels)
+Wrote thumbnails/3-bass.png (800x548 pixels)
+Wrote thumbnails/4-drums.png (800x397 pixels)
+Wrote thumbnails/5-synth-lead.png (800x362 pixels)
+```
+
+<PlatformImage
+  variant="runtime"
+  src="/img/tutorial/headless/thumbnail.png"
+  alt="The thumbnail of the lead guitar track of Iron Waltz: title, tuning and the first 8 bars in standard notation and tablature"
+/>
+
+The steps:
+
+1. Set up the project: a console project with the alphaTab package, and a first program that lists the file formats alphaTab reads.
+2. Load a file and read the score: `ScoreLoader` turns the bytes of a file into a `Score`; the program prints the title, tempo, bars and tracks.
+3. Render an SVG image: the `ScoreRenderer` lays out the first track, and the program joins the chunks it receives into one SVG file.
+4. Render a PNG image: the same renderer draws with alphaSkia, a graphics library around Skia, and the program stitches the chunks into one PNG. You give it the fonts it draws with.
+5. Write a thumbnail per track: command-line arguments, one renderer for several tracks, and a smaller music sheet for previews.
+6. Where to go next: feature pages for what a real tool needs next: MIDI files, audio, other layouts and more file formats.
+
+The song of the examples is Iron Waltz, the demo song of alphaTab. You download it in the first step. Any other Guitar Pro, MusicXML, Capella or TablEdit file works too, but the output then differs from the one shown on these pages.
+
+## The parts of alphaTab you use
+
+An app with a music sheet uses the [API object](/docs/how-alphatab-works#the-api-object), `AlphaTabApi`. It connects alphaTab to a UI: it loads files in the background, draws into a control, scrolls and plays. Underneath, it uses a few classes that need no UI at all, and this tutorial uses them directly:
+
+```text
+music file (bytes)
+   │  ScoreLoader.loadScoreFromBytes
+   ▼
+Score              the song as a tree of objects: tracks, staves, bars, notes
+   │  ScoreRenderer.renderScore
+   ▼
+chunks             parts of the music sheet, as SVG text or as images
+   │  your code
+   ▼
+SVG file, PNG file, a response of your web server …
+```
+
+- Everything runs in the thread of your program. A call returns when its work is done, and every event fires before the call returns.
+- Nothing is loaded in the background: you read the files and pass their content to alphaTab.
+- The [data model](/docs/how-alphatab-works#data-model) is the same as in an app. What you learn about the `Score` here applies to the `scoreLoaded` event of the player as well.
+
+## What you need
+
+<Platform only="js">
+
+- Node.js, a current LTS version. The pages are tested with Node.js 24.
+- A terminal and a code editor. The commands are written for a Unix shell; on Windows they work in PowerShell as well.
+- Basic JavaScript: modules with `import`, functions and arrays. The code uses no framework and no TypeScript.
+
+</Platform>
+
+<Platform only="net">
+
+- The .NET SDK 8 or newer. The `AlphaTab` package has builds for .NET 8 and .NET 10; a project on .NET 9 or 11 uses the closest one.
+- A terminal and a code editor, or an IDE such as Visual Studio or Rider. The commands are written for a Unix shell; on Windows they work in PowerShell as well.
+- Basic C#: top-level statements, methods and lists.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- A JDK 17 or newer, and Gradle once to create the Gradle wrapper of the project. The pages are tested with Gradle 9.9 and Java 25. IntelliJ IDEA creates the same project without a separate Gradle installation.
+- A terminal and a code editor. The commands are written for a Unix shell; on Windows use `gradlew.bat` instead of `./gradlew`.
+- Basic Kotlin: functions, lists and lambdas. The project uses `net.alphatab:alphaTab-core`, the JVM package of alphaTab without the Android parts.
+
+</Platform>
+
+You do not need to read music. The [glossary](/docs/glossary) explains every music term the tutorial uses, and each step links the terms on their first use.
+
+## Go further
+
+- [How alphaTab works](/docs/how-alphatab-works) explains the API object, the pipeline and the data model in one place.
+- [Build a music sheet player](/docs/tutorial/player/what-you-build) is the tutorial for apps with a UI.
+- [Low-level APIs](/docs/guides/lowlevel-apis) is the reference for the classes of this tutorial, including MIDI and audio.

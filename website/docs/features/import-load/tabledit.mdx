@@ -1,0 +1,55 @@
+---
+title: "TablEdit"
+description: "Show and play .tef files, and what is different from TablEdit."
+sidebar_custom_props:
+  feature_chapter: formats
+  feature_order: 35
+keywords:
+  - alphaTab
+  - TablEdit
+  - tef
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+
+Many tabs for banjo, fingerstyle guitar, mandolin or dulcimer are written in [TablEdit](https://tabledit.com/) and shared as `.tef` files. alphaTab opens them like a Guitar Pro file, so your users do not need TablEdit to read and hear them. This file shows a range of guitar effects:
+
+<AlphaTab tex={false} file="/files/tabledit-effects.tef" />
+
+## Show it in code
+
+```html
+<p id="message" role="alert"></p>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.tef' },
+});
+
+api.error.on((error) => {
+  // for example a file from TablEdit 2, or a protected file
+  document.getElementById('message').textContent = error.message;
+});
+```
+
+alphaTab reads files saved by TablEdit 3. Files from TablEdit 1 and 2 fail with a [`FormatError`](/docs/reference/types/formaterror): ask the user to open the file in TablEdit 3 and save it again. Protected files fail with the same error.
+
+## What is different from TablEdit {#differences}
+
+- Songs with a reading list play in the order of the list. alphaTab shows the order with repeats, endings and jumps. If these are not enough, it writes the passages out, so the score can have more bars than in TablEdit.
+- The tablature of diatonic instruments, such as the mountain dulcimer, shows chromatic fret numbers. The pitches are correct.
+- Notes of different length that sound together are in separate voices. alphaTab draws the further voices in gray. Change [`secondaryGlyphColor`](/docs/features/render/score-wide-palette) if you want one color for all notes.
+- The line breaks of the file are used in the [Parchment layout](/docs/features/render/parchment-layout#tabledit). The default Page layout fills the rows on its own.
+
+The [TablEdit format page](/docs/formats/tabledit) lists every feature of TablEdit and what alphaTab does with it.
+
+## Where to look next
+
+- [TablEdit format page](/docs/formats/tabledit) — the complete list of supported features.
+- [Selecting and switching tracks](./selecting-and-switching-tracks) — show the other instruments of the file.
+- [Load from bytes](./load-from-bytes) — open a file that the user picks.
+- [Handling load errors](./handling-load-errors) — which errors a file can cause, and what to show.

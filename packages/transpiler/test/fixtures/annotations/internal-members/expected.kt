@@ -35,14 +35,13 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
 /**
  * Class with a mix of public and
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Mixed
 {
     public var publicField: Double = 0.0
@@ -59,6 +58,54 @@ public class Mixed
         return this.internalField
     }
     
+    public var platformField: Double = 0.0
+    
+    
+    public val platformAccessor: Double
+    get(){
+        return this.platformField
+    }
+    
+    public fun platformMethod(): Double{
+        return this.platformField
+    }
+    
+    protected fun platformProtectedMethod(): Double{
+        return this.platformField
+    }
+    
     public constructor()
+}
+
+/**
+ * Type visible in C# and Kotlin only.
+ */
+public class PlatformOnly
+{
+    public var value: Double = 0.0
+    
+    
+    internal var internalValue: Double = 0.0
+    
+    
+    public constructor()
+}
+
+/**
+ * Enum visible in C# and Kotlin only.
+ */
+public enum class PlatformOnlyKind(override val value: Int): alphaTab.core.IAlphaTabEnum
+{
+    First(0),
+    Second(1);
+    companion object : alphaTab.core.IAlphaTabEnumCompanion<PlatformOnlyKind>{
+        public override val values = arrayOf(First, Second) 
+        public override fun fromValue(v:Double): PlatformOnlyKind{
+            return when(v.toInt()){
+                First.value -> First
+                Second.value -> Second
+                else -> throw ClassCastException("No enum with value $v found")}
+        }
+    }
 }
 

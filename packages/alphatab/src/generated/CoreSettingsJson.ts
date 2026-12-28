@@ -3,8 +3,8 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { FontFileFormat } from "@coderline/alphatab/CoreSettings";
-import { LogLevel } from "@coderline/alphatab/LogLevel";
+import { FontFileFormat } from '@coderline/alphatab/CoreSettings';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
 /**
  * All main settings of alphaTab controlling rather general aspects of its behavior.
  * @json
@@ -14,10 +14,11 @@ import { LogLevel } from "@coderline/alphatab/LogLevel";
  */
 export interface CoreSettingsJson {
     /**
-     * The full URL to the alphaTab JavaScript file.
+     * The URL to the alphaTab JavaScript file.
      * @remarks
-     * AlphaTab needs to know the full URL to the script file it is contained in to launch the web workers. AlphaTab will do its best to auto-detect
-     * this path but in case it fails, this setting can be used to explicitly define it. Altenatively also a global variable `ALPHATAB_ROOT` can
+     * AlphaTab needs to know the URL to the script file it is contained in to launch the web workers. AlphaTab will do its best to auto-detect
+     * this path but in case it fails, this setting can be used to explicitly define it. A relative URL is resolved against the
+     * address of the page. Alternatively also a global variable `ALPHATAB_ROOT` can
      * be defined before initializing. Please be aware that bundling alphaTab together with other scripts might cause errors
      * in case those scripts are not suitable for web workers. e.g. if there is a script bundled together with alphaTab that accesses the DOM,
      * this will cause an error when alphaTab starts this script as worker.
@@ -62,7 +63,10 @@ export interface CoreSettingsJson {
      * @target web
      * @since 1.6.0
      */
-    smuflFontSources?: Map<FontFileFormat | keyof typeof FontFileFormat | Lowercase<keyof typeof FontFileFormat>, string>;
+    smuflFontSources?: Map<
+        FontFileFormat | keyof typeof FontFileFormat | Lowercase<keyof typeof FontFileFormat>,
+        string
+    >;
     /**
      * The full URL to the input file to be loaded.
      * @remarks
@@ -105,7 +109,7 @@ export interface CoreSettingsJson {
      * @target web
      * @since 0.9.6
      */
-    tracks?: number | number[] | "all" | null;
+    tracks?: number | number[] | 'all' | null;
     /**
      * Enables lazy loading of the rendered music sheet chunks.
      * @remarks
@@ -149,6 +153,8 @@ export interface CoreSettingsJson {
      * @remarks
      * AlphaTab normally tries to render the music sheet asynchronously in a worker. This reduces the load on the UI side and avoids hanging. However sometimes it might be more desirable to have
      * a synchronous rendering behavior. This setting can be set to false to synchronously render the music sheet on the UI side.
+     *
+     * The setting only affects the rendering: the synthesizer of the player always runs in a worker or thread of its own.
      * @defaultValue `true`
      * @category Core
      * @since 0.9.6

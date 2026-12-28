@@ -35,18 +35,15 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@OptIn(kotlin.contracts.ExperimentalContracts::class)
-@kotlin.ExperimentalUnsignedTypes
 public typealias Transformer = (input: String) -> String
 
 /**
  * A record-style data holder.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Point: alphaTab.core.IRecord
 {
     public var x: Double = 0.0
@@ -62,8 +59,6 @@ public class Point: alphaTab.core.IRecord
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class AliasUsage
 {
     /**

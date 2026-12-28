@@ -3,16 +3,19 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { LayoutMode } from "@coderline/alphatab/LayoutMode";
-import { StaveProfile } from "@coderline/alphatab/StaveProfile";
-import { RenderingResourcesJson } from "@coderline/alphatab/generated/RenderingResourcesJson";
-import { SystemsLayoutMode } from "@coderline/alphatab/DisplaySettings";
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import { StaveProfile } from '@coderline/alphatab/StaveProfile';
+import { RenderingResourcesJson } from '@coderline/alphatab/generated/RenderingResourcesJson';
+import { SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 /**
  * The display settings control how the general layout and display of alphaTab is done.
  * @remarks
- * The "♪ alphaTab.net" attribution in the rendered score is not configurable here. It must stay visible in the
- * rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab maintainers, see
- * [Attribution](https://alphatab.net/docs/attribution).
+ * The alphaTab logo in the rendered score (the attribution) cannot be turned off. Its position and an optional label are
+ * configurable ({@link attributionPosition}, {@link attributionSide}, {@link attributionLabel}). It must stay visible
+ * in the rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab
+ * maintainers, see [Attribution](https://alphatab.net/docs/attribution).
  * @json
  * @json_declaration
  * @public
@@ -203,13 +206,18 @@ export interface DisplaySettingsJson {
      *
      * Due to space reasons in the following table the common prefix of the settings are removed. Please refer to these examples to eliminate confusion on the usage:
      *
-     * | Platform   | Prefix                    | Example Usage                                                      |
-     * |------------|---------------------------|--------------------------------------------------------------------|
-     * | JavaScript | `display.resources.`      | `settings.display.resources.wordsFont = ...`                       |
-     * | JSON       | `display.resources.`      | `var settings = { display: { resources: { wordsFonts: '...'} } };` |
-     * | JSON       | `resources.`              | `var settings = { resources: { wordsFonts: '...'} };`              |
-     * | .net       | `Display.Resources.`      | `settings.Display.Resources.WordsFonts = ...`                      |
-     * | Android    | `display.resources.`      | `settings.display.resources.wordsFonts = ...`                      |
+     * | Platform   | Prefix                    | Example Usage                                                                      |
+     * |------------|---------------------------|------------------------------------------------------------------------------------|
+     * | JavaScript | `display.resources.`      | `api.settings.fillFromJson({ display: { resources: { mainGlyphColor: '...' } } })` |
+     * | JSON       | `display.resources.`      | `var settings = { display: { resources: { mainGlyphColor: '...' } } };`            |
+     * | JSON       | `resources.`              | `var settings = { resources: { mainGlyphColor: '...' } };`                         |
+     * | .net       | `Display.Resources.`      | `settings.Display.Resources.MainGlyphColor = ...`                                  |
+     * | Kotlin     | `display.resources.`      | `settings.display.resources.mainGlyphColor = ...`                                  |
+     *
+     * The properties of a `Settings` object hold `Font` and `Color` objects. Assigning a text to them, as in
+     * `api.settings.display.resources.mainGlyphColor = '#fff'`, does not work. Use `fillFromJson` as above, or create
+     * the object: `alphaTab.model.Color.fromJson('#fff')`.
+     *
      * ## Types
      *
      * ### Fonts
@@ -224,9 +232,13 @@ export interface DisplaySettingsJson {
      *
      * ### Colors
      *
-     * For JavaScript you can use any CSS font property compliant string. (#RGB, #RGBA, #RRGGBB, #RRGGBBAA, rgb(r,g,b), rgba(r,g,b,a) )
+     * In JSON a color is a text in one of the formats `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` or `rgba(r,g,b,a)`.
      *
-     * On .net simply construct the `Color` object to configure your desired color.
+     * {@since 1.10.0} Every other CSS color works too, like `var(--ink, #000)`, `currentColor`, `light-dark(#000, #fff)` or `oklch(0.7 0.2 30)`.
+     * With the SVG engine, the browser resolves it where the score is shown, so the score follows a theme switch without a new render.
+     * The HTML5 engine resolves it at every render. The other engines draw such colors in black.
+     *
+     * On .net and Kotlin simply construct the `Color` object to configure your desired color.
      */
     resources?: RenderingResourcesJson;
     /**
@@ -376,6 +388,15 @@ export interface DisplaySettingsJson {
      */
     trackStaffPaddingBetween?: number;
     /**
+     * The minimum distance between two staves of a system, from the bottom line of a staff to the top line of the next,
+     * in pixels at a scale of 1. The staff paddings count towards this distance, they are not added to it. Staves with
+     * fewer than five lines count with the height of their bar lines.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `0`
+     */
+    minStaffDistance?: number;
+    /**
      * The additional padding to apply between multiple lyric lines.
      * @since 1.8.0
      * @category Display
@@ -393,6 +414,7 @@ export interface DisplaySettingsJson {
      *
      * ## Supported File Formats:
      * * Guitar Pro 6-8 {@since 1.3.0}
+     * * MusicXML {@since 1.10.0}
      * If you want/need support for more file formats to respect the sizing information feel free to [open a discussion](https://github.com/CoderLine/alphaTab/discussions/new?category=ideas) on GitHub.
      *
      * ## Automatic Mode
@@ -406,7 +428,7 @@ export interface DisplaySettingsJson {
      *
      * ## Model Layout mode
      *
-     * File formats like Guitar Pro embed information about the layout in the file and alphaTab can read and use this information.
+     * File formats like Guitar Pro and MusicXML embed information about the layout in the file and alphaTab can read and use this information.
      * When this mode is enabled, alphaTab will also actively use this information and try to respect it.
      *
      * alphaTab holds following information in the data model and developers can change those values (e.g. by tapping into the `scoreLoaded`) event.
@@ -445,6 +467,9 @@ export interface DisplaySettingsJson {
      *   `displayScale` defaults to `1` and behaves identically to an explicit `1`, matching Guitar Pro (which omits the value when the
      *   author hasn't customized it).
      *
+     * The `page` layout applies no forced line breaks (`track.lineBreaks`) in either mode. The `parchment` layout applies them, and it
+     * also differs in how it counts the systems, see {@link LayoutMode.Parchment}.
+     *
      * ### Horizontal Layout
      *
      * The horizontal layout uses the `displayWidth` to scale the bars to size the bars exactly as specified. This kind of sizing and layout can be useful for usecases like:
@@ -454,4 +479,38 @@ export interface DisplaySettingsJson {
      * @deprecated Use the {@link LayoutMode.Parchment} to display a music sheet respecting the systems layout.
      */
     systemsLayoutMode?: SystemsLayoutMode | keyof typeof SystemsLayoutMode | Lowercase<keyof typeof SystemsLayoutMode>;
+    /**
+     * Where in the first system the attribution, the alphaTab logo, is placed.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `AttributionPosition.FirstSystemEnd`
+     * @remarks
+     * The attribution is always placed in the first system, see [Attribution](https://alphatab.net/docs/attribution).
+     * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff). Height it adds to
+     * the first system beyond that is taken from the bottom {@link padding}, so the score keeps its height.
+     */
+    attributionPosition?:
+        | AttributionPosition
+        | keyof typeof AttributionPosition
+        | Lowercase<keyof typeof AttributionPosition>;
+    /**
+     * On which side of the first system the attribution, the alphaTab logo, is placed.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `AttributionSide.Automatic`
+     */
+    attributionSide?: AttributionSide | keyof typeof AttributionSide | Lowercase<keyof typeof AttributionSide>;
+    /**
+     * A text shown in front of the attribution, the alphaTab logo, for example `rendered by`.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `""`
+     * @remarks
+     * The label uses the bar number font and the staff line color. A larger font enlarges the logo with it; a
+     * smaller one does not shrink it. A line break at the end puts the logo on its own line below the label.
+     *
+     * The label is cleaned before it is shown: control and text-direction characters are removed, whitespace runs
+     * become one space, other line breaks become spaces, and the text is cut to 40 characters.
+     */
+    attributionLabel?: string;
 }

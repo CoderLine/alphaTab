@@ -1,8 +1,10 @@
-import * as ts from 'typescript';
 import AstPrinterBase from '../AstPrinterBase';
 import * as cs from '../ir/Ir';
+import * as ts from '../typescript';
+import type CSharpEmitterContext from './CSharpEmitterContext';
 
 export default class CSharpAstPrinter extends AstPrinterBase {
+    private readonly _csharpContext: CSharpEmitterContext;
     private _keywords: Set<string> = new Set<string>([
         'abstract',
         'as',
@@ -83,6 +85,11 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         'while'
     ]);
 
+    public constructor(sourceFile: cs.SourceFile, context: CSharpEmitterContext) {
+        super(sourceFile, context);
+        this._csharpContext = context;
+    }
+
     protected override escapeIdentifier(identifier: string): string {
         if (this._keywords.has(identifier)) {
             return `@${identifier}`;
@@ -122,25 +129,66 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         }
     }
 
-    protected writeDocumentationLines(documentation: string, multiLine: boolean) {
-        const lines = documentation.split('\n');
+    protected writeDocumentationLines(documentation: readonly cs.DocumentationPart[], multiLine: boolean) {
+        const lines = this.documentationText(documentation).split('\n');
         if (lines.length > 1 || multiLine) {
             if (!this._isStartOfLine) {
                 this.writeLine();
             }
             for (const line of lines) {
-                this.writeLine(`/// ${this.escapeXmlDoc(line)}`);
+                this.writeLine(`/// ${line}`);
             }
         } else if (lines.length === 1) {
             if (this._isStartOfLine) {
-                this.writeLine(`/// ${this.escapeXmlDoc(lines[0])}`);
+                this.writeLine(`/// ${lines[0]}`);
             } else {
-                this.write(this.escapeXmlDoc(lines[0]));
+                this.write(lines[0]);
             }
         }
     }
     protected escapeXmlDoc(s: string): string {
         return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    protected override documentationPlainText(text: string): string {
+        return this.escapeXmlDoc(text);
+    }
+
+    protected override documentationLinkText(link: cs.DocumentationLink): string {
+        let attribute: string | undefined;
+        if (link.isUrl) {
+            attribute = `href="${this.escapeXmlDoc(link.target).replace(/"/g, '&quot;')}"`;
+        } else {
+            const target = this.resolveDocumentationLink(link);
+            if (target) {
+                attribute = `cref="${this._crefName(target.type, target.member)}"`;
+            }
+        }
+        const label = link.label === undefined ? undefined : this.escapeXmlDoc(link.label);
+        if (!attribute) {
+            return label ?? this.escapeXmlDoc(link.target);
+        }
+        return label === undefined ? `<see ${attribute}/>` : `<see ${attribute}>${label}</see>`;
+    }
+
+    private _crefName(type: cs.NamedTypeDeclaration, member: (cs.NamedElement & cs.Node) | undefined): string {
+        const typeParameters = (d: { typeParameters?: cs.TypeParameterDeclaration[] }) =>
+            d.typeParameters && d.typeParameters.length > 0 ? `{${d.typeParameters.map(p => p.name).join(',')}}` : '';
+        const typeName = this._context.getFullName(type) + typeParameters(type);
+        if (!member) {
+            return typeName;
+        }
+        const memberName = `${typeName}.${this.escapeIdentifier(member.name)}`;
+        if (!cs.isMethodDeclaration(member)) {
+            return memberName;
+        }
+        // the parameter list keeps the reference unambiguous next to overloads, also hand-written ones
+        const parameterTypes = member.parameters.map(p =>
+            this.capturedText(() => this.writeType(p.type!, false, p.params))
+                .replace(/</g, '{')
+                .replace(/>/g, '}')
+        );
+        return `${memberName}${typeParameters(member)}(${parameterTypes.join(',')})`;
     }
 
     protected writeParameter(p: cs.ParameterDeclaration) {
@@ -467,6 +515,41 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         this.writeBody(d.body);
     }
 
+    /**
+     * Auto-properties that are not visible outside the assembly are emitted as plain fields,
+     * which need no accessor methods, backing field or attributes in the assembly metadata.
+     * Members C# only accepts as properties (interface implementations, virtual members,
+     * record members) and the public API keep their properties.
+     */
+    protected override writePropertyAsField(d: cs.PropertyDeclaration) {
+        if (super.writePropertyAsField(d)) {
+            return true;
+        }
+        return (
+            cs.isClassDeclaration(d.parent!) &&
+            !d.parent.isRecord &&
+            !d.getAccessor?.body &&
+            !d.setAccessor?.body &&
+            !d.isAbstract &&
+            !d.isVirtual &&
+            !d.isOverride &&
+            !CSharpAstPrinter._isVisibleOutsideAssembly(d) &&
+            !(d.tsNode && this._csharpContext.isInterfacePropertyImplementation(d.tsNode))
+        );
+    }
+
+    private static _isVisibleOutsideAssembly(d: cs.PropertyDeclaration): boolean {
+        if (d.visibility !== cs.Visibility.Public && d.visibility !== cs.Visibility.Protected) {
+            return false;
+        }
+        for (let parent = d.parent; parent; parent = parent.parent) {
+            if (cs.isClassDeclaration(parent) && parent.visibility !== cs.Visibility.Public) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     protected writePropertyDeclaration(d: cs.PropertyDeclaration) {
         this.writeDocumentation(d);
         this.writeAttributes(d);
@@ -618,6 +701,12 @@ export default class CSharpAstPrinter extends AstPrinterBase {
                 case cs.PrimitiveType.Bool:
                 case cs.PrimitiveType.Int:
                 case cs.PrimitiveType.Double:
+                case cs.PrimitiveType.SByte:
+                case cs.PrimitiveType.Byte:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.UShort:
+                case cs.PrimitiveType.UInt:
+                case cs.PrimitiveType.Float:
                     this.write('struct');
                     break;
                 case cs.PrimitiveType.Object:
@@ -652,6 +741,24 @@ export default class CSharpAstPrinter extends AstPrinterBase {
                 break;
             case cs.PrimitiveType.Long:
                 this.write('long');
+                break;
+            case cs.PrimitiveType.SByte:
+                this.write('sbyte');
+                break;
+            case cs.PrimitiveType.Byte:
+                this.write('byte');
+                break;
+            case cs.PrimitiveType.Short:
+                this.write('short');
+                break;
+            case cs.PrimitiveType.UShort:
+                this.write('ushort');
+                break;
+            case cs.PrimitiveType.UInt:
+                this.write('uint');
+                break;
+            case cs.PrimitiveType.Float:
+                this.write('float');
                 break;
         }
     }
@@ -786,6 +893,25 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeBinaryExpression(expr: cs.BinaryExpression) {
+        if (expr.isUnchecked) {
+            this.write('unchecked(');
+            this._writeBinaryExpression(expr);
+            this.write(')');
+            return;
+        }
+        this._writeBinaryExpression(expr);
+    }
+
+    private _writeBinaryExpression(expr: cs.BinaryExpression) {
+        if (expr.operator === '>>>') {
+            // LangVersion 10 has no `>>>`; a uint operand makes `>>` a logical shift. The
+            // reinterpretation of a negative operand is intended (ToUint32), also when checked.
+            this.write('unchecked((uint)(');
+            this.writeExpression(expr.left);
+            this.write(')) >> ');
+            this.writeExpression(expr.right);
+            return;
+        }
         this.writeExpression(expr.left);
         this.write(' ');
         this.write(expr.operator);
@@ -923,10 +1049,20 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeCastExpression(expr: cs.CastExpression) {
+        if (expr.isImplicit) {
+            this.writeExpression(expr.expression);
+            return;
+        }
+        if (expr.isUnchecked) {
+            this.write('unchecked(');
+        }
         this.write('(');
         this.writeType(expr.type);
         this.write(')');
         this.writeExpression(expr.expression);
+        if (expr.isUnchecked) {
+            this.write(')');
+        }
     }
 
     protected writeNonNullExpression(expr: cs.NonNullExpression) {

@@ -3,22 +3,64 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { DisplaySettings } from "@coderline/alphatab/DisplaySettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { LayoutMode } from "@coderline/alphatab/LayoutMode";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { StaveProfile } from "@coderline/alphatab/StaveProfile";
-import { RenderingResourcesSerializer } from "@coderline/alphatab/generated/RenderingResourcesSerializer";
-import { SystemsLayoutMode } from "@coderline/alphatab/DisplaySettings";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { DisplaySettings } from '@coderline/alphatab/DisplaySettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { StaveProfile } from '@coderline/alphatab/StaveProfile';
+import { RenderingResourcesSerializer } from '@coderline/alphatab/generated/RenderingResourcesSerializer';
+import { SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class DisplaySettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["scale", "stretchforce", "spacingratio", "layoutmode", "staveprofile", "barsperrow", "startbar", "barcount", "barcountperpartial", "lastsystemfillthreshold", "justifylastsystem", "resources", "padding", "firstsystempaddingtop", "systempaddingtop", "systempaddingbottom", "lastsystempaddingbottom", "systemlabelpaddingleft", "systemlabelpaddingright", "accoladebarpaddingright", "inlinetuningpaddingright", "firstnotationstaffpaddingtop", "lastnotationstaffpaddingbottom", "notationstaffpaddingtop", "notationstaffpaddingbottom", "effectstaffpaddingtop", "effectstaffpaddingbottom", "firststaffpaddingleft", "staffpaddingleft", "effectbandpaddingbottom", "trackstaffpaddingbetween", "lyriclinespaddingbetween", "systemslayoutmode"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'scale',
+        'stretchforce',
+        'spacingratio',
+        'layoutmode',
+        'staveprofile',
+        'barsperrow',
+        'startbar',
+        'barcount',
+        'barcountperpartial',
+        'lastsystemfillthreshold',
+        'justifylastsystem',
+        'resources',
+        'padding',
+        'firstsystempaddingtop',
+        'systempaddingtop',
+        'systempaddingbottom',
+        'lastsystempaddingbottom',
+        'systemlabelpaddingleft',
+        'systemlabelpaddingright',
+        'accoladebarpaddingright',
+        'inlinetuningpaddingright',
+        'firstnotationstaffpaddingtop',
+        'lastnotationstaffpaddingbottom',
+        'notationstaffpaddingtop',
+        'notationstaffpaddingbottom',
+        'effectstaffpaddingtop',
+        'effectstaffpaddingbottom',
+        'firststaffpaddingleft',
+        'staffpaddingleft',
+        'effectbandpaddingbottom',
+        'trackstaffpaddingbetween',
+        'minstaffdistance',
+        'lyriclinespaddingbetween',
+        'systemslayoutmode',
+        'attributionposition',
+        'attributionside',
+        'attributionlabel'
+    ]);
     public static read(obj: DisplaySettings, reader: IObjectReader): void {
-        reader.readRecord(DisplaySettingsSerializer._fields, (id, k, rr) => DisplaySettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(DisplaySettingsSerializer._fields, (id, k, rr) =>
+            DisplaySettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: DisplaySettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = DisplaySettingsSerializer._fields.idOf(property);
@@ -120,26 +162,45 @@ export class DisplaySettingsSerializer {
                 obj.trackStaffPaddingBetween = r.readNumber();
                 return true;
             case 31:
-                obj.lyricLinesPaddingBetween = r.readNumber();
+                obj.minStaffDistance = r.readNumber();
                 return true;
             case 32:
+                obj.lyricLinesPaddingBetween = r.readNumber();
+                return true;
+            case 33:
                 obj.systemsLayoutMode = JsonHelper.parseEnum<SystemsLayoutMode>(r.readValue(), SystemsLayoutMode)!;
+                return true;
+            case 34:
+                obj.attributionPosition = JsonHelper.parseEnum<AttributionPosition>(
+                    r.readValue(),
+                    AttributionPosition
+                )!;
+                return true;
+            case 35:
+                obj.attributionSide = JsonHelper.parseEnum<AttributionSide>(r.readValue(), AttributionSide)!;
+                return true;
+            case 36:
+                obj.attributionLabel = r.readString();
                 return true;
         }
         return false;
     }
     public static readFlexible(obj: DisplaySettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? DisplaySettingsSerializer._readField(obj, id, rr, false) : DisplaySettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? DisplaySettingsSerializer._readField(obj, id, rr, false)
+                : DisplaySettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: DisplaySettings, property: string, r: IObjectReader): boolean {
-        if (["resources"].indexOf(property) < 0 && DisplaySettingsSerializer.readProperty(obj, property, r, true)) {
+        if (['resources'].indexOf(property) < 0 && DisplaySettingsSerializer.readProperty(obj, property, r, true)) {
             return true;
         }
-        if (["resources"].indexOf(property) >= 0) {
+        if (['resources'].indexOf(property) >= 0) {
             RenderingResourcesSerializer.readFlexible(obj.resources, r);
             return true;
         }
-        for (const c of ["resources"]) {
+        for (const c of ['resources']) {
             if (property.indexOf(c) === 0) {
                 if (RenderingResourcesSerializer.readFlexibleProperty(obj.resources, property.substring(c.length), r)) {
                     return true;
@@ -185,8 +246,12 @@ export class DisplaySettingsSerializer {
         w.numberField(28, obj.staffPaddingLeft);
         w.numberField(29, obj.effectBandPaddingBottom);
         w.numberField(30, obj.trackStaffPaddingBetween);
-        w.numberField(31, obj.lyricLinesPaddingBetween);
-        w.numberField(32, obj.systemsLayoutMode as number);
+        w.numberField(31, obj.minStaffDistance);
+        w.numberField(32, obj.lyricLinesPaddingBetween);
+        w.numberField(33, obj.systemsLayoutMode as number);
+        w.numberField(34, obj.attributionPosition as number);
+        w.numberField(35, obj.attributionSide as number);
+        w.stringField(36, obj.attributionLabel);
         w.endObject();
     }
 }

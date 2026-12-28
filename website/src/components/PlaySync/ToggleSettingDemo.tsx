@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface ToggleSettingDemoProps {
   file?: string;
@@ -81,8 +80,8 @@ const ToggleControls: React.FC<{
   }, [api, on, settingPath, onValue, offValue, reload, tex, file]);
 
   return (
-    <div className={styles.extras}>
-      <label className={styles.fieldRow}>
+    <div className="demo-controls">
+      <label>
         <input
           type="checkbox"
           checked={on}
@@ -114,7 +113,7 @@ export const ToggleSettingDemo: React.FC<ToggleSettingDemoProps> = ({
   const site = useSiteAlphaTabSettings({ player: true, settings: initialSetting });
 
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

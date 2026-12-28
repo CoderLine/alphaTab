@@ -1,4 +1,5 @@
 import type { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import type { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
 import type {
     AlphaTexAccidentalMode,
     AlphaTexStaffType,
@@ -6,6 +7,7 @@ import type {
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
 import type { BarLineStyle } from '@coderline/alphatab/model/Bar';
 import type { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import type { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import type { BendStyle } from '@coderline/alphatab/model/BendStyle';
 import type { BendType } from '@coderline/alphatab/model/BendType';
 import type { Clef } from '@coderline/alphatab/model/Clef';
@@ -22,16 +24,20 @@ import type { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
 import type {
     BarNumberDisplay,
     BracketExtendMode,
+    FullBarCenteringMode,
+    LyricsPlacement,
     TrackNameMode,
     TrackNameOrientation,
     TrackNamePolicy,
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import type { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import type { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import type { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import type { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import type { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import type { TextAlign } from '@coderline/alphatab/platform/ICanvas';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 /**
  * @internal
  * @partial
@@ -70,6 +76,19 @@ export class AlphaTex1EnumMappings {
         ['b', 3]
     ]);
     public static readonly graceTypeReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.graceType);
+    public static readonly beatSize = new Map<string, BeatSize>([
+        ['full', 1],
+        ['cue', 2]
+    ]);
+    public static readonly beatSizeReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.beatSize);
+    public static readonly staffRole = new Map<string, StaffRole>([
+        ['regular', 0],
+        ['alternate', 1],
+        ['cue', 2],
+        ['ossia', 3],
+        ['editorial', 4]
+    ]);
+    public static readonly staffRoleReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.staffRole);
     public static readonly fermataType = new Map<string, FermataType>([
         ['short', 0],
         ['medium', 1],
@@ -220,6 +239,22 @@ export class AlphaTex1EnumMappings {
     ]);
     public static readonly tuningDisplayModeReversed = AlphaTex1EnumMappings._reverse(
         AlphaTex1EnumMappings.tuningDisplayMode
+    );
+    public static readonly lyricsPlacement = new Map<string, LyricsPlacement>([
+        ['below', 0],
+        ['above', 1],
+        ['hidden', 2]
+    ]);
+    public static readonly lyricsPlacementReversed = AlphaTex1EnumMappings._reverse(
+        AlphaTex1EnumMappings.lyricsPlacement
+    );
+    public static readonly fullBarCenteringMode = new Map<string, FullBarCenteringMode>([
+        ['none', 0],
+        ['rests', 1],
+        ['notesandrests', 2]
+    ]);
+    public static readonly fullBarCenteringModeReversed = AlphaTex1EnumMappings._reverse(
+        AlphaTex1EnumMappings.fullBarCenteringMode
     );
     public static readonly textAlign = new Map<string, TextAlign>([
         ['left', 0],
@@ -456,6 +491,18 @@ export class AlphaTex1EnumMappings {
         ['automatic', 3]
     ]);
     public static readonly tabRhythmModeReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.tabRhythmMode);
+    public static readonly numberedNoteMode = new Map<string, NumberedNoteMode>([
+        ['allnotes', 0],
+        ['singlenote', 1]
+    ]);
+    public static readonly numberedNoteModeReversed = AlphaTex1EnumMappings._reverse(
+        AlphaTex1EnumMappings.numberedNoteMode
+    );
+    public static readonly beamDirection = new Map<string, BeamDirection>([
+        ['up', 0],
+        ['down', 1]
+    ]);
+    public static readonly beamDirectionReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.beamDirection);
     public static readonly keySignaturesMinorReversed = new Map<KeySignature, string>([
         [-7, 'abminor'],
         [-6, 'ebminor'],

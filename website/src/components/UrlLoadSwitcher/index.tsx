@@ -2,14 +2,19 @@ import React, { useState } from "react";
 import CodeBlock from "@theme/CodeBlock";
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabEventValue } from "@coderline/alphatab-react";
 import { useSiteAlphaTabSettings } from "@site/src/alphatab-settings";
-import styles from "./styles.module.scss";
+import { DemoChoice } from "@site/src/components/DemoChoice";
 
 export interface UrlLoadSwitcherProps {
   showCode?: boolean;
 }
 
-const CHORDS_URL = "/files/features/Chords.gp5";
-const RHYTHM_URL = "/files/features/Rhythm.gp5";
+const FUR_ELISE_URL = "/files/features/Piano.gpx";
+const ODE_TO_JOY_URL = "/files/features/ode-to-joy.gp5";
+
+const SONGS: [string, string][] = [
+  [FUR_ELISE_URL, "Für Elise"],
+  [ODE_TO_JOY_URL, "Ode to Joy"],
+];
 
 interface InnerProps {
   currentUrl: string;
@@ -27,35 +32,17 @@ const Inner: React.FC<InnerProps> = ({ currentUrl, setCurrentUrl }) => {
 
   return (
     <>
-      <div className={styles.controls}>
-        <button
-          type="button"
-          className={`button button--sm ${
-            currentUrl === CHORDS_URL ? "button--primary" : "button--secondary"
-          }`}
-          onClick={() => setCurrentUrl(CHORDS_URL)}
-        >
-          Chord progression
-        </button>
-        <button
-          type="button"
-          className={`button button--sm ${
-            currentUrl === RHYTHM_URL ? "button--primary" : "button--secondary"
-          }`}
-          onClick={() => setCurrentUrl(RHYTHM_URL)}
-        >
-          Rhythm groove
-        </button>
-        <span className={styles.urlLabel}>
+      <div className="demo-controls">
+        <DemoChoice label="Song" options={SONGS} value={currentUrl} onChange={setCurrentUrl} />
+        <span>
           <code>{currentUrl}</code>
         </span>
+        {meta && (
+          <span>
+            <strong>{meta.title}</strong> — {meta.artist}
+          </span>
+        )}
       </div>
-      {meta && (
-        <div className={styles.status}>
-          <strong>{meta.title}</strong>
-          <span> — {meta.artist}</span>
-        </div>
-      )}
       <AlphaTabHost />
     </>
   );
@@ -64,22 +51,22 @@ const Inner: React.FC<InnerProps> = ({ currentUrl, setCurrentUrl }) => {
 export const UrlLoadSwitcher: React.FC<UrlLoadSwitcherProps> = ({
   showCode = true,
 }) => {
-  const [currentUrl, setCurrentUrl] = useState(CHORDS_URL);
+  const [currentUrl, setCurrentUrl] = useState(FUR_ELISE_URL);
   const site = useSiteAlphaTabSettings();
 
   const code = `const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/chords.gp5' },
+  core: { file: '/scores/fur-elise.gpx' },
 });
 
-document.getElementById('load-chords').addEventListener('click', () => {
-  api.load('/scores/chords.gp5');
+document.getElementById('load-fur-elise').addEventListener('click', () => {
+  api.load('/scores/fur-elise.gpx');
 });
-document.getElementById('load-rhythm').addEventListener('click', () => {
-  api.load('/scores/rhythm.gp5');
+document.getElementById('load-ode-to-joy').addEventListener('click', () => {
+  api.load('/scores/ode-to-joy.gp5');
 });`;
 
   return (
-    <div className={styles.demo}>
+    <div>
       <AlphaTabProvider
         file={currentUrl}
         configureSettings={site.configureSettings}

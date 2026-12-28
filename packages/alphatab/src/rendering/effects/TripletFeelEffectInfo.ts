@@ -15,13 +15,12 @@ export const tripletFeelEffectInfo: EffectInfo = {
     notationElement: NotationElement.EffectTripletFeel,
     hideOnMultiTrack: true,
     sizingMode: EffectBarGlyphSizing.SinglePreBeat,
-    shouldCreateGlyph: (_renderer: BarRendererBase, beat: Beat): boolean => {
-        const masterBar = beat.voice.bar.masterBar;
+    shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat): boolean => {
         const isFirstBeat = beat.voice.bar.staff.index === 0 && beat.voice.index === 0 && beat.index === 0;
         return (
             isFirstBeat &&
-            ((masterBar.index === 0 && masterBar.tripletFeel !== TripletFeel.NoTripletFeel) ||
-                (masterBar.index > 0 && masterBar.tripletFeel !== masterBar.previousMasterBar!.tripletFeel))
+            beat.voice.bar.masterBar.tripletFeel !==
+                (renderer.previousRenderedMasterBar?.tripletFeel ?? TripletFeel.NoTripletFeel)
         );
     },
     createNewGlyph: (_renderer: BarRendererBase, beat: Beat): EffectGlyph => {

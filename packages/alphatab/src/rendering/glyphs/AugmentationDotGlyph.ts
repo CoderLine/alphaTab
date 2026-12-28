@@ -5,8 +5,8 @@ import { MusicFontGlyph } from '@coderline/alphatab/rendering/glyphs/MusicFontGl
  * @internal
  */
 export class AugmentationDotGlyph extends MusicFontGlyph {
-    public constructor(x: number, y: number) {
-        super(x, y, 1, MusicFontSymbol.AugmentationDot);
+    public constructor(x: number, y: number, scale: number) {
+        super(x, y, scale, MusicFontSymbol.AugmentationDot);
     }
 
     public override doLayout(): void {

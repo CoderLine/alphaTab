@@ -1,0 +1,857 @@
+---
+title: v1.10
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+
+## 1.10.0
+
+This release brings a new synthesizer that plays SoundFonts the way their authors intend and can play along with a recording. There are new controls for Jetpack Compose, Avalonia and .NET MAUI, and alphaTab opens TablEdit files. The notation gets lyrics with hyphens and melisma lines, new ties and slurs, chords on numbered staves, and grace and cue notes as they are written. The colors of a score can be CSS colors that follow the dark mode of your page.
+
+Songs sound different, and some defaults changed. Read the [upgrade notes](#upgrade-notes) before you update.
+
+### File Formats
+
+#### importer: TablEdit files
+https://github.com/CoderLine/alphaTab/pull/3013
+
+alphaTab opens the `.tef` files of [TablEdit](https://tabledit.com/) 3 like any other file. Notes, effects, grace notes, fingerings, lyrics and markers are read. The reading list becomes repeats, alternate endings and jumps; what these cannot express is written out in the order it is played. The [TablEdit format page](/docs/formats/tabledit) lists what is supported.
+
+<AlphaTab tex={false} file="/files/tabledit-effects.tef" />
+
+#### importer: MusicXML files look and sound closer to the original
+https://github.com/CoderLine/alphaTab/pull/3180
+https://github.com/CoderLine/alphaTab/pull/3179
+https://github.com/CoderLine/alphaTab/pull/3169
+https://github.com/CoderLine/alphaTab/pull/3159
+
+* Tempo changes outside of a `<direction>`, as Finale writes them, and changes of instrument, volume, balance and swing are played.
+* Staccato and accents of a chord apply to all its notes. Arpeggio arrows point in the right direction.
+* Hammer-ons and pull-offs connect the notes the file connects ([#3137](https://github.com/CoderLine/alphaTab/pull/3137)).
+* Chord names contain the bass note, like `C/G`. Texts on the same note are joined, and rehearsal marks are complete.
+* Rests stand at their written position. Rests that the file hides are not drawn and do not move the rests of other voices.
+* Octave lines and beams end where the file ends them.
+* Drum parts are percussion staves with note heads, also with a treble clef.
+* Files from Songsterr show their tablature.
+* Bars without a time signature are as long as their notes, and none is drawn. `senza-misura` is imported as free time. A time signature that the file hides for a whole part is not drawn. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
+
+See [MusicXML](/docs/formats/musicxml).
+
+#### importer: the rows of MusicXML files
+https://github.com/CoderLine/alphaTab/pull/3079
+
+MusicXML files bring their own systems: which bars share a row, and how wide each bar is. The [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows them like the printed score:
+
+```js
+api.updateSettings((settings) => {
+  settings.display.layoutMode = alphaTab.LayoutMode.Parchment;
+});
+```
+
+The Page layout still arranges the bars to fit your page.
+
+#### export: open the audio track panel in Guitar Pro, settings per exporter
+https://github.com/CoderLine/alphaTab/pull/3024
+
+You export a song with a backing track: Guitar Pro can now show its audio track panel when it opens the file.
+
+```js
+const exporter = new alphaTab.exporter.Gp7Exporter({ showBackingTrackPanel: true });
+const data = exporter.export(api.score, api.settings);
+```
+
+Each exporter takes its own settings in the constructor, also the [alphaTex exporter](/docs/features/export/export-to-alphatex#formatting-knobs). See [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel).
+
+Thanks to [@sgabenov](https://github.com/sgabenov) for contributing the audio track panel option.
+
+#### playback: per-note audio settings
+https://github.com/CoderLine/alphaTab/pull/3022
+
+Single notes can be louder, softer, longer, shorter, earlier or later than written. alphaTab reads these settings from Guitar Pro and MusicXML files, plays them, and writes them to Guitar Pro and MIDI files. In alphaTex, use the [note properties](/docs/alphatex/note-properties).
+
+<AlphaTab tex={true}>{`
+:4 0.6 0.6{durationPercent 0.5} 0.6{playbackVelocityGain -6} 0.6{playbackStartOffset 120}
+`}</AlphaTab>
+
+#### alphatex: beats with a length in ticks
+https://github.com/CoderLine/alphaTab/pull/3179
+
+The beat property [`displayDuration`](/docs/alphatex/beat-properties#displayduration) sets how much time a beat takes when no note value fits. You rarely need it. It is there for scores converted from MusicXML, where a voice can skip any amount of time: the [alphaTex export](/docs/features/export/export-to-alphatex) uses it to keep these gaps.
+
+#### alphatex: links between source and score
+https://github.com/CoderLine/alphaTab/pull/3132
+
+An editor that shows alphaTex next to the score can link the two: move the caret to the beat the user clicks, or mark the playing beat in the text. Set `recordSourceNodes` on the `AlphaTexImporter` to get the source position of every beat, note and voice. See [Source links](/docs/alphatex/importer#source-links).
+
+### Music Notation
+
+#### render: lyrics with hyphens, lines and verses in rows
+https://github.com/CoderLine/alphaTab/pull/3064
+https://github.com/CoderLine/alphaTab/pull/3019
+
+Lyrics look like in a printed song book. Hyphens stand between the syllables of a word, a melisma line follows a syllable that is held over several notes, and two vowels on one note are joined by an undertie. Every verse has its own straight row.
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a"
+\\lyrics "Mu-sic for ev-er, light_ _ _ and joy, we sing_ _ all day"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4
+`}</AlphaTab>
+
+* Put the lyrics above or below the staff or hide them with [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) or `\lyricsPlacement`, see [Placement](/docs/features/render/coverage-lyrics#placement).
+* Write hyphens, lines and elisions in alphaTex with the [lyric syntax](/docs/features/render/coverage-lyrics#syntax).
+* Read and change verses and syllables in code through [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), see [Editing lyrics](/docs/features/render/coverage-lyrics#editing).
+
+#### render: ties and slurs
+https://github.com/CoderLine/alphaTab/pull/3162
+https://github.com/CoderLine/alphaTab/pull/3169
+
+Ties and slurs are drawn by a new engine. The ties of a chord split above and below it, slurs keep clear of notes, stems and articulations, and long curves stay flat. This needs no setting.
+
+Ties and slurs in 1.9:
+
+![Ties of chords in 1.9](/img/release/v110/ties-slurs-chords-1.9.png)
+
+![Slurs with articulations in 1.9](/img/release/v110/ties-slurs-articulations-1.9.png)
+
+The same notes in 1.10:
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+\\staff {score}
+:2 (C4 E4 G4) (C4{t} E4{t} G4{t}) |
+(B4 D5 F5 A5) (B4{t} D5{t} F5{t} A5{t}) |
+(A3 E4 C5 G5) (A3{t} E4{t} C5{t} G5{t})
+`}</AlphaTab>
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+\\staff {score}
+:4 C5{slur s1 st} D5{st} E5{st} F5{slur s1 st} |
+G4{slur s2 ac} A4{ten} B4{ac} C5{slur s2 ten} |
+:8 E4{slur s3 st} F4{st} G4{st} A4{slur s3 st} C5{slur s4 ac} B4{ten} A4{ac} G4{slur s4 ten}
+`}</AlphaTab>
+
+To put a curve on the other side, set its direction: `C4{t up}` or `C4{slur (s1 down)}` in alphaTex. MusicXML files bring their directions along. See [Ties and slurs](/docs/features/render/ties-and-slurs#explicit-direction).
+
+#### render: chords and multiple voices on numbered staves
+https://github.com/CoderLine/alphaTab/pull/3017
+https://github.com/CoderLine/alphaTab/pull/3145
+
+Numbered staves write every note of a chord as a stack of digits and every voice on its own row. They also draw slurs.
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+  \\staff {score numbered}
+  \\voice
+    :4 (E4 G4 C5) (F4 A4 C5) (G4 B4 D5) (E4 G4 C5) | :2 (D4 F4 B4) (C4 E4 C5)
+  \\voice
+    :8 C3 G3 E4 G3 F3 C4 A3 C4 | :4 G2 G3 :2 C3
+`}</AlphaTab>
+
+For a single digit per beat, as in 1.9 and in Guitar Pro, use the [single note mode](/docs/features/render/numbered-notation#single-note-mode). See [Chords and multiple voices](/docs/features/render/numbered-notation#chords-and-multiple-voices).
+
+#### render: transposed tabs on playable strings
+https://github.com/CoderLine/alphaTab/pull/3007
+
+Transpose a guitar track with [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches), and the tab stays playable: a note whose fret would be below 0 or beyond the neck moves to another string, together with the notes it is tied or slid to. A note that fits on no string is drawn in its own color. The loaded score is not changed.
+
+<AlphaTab
+  tex={true}
+  settings={{ notation: { transpositionPitches: [-4] } }}
+>{`
+\\track "Guitar"
+  \\staff{score tabs}
+  :4 0.6 3.5 2.4 0.3 | (0.1 0.2 0.3) 3.5 3.5 3.5 | 3.5{t} 2.3{h} 4.3 4.3{b (0 4)}
+`}</AlphaTab>
+
+See [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature).
+
+#### render: articulations on every staff, and staccatissimo
+https://github.com/CoderLine/alphaTab/pull/3070
+
+A tab without standard notation shows staccato, tenuto and accents above the staff. The same applies to slash and numbered staves. Staccatissimo is new: a wedge that plays a third of the note. It is read from Guitar Pro 6 to 8 and MusicXML files and written as `sti` in alphaTex.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} | :4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
+`}</AlphaTab>
+
+In code, set [`Note.staccato`](/docs/reference/types/model/note/#staccato). See [Accents and staccato](/docs/features/render/coverage-dynamics#accents).
+
+#### render: grace notes with their written values
+https://github.com/CoderLine/alphaTab/pull/3169
+
+Grace notes are drawn with the note values, beams and slashes of the file. They keep a small space to the note they lead to, and at the end of a bar they stand at the bar line and play before it.
+
+<AlphaTab tex={true}>{`
+\\track "Flute"
+\\staff {score}
+C5.4 D5.16{gr} D5.4 E5.8{gr} C5.4 F5.32{gr} E5.32{gr} D5.32{gr} E5.4 | C5.4 G4.4 A4.4 B4.4 C5.16{gr} D5.16{gr} | C5.1
+`}</AlphaTab>
+
+In alphaTex, write a duration on the grace beat, and set the slash with `graceSlash`; in code, use [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash). See [Grace notes](/docs/features/render/coverage-grace-tuplets-ornaments#grace).
+
+#### render: cue notes
+https://github.com/CoderLine/alphaTab/pull/3159
+
+Show notes of another instrument in small print. The new [`Beat.size`](/docs/reference/types/model/beat/#size) draws a beat at cue size, or a grace note at full size. MusicXML files bring their cue notes along; in alphaTex, write `size cue`.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:8 0.3 2.3 4.3 5.3 0.2{size cue} 1.2{size cue} 3.2{size cue} 5.2{size cue} | :4 3.3 r{size cue} 5.2{gr size full} :2 7.2
+`}</AlphaTab>
+
+See [Cue notes](/docs/features/render/coverage-special-notes#cue-notes).
+
+#### playback: notes and staves that are shown, but not played
+https://github.com/CoderLine/alphaTab/pull/3159
+
+A note with a [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) of 0 is silent. A whole staff is silent when its [`Staff.role`](/docs/reference/types/model/staff/#role) is not `Regular`, for example for an ossia or an alternate tab. The cursor still follows the silent beats.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+  \\staff {score}
+  :4 3.3 5.3 7.3 8.3
+  \\staff {tabs}
+  \\staffRole alternate
+  :4 3.3 5.3 7.3 8.3
+`}</AlphaTab>
+
+#### render: centered bar rests, configurable full-bar centering
+https://github.com/CoderLine/alphaTab/pull/3089
+
+A rest for a whole bar is centered in its bar, also when other staves play. A whole note starts at the beginning of the bar, like all other notes. To center whole notes as in 1.9, change [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) or write `\fullBarCenteringMode notesAndRests`.
+
+<AlphaTab tex={true} tracks="all">{`
+\\track "Flute"
+\\staff {score}
+C5.1 | C5.1 | r.1
+\\track "Oboe"
+\\staff {score}
+r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
+`}</AlphaTab>
+
+See [Centered bar rests and full-bar notes](/docs/features/render/coverage-rests#centered).
+
+#### render: sharp and flat tunings
+https://github.com/CoderLine/alphaTab/pull/3020
+
+The tuning of a guitar in E♭ can be shown with flats: alphaTab keeps the sharp or flat spelling of Guitar Pro, MusicXML and alphaTex files and writes it back on export. In code, [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) holds the written pitch of every string.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2)
+:4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
+`}</AlphaTab>
+
+See [Sharp and flat tunings](/docs/features/render/tuning-display#sharp-and-flat-tunings).
+
+#### model: hammer-ons and slides connect the right notes
+https://github.com/CoderLine/alphaTab/pull/3137
+
+Hammer-ons, pull-offs and slides lead to the note the file names, or else to the note on the same string on the next beat, as in Guitar Pro. Without such a note, alphaTab draws a short arc or a short falling line. In alphaTex, a link ID on both notes connects them over other beats:
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 3.3{h "a"} 0.2 5.3{h "a"} r | 5.3{h} r 7.3{sl} 0.2
+`}</AlphaTab>
+
+See [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
+
+#### model: names of drum sounds and the default drum kit
+https://github.com/CoderLine/alphaTab/pull/3131
+https://github.com/CoderLine/alphaTab/pull/3169
+
+You build a drum editor or a legend: every drum sound has a display name such as `Snare (side stick)` in [`InstrumentArticulation.name`](/docs/reference/types/model/instrumentarticulation#name), and [`Note.getPercussionArticulation()`](/docs/reference/types/model/note#getpercussionarticulation) gives the sound of a drum note.
+
+[`Track.registerDefaultPercussionArticulations()`](/docs/reference/types/model/track#registerdefaultpercussionarticulations) adds the full Guitar Pro drum kit to a track, so you need no list of your own. See [Names of the drum sounds](/docs/features/render/drum-tabs#articulation-names) and [Drum tracks in code](/docs/features/extend/programmatic-score-construction#drum-tracks).
+
+### Rendering
+
+#### render: CSS colors and dark mode
+https://github.com/CoderLine/alphaTab/pull/3169
+
+On the web, every color of the score can be a CSS color, such as `var(--ink, #000)`, `currentColor` or `light-dark(#000, #fff)`:
+
+```js
+api.updateSettings((settings) => {
+  settings.display.resources.mainGlyphColor = alphaTab.model.Color.fromJson('var(--ink, #000)');
+});
+```
+
+With the SVG engine, the score follows a theme switch of the page at once. With the HTML5 engine, call [`api.render()`](/docs/reference/api/render) after the switch. See [Colors and dark mode](/docs/features/render/score-wide-palette#css-colors).
+
+#### render: attribution position, side and label
+https://github.com/CoderLine/alphaTab/pull/3161
+
+The attribution is the official logo, "♪ αlphαTab". You can move it to the first bar with [`display.attributionPosition`](/docs/reference/settings/display/attributionposition), put it above or below the system with [`display.attributionSide`](/docs/reference/settings/display/attributionside), and add a text such as `rendered by` with [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel).
+
+<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
+`}</AlphaTab>
+
+See [Position and label](/docs/attribution#position-and-label).
+
+#### render: minimum distance between staves
+https://github.com/CoderLine/alphaTab/pull/3180
+
+The staves of a system stand only as far apart as their notes and texts need, so the distance differs from system to system. [`display.minStaffDistance`](/docs/reference/settings/display/minstaffdistance) sets a minimum, for example to give piano music more room:
+
+```js
+const api = new alphaTab.AlphaTabApi(element, {
+  display: { minStaffDistance: 60 },
+});
+```
+
+See [Distance between staves](/docs/features/render/density-and-spacing#min-staff-distance).
+
+#### render: text gets the space it needs in SVG
+https://github.com/CoderLine/alphaTab/pull/3115
+
+The SVG engine measures text with the real font: with the browser on the web, with alphaSkia in Node.js, on .NET and on the JVM. Titles, lyrics and chord names in your own font no longer overlap or leave gaps. A font that alphaTab cannot find in the style sheets of your page is handed over with [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). See [Custom text fonts](/docs/features/render/custom-text-fonts#web-fonts-svg) and [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering#text-measurement).
+
+#### render: staff kind and staff lines in the bounds
+https://github.com/CoderLine/alphaTab/pull/3131
+
+You draw an overlay or let users click a string: the bounds of a bar tell which kind of staff it is (`score`, `tab`, `slash` or `numbered`) and where its lines are. See [Staff kinds and staff lines](/docs/features/interact/bounds-lookup#staff-kinds-and-staff-lines).
+
+#### render: the SVG elements of a beat
+https://github.com/CoderLine/alphaTab/pull/3166
+
+In the browser, [`api.uiFacade.getBeatElements(beat)`](/docs/reference/types/platform/ibrowseruifacade) returns the SVG elements of a beat, for example to color it with CSS. See [Styling single beats](/docs/features/interact/styling-single-beats).
+
+### Player
+
+#### player: a new synthesizer
+https://github.com/CoderLine/alphaTab/pull/3078
+https://github.com/CoderLine/alphaTab/pull/3152
+https://github.com/CoderLine/alphaTab/pull/3170
+
+alphaSynth, written for alphaTab, replaces the synthesizer of 1.9 on all platforms. The same SoundFont sounds closer to what its author intended:
+
+* Stereo samples, filter resonance and modulators of the SoundFont are played.
+* Songs have reverb and chorus, so they sound less dry.
+* Songs with many tracks no longer clip.
+* Pausing fades the sound out instead of cutting it off.
+* The cursor and the events follow the sound you hear. On the web, alphaTab takes the delay of the audio output into account.
+* On the web, the sound is made in a Web Worker, so a busy page does not disturb it. You need no `SharedArrayBuffer` and no cross-origin isolation.
+
+You change no code for it. Listen to your songs again and read [what changes](#upgrade-playback). See [Synthesizer](/docs/features/play-sync/synthesizer).
+
+We thank the authors of TinySoundFont, the base of the synthesizer in 1.9 and before.
+
+#### player: the synthesizer together with a recording
+https://github.com/CoderLine/alphaTab/pull/3078
+
+The synthesizer can play along with a backing track or a video, for example the part that is missing in the recording, or a click. Users can switch between the recording and the synthesizer while the song plays; the position stays.
+
+```js
+api.settings.player.playerMode = alphaTab.PlayerMode.EnabledBackingTrackWithSynthesizer;
+api.updateSettings();
+
+api.isMediaEnabled = false; // only the synthesizer
+api.synthesizerVolume = 0.5; // the balance to api.mediaVolume
+```
+
+For a video, use `EnabledExternalMediaWithSynthesizer`. Songs with sync points also follow the timing of the recording when only the synthesizer plays; `api.useSyncPoints = false` turns this off. See [Synthesizer with a recording](/docs/features/play-sync/synthesizer-with-a-recording).
+
+#### player: instrument and balance of a track while the song plays
+https://github.com/CoderLine/alphaTab/pull/3172
+
+A mixer can change the instrument and the balance of a track during playback. The score is not changed.
+
+```js
+const guitar = [api.score.tracks[0]];
+api.changeTrackProgram(guitar, 25); // steel guitar
+api.changeTrackBalance(guitar, 0); // left
+
+api.changeTrackProgram(guitar, null); // as in the song
+```
+
+The audio export has the options [`trackProgram`](/docs/reference/types/synth/audioexportoptions#trackprogram) and [`trackBalance`](/docs/reference/types/synth/audioexportoptions#trackbalance). If your app changed `playbackInfo` and generated the MIDI again for this, the two methods replace that code. See [Per-track mixing](/docs/features/play-sync/per-track-mixing).
+
+#### player: play from the first moment
+https://github.com/CoderLine/alphaTab/pull/3078
+
+[`play()`](/docs/reference/api/play) works as soon as the song is loaded, also while the SoundFont is still downloading. The cursor moves, and the sound joins when the SoundFont is there. To let users start early, enable your play button on [`midiLoaded`](/docs/reference/api/midiloaded). [`playerReady`](/docs/reference/api/playerready) still waits for the SoundFont.
+
+#### player: playBeat and playNote play on top of the song
+https://github.com/CoderLine/alphaTab/pull/3078
+
+[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. They also work with a backing track or a video once you load a SoundFont. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
+
+#### player: effects and own sounds with Web Audio
+https://github.com/CoderLine/alphaTab/pull/3166
+
+Send the sound of alphaTab through your own audio nodes, or play your own sounds in the same audio context:
+
+```js
+const output = api.player.output;
+const limiter = output.context.createDynamicsCompressor();
+limiter.connect(output.context.destination);
+output.destination = limiter;
+```
+
+See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
+
+#### player: play and export without a score on the page
+https://github.com/CoderLine/alphaTab/pull/3088
+
+[`AlphaSynth.createWithPlatformOutput(settings)`](/docs/reference/types/synth/alphasynth#createwithplatformoutput) creates the player without an element and without rendering, for example for an ear training app. On .NET and Android you open the audio device yourself with `createWithAudioDevice`. [Audio exports](/docs/guides/lowlevel-apis#headless-audio-export) work in Node.js and on servers. See [Without the API object](/docs/guides/lowlevel-apis#alphasynth) in the low-level API guide.
+
+#### player: times of bars and beats
+https://github.com/CoderLine/alphaTab/pull/3087
+
+Build a timeline, a marker list or karaoke text: [`api.tickCache`](/docs/reference/api/tickcache) gives the time of every bar and beat in milliseconds, in the song or in the recording.
+
+```js
+const time = api.tickCache.getMasterBarStartTime(api.score.masterBars[16]);
+const tick = api.tickCache.timeToTick(30000); // the position after 30 seconds
+```
+
+See [Times of bars and beats](/docs/guides/times-of-bars-and-beats).
+
+#### player: select a range with a finger or pen
+https://github.com/CoderLine/alphaTab/pull/3167
+
+On the web, users select a playback range by touch: hold a beat for half a second, then drag. The score scrolls along at the edges. The gesture is on whenever range selection is on. [`player.touchHoldTimeInMilliseconds`](/docs/reference/settings/player/touchholdtimeinmilliseconds) changes the hold time. See [Range selection](/docs/features/interact/range-selection#touch).
+
+#### player: scroll to a bar or beat
+https://github.com/CoderLine/alphaTab/pull/3169
+
+[`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) scrolls to any beat, also without a player: for a list of sections, a bar number or a link to a bar. See [Scroll to a bar or section](/docs/features/interact/scroll-to-a-bar).
+
+#### player: a new default SoundFont
+https://github.com/CoderLine/alphaTab/pull/3121
+
+`default.sf3` replaces the Sonivox SoundFonts. It holds the General MIDI instruments and the standard drum kit of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins and is free for any use, also commercial. On the web, change the file name in the URL:
+
+```js
+const api = new alphaTab.AlphaTabApi(element, {
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3', // was sonivox.sf3
+  },
+});
+```
+
+The file is larger than the Sonivox ones, so the first download takes longer. `sonivox.sf2` and `sonivox.sf3` stay in the npm package until alphaTab 2.0; loading one logs a warning. The .NET and Android controls play `default.sf3` without a change. An app with its own SoundFont can [leave the default one out](#upgrade-packages) to stay small. See [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
+
+#### playback: instruments play as in Guitar Pro
+https://github.com/CoderLine/alphaTab/pull/3129
+
+A track starts with the instrument Guitar Pro starts it with, and changes of the instrument play at their exact position. A repeat back to the first bar brings the first instrument back. Exported Guitar Pro files keep every instrument change. In code, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) is the instrument a track starts with, on a drum track the drum kit. See [Change the instrument of a track](/docs/features/play-sync/synthesizer#instrument-changes).
+
+### Platforms and Packages
+
+#### android: a Jetpack Compose control
+https://github.com/CoderLine/alphaTab/pull/3096
+
+The new package [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) shows and plays scores in Compose:
+
+```kotlin
+val state = rememberAlphaTabComposeState()
+AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.asset("song.gp"))
+```
+
+The song keeps playing when the device rotates. Taps seek, a long press and drag selects a range, and `state` offers the player state, the position and the commands for your buttons as `StateFlow`s and functions. Your view model can own the engine: `AlphaTabComposeState(AlphaTabApi(app))`. It needs minSdk 26 and compileSdk 37.1. See [Jetpack Compose on Android](/docs/features/extend/compose-android).
+
+#### android: the AlphaTabView survives rotations
+https://github.com/CoderLine/alphaTab/pull/3096
+
+An `AlphaTabView` with an id keeps the score, the position and the playback when the device rotates, and also in a `RecyclerView` or a `ViewPager2`. On the back stack, it keeps the score and the position. The view can be configured in XML (`alphaTabFile`, `alphaTabTex`, `alphaTabTrackSelection`, `alphaTabLayoutMode`, `alphaTabScale` and more), scrolls in both directions, and pauses when another app plays audio or the headphones are unplugged. A view model can own the engine and set it as the `api` of the view. See [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
+
+#### dotnet: an Avalonia control
+https://github.com/CoderLine/alphaTab/pull/3101
+
+The new package [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) shows and plays scores in Avalonia 12 apps on Windows and Linux. On macOS it shows them; for sound, you provide an audio device.
+
+```xml
+<alphaTab:AlphaTabView x:Name="Score" Source="avares://MyApp/Assets/song.gp" TrackSelection="all" />
+<Button Content="Play / Pause" Command="{Binding #Score.State.PlayPauseCommand}" />
+```
+
+Your view model can own the player and bind it to `Api`, so a view shown again does not load the song again. See [Avalonia control](/docs/features/extend/avalonia-control).
+
+#### dotnet: a MAUI control for Android
+https://github.com/CoderLine/alphaTab/pull/3101
+
+The new package [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) shows and plays scores in .NET MAUI 11 apps on Android 8.0 and later. Windows, iOS and Mac Catalyst are not supported.
+
+```csharp
+builder.UseMauiApp<App>().UseAlphaTab();
+```
+
+```xml
+<alphaTab:AlphaTabView Source="song.gp" TrackSelection="all" Api="{Binding Engine}" />
+```
+
+See [.NET MAUI control](/docs/features/extend/maui-control).
+
+#### dotnet: WPF and WinForms controls for view models
+https://github.com/CoderLine/alphaTab/pull/3101
+
+Existing code still compiles. New is that a view model or presenter can own the player, and that `Source`, `TrackSelection` and the player state are bindable:
+
+```csharp
+Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+```
+
+```xml
+<wpf:AlphaTab Api="{Binding Engine}" Source="song.gp" TrackSelection="all" />
+<Button Content="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+```
+
+Both controls render only the visible part of the score. The WinForms control now shows the cursors and the selection. See [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
+
+#### kotlin: alphaTab on servers and desktops
+https://github.com/CoderLine/alphaTab/pull/3018
+
+The new package [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer. Load files, render them to PNG or SVG, and generate MIDI or audio, without Android. The Android package is built on top of it. See [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
+
+#### platforms: the same behavior on the web, Android and .NET
+https://github.com/CoderLine/alphaTab/pull/3117
+
+Loading, scrolling, selection and cursors are now written once and work the same in every control. The .NET and Android controls share the types for the source, the tracks and the player state, and `api.load` on these platforms also accepts an `AlphaTabSource`. Their new events `beatClicked` and `noteClicked` report clicks and taps that do not select a range. See [Platforms and packages](/docs/platforms), [Configuration (.NET)](/docs/getting-started/configuration-net) and [Configuration (Android)](/docs/getting-started/configuration-android).
+
+#### api: change settings and render in one call
+https://github.com/CoderLine/alphaTab/pull/3117
+
+Pass a function to [`updateSettings`](/docs/reference/api/updatesettings) to change settings, apply them and render the loaded score once:
+
+```js
+api.updateSettings((settings) => {
+  settings.display.scale = 1.5;
+});
+```
+
+Without a function, `updateSettings()` works as before: it applies the settings you changed and does not render. On the web, you can also pass a settings object; it is applied without rendering ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
+
+### Improvements & Bugfixes
+
+#### Playback
+
+* Songs with many tracks stay within full scale at the default [`masterVolume`](/docs/reference/api/mastervolume), in playback and in exported audio ([#3107](https://github.com/CoderLine/alphaTab/pull/3107)).
+* Notes of the same pitch at the same time in one track sound as one note, not several times as loud ([#3107](https://github.com/CoderLine/alphaTab/pull/3107)).
+* Bends and vibrato of the 5th and 13th track of an alphaTex song play with the instrument of the track, not as drums ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* Bends and dives that reach their target early and hold it, as in Guitar Pro 3 to 5 files, are played that way instead of rising slowly over the whole note ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* Tremolos play at the speed of their marks: on a quarter note or longer, three marks are 32nd notes. Before, long and dotted notes were repeated too slowly, and tremolos between two quarter or shorter notes twice too fast ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
+* Songs with three or more alternate endings play every ending, also when the repeat signs only say two times. Before, the third pass was often left out. See [Playback order](/docs/features/render/coverage-repeats#playback-order) ([#3208](https://github.com/CoderLine/alphaTab/pull/3208)).
+* [`playbackSpeed`](/docs/reference/api/playbackspeed) goes down to `0.1`, 10 % of the tempo ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play transposed tracks at the right pitch ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
+* Volume, mute, solo and transposition of a track can be set at any time, also in [`scoreLoaded`](/docs/reference/api/scoreloaded), and stay when the player changes ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* Muting a track, playing it solo and changing the [`masterVolume`](/docs/reference/api/mastervolume) while a note sounds no longer clicks ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* A position or sync points that your app sets in [`midiLoaded`](/docs/reference/api/midiloaded) stay ([#3130](https://github.com/CoderLine/alphaTab/pull/3130), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* [`pause()`](/docs/reference/api/pause) in a repeated section stays in the pass that plays, and pausing inside [`playerStateChanged`](/docs/reference/api/playerstatechanged) pauses a backing track too ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* [`midiLoaded`](/docs/reference/api/midiloaded) and [`playerReady`](/docs/reference/api/playerready) fire once for the first song, not twice ([#3130](https://github.com/CoderLine/alphaTab/pull/3130)).
+* With sync points, the song stays in time with the recording when it starts with grace notes or changes its tempo after the last sync point ([#3087](https://github.com/CoderLine/alphaTab/pull/3087)).
+* Beat timers and the cursor follow tempo changes inside a beat ([#3087](https://github.com/CoderLine/alphaTab/pull/3087)).
+* The new event [`soundFontLoadFailed`](/docs/reference/api/soundfontloadfailed) tells you that a SoundFont could not be loaded, for example to [load another one](/docs/features/play-sync/custom-soundfonts#fallback). A failed download keeps the loaded SoundFont ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) also fires with a backing track or a video ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
+* An [audio export](/docs/reference/api/exportaudio) with a backing track or a video uses the SoundFont you loaded into the player ([#3078](https://github.com/CoderLine/alphaTab/pull/3078)).
+* An [audio export](/docs/guides/audio-export) that is running when the player is destroyed ends with an error your app can catch. Before, it could wait forever ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* A volume above `1` plays a backing track at full volume instead of failing with an error ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Listing the output devices with [`enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) no longer keeps the microphone on ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export) applies all its options, also the track volumes, the transposition, the playback range and the SoundFonts ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+
+#### Scrolling and selection
+
+* Loading a song, resizing and changing settings keep the scroll position while nothing plays, so the first song shows its title. To show another song from its beginning, scroll your container to the top when you load it ([#3104](https://github.com/CoderLine/alphaTab/pull/3104)).
+* The `Smooth` scroll mode works in the horizontal layout and leaves no large empty area below the score ([#3105](https://github.com/CoderLine/alphaTab/pull/3105)).
+* The `Smooth` scroll mode moves at the speed you hear. In a slowed down song or with a slower recording, the played row no longer scrolls away too early ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* All scroll modes reach the right place when the page itself scrolls, when a header stands above the score, and when the page is scaled with CSS ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* [`scrollToCursor()`](/docs/reference/api/scrolltocursor) in [`postRenderFinished`](/docs/reference/api/postrenderfinished) scrolls to the new place of the cursor ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The highlight of the playback range stays right after a resize, after a render and when other tracks are shown ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* The cursor moves across [multi-bar rests](/docs/features/render/multi-bar-rests#playback) in time instead of jumping over them. You can click these rests, seek to any of their bars, and select them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Clicks on the digits of numbered staves and on slashes raise the note mouse events ([#3142](https://github.com/CoderLine/alphaTab/pull/3142)).
+* Clicks and the cursor find the right beat after a partial render with [`firstChangedMasterBar`](/docs/reference/types/rendering/renderhints) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* A loaded song with bends can be switched to the [SongBook mode](/docs/features/play-sync/songbook-mode#switch-a-loaded-song): the render finishes, and the cursor, clicks, the selection and the highlight find the right beat ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
+
+#### Notation and layout
+
+* Scores that stopped with an error are rendered: bends with only a few points, a beam that leads into a tuplet on slash staves and tabs, a hidden first track in the horizontal layout, bent grace notes in the [SongBook mode](/docs/features/play-sync/songbook-mode), and whammy bars and bends with the `html5` engine ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Notes in and after septuplets and nonuplets stay on the beat in the notation, in playback and in MIDI files ([#3072](https://github.com/CoderLine/alphaTab/pull/3072)).
+* Rests in bars with several voices no longer overlap the notes of other voices, keep a small gap to them and do not stand in their beams if there is room. Half and whole rests outside the staff get a ledger line ([#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* In bars with three or four voices, the stems of the third voice point up ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Short beams inside of a group point to the notes they form a beat with, and beams keep clear of grace notes below them ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Only written dynamics are drawn: a song without dynamics no longer starts with an `f`. See [Static dynamics](/docs/features/render/coverage-dynamics#static) ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The line above notes that ring has the label `let ring`, as in Guitar Pro ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Long lyrics and beat texts also widen the bar when the second voice starts before the first ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Texts, chords and hairpins are drawn when all rests of a second voice are hidden ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Multi-bar rests end with the bar line of their last bar, such as a repeat end with its count, a double bar or the final bar line. The horizontal layout does not draw their bars again behind them ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Multi-bar rests show their tempo marks, at the start of a score or bar range and on later rests ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
+* The octave signs `8vb` and `15mb` are drawn below the staff ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The first bar of a [bar range](/docs/features/render/bar-range#what-the-first-bar-shows) shows the time signature and the tempo ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Bars without content show no quarter rest on tabs without standard notation ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* Tabs with a single string show the string, the clef and the numbers ([#3136](https://github.com/CoderLine/alphaTab/pull/3136)).
+* Dots in the rhythm of tabs are visible above beams and flags ([#3073](https://github.com/CoderLine/alphaTab/pull/3073)).
+* The `rhythm` option of [`\staffDisplay`](/docs/alphatex/staff-metadata#staffdisplay) and [`\defaultStaffDisplay`](/docs/alphatex/score-metadata#defaultstaffdisplay) shows and hides the rhythm on tabs. It works when [`notation.rhythmMode`](/docs/reference/settings/notation/rhythmmode) is `Automatic`, the default ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* Drum tabs show the number of a drum tied over a bar line instead of `NaN` ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Drum notes without a string stand on a line of the [drum tab](/docs/features/render/drum-tabs#drum-tablature). Their numbers were cut off at the top edge of the row ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* The duration lines of numbered staves join only the notes that share them, and rests get their own lines ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
+* Eighth notes in 2/2 are beamed per half note ([#3143](https://github.com/CoderLine/alphaTab/pull/3143)).
+* Segno, coda and jump texts push up only what stands below them, so scores get a little shorter ([#3161](https://github.com/CoderLine/alphaTab/pull/3161)).
+* The names of hidden tracks take no space ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The track name no longer covers the tuning above the score when several tracks are shown ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* The tuning above the score disappears when you hide it after the score was rendered ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+
+#### Guitar Pro, MIDI and alphaTex files
+
+* Guitar Pro 5 files with an empty second voice load completely, also those written by TuxGuitar ([#3150](https://github.com/CoderLine/alphaTab/pull/3150)).
+* Guitar Pro 6 to 8 files that use the same bar for several measures load fast and with the right notes ([#3164](https://github.com/CoderLine/alphaTab/pull/3164)).
+* Grace chords and tied drum notes of Guitar Pro 3 to 5 files are read as Guitar Pro shows them ([#3137](https://github.com/CoderLine/alphaTab/pull/3137), [#3169](https://github.com/CoderLine/alphaTab/pull/3169), [#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* Drum notes that are not in the drum kit keep their sound and stay on the staff ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Trills of Guitar Pro 6 to 8 files play at the speed of the file, and exported Guitar Pro files keep it. Before, alphaTab played all of them as 16th notes, and Guitar Pro played exported ones as 64th notes. The alphaTex property [`tr`](/docs/alphatex/note-properties#tr) also accepts the speeds `2`, `4` and `8` ([#3208](https://github.com/CoderLine/alphaTab/pull/3208)).
+* Finger vibrato of Guitar Pro 3 files is a vibrato of the notes, and wide vibrato of Guitar Pro 3 to 5 files is drawn with the wide wave ([#3208](https://github.com/CoderLine/alphaTab/pull/3208)).
+* The third and later alternate endings of Guitar Pro 3 and 4 files no longer repeat the numbers of the first ones ([#3208](https://github.com/CoderLine/alphaTab/pull/3208)).
+* The wah pedal of Guitar Pro 5 files is closed from the middle of its way on. Before, only a fully closed pedal was ([#3208](https://github.com/CoderLine/alphaTab/pull/3208)).
+* Guitar Pro 3 to 5 files show no dynamics, as in Guitar Pro 8 ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The percussion clef is recognized in more Guitar Pro 6 to 8 files ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Volume and balance changes are read from Guitar Pro 6 to 8 files and written on export ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* Exported Guitar Pro files contain bends with more than four points, the right octave for harmonics, tempo steps that do not glide, and voices that start late in a bar at their place ([#3166](https://github.com/CoderLine/alphaTab/pull/3166), [#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* Exported Guitar Pro files play the right drums when the score uses the ids of the default drum kit. Guitar Pro no longer crashes on drum sounds without a note head ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* Guitar Pro can turn the embedded audio of an exported file into a linked file, because the export keeps [`BackingTrack.originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath) ([#3024](https://github.com/CoderLine/alphaTab/pull/3024)).
+* Exported Guitar Pro files keep the double bar lines of MusicXML files ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* [MIDI files](/docs/features/export/export-midi) of songs with many tracks keep every track on its own channel, and the highest bend and repeated notes are right ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* An alphaTex song without `\tempo` starts at 120 BPM, also when the tempo changes later in the first bar ([#3085](https://github.com/CoderLine/alphaTab/pull/3085)).
+* Capella files with a slur or crescendo at the end of a short second voice load ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* In the Monaco editor, accepting a completion replaces the text you typed, and error codes link to [their explanation](/docs/alphatex/troubleshooting) ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
+* The alphaTex export of large songs on .NET and Android is much faster ([#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* Every voice of an alphaTex song starts with `f`. A second voice no longer takes the last `dy` of the voice before it ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* alphaTex: fretted notes such as `3.3` load with every instrument except percussion. Instruments without strings, such as `flute`, get the strings of a guitar ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* alphaTex: an unknown instrument name gives a warning in the editor and in the diagnostics of the importer. The score still plays with the piano ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* alphaTex: `()` is loaded as an empty beat. It was drawn as a rest ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* A bend or whammy with a type but too few points, in alphaTex or created in code, no longer stops rendering or MIDI generation. Dips and bend releases get their full shape: `{tb (dip 4)}` is the same as `(dip 0 4 0)`, and `{b (bendrelease 4)}` the same as `(bendrelease 0 4 0)`. Other types hold the last point to the end ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
+* The alphaTex export keeps hidden notes, and texts in bars without notes ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* The alphaTex export with comments and without formatting keeps the whole song ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The alphaTex export of a drum track with a tempo change before a drum note can be loaded again. Every tempo is now written in parentheses, as `\tempo (100)` ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+* The alphaTex export of MusicXML files keeps the drums. Before, nearly all of them were written as `"Snare (hit)"`. Drums without a name in alphaTex still are. All are drawn as in the default kit ([#3207](https://github.com/CoderLine/alphaTab/pull/3207)).
+* The alphaTex export of note names with `\transpose` or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches) can be loaded again with the same notes. Before, every export moved them further. Guitar and bass staves with note names keep their written octave ([#3207](https://github.com/CoderLine/alphaTab/pull/3207)).
+* alphaTex: the first number of `\ts` can be up to 10000, for example `\ts (41 8)` for a cadenza in one bar. The limit was 32, so the alphaTex export of such scores could not be loaded ([#3201](https://github.com/CoderLine/alphaTab/pull/3201)).
+
+#### Scores in code
+
+* After you remove a note or a whammy bar, `score.finish(settings)` leaves no link to it: no tie, slur or slide points to the removed note ([#3133](https://github.com/CoderLine/alphaTab/pull/3133)).
+* The bars of a staff can have different numbers of voices ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* `score.finish(settings)` fills bars without content, so `bar.voices[0].beats[0]` always exists ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* You can merge scores from several files: ties and slurs, the cursor, the score JSON and the exports keep the notes apart ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* `alphaTab.io.EndOfReaderError` and `alphaTab.io.OverflowError` exist at runtime, so you can check for them, see [Handling load errors](/docs/features/import-load/handling-load-errors) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* On .NET and the JVM, several threads can load, export and render their own scores at the same time ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+
+#### Web
+
+* A relative [`core.scriptFile`](/docs/reference/settings/core/scriptfile) works. The workers of `alphaTab.js` on your own server need no `blob:` URL, so a strict [Content Security Policy](/docs/getting-started/installation-web#csp) can stay ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The ES module from a CDN works in Firefox, and Vite builds work when the scripts come from another origin ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* webpack builds also work when the scripts come from another origin, such as a CDN. The CDN must send an `Access-Control-Allow-Origin` header for the music font and the SoundFont, see [Scripts from a CDN](/docs/getting-started/installation-webpack#cdn) ([#3181](https://github.com/CoderLine/alphaTab/pull/3181)).
+* `@coderline/alphatab-webpack` works with a fixed [`output.filename`](/docs/getting-started/installation-webpack#optimization) such as `bundle.js`, also for server bundles. Such builds stopped with a file name conflict ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* Playback works in dev mode with `webpack-dev-server` 6 and webpack 5.114 or later ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
+* A worker that does not start raises the [`error`](/docs/reference/api/error) event with the likely causes, see [Worker errors](/docs/features/import-load/handling-load-errors#worker-errors) ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* A music font that cannot be loaded and a browser without Web Audio raise the [`error`](/docs/reference/api/error) event with the likely causes, see [The score stays empty or silent](/docs/features/import-load/handling-load-errors#worker-errors). In Safari, the score also appears when only the `.woff2` file of the font is missing ([#3200](https://github.com/CoderLine/alphaTab/pull/3200)).
+* When the Audio Worklet cannot be loaded, the sound plays through a ScriptProcessor ([#3172](https://github.com/CoderLine/alphaTab/pull/3172)).
+* The player starts in Safari on sites built with webpack or Rspack ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
+* Recordings play after the first press of play on iPhones, also from a beat chosen before, and they play in Safari 17 and 18. Ogg Vorbis needs Safari 18.4. A recording that the browser cannot play raises the [`error`](/docs/reference/api/error) event with the type `AlphaTabErrorType.BackingTrack`, see [Recordings that cannot be played](/docs/features/play-sync/backing-track-audio#formats) ([#3199](https://github.com/CoderLine/alphaTab/pull/3199)).
+* A flex, grid or table pane with a score can shrink, and the score follows. The workaround `min-width: 0` is not needed, see [Flex and grid panes](/docs/features/render/responsive-resize#flex-and-grid-panes) ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* With [lazy loading](/docs/features/interact/lazy-loading), rows are drawn shortly before they scroll into view, so they are not empty for a moment while the score scrolls. This needs Chrome 120, Firefox 141 or Safari 26 ([#3179](https://github.com/CoderLine/alphaTab/pull/3179)).
+* A collapsed container keeps the layout and the scroll position of its score ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* The score fits between the padding of its container and is not cut off or scrolled sideways ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* A container in the shadow root of a web component shows the score with the right font, and a selector in [`player.scrollElement`](/docs/reference/settings/player/scrollelement) finds elements in the same shadow root ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* Settings, files and SoundFonts that come from another window or an iframe are accepted ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* The console shows fewer messages: no false warnings about fonts that are still loading, and no warnings about details of a file that alphaTab repaired ([#3180](https://github.com/CoderLine/alphaTab/pull/3180)).
+* A slow download no longer replaces a score that you loaded later ([#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
+* The `html5` engine stays sharp when the window moves to a screen with another scaling, and draws all parts of the score in your colors ([#3117](https://github.com/CoderLine/alphaTab/pull/3117), [#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+* You can call [`render()`](/docs/reference/api/render) inside [`renderFinished`](/docs/reference/api/renderfinished), for example to fit the scale ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* [`api.print()`](/docs/reference/api/print) reports a blocked print window through the [`error`](/docs/reference/api/error) event ([#3169](https://github.com/CoderLine/alphaTab/pull/3169)).
+
+#### WPF, WinForms and .NET
+
+* WinForms: clicks on the notation seek, automatic scrolling follows the cursor, and `Tracks` can be set before the control is shown ([#3101](https://github.com/CoderLine/alphaTab/pull/3101)).
+* WPF: the score fits the visible width, `Margin` is applied once, and smooth scrolling starts at the current position ([#3101](https://github.com/CoderLine/alphaTab/pull/3101)).
+* Both controls are sharp on every monitor, also when windows stand on monitors with different scaling ([#3101](https://github.com/CoderLine/alphaTab/pull/3101), [#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
+* Closing the window or disposing the control ends the threads of alphaTab ([#3101](https://github.com/CoderLine/alphaTab/pull/3101)).
+* Backing tracks: volume and seeking work, Ogg Vorbis audio of Guitar Pro 8 files plays, and audio that Windows cannot decode raises the [`error`](/docs/reference/api/error) event instead of a crash ([#3101](https://github.com/CoderLine/alphaTab/pull/3101), [#3114](https://github.com/CoderLine/alphaTab/pull/3114)).
+* IDEs show complete descriptions for the .NET and Kotlin API ([#3138](https://github.com/CoderLine/alphaTab/pull/3138)).
+
+#### Android and Kotlin
+
+* `api.load` and `api.loadSoundFont` load a `Uri`, a URI string, the path of an asset or a file, an `InputStream`, bytes or a `Score`. You no longer read the data yourself ([#3096](https://github.com/CoderLine/alphaTab/pull/3096)).
+* The last system of a score can be scrolled into view. Remove code that sets the size of the view ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* The scroll modes work on screens with a high density, and the score is sharp after a change of the display density ([#3096](https://github.com/CoderLine/alphaTab/pull/3096), [#3117](https://github.com/CoderLine/alphaTab/pull/3117)).
+* The score keeps its scroll position when it is rendered again ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* Your code needs no opt-in for `ExperimentalContracts` and `ExperimentalUnsignedTypes` ([#3096](https://github.com/CoderLine/alphaTab/pull/3096)).
+
+### Upgrade Notes
+
+The notes are grouped by what you use. The first two groups concern everybody.
+
+#### Sound and playback {#upgrade-playback}
+
+* Playback and exported audio sound different and are quieter, because the new synthesizer leaves room for songs with many tracks. Listen to your songs, and raise [`masterVolume`](/docs/reference/api/mastervolume) (up to `3`) if they are too quiet.
+* An [audio export](/docs/reference/api/exportaudio) takes longer than in 1.9: 3 to 4 times as long with the Sonivox SoundFont, about 10 times with the new `default.sf3`. Show your users the progress: every chunk has `currentTime` and `endTime`. See [Add a download button](/docs/features/export/export-audio-to-wav#add-a-download-button).
+* You changed a SoundFont so that it sounds right in alphaTab: use the original file again. The new synthesizer reads SoundFonts as their authors intend, so your corrections would be applied twice. Files converted to mono keep working.
+* Your app has volume sliders for tracks: start them at `1`, not at `playbackInfo.volume / 16`. `1` stands for the volume written in the song. Tracks that are not at full volume play louder than in 1.9. Volume, mute, solo and transposition stay when the same song is loaded again, and a new song starts fresh. See [Per-track mixing](/docs/features/play-sync/per-track-mixing) ([#3166](https://github.com/CoderLine/alphaTab/pull/3166)).
+* Songs with sync points follow the timing of the recording also in `EnabledSynthesizer`, for example Guitar Pro 8 files with an audio track. Set [`api.useSyncPoints = false`](/docs/reference/api/usesyncpoints) to play them at the tempo of the score.
+* [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) do not pause the song anymore. If you want that, call [`pause()`](/docs/reference/api/pause) first. They need a loaded SoundFont and also sound on a muted track.
+* When you change sync points while a recording plays, the recording keeps its time and the cursor moves. In 1.9 the recording jumped. See [Sync points at runtime](/docs/features/play-sync/sync-points-at-runtime#refreshing-after-edits).
+* With a backing track or a video, the song starts without a count-in. [`countInVolume`](/docs/reference/api/countinvolume) works only while the synthesizer drives the time.
+* The playback range stays when the same song is loaded again. A new song starts without a range: to loop a part of it, set the range in [`midiLoaded`](/docs/reference/api/midiloaded).
+* [`clearPlaybackRangeHighlight`](/docs/reference/api/clearplaybackrangehighlight) no longer hides the highlight of an active range. To end the loop, set [`playbackRange`](/docs/reference/api/playbackrange) to `null`. To hide the highlight, style it. See [End the loop](/docs/features/interact/range-selection#end-the-loop).
+* [`applyPlaybackRangeFromHighlight`](/docs/reference/api/applyplaybackrangefromhighlight) does nothing without a selection, for example right after a drag, which applies the selection itself.
+
+#### Look of the score {#upgrade-look}
+
+Scores look different in several places, so compare your reference images again. Where you can bring back the look of 1.9, the setting is named.
+
+* The attribution shows the logo "♪ αlphαTab". It can stand below the staff in scores with a single staff, and at the first bar in the horizontal layout. See [Attribution](/docs/attribution#built-in).
+* Numbered staves show all notes and voices, with the low octave dots below the lines. For one digit per beat, write `\defaultStaffDisplay numbered { notes singleNote }` or use the [single note mode](/docs/features/render/numbered-notation#single-note-mode).
+* Lyrics of tracks with only a tab stand below the tab. They show hyphens and melisma lines instead of a trailing `-`, and rows can be taller. [`lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) moves them above the staff.
+* Tabs without standard notation show staccato, tenuto and accents. Set [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) to `false` in [`notation.elements`](/docs/reference/settings/notation/elements) to hide them. The marks of a beat stack in a fixed order.
+* Whole notes start at the beginning of the bar, and rests for a whole bar are always centered. Set [`fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) to `NotesAndRests` to center whole notes again.
+* Ties and slurs have another shape and can change their side, so a staff can get taller. Set the [direction](/docs/features/render/ties-and-slurs#explicit-direction) of a curve you want elsewhere.
+* A hammer-on, pull-off or slide without a note on the same string on the next beat ends in a short arc or line. To connect it to a later note, [name the target](/docs/features/render/coverage-effects-articulations#slide-targets). The SongBook mode keeps the search of 1.9 for hammer-ons and pull-offs.
+* Tuning names show `♭` and `♯` (`E♭` instead of `Eb`). Guitar Pro tunings use sharps unless the file asks for flats.
+* The Page layout ignores line breaks that a file or your code forces. To keep them, set [`display.layoutMode`](/docs/reference/settings/display/layoutmode) to `LayoutMode.Parchment` ([#3079](https://github.com/CoderLine/alphaTab/pull/3079)).
+* The Parchment layout shows the rows of MusicXML files instead of three bars per row. With [`display.startBar`](/docs/reference/settings/display/startbar) it counts the rows from bar 1 of the score, not from the start bar.
+* A bar range shows the time signature and the tempo on its first bar. An app that shows a score page by page can [hide them](/docs/features/render/bar-range#what-the-first-bar-shows).
+* Octave signs `8vb` and `15mb` are drawn. Set [`NotationElement.EffectOttavia`](/docs/reference/types/notationelement#effectottavia) to `false` to hide all octave signs.
+* Fingers of the right hand on piano tracks are letters (`p`, `i`, `m`, `a`, `c`). Set [`notation.fingeringMode`](/docs/reference/settings/notation/fingeringmode) to `ScoreForcePiano` to show digits for both hands.
+* Rests in bars with several voices move away from the notes and beams of the other voices. To keep a rest in place, set [`Beat.restDisplayTone`](/docs/reference/types/model/beat/#restdisplaytone) and [`Beat.restDisplayOctave`](/docs/reference/types/model/beat/#restdisplayoctave).
+* Guitar Pro 3 to 5 files show no dynamics. To show them, set `score.stylesheet.hideDynamics = false` in [`scoreLoaded`](/docs/reference/api/scoreloaded).
+* alphaTex and Capella songs without dynamics show no `f` at the start. Write `dy f` in alphaTex to show it.
+* A new voice in alphaTex starts with `f`, not with the last `dy` of the voice before it. Write `dy` on its first note to change it.
+* If two voices of a staff have the same dynamics at the same time, the marking is drawn once.
+* The stems of the third voice point up when the first two voices are used. Remove `{beam invert}` from a third voice if you added it for this: it now turns the stems down.
+* Bars without content show no quarter rest on tabs without standard notation. To show a rest there, add one to the score.
+* Scores with several tracks start a little lower, because the tuning keeps more distance from the track name.
+* Notes, dots, grace notes and texts move by small amounts, because tuplets are placed exactly, grace notes keep a space, and SVG text is measured with its real font. Bars can move to another system.
+
+#### Web pages {#upgrade-web}
+
+* Your page has its own hold gesture to select a range by touch: remove it, or [turn the built-in one off](/docs/features/interact/enabling-and-disabling-interaction#opt-out-of-the-touch-selection). Both together apply the range twice. Code that turns the mouse events of alphaTab into pointer events is not needed anymore.
+* You subtract the `outputLatency` of the audio context from the position, or delay your own cursor: remove that. alphaTab reports positions and events when they are heard. Start your own sounds [earlier by the latency](/docs/features/play-sync/effects-and-own-sounds#in-time) instead.
+* You play a video or another external media without sync points: pass the time of the media itself. Remove any division by the speed in `updatePosition` and any multiplication in `seekTo`, or the cursor is wrong at every speed but 100 %. Code that must also run with 1.9 sets one sync point with the offset 0 at the start of the first bar. See [Video sync](/docs/features/play-sync/video-sync#the-two-way-contract) ([#3167](https://github.com/CoderLine/alphaTab/pull/3167)).
+* You use [`scrollOffsetY`](/docs/reference/settings/player/scrolloffsety) or [`scrollOffsetX`](/docs/reference/settings/player/scrolloffsetx) to make up for a page header: with the modes `OffScreen` and `Smooth`, and in the horizontal layout, remove that part. alphaTab counts the content before the score itself.
+* Your custom scroll handler uses [`uiFacade.getOffset`](/docs/reference/types/platform/iuifacade): the offset no longer contains the border of the scroll element. Do not subtract it.
+* You find beats by the CSS class `b{id}`: the class is gone. Use [`getBeatElements`](/docs/features/interact/styling-single-beats) for the elements of a beat, and [`boundsLookup.getBeatAtPos`](/docs/features/interact/bounds-lookup#look-up-a-position) for the beat at a position.
+* You read the width of `.at-surface` from its style: use `offsetWidth`.
+* Your container has a padding or a border: the score is narrower, so bars can move to another system.
+* Your container has a padding or a border and gets its width from its content, for example a flex item without `flex`, an `inline-block` or an absolutely positioned element: it stays empty. Give it a `width` or `flex: 1`, see [Give the container a width](/docs/features/render/responsive-resize#container).
+* `newWidth` of the [`resize`](/docs/reference/api/resize) event and `renderer.width` can have decimals. Round them if you need whole pixels.
+* You show log messages to your users, for example as hints about a file: many of them are now debug messages. Set [`core.logLevel`](/docs/reference/settings/core/loglevel) to `Debug` to get them. Use the [`error`](/docs/reference/api/error) event for files that cannot be loaded.
+* You show a message for every [`error`](/docs/reference/api/error) event: it now also fires for a recording that the browser cannot play. In 1.9 there was only a warning in the console. The score is loaded and can be used, so check for `error.type === alphaTab.AlphaTabErrorType.BackingTrack` and show a [message of its own](/docs/features/play-sync/backing-track-audio#formats). It also fires when the music font does not load. In 1.9 the score stayed empty and only the console said so.
+* The CSS of the page for `letter-spacing`, `word-spacing`, `text-transform` and font features no longer changes the text of the score.
+* The text of the score can no longer be selected in the browser. In 1.9 it could be, for example on pages without a player. Show text that users should copy in your own elements, see [Song details](/docs/guides/song-details).
+* You can remove these workarounds: `min-width: 0`, your own `ResizeObserver` or an extra `render()` for scores in flex and grid panes; an absolute [`core.scriptFile`](/docs/reference/settings/core/scriptfile) or `core.useWorkers: false` for workers that did not start.
+* The newest call of [`load`](/docs/reference/api/load), [`tex`](/docs/reference/api/tex) or [`renderScore`](/docs/reference/api/renderscore) decides which song is shown, not the download that ends last. The song of [`core.file`](/docs/reference/settings/core/file) loads when the container becomes visible, so it can replace a `load` you started before.
+* The [`resize`](/docs/reference/api/resize) event does not fire for a width of 0, and showing an element before a song is loaded fires no render events.
+* `Color.fromJson` accepts color names such as `red`, so `Color.fromJson(text) ?? fallback` returns the CSS color, and it returns `null` instead of black for wrong hex colors. Colors with percentages, such as `rgba(0,0,0,50%)`, are used as written; Skia, GDI and Android draw them black.
+* alphaTex files with a track color that is no RGB color report the error [AT213](/docs/alphatex/troubleshooting). Write `#ff0000` instead of `red`.
+* [`downloadMidi()`](/docs/reference/api/downloadmidi) writes one MIDI track per track of the score. For a single track as in 1.9, call `downloadMidi(alphaTab.midi.MidiFileFormat.SingleTrackMultiChannel)`.
+
+#### .NET and Android {#upgrade-net-android}
+
+* The controls play the new SoundFont `default.sf3`. For the sound of 1.9, load your own copy of `sonivox.sf2` with [`loadSoundFont`](/docs/reference/api/loadsoundfont).
+* Android: the asset `sonivox.sf2` is gone. If you open it, ship your own copy or open `alphaTab/default.sf3`.
+* WPF and WinForms: a click seeks and a drag selects a range. Turn [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection) off to keep the behavior of 1.9.
+* The SVG engine does not work in the controls: they report an error and stay empty. Use the default engine. The engine `"gdi"` exists only on Windows; elsewhere the default engine draws.
+* WPF and WinForms: the player ends when the window closes or the control is disposed, and `control.Api` cannot be used afterwards. To keep it, create it with `CreateApi` and assign it to `Api`. Dispose forms you show with `ShowDialog`.
+* A control that is hidden and shown again renders only if its width changed.
+* WPF: a custom control template needs an `AlphaTabSurface` with the name `PART_Surface` inside of `PART_ScrollViewer` (`PART_ScrollView` in 1.9). See [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
+* WinForms: the control has no child controls anymore; it draws the score itself. The designer no longer writes `Settings` into the code.
+* Android: the `AlphaTabView` pauses the playback when the app goes to the background. In 1.9 it went on: to keep that, set `pauseOnBackground` to `false`. See [Audio](/docs/features/extend/alphatabview-android#audio).
+* Android: remove code that reaches the internal class `AlphaTabRenderSurface` through reflection, for example to set the size. The class is gone, and the view has the full size of the score.
+* Android: `api.load` and `api.loadSoundFont` work with URIs, streams and bytes. Remove your workarounds.
+* Kotlin: a `when` over `PlayerMode` without `else` needs the new values `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`.
+* Kotlin: a `when` over `AlphaTabErrorType` without `else` needs the new value `BackingTrack`.
+
+#### Apps that create or change scores {#upgrade-scores}
+
+* `bar.voices[1]` can be missing: bars contain only the voices they use. Check `bar.voices.length`. `nextBeat` and `previousBeat` are `null` where the next bar does not have the voice. See [Traversal shortcuts](/docs/features/extend/traversing-and-mutating-the-model#traversal-shortcuts).
+* alphaTex: write `r` for a rest. `()` is an [empty beat](/docs/alphatex/document-structure#beat-content-required) and draws nothing.
+* A dip or bend release with two points, such as `{tb (dip 0 -4)}` in alphaTex, returns to its start. In 1.9 it stayed at the last value: for that, write `dive` or `bend`.
+* You create rests in code: leave [`Beat.isEmpty`](/docs/reference/types/model/beat/#isempty) at `false`. Tabs without standard notation do not draw empty beats either.
+* Call `score.finish(settings)` after a change. `finish` of a single bar or voice no longer links the beats, so ties and slides would find no partner. See [Change a score](/docs/features/extend/traversing-and-mutating-the-model#change-a-score).
+* Score JSON that 1.9 wrote loses slurs and some links between notes. Store scores as Guitar Pro or alphaTex files, see [Score to JSON](/docs/features/export/score-to-json).
+* alphaTex `\lyrics` belongs to the staff where it is written, not to the first staff of the track. In the beat property `lyrics`, a trailing `-` or `_`, a `~` and a backslash have a meaning, see [Lyric syntax](/docs/features/render/coverage-lyrics#syntax).
+* `Beat.lyrics` returns syllables with a hyphen as `Ve-` in every format. MusicXML lyrics on rests are not loaded.
+* `Lyrics.chunks` is read-only. Assign [`Lyrics.text`](/docs/reference/types/model/lyrics/#text), or change single syllables with [`setSyllable`](/docs/reference/types/model/lyrics/#setsyllable).
+* Assign a new array to [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) or `Tuning.tunings` to change a tuning. Changing a value inside of `tunings` has no effect.
+* You create drum notes in code: a track without `percussionArticulations` uses the ids of the default drum kit in the Guitar Pro export too, such as `36` for the kick. If your app stores positions in the list instead, call `track.registerDefaultPercussionArticulations()` before you add notes.
+* The first beat of a track has no automation that repeats the instrument of the track. Read it from `track.playbackInfo.program`. Drum tracks keep their program, it selects the drum kit ([#3129](https://github.com/CoderLine/alphaTab/pull/3129)).
+* You create grace notes in code: set [`Beat.duration`](/docs/reference/types/model/beat/#duration), or they are drawn as quarters. For the look of 1.9, use an eighth for one, 16ths for two and 32nds for more. Set [`Beat.graceSlash`](/docs/reference/types/model/beat/#graceslash) for the slash.
+* A duration that alphaTex writes on a grace beat is drawn. Remove it to get the automatic value. Grace notes at the end of a bar play before the bar line, so their `playbackStart` and `playbackDuration` differ.
+* You change the dynamics of a beat in code: also set [`beat.showDynamics`](/docs/reference/types/model/beat/#showdynamics) to `true`, or the marking is not drawn in alphaTex, Capella, MusicXML and TablEdit songs. In Guitar Pro 3 to 5 songs, `score.stylesheet.hideDynamics` must be `false` too.
+* When a song starts with grace notes, [`timePosition`](/docs/reference/api/timeposition) counts from the first beat, and the time is negative while they play.
+* The volume and the balance of Guitar Pro 6 to 8 tracks can have fractions. Round them before you show them.
+* `bendPoints` and `whammyBarPoints` of a curve that ends in a hold end where the hold starts, so the last offset can be below 60.
+* You edit exported Guitar Pro files: the ids in `score.gpif` count from 0 in the order of the score, and sounds have the paths of Guitar Pro. Find a sound by its `<MIDI>` program. Remove your own corrections of harmonics and volume changes.
+* You read the vibrato of Guitar Pro 3 files: finger vibrato is in [`Note.vibrato`](/docs/reference/types/model/note/#vibrato), not in `Beat.vibrato`. Wide vibrato of Guitar Pro 3 to 5 files is `VibratoType.Wide` in [`Beat.vibrato`](/docs/reference/types/model/beat/#vibrato), not `Slight`.
+* You edit exported MIDI files: channels without notes are left out, and every track starts with its name. If you insert track names yourself, remove that code.
+* MusicXML: cue notes are shown at a small size, and they and the staves for alternate, cue, ossia and editorial notation are silent. To play them, set [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) to `null` and [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular`, and call [`loadMidiForScore`](/docs/reference/api/loadmidiforscore).
+* MusicXML files without a time signature do not show 4/4 anymore. The numbers in the [master bar](/docs/reference/types/model/masterbar) then only give the length of the bar, and the bar hides them in its display settings. A Guitar Pro export shows them as time signatures. See [Files without a time signature](/docs/formats/musicxml#no-time-signature).
+* MusicXML: remove code that swaps the direction of arpeggios or replaces no-break spaces in titles and names. `Beat.text` can contain several texts, and `Chord.name` the bass note.
+* `IOHelper.iterateCodepoints` is removed. Use [`IOHelper.toCodepoints`](/docs/reference/types/io/iohelper/#tocodepoints), which returns an array.
+
+#### Your own player, canvas or UI {#upgrade-own-code}
+
+* `AlphaSynthBase`, `AlphaSynthWebWorkerApi`, the Web Audio outputs and `CircularSampleBuffer` are removed. Create the player with [`AlphaSynth.createWithPlatformOutput`](/docs/reference/types/synth/alphasynth#createwithplatformoutput). The Audio Worklet processor has the name `alphasynth`.
+* [`api.player.output`](/docs/reference/types/synth/ialphasynth#output) no longer receives the samples: `addSamples` is not called, and `sampleRequest` does not fire. To record the sound, use the [audio export](/docs/reference/api/exportaudio) or, on the web, an audio node at `output.destination`.
+* Web: `output.context` is read-only, do not close it. To insert effects, set `output.destination` instead of connecting the inner nodes. `activate()` takes no callback; listen to the `statechange` event of the context. See [Effects and own sounds](/docs/features/play-sync/effects-and-own-sounds).
+* You implement [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), for example as a test double: add the new members `isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`, `enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`, `releaseOneTimeSynthesizer`, `createAudioExporter`, `setChannelProgram` and `setChannelBalance`. Keep the MIDI that arrives before your player is ready, it is sent only once.
+* [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the position of a seek are reported before `play()`, `pause()`, `stop()` and the position setters return. Do not wait for them after the call.
+* The UI facade (`IUiFacade`) changed: you cannot implement your own anymore. Instead of `api.uiFacade.createWorkerAudioExporter(…)`, call `api.player.createAudioExporter()`. Custom scroll handlers keep working.
+* You subclass the API object: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) does not see the load of [`player.soundFont`](/docs/reference/settings/player/soundfont), and an override of [`updateSettings`](/docs/reference/api/updatesettings) must pass the new parameter `change` on.
+* You implement [`ICanvas`](/docs/reference/types/platform/icanvas): `fillText` must support `TextBaseline.Alphabetic`, which lyrics use.
+* `Color.toJson` returns text for CSS colors. Its type is `unknown` in TypeScript, `object?` in C# and `Any?` in Kotlin.
+
+If you play without the API object, move your code like this. The [low-level API guide](/docs/guides/lowlevel-apis#alphasynth) shows the new way.
+
+| 1.9 | 1.10 |
+|---|---|
+| `new AlphaSynthWebWorkerApi(output, script, logLevel)` (web) | `AlphaSynth.createWithPlatformOutput(settings)` |
+| `new AlphaSynth(new NAudioSynthOutput())` (.NET) | `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` from `AlphaTab.Windows` |
+| `new AlphaSynth(myOutput)` | unchanged |
+| a hidden `AlphaTabApi` that only plays sounds | `AlphaSynth.createWithPlatformOutput(settings)`, see [Single sounds](/docs/guides/lowlevel-apis#single-sounds) |
+| `AlphaSynth.exportAudio`, `AlphaSynthAudioExporter` | unchanged; in the background: `player.createAudioExporter()` |
+| `AlphaSynth.prototype.exportAudio.call(null, …)` (JavaScript) | [`AlphaSynthAudioExporter`](/docs/guides/lowlevel-apis#headless-audio-export); the old call still works |
+
+#### Deprecations {#upgrade-deprecations}
+
+The deprecated members still work, except where the table says that they have no effect.
+
+| Deprecated | Use instead |
+|---|---|
+| `Tuning.noteNames`, `getTextForTuning`, `getTextPartsForTuning` | [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) |
+| `Note.isStaccato` | [`Note.staccato`](/docs/reference/types/model/note/#staccato) |
+| `Beat.lyrics` | [`Lyrics.getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat) and [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat) of the verses in `Staff.lyrics` |
+| `Track.applyLyrics` | `staves[0].lyrics` |
+| `Lyrics.finish`, `Lyrics.chunks` | not needed; [`getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`getConnector`](/docs/reference/types/model/lyrics/#getconnector) |
+| `IAlphaTexImporterState.lyrics` | [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics) |
+| `id` of `Bar`, `Voice`, `Beat`, `Note` and `GraceGroup`, `Score.resetIds()` | the object itself, or its position in the score; ids can repeat |
+| [`settings.exporter`](/docs/reference/settings#exporter) | the [settings of the exporter](/docs/features/export/export-to-alphatex#formatting-knobs) |
+| [`api.container`](/docs/reference/api/container), [`api.canvasElement`](/docs/reference/api/canvaselement) | your own reference to the element or control; removed in 2.0 |
+| `NAudioSynthOutput` (.NET) | `DirectSoundSynthDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control) |
+| `sonivox.sf2`, `sonivox.sf3` | `default.sf3`; removed in 2.0 |
+| [`notation.slurHeight`](/docs/reference/settings/notation/slurheight) | none; has no effect |
+| [`importer.mergePartGroupsInMusicXml`](/docs/reference/settings/importer/mergepartgroupsinmusicxml) | none; has had no effect since 1.5. Every part of a MusicXML file is a track of its own |
+| [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) | none; has no effect. The position is reported several times per second, and the cursor still moves smoothly |
+
+#### Packages {#upgrade-packages}
+
+* alphaSkia: install version 4.1.157 or newer of the alphaSkia packages you add yourself, on npm, NuGet and Maven. With older ones, characters such as ♭ and ♯ can be drawn as empty boxes ([#3112](https://github.com/CoderLine/alphaTab/pull/3112)).
+* npm: `monaco-editor` (`^0.58.0`) is a peer dependency of `@coderline/alphatab-monaco`. Add it to your project if your package manager does not install peer dependencies ([#3132](https://github.com/CoderLine/alphaTab/pull/3132)).
+* npm: the type declarations are built with TypeScript 7 and check with TypeScript 6 and 7 ([#3094](https://github.com/CoderLine/alphaTab/pull/3094)).
+* npm: the license files of the Sonivox SoundFonts have the names `sonivox-LICENSE.txt` and `sonivox-README.md`.
+* NuGet and Maven: the default SoundFont is a package of its own, `AlphaTab.SoundFont` and `net.alphatab:alphaTab-soundfont`. The controls bring it along. If your app loads its own SoundFont, leave it out: see [Default SoundFont for .NET](/docs/getting-started/installation-net#default-soundfont) and [for Android](/docs/getting-started/installation-kotlin#default-soundfont).
+* NuGet: `AlphaTab` contains builds for `netstandard2.0`, `net8.0` and `net10.0`. The `netstandard2.0` build, which .NET Framework, Mono and Unity use, now depends on `System.Memory`.
+* NuGet: `WasapiSynthDevice` and `AlsaSynthDevice` in the `net10.0` build need `NAudio.Wasapi` or `NAudio.Alsa` 3 in console apps and servers.
+* Android: `net.alphatab:alphaTab` depends on `net.alphatab:alphaTab-core` and `net.alphatab:alphaTab-soundfont`. Add both yourself if your build does not resolve transitive dependencies.
+* The packages are larger than in 1.9. On the web, serve the scripts compressed and let the browser cache the SoundFont. On .NET and Android, leave the default SoundFont out if your app loads its own.

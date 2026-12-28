@@ -1,0 +1,29 @@
+name: Set up C#
+description: >-
+  Restores the generated C# sources of the transpile job, stamps the version and sets up the .NET SDKs. Runs on
+  Linux and Windows.
+inputs:
+  dotnet-version:
+    description: The dotnet-version list of actions/setup-dotnet
+    required: true
+  version:
+    description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: csharp-generated
+        path: packages/csharp/src
+    # the script needs no dependencies; unquoted, so 'alpha 123' passes two arguments
+    - if: inputs.version != ''
+      shell: bash
+      run: node scripts/update-version.mjs $VERSION
+      env:
+        VERSION: ${{ inputs.version }}
+    # Keeps the image's SDKs where they satisfy the versions.
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}
+        check-latest: false

@@ -44,6 +44,7 @@ export {
     AlphaTexDiagnosticBag,
     AlphaTexDiagnosticCode,
     AlphaTexDiagnosticsSeverity,
+    type AlphaTexNoteLink,
     AlphaTexStaffNoteKind,
     AlphaTexStaffType,
     AlphaTexVoiceMode,

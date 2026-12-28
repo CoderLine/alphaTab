@@ -313,11 +313,11 @@ function collectFeatureRows(
 // and FileFormatFeatureGroup) and is rendered only when a tooltip opens. Returning
 // null keeps react-tooltip from opening an empty tooltip.
 function renderFeatureTooltip(
-  content: string | null,
-  anchor: HTMLElement | null
+  content: React.ReactNode,
+  anchor: Element | null
 ): React.ReactNode {
-  const since = anchor?.dataset.tooltipSince;
-  const statistics = anchor?.dataset.tooltipStatistics;
+  const since = anchor?.getAttribute("data-tooltip-since") ?? undefined;
+  const statistics = anchor?.getAttribute("data-tooltip-statistics");
   if (!content && !since && !statistics) {
     return null;
   }

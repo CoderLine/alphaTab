@@ -1,25 +1,35 @@
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
-import { type IEventEmitterOfT, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import type { IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Track } from '@coderline/alphatab/model/Track';
+import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
-import { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
+import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
+import type { IBrowserUiFacade } from '@coderline/alphatab/platform/javascript/IBrowserUiFacade';
+import type { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { AudioExportOptions, type IAudioExporter } from '@coderline/alphatab/synth/IAudioExporter';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
-import { Logger } from '@coderline/alphatab/Logger';
-import { FileLoadError } from '@coderline/alphatab/FileLoadError';
 
 /**
  * @target web
  * @public
  */
 export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
+    /**
+     * @inheritdoc
+     */
+    declare public readonly uiFacade: IBrowserUiFacade;
+
     /**
      * Initializes a new instance of the {@link AlphaTabApi} class.
      * @param element The HTML element into which alphaTab should be initialized.
@@ -33,14 +43,36 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      */
     public constructor(element: HTMLElement, options: SettingsJson | Settings) {
         super(new BrowserUiFacade(element), options);
+        this.soundFontLoad = (this.platform as BrowserPlatformFacade).soundFontLoad;
+        // the canvas is recreated when the render engine changes
+        this.renderer.preRender.on(() => {
+            const renderer = (this.renderer as ScoreRendererWrapper).instance;
+            if (renderer instanceof ScoreRenderer && renderer.canvas instanceof Html5Canvas) {
+                renderer.canvas.container = element;
+            }
+        });
     }
 
     /**
      * @inheritdoc
      */
     public override tex(tex: string, tracks?: number[] | 'all'): void {
-        const browser: BrowserUiFacade = this.uiFacade as BrowserUiFacade;
-        super.tex(tex, browser.parseTracks(tracks));
+        super.tex(tex, BrowserPlatformFacade.parseTracks(tracks));
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public override updateSettings(change?: ((settings: Settings) => void) | SettingsJson | Settings): void {
+        if (typeof change === 'object') {
+            const resources = this.settings.display.resources;
+            const musicFont = resources.smuflFontFamilyName;
+            SettingsSerializer.fromJson(this.settings, change);
+            // names the music font loaded for this API object, which other settings objects do not know
+            resources.smuflFontFamilyName = musicFont;
+            change = undefined;
+        }
+        super.updateSettings(change);
     }
 
     /**
@@ -57,6 +89,10 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * * The stretch force is reduced to 0.8
      * * The width is optimized to A4. Portrait if the page-layout is used, landscape if the horizontal-layout is used.
      *
+     * Browsers open the window only in response to a user action like a click. If it is blocked, the {@link error} event
+     * is raised. To print the page itself instead, follow the
+     * [related guide](https://www.alphatab.net/docs/features/interact/lazy-loading#print-pdf-and-screenshots).
+     *
      * @category Methods - Core
      * @since 0.9.4
      * @example
@@ -69,7 +105,16 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      */
     public print(width?: string, additionalSettings: unknown = null): void {
         // prepare a popup window for printing (a4 width, window height, centered)
-        const preview: Window = window.open('', '', 'width=0,height=0')!;
+        const preview = window.open('', '', 'width=0,height=0');
+        if (!preview) {
+            this.onError(
+                new AlphaTabError(
+                    AlphaTabErrorType.General,
+                    'The print window was blocked. Call print() from a click handler and allow popups for this page.'
+                )
+            );
+            return;
+        }
         const a4: HTMLElement = preview.document.createElement('div');
         if (width) {
             a4.style.width = width;
@@ -101,6 +146,8 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
           <body></body>
         </html>
         `);
+        // Firefox keeps `document.fonts.ready` of an open document pending
+        preview.document.close();
         const score = this.score;
         if (score) {
             if (score.artist && score.title) {
@@ -165,6 +212,10 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * Please be aware that SMF1.0 does not support bends per note which might result in wrong bend effects
      * in case multiple bends are applied on the same beat (e.g. two notes bending or vibrato + bends).
      *
+     * @param format The format of the file. By default every track of the song is a MIDI track with its name;
+     * {@link MidiFileFormat.SingleTrackMultiChannel} writes one track with all events. The default before 1.10 was
+     * a single track.
+     *
      * @category Methods - Core
      * @since 1.3.0
      * @example
@@ -174,14 +225,14 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * api.downloadMidi();
      * ```
      */
-    public downloadMidi(format: MidiFileFormat = MidiFileFormat.SingleTrackMultiChannel): void {
+    public downloadMidi(format: MidiFileFormat = MidiFileFormat.MultiTrack): void {
         if (!this.score) {
             return;
         }
 
         const midiFile: MidiFile = new MidiFile();
         midiFile.format = format;
-        const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile, true);
+        const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile);
         const generator: MidiFileGenerator = new MidiFileGenerator(this.score, this.settings, handler);
         generator.generate();
         const binary: Uint8Array = midiFile.toBinary();
@@ -203,7 +254,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackMute(tracks: Track[], mute: boolean): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackMute(trackList, mute);
     }
 
@@ -211,7 +262,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackSolo(tracks: Track[], solo: boolean): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackSolo(trackList, solo);
     }
 
@@ -219,8 +270,15 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackVolume(tracks: Track[], volume: number): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackVolume(trackList, volume);
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public override async exportAudio(options: Partial<AudioExportOptions>): Promise<IAudioExporter> {
+        return await super.exportAudio(Object.assign(new AudioExportOptions(), options));
     }
 
     private _trackIndexesToTracks(trackIndexes: number[]): Track[] {
@@ -260,41 +318,19 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * });
      * ```
      */
-    public readonly soundFontLoad: IEventEmitterOfT<ProgressEventArgs> = new EventEmitterOfT<ProgressEventArgs>();
+    public readonly soundFontLoad: IEventEmitterOfT<ProgressEventArgs>;
 
     /**
      * Triggers a load of the soundfont from the given URL.
      * @param url The URL from which to load the soundfont
      * @param append Whether to fully replace or append the data from the given soundfont.
+     * @remarks
+     * Loading the deprecated `sonivox.sf2` or `sonivox.sf3` logs a warning once per URL; use `default.sf3`
+     * from the same folder of the package instead.
      * @category Methods - Player
      * @since 0.9.4
      */
     public loadSoundFontFromUrl(url: string, append: boolean): void {
-        const player = this.player;
-        if (!player) {
-            return;
-        }
-
-        Logger.debug('AlphaSynth', `Start loading Soundfont from url ${url}`);
-        const request: XMLHttpRequest = new XMLHttpRequest();
-        request.open('GET', url, true, null, null);
-        request.responseType = 'arraybuffer';
-        request.onload = _ => {
-            const buffer: Uint8Array = new Uint8Array(request.response);
-            this.loadSoundFont(buffer, append);
-        };
-        request.onerror = e => {
-            Logger.error('AlphaSynth', `Loading failed: ${(e as any).message}`);
-            (player.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(
-                new FileLoadError((e as any).message, request)
-            );
-        };
-        request.onprogress = e => {
-            Logger.trace('AlphaSynth', `Soundfont downloading: ${e.loaded}/${e.total} bytes`);
-            const args = new ProgressEventArgs(e.loaded, e.total);
-            (this.soundFontLoad as EventEmitterOfT<ProgressEventArgs>).trigger(args);
-            this.uiFacade.triggerEvent(this.container, 'soundFontLoad', args);
-        };
-        request.send();
+        (this.platform as BrowserPlatformFacade).loadSoundFontFromUrl(url, append);
     }
 }

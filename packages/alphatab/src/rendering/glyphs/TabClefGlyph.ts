@@ -10,11 +10,12 @@ export class TabClefGlyph extends MusicFontGlyph {
     constructor(x: number, y: number) {
         super(x, y, 1, MusicFontSymbol.SixStringTabClef);
     }
+    public static getSymbol(stringCount: number): MusicFontSymbol {
+        return stringCount <= 4 ? MusicFontSymbol.FourStringTabClef : MusicFontSymbol.SixStringTabClef;
+    }
+
     public override doLayout(): void {
-        this.symbol =
-            this.renderer.bar.staff.tuning.length <= 4
-                ? MusicFontSymbol.FourStringTabClef
-                : MusicFontSymbol.SixStringTabClef;
+        this.symbol = TabClefGlyph.getSymbol(this.renderer.bar.staff.tuning.length);
         this.center = true;
         super.doLayout();
         this.width = this.renderer.smuflMetrics.glyphWidths.get(MusicFontSymbol.GClef)!;

@@ -98,14 +98,14 @@ export class PartConfiguration {
 
         const scoreViewCount: number = IOHelper.readInt32BE(readable);
 
-        for (let i: number = 0; i < scoreViewCount; i++) {
+        for (let i = 0; i < scoreViewCount; i++) {
             const scoreView = new PartConfigurationScoreView();
             this.scoreViews.push(scoreView);
 
             scoreView.isMultiRest = GpBinaryHelpers.gpReadBool(readable);
 
             const trackViewGroupCount: number = IOHelper.readInt32BE(readable);
-            for (let j: number = 0; j < trackViewGroupCount; j++) {
+            for (let j = 0; j < trackViewGroupCount; j++) {
                 let flags: number = readable.readByte();
                 // enable at least standard notation
                 if (flags === 0) {

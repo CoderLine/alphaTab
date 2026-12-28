@@ -23,7 +23,7 @@ export class Deflater {
     // the LZ77 symbols of the current block: literal byte or match length, and the match distance (0 for literals)
     private _symbols = new Int32Array(Deflater._maxSymbols);
     private _distances = new Int32Array(Deflater._maxSymbols);
-    private _symbolCount = 0;
+    private _symbolCount: int32 = 0;
     private _literalFrequencies = new Int32Array(286);
     private _distanceFrequencies = new Int32Array(30);
 
@@ -49,9 +49,9 @@ export class Deflater {
     private _distanceCodeLookup = new Uint8Array(512);
 
     private _output = new Uint8Array(0);
-    private _outputPos = 0;
-    private _bitBuffer = 0;
-    private _bitCount = 0;
+    private _outputPos: int32 = 0;
+    private _bitBuffer: int32 = 0;
+    private _bitCount: int32 = 0;
 
     public constructor() {
         const fixed = DeflateFormat.fixedCodeLengths();
@@ -86,7 +86,7 @@ export class Deflater {
      * @returns The compressed data.
      */
     public deflate(data: Uint8Array): Uint8Array {
-        const n = data.length;
+        const n: int32 = data.length;
         this._output = new Uint8Array((n >> 2) + 256);
         this._outputPos = 0;
         this._bitBuffer = 0;
@@ -97,19 +97,19 @@ export class Deflater {
         this._distanceFrequencies.fill(0);
 
         // the block covers the input from blockStart up to consumed (the bytes covered by its symbols)
-        let blockStart = 0;
-        let consumed = 0;
+        let blockStart: int32 = 0;
+        let consumed: int32 = 0;
 
         // lazy evaluation: the byte before pos is pending, either as literal or as start of the match prevLength/prevDistance
         let hasPending = false;
-        let prevLength = 0;
-        let prevDistance = 0;
+        let prevLength: int32 = 0;
+        let prevDistance: int32 = 0;
 
-        let pos = 0;
+        let pos: int32 = 0;
         while (pos < n) {
-            let match = 0;
+            let match: int32 = 0;
             if (n - pos >= 3) {
-                const candidate = this._insert(data, pos);
+                const candidate: int32 = this._insert(data, pos);
                 // a long enough pending match is taken without looking for a better one
                 if (candidate >= 0 && prevLength < 16) {
                     match = this._findMatch(data, pos, candidate, prevLength);
@@ -165,9 +165,9 @@ export class Deflater {
      * Inserts the 3-byte sequence at pos into the hash chains.
      * @returns The previous position with the same hash or -1.
      */
-    private _insert(data: Uint8Array, pos: number): number {
-        const hash = ((data[pos] << 10) ^ (data[pos + 1] << 5) ^ data[pos + 2]) & 32767;
-        const candidate = this._head[hash];
+    private _insert(data: Uint8Array, pos: int32): int32 {
+        const hash: int32 = ((data[pos] << 10) ^ (data[pos + 1] << 5) ^ data[pos + 2]) & 32767;
+        const candidate: int32 = this._head[hash];
         this._prev[pos & 32767] = candidate;
         this._head[hash] = pos + 1;
         return candidate - 1;
@@ -177,22 +177,23 @@ export class Deflater {
      * Searches the hash chain for the longest match at pos which is longer than the pending match.
      * @returns The match as `distance << 9 | length` or 0 if there is none.
      */
-    private _findMatch(data: Uint8Array, pos: number, candidate: number, prevLength: number): number {
-        const maxLength = Math.min(258, data.length - pos);
-        let best = prevLength >= 3 ? prevLength : 2;
+    private _findMatch(data: Uint8Array, pos: int32, candidate: int32, prevLength: int32): int32 {
+        const dataLength: int32 = data.length;
+        const maxLength: int32 = Math.min(258, dataLength - pos);
+        let best: int32 = prevLength >= 3 ? prevLength : 2;
         if (best >= maxLength) {
             return 0;
         }
-        const nice = Math.min(128, maxLength);
+        const nice: int32 = Math.min(128, maxLength);
         // positions in the window are newer than pos - 32768: the prev slot of pos - 32768 was just reused for pos
-        const limit = Math.max(pos - 32768, -1);
-        let chain = prevLength >= 8 ? 32 : 128;
-        let bestDistance = 0;
-        let c = candidate;
+        const limit: int32 = Math.max(pos - 32768, -1);
+        let chain: int32 = prevLength >= 8 ? 32 : 128;
+        let bestDistance: int32 = 0;
+        let c: int32 = candidate;
         while (c > limit && chain > 0) {
             chain--;
             if (data[c + best] === data[pos + best] && data[c] === data[pos] && data[c + 1] === data[pos + 1]) {
-                let length = 2;
+                let length: int32 = 2;
                 while (length < maxLength && data[c + length] === data[pos + length]) {
                     length++;
                 }
@@ -204,7 +205,7 @@ export class Deflater {
                     }
                 }
             }
-            const next = this._prev[c & 32767] - 1;
+            const next: int32 = this._prev[c & 32767] - 1;
             if (next >= c) {
                 break;
             }
@@ -217,14 +218,14 @@ export class Deflater {
         return (bestDistance << 9) | best;
     }
 
-    private _tallyLiteral(literal: number) {
+    private _tallyLiteral(literal: int32) {
         const i = this._symbolCount++;
         this._symbols[i] = literal;
         this._distances[i] = 0;
         this._literalFrequencies[literal]++;
     }
 
-    private _tallyMatch(length: number, distance: number) {
+    private _tallyMatch(length: int32, distance: int32) {
         const i = this._symbolCount++;
         this._symbols[i] = length;
         this._distances[i] = distance;
@@ -232,8 +233,8 @@ export class Deflater {
         this._distanceFrequencies[this._distanceCode(distance)]++;
     }
 
-    private _distanceCode(distance: number): number {
-        const d = distance - 1;
+    private _distanceCode(distance: int32): int32 {
+        const d: int32 = distance - 1;
         return this._distanceCodeLookup[d < 256 ? d : 256 + (d >> 7)];
     }
 
@@ -311,7 +312,7 @@ export class Deflater {
             output[this._outputPos++] = nlength & 0xff;
             output[this._outputPos++] = nlength >> 8;
             output.set(data.subarray(start, end), this._outputPos);
-            this._outputPos += length;
+            this._outputPos += length | 0;
         } else if (fixedBits <= dynamicBits) {
             this._ensureCapacity((fixedBits >> 3) + 8);
             this._writeBits(isFinal | 2, 3);
@@ -363,8 +364,8 @@ export class Deflater {
         const distanceTable = DeflateFormat.distanceTable;
         const count = this._symbolCount;
         for (let i = 0; i < count; i++) {
-            const symbol = this._symbols[i];
-            const distance = this._distances[i];
+            const symbol: int32 = this._symbols[i];
+            const distance: int32 = this._distances[i];
             if (distance === 0) {
                 this._writeBits(literalCodes[symbol], literalLengths[symbol]);
             } else {
@@ -575,7 +576,7 @@ export class Deflater {
 
     private _writeBits(value: number, count: number) {
         this._bitBuffer = this._bitBuffer | (value << this._bitCount);
-        this._bitCount += count;
+        this._bitCount += count | 0;
         while (this._bitCount >= 8) {
             this._output[this._outputPos++] = this._bitBuffer & 0xff;
             this._bitBuffer = this._bitBuffer >> 8;

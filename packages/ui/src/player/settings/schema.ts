@@ -1,5 +1,6 @@
 import type * as alphaTab from '@coderline/alphatab';
 import type { Settings, model } from '@coderline/alphatab';
+import type { ScoreExportSettings } from '../../state/exports';
 
 /** The alphaTab module namespace; entries read enums and model classes from it. */
 type AlphaTabModule = typeof alphaTab;
@@ -24,10 +25,10 @@ export type SettingControl =
  * - `midi` regenerates the playback, `renderMidi` does both
  * - `player` recreates the audio player (settings alphaTab reads only when creating one)
  * - `reload` re-imports the open file (importer settings)
- * - `none` is read on demand, e.g. by the exporters
+ * - `export` edits the store's export options, which the next export reads
  * - `stylesheet` edits the loaded score
  */
-export type SettingEffect = 'render' | 'apply' | 'midi' | 'renderMidi' | 'player' | 'reload' | 'none' | 'stylesheet';
+export type SettingEffect = 'render' | 'apply' | 'midi' | 'renderMidi' | 'player' | 'reload' | 'export' | 'stylesheet';
 
 interface SettingBase {
     id: string;
@@ -37,7 +38,7 @@ interface SettingBase {
 }
 
 export interface SettingsEntry extends SettingBase {
-    effect: Exclude<SettingEffect, 'stylesheet'>;
+    effect: Exclude<SettingEffect, 'export' | 'stylesheet'>;
     read(settings: Settings): SettingValue;
     write(settings: Settings, value: SettingValue, module: AlphaTabModule): void;
 }
@@ -48,7 +49,13 @@ export interface StylesheetEntry extends SettingBase {
     write(score: model.Score, value: SettingValue): void;
 }
 
-export type SchemaEntry = SettingsEntry | StylesheetEntry;
+export interface ExportEntry extends SettingBase {
+    effect: 'export';
+    read(settings: ScoreExportSettings): SettingValue;
+    write(settings: ScoreExportSettings, value: SettingValue): void;
+}
+
+export type SchemaEntry = SettingsEntry | ExportEntry | StylesheetEntry;
 
 export interface SchemaGroup {
     id: string;
@@ -133,6 +140,19 @@ function font(path: string, label: string): SettingsEntry {
     };
 }
 
+/** A setting of the score exporters at `path` of {@link ScoreExportSettings}. */
+function exportOption(path: string, label: string, control: SettingControl, description?: string): ExportEntry {
+    return {
+        id: `exporter.${path}`,
+        label,
+        description,
+        control,
+        effect: 'export',
+        read: (s) => getPath(s, path) as SettingValue,
+        write: (s, v) => setPath(s, path, v),
+    };
+}
+
 function stylesheet(key: keyof model.RenderStylesheet & string, label: string, control: SettingControl): StylesheetEntry {
     return {
         id: `stylesheet.${key}`,
@@ -210,7 +230,7 @@ function staffEnum(config: StaffConfigKey, key: 'barNumber' | 'rhythm', label: s
     };
 }
 
-/** Layout and stave profile, shown in the quick section. */
+/** The layout, shown in the quick section. */
 export function buildQuickEntries(module: AlphaTabModule): SettingsEntry[] {
     return [
         enumSegmented('display.layoutMode', 'Layout', module.LayoutMode as unknown as EnumObject, [
@@ -218,17 +238,6 @@ export function buildQuickEntries(module: AlphaTabModule): SettingsEntry[] {
             ['Parchment', 'Parchment'],
             ['Horizontal', 'Horizontal'],
         ]),
-        {
-            ...plain('display.staveProfile', 'Staves', {
-                type: 'enum',
-                options: enumOptions(module.StaveProfile as unknown as EnumObject, {
-                    Default: 'As in the file',
-                    ScoreTab: 'Score and tab',
-                    TabMixed: 'Tab (score for others)',
-                }),
-            }),
-            description: '"As in the file" keeps the per-staff notation choices of the Tracks panel.',
-        },
     ];
 }
 
@@ -396,6 +405,7 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
                 plain('display.notationStaffPaddingTop', 'Notation staff top', NUMBER_MIN_0),
                 plain('display.notationStaffPaddingBottom', 'Notation staff bottom', NUMBER_MIN_0),
                 plain('display.trackStaffPaddingBetween', 'Between staves of a track', NUMBER_MIN_0),
+                plain('display.minStaffDistance', 'Minimum staff distance', NUMBER_MIN_0),
                 plain('display.effectStaffPaddingTop', 'Effect staff top', NUMBER_MIN_0),
                 plain('display.effectStaffPaddingBottom', 'Effect staff bottom', NUMBER_MIN_0),
                 plain('display.effectBandPaddingBottom', 'Effect band bottom', NUMBER_MIN_0),
@@ -458,7 +468,6 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             entries: [
                 plain('importer.encoding', 'Text encoding', { type: 'text', placeholder: 'utf-8' }, 'reload'),
                 plain('importer.gp3To5encoding', 'Text encoding (Guitar Pro 3–5)', { type: 'text', placeholder: 'windows-1252' }, 'reload'),
-                plain('importer.mergePartGroupsInMusicXml', 'Merge MusicXML part groups', { type: 'toggle' }, 'reload'),
                 plain('importer.beatTextAsLyrics', 'Beat texts as lyrics', { type: 'toggle' }, 'reload'),
                 plain('importer.maxDecodingBufferSize', 'Max. decoding buffer (bytes)', { type: 'number', min: 1024, step: 1024 }, 'reload'),
             ],
@@ -466,10 +475,11 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
         {
             id: 'exporter',
             title: 'Export',
-            description: 'Used by the alphaTex export and conversion.',
+            description: 'Used by the score downloads and the alphaTex conversion.',
             entries: [
-                plain('exporter.indent', 'Indent (negative: no formatting)', { type: 'number', min: -1, step: 1 }, 'none'),
-                plain('exporter.comments', 'Write comments', { type: 'toggle' }, 'none'),
+                exportOption('alphaTex.indent', 'Indent (alphaTex; negative: no formatting)', { type: 'number', min: -1, step: 1 }),
+                exportOption('alphaTex.comments', 'Write comments (alphaTex)', { type: 'toggle' }),
+                exportOption('gp7.showBackingTrackPanel', 'Show audio track panel (Guitar Pro)', { type: 'toggle' }, 'Only for files with an embedded backing track'),
             ],
         },
         {
@@ -502,6 +512,8 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
                 stylesheet('useSystemSignSeparator', 'System sign separator', { type: 'toggle' }),
                 stylesheet('globalDisplayTuning', 'Show guitar tuning', { type: 'toggle' }),
                 stylesheet('tuningDisplayMode', 'Tuning placement', { type: 'enum', options: enumOptions(m.TuningDisplayMode as unknown as EnumObject, { Score: 'Above the score', Staff: 'At the staff' }) }),
+                stylesheet('lyricsPlacement', 'Lyrics placement', { type: 'enum', options: enumOptions(m.LyricsPlacement as unknown as EnumObject, { Below: 'Below the staff', Above: 'Above the staff', Hidden: 'Hidden' }) }),
+                stylesheet('fullBarCenteringMode', 'Full-bar centering', { type: 'enum', options: enumOptions(m.FullBarCenteringMode as unknown as EnumObject, { None: 'Off', Rests: 'Rests', NotesAndRests: 'Notes and rests' }) }),
                 stylesheet('globalDisplayChordDiagramsOnTop', 'Chord diagrams on top', { type: 'toggle' }),
                 stylesheet('globalDisplayChordDiagramsInScore', 'Chord diagrams in the score', { type: 'toggle' }),
                 stylesheet('singleTrackTrackNamePolicy', 'Track names (single track)', { type: 'enum', options: enumOptions(m.TrackNamePolicy as unknown as EnumObject) }),

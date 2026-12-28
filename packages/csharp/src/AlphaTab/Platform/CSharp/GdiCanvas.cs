@@ -7,6 +7,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using GdiFont = System.Drawing.Font;
 using GdiFontStyle = System.Drawing.FontStyle;
 using GdiColor = System.Drawing.Color;
@@ -14,6 +15,7 @@ using String = AlphaTab.Core.EcmaScript.String;
 
 namespace AlphaTab.Platform.CSharp;
 
+[SupportedOSPlatform("windows")]
 internal sealed class GdiCanvas : ICanvas
 {
     private static readonly Graphics MeasurementGraphics;
@@ -112,6 +114,7 @@ internal sealed class GdiCanvas : ICanvas
     private double _currentY;
 
     private readonly StringFormat _stringFormat;
+    private readonly MeasuredText _measured = new MeasuredText(0, 0);
 
     private double _lineWidth;
     private GdiFont _font;
@@ -230,6 +233,10 @@ internal sealed class GdiCanvas : ICanvas
                     break;
                 case TextBaseline.Bottom:
                     _stringFormat.LineAlignment = StringAlignment.Far;
+                    break;
+                case TextBaseline.Alphabetic:
+                    // GDI has no baseline alignment, FillText moves the top of the cell up by the ascent
+                    _stringFormat.LineAlignment = StringAlignment.Near;
                     break;
             }
         }
@@ -463,16 +470,37 @@ internal sealed class GdiCanvas : ICanvas
     {
         x *= _scale;
         y *= _scale;
+        if (_textBaseline == TextBaseline.Alphabetic)
+        {
+            y -= CellAscent(_font);
+        }
 
         _graphics.DrawString(text, _font, _brush, new PointF((float)x, (float)y), _stringFormat);
     }
 
+    private static double CellAscent(GdiFont font)
+    {
+        return font.Size * font.FontFamily.GetCellAscent(font.Style) / font.FontFamily.GetEmHeight(font.Style);
+    }
+
+    private static double CellDescent(GdiFont font)
+    {
+        return font.Size * font.FontFamily.GetCellDescent(font.Style) / font.FontFamily.GetEmHeight(font.Style);
+    }
+
+    /// <remarks>
+    /// Ascent and descent are the cell metrics of the font, not the ink extents of the text.
+    /// </remarks>
     public MeasuredText MeasureText(string text)
     {
         lock (MeasurementGraphics)
         {
             var measured = MeasurementGraphics.MeasureString(text, _font, new PointF(0, 0), _stringFormat);
-            return new MeasuredText(measured.Width, measured.Height);
+            _measured.Width = measured.Width;
+            _measured.Height = measured.Height;
+            _measured.Ascent = CellAscent(_font);
+            _measured.Descent = CellDescent(_font);
+            return _measured;
         }
     }
 

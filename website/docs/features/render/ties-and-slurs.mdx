@@ -1,0 +1,129 @@
+---
+title: "Ties and slurs"
+description: "Examples of the ties and slurs alphaTab draws in piano, vocal and guitar music, how to write them in alphaTex, and how to set the direction of a curve."
+sidebar_custom_props:
+  feature_chapter: layout
+  feature_order: 46
+keywords:
+  - alphaTab
+  - ties
+  - slurs
+  - legato
+  - phrasing
+  - curve direction
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+import { AlphaTexSample } from '@site/src/components/AlphaTexSample';
+
+Curves show which notes belong together: one held note, one breath, one bow stroke, one movement of the fretting hand. You load or write the music, and alphaTab draws the curves around notes, stems and beams.
+
+<AlphaTab tex={true} tracks="all">{`
+\\title "Nocturne, Op. 9 No. 2" \\subtitle "Frédéric Chopin" \\tempo 60 \\hideDynamics
+\\track "Piano" \\staff {score} \\ks eb \\ts (12 8)
+\\ac Bb4{slur a}.8 | G5.4{d} G5{t}.8 F5.8 G5.8 F5.4{d} Eb5.4 Bb4{slur a}.8 |
+G5{slur b}.4 C5.8 C6.4 G5.8 Bb5.4{d} Ab5.4 G5{slur b}.8 |
+F5{slur c}.4{d} G5.4 D5.8 Eb5.4{d} C5{slur c}.4{d}
+`}</AlphaTab>
+
+One slur spans the whole phrase, from the upbeat to the last note. The tie of the first long note fits inside it.
+
+## Examples
+
+### Articulations and beams
+
+The slurs run over beams, sharps and barlines. Staccato dots and accents stay next to their notes.
+
+<AlphaTab tex={true} tracks="all">{`
+\\title "Rondo alla Turca" \\subtitle "Wolfgang Amadeus Mozart" \\tempo 120 \\hideDynamics
+\\track "Piano" \\staff {score} \\ts (2 4)
+\\ac B4{slur (a up)}.16 A4 G#4 A4 | C5{slur a st}.8 r D5{slur b}.16 C5 B4 C5 | E5{slur b st}.8 r F5{slur c}.16 E5 D#5 E5 |
+B5.16 A5 G#5 A5 B5 A5 G#5 A5 | C6{slur c ac}.4 A5{st}.8 C6{st} | B5{slur e}.8 A5{slur e st} G5{st} A5{st} | B5{slur f}.8 A5{slur f st} G5{st} A5{st} | B5{slur g}.8 A5{slur g st} G5{st} F#5{st} | E5{ac}.4
+`}</AlphaTab>
+
+### Two voices
+
+The upper voice has its curves above, the lower voice below, so singers find their part at a glance.
+
+<AlphaTab tex={true} tracks="all">{`
+\\title "Amazing Grace" \\subtitle "Traditional" \\tempo 84 \\hideDynamics
+\\track "Choir" \\staff {score} \\ks f \\ts (3 4)
+\\lyrics "A-ma-zing_ _ grace, how sweet the sound, that saved a_ _ wretch like me_ _"
+\\voice
+\\ac C5.4 | F5.2 A5{slur a}.8 F5{slur a} | A5.2 G5.4 | F5.2 D5.4 | C5.2 C5.4 | F5.2 A5{slur b}.8 F5{slur b} | A5.2 G5.4 | C6.2{d} | C6{t}.2
+\\voice
+\\ac A4.4 | A4.2 C5{slur c}.8 A4{slur c} | F5.2 E5.4 | D5.2 Bb4.4 | A4.2 A4.4 | A4.2 C5{slur d}.8 A4{slur d} | C5.2 B4.4 | (C5 E5).2{d} | (C5{t} E5{t}).2
+`}</AlphaTab>
+
+### Tied chords
+
+Every held note of a chord has its own tie, and the ties spread to both sides of the chord.
+
+<AlphaTab tex={true} tracks="all" settings={{ display: { barsPerRow: 2 } }}>{`
+\\title "Late Night Changes" \\tempo 118 \\tf triplet8th \\hideDynamics
+\\track "Piano" \\staff {score} \\ks f
+(F4 Bb4 D5).4{d ch "Gm7"} (F4 A4 D5).8 (F4{t} A4{t} D5{t}).2 | (E4 Bb4 D5).4{d ch "C13"} (E4 A4 D5).8 (E4{t} A4{t} D5{t}).2 |
+(E4 A4 C5 G5).4{d ch "Fmaj9"} (E4 G4 C5 A5).8 (E4{t} G4{t} C5{t} A5{t}).2 | (E4{t} G4{t} C5{t} A5{t}).1
+`}</AlphaTab>
+
+### Slurs across lines
+
+When a phrase continues on the next line, the slur leaves the first line open and arrives on the second one.
+
+<AlphaTab tex={true} tracks="all" settings={{ display: { barsPerRow: 2 } }}>{`
+\\title "Gymnopédie No. 1" \\subtitle "Erik Satie" \\tempo 66 \\hideDynamics
+\\track "Piano" \\staff {score} \\ks d \\ts (3 4)
+r.4 F#5{slur a} A5 | G5 F#5 C#5 | B4 C#5 D5 | A4{slur a}.2{d}
+\\staff {score} \\clef f4 \\ks d
+\\voice
+r.4{restDisplayPitch F3} (B3 D4 F#4).2 | r.4{restDisplayPitch F3} (A3 C#4 F#4).2 | r.4{restDisplayPitch F3} (B3 D4 F#4).2 | r.4{restDisplayPitch F3} (A3 C#4 F#4).2
+\\voice
+G2.2{d} | D2.2{d} | G2.2{d} | D2.2{d}
+`}</AlphaTab>
+
+### Hammer-ons, pull-offs and slides
+
+Guitar techniques get their curves on both staves. On the tablature, the curves follow the strings: above the upper strings, below the lower ones.
+
+<AlphaTab tex={true} tracks="all">{`
+\\title "Legato Licks" \\tempo 112 \\hideDynamics
+\\track "Guitar" \\staff {score tabs} \\ks g
+:8 {tu 3} 12.1{h} 15.1{h} 12.1 15.2{h} 12.2 14.3 12.2{h} 15.2{h} 12.2 14.3{h} 12.3 14.4 | :8 (12.4{h} 12.3{h}) (14.4 14.3) 12.2{sl} 15.2 :2 15.2{t v}
+`}</AlphaTab>
+
+## Write ties and slurs {#write}
+
+Guitar Pro, MusicXML and the other [supported formats](/docs/features/import-load/) bring their ties and slurs along. In alphaTex you write them on the notes:
+
+| Curve | alphaTex | How it works |
+| --- | --- | --- |
+| Tie | `C4 C4{t}` | [`t`](/docs/alphatex/note-properties#t) ties a note to the same note before it. On tablature, `5.3 -.3` does the same. |
+| Slur | `C4{slur a} D4 E4{slur a}` | The first and the last note have a [`slur`](/docs/alphatex/note-properties#slur) with the same name. |
+| Legato | `C4{legatoOrigin} D4` | [`legatoOrigin`](/docs/alphatex/beat-properties#legatoorigin) slurs a beat to the next one. Repeat it to go on over more beats. |
+| Hammer-on, pull-off | `5.3{h} 7.3{h} 5.3` | [`h`](/docs/alphatex/note-properties#h) connects a note to the next one on its string. |
+| Legato slide | `5.3{sl} 7.3` | [`sl`](/docs/alphatex/note-properties#sl) draws the slide and its curve. |
+
+<AlphaTexSample player={false}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.3 5.3{t} 7.3{slur a} 8.3{slur a} | 5.3{h} 7.3{h} 5.3{sl} 7.3
+`}</AlphaTexSample>
+
+## Set the direction {#explicit-direction}
+
+alphaTab picks the side of every curve. To put one on the other side, add `up` or `down`: for a tie on its second note, for a slur on its first one.
+
+<AlphaTexSample player={false}>{`
+\\track "Piano"
+\\staff {score}
+:4 C5 C5{t down} A4 A4{t up} | C5{slur (a down)} D5 E5 F5{slur a} | G4{legatoOrigin up} A4 :2 G4
+`}</AlphaTexSample>
+
+A direction in a MusicXML file is kept: alphaTab reads `orientation` and `placement` of `<tied>` and `<slur>`. Guitar Pro files have no direction. Hammer-ons, pull-offs and slides always use the automatic side.
+
+## Where to look next
+
+- [Effects and articulations](./coverage-effects-articulations#slides) — hammer-ons, pull-offs and slides with their labels.
+- [Numbered notation](./numbered-notation#ties-and-slurs) — ties and slurs above the digits.
+- [Lyrics](./coverage-lyrics) — text under the notes of a slur.
+- [`EngravingSettings`](/docs/reference/types/engravingsettings) — the thickness of ties and slurs, for example for small print.

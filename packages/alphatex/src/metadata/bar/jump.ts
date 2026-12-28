@@ -23,7 +23,7 @@ export const jump: MetadataTagDefinition = {
     \\ro \\rc 2 3.3*4 | 
         3.3*4 | 
         \\jump Segno 3.3*4 |
-        \\ro \rc 2 3.3*4 | 
+        \\ro \\rc 2 3.3*4 | 
         \\jump DaCoda 3.3*4 |
         3.3*4 | 3.3*4
         \\jump DalSegnoAlCoda 3.3*4 |

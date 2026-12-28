@@ -152,13 +152,13 @@ export class EffectBandContainer {
         }
     }
 
-    private static readonly _overhangRangeScratch: EffectBandXRange = { xStart: 0, xEnd: 0 };
+    private readonly _overhangRange: EffectBandXRange = { xStart: 0, xEnd: 0 };
 
     /**
      * Paints the bands which have glyphs left of the bar start.
      */
     public paintLeftOverhang(cx: number, cy: number, canvas: ICanvas) {
-        const range = EffectBandContainer._overhangRangeScratch;
+        const range = this._overhangRange;
         for (const effectBand of this._bands) {
             if (effectBand.computeLocalXRange(range) && effectBand.x + range.xStart < 0) {
                 ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, effectBand.voice, true);

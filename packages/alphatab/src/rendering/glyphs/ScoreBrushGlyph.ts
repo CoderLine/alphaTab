@@ -1,12 +1,12 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
 import { NoteVibratoGlyph } from '@coderline/alphatab/rendering/glyphs/NoteVibratoGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
-import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
-import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 
 /**
  * @internal
@@ -30,6 +30,26 @@ export class ScoreBrushGlyph extends Glyph {
         } else {
             this.width = 0;
         }
+    }
+
+    /** The top of the arpeggio line with its arrow; NaN for a beat that draws none. */
+    public override getBoundingBoxTop(): number {
+        return this._edge(true);
+    }
+
+    public override getBoundingBoxBottom(): number {
+        return this._edge(false);
+    }
+
+    private _edge(top: boolean): number {
+        if (this._noteVibratoGlyph === undefined) {
+            return Number.NaN;
+        }
+        const scoreBarRenderer = this.renderer as ScoreBarRenderer;
+        const lineSize: number = scoreBarRenderer.lineOffset;
+        const startY = scoreBarRenderer.getNoteY(this._beat.maxNote!, NoteYPosition.Bottom) - lineSize;
+        const endY = scoreBarRenderer.getNoteY(this._beat.minNote!, NoteYPosition.Top) + lineSize;
+        return this.y + (top ? Math.min(startY, endY) : Math.max(startY, endY));
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {

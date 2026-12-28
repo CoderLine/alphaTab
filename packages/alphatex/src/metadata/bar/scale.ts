@@ -5,7 +5,7 @@ export const scale: MetadataTagDefinition = {
     tag: '\\scale',
     snippet: '\\scale $1 $0',
     shortDescription: 'Adjusts the relative scale of the bar',
-    longDescription: `Adjusts the relative scale of the bar when using \`systemsLayoutMode: 'UseModelLayout'\` with the page layout.`,
+    longDescription: `Adjusts the relative scale of the bar in the parchment layout, or when using \`systemsLayoutMode: 'UseModelLayout'\` with the page layout. When the scales of a system that is not stretched to the full width (usually the last one) sum up to less than 1, the sum is the share of the available width its bars take.`,
     signatures: [
         {
             parameters: [

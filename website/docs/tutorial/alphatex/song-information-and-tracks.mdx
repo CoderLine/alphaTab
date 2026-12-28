@@ -1,0 +1,92 @@
+---
+title: Song information and tracks
+sidebar_position: 6
+description: Give an alphaTex song a title and artist, and add a second track with its own instrument and a tablature staff.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - title
+  - artist
+  - track
+  - instrument
+  - tablature
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you name the song and write it for two instruments: a piano melody and a bass line in tablature.
+
+You learn:
+
+- how score metadata such as `\title` and `\artist` describes the song;
+- how `\track` starts a new instrument and picks its sound;
+- how `\staff` chooses between standard notation and tablature.
+
+## Song information
+
+Score metadata tags describe the whole song. Write them at the very top, before the first note. `\title`, `\subtitle` and `\artist` take a text in double quotes, and alphaTab prints them above the music sheet. Tags such as `\tempo` from the previous step also go here when they apply from the first bar.
+
+## Tracks
+
+A [track](/docs/glossary#track) is one instrument of the song. Everything you wrote so far went into a track alphaTab created on its own. `\track` starts a track explicitly, with a name in quotes. The property `instrument` in curly braces picks the sound the player uses, by its General MIDI name or [program](/docs/glossary#program) number.
+
+The instrument also tells alphaTab how to read `fret.string`: an `electricbassfinger` track gets the four strings of a bass (string 1 is the high G string, string 4 the low E string) and a bass clef. Without an instrument, a track sounds and is tuned like a steel-string guitar.
+
+`\staff` with `{tabs}` shows only the tablature of a track; `{score}` shows only standard notation; `{score tabs}` shows both, which is what a fretted track shows without the tag.
+
+<AlphaTexLivePreview showCode={false} tracks="all" initialTex={`\\title "First Steps"
+\\artist "alphaTab tutorial"
+\\tempo 100
+\\track "Piano" { instrument acousticgrandpiano }
+:4 C4 E4 G4 E4 |
+F4 A4 :2 G4 |
+:8 E4 F4 :4 G4 C5 G4 |
+(C4 E4 G4).1
+\\track "Bass" { instrument electricbassfinger }
+\\staff {tabs}
+:2 3.3 3.3 |
+1.4 3.4 |
+3.4 :4 3.4 5.4 |
+:1 3.3`} />
+
+Each track starts again at bar 1, the same way a voice does. The time signature and the tempo belong to the whole song, so write them once, in the first track.
+
+alphaTab draws all tracks here because the editor on this page renders every track. An app renders the first track unless it picks others; the last step shows how.
+
+## Try it
+
+1. Add the subtitle "Tutorial song" under the title.
+2. Show the bass line as standard notation and tablature together.
+
+<details>
+<summary>Solution</summary>
+
+Add `\subtitle "Tutorial song"` after the title, and remove the `\staff {tabs}` line (or change it to `\staff {score tabs}`):
+
+```plain title="Solution"
+\title "First Steps"
+\subtitle "Tutorial song"
+\artist "alphaTab tutorial"
+\tempo 100
+\track "Piano" { instrument acousticgrandpiano }
+:4 C4 E4 G4 E4 |
+F4 A4 :2 G4 |
+:8 E4 F4 :4 G4 C5 G4 |
+(C4 E4 G4).1
+\track "Bass" { instrument electricbassfinger }
+\staff {score tabs}
+:2 3.3 3.3 |
+1.4 3.4 |
+3.4 :4 3.4 5.4 |
+:1 3.3
+```
+
+</details>
+
+## Go further
+
+- [Score metadata](/docs/alphatex/score-metadata): album, words, music, copyright and the layout options of the whole song.
+- [`\track`](/docs/alphatex/structural-metadata#track) and [`\staff`](/docs/alphatex/structural-metadata#staff): every property, including volume, mute and track colors.
+- [`\tuning`](/docs/alphatex/staff-metadata#tuning): other tunings and string counts, such as drop D or a seven-string guitar.
+- [Track and staff](/docs/how-alphatab-works#model-staff-vs-visual-staff): how a track, its staves and the drawn staves relate in alphaTab's data model.

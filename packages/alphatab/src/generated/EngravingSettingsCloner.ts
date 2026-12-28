@@ -3,7 +3,7 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { EngravingSettings } from "@coderline/alphatab/EngravingSettings";
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 /**
  * @internal
  */
@@ -24,16 +24,19 @@ export class EngravingSettingsCloner {
         clone.hairpinThickness = original.hairpinThickness;
         clone.legerLineThickness = original.legerLineThickness;
         clone.legerLineExtension = original.legerLineExtension;
+        clone.lyricLineThickness = original.lyricLineThickness;
         clone.octaveLineThickness = original.octaveLineThickness;
         clone.pedalLineThickness = original.pedalLineThickness;
         clone.repeatBarlineDotSeparation = original.repeatBarlineDotSeparation;
         clone.repeatEndingLineThickness = original.repeatEndingLineThickness;
+        clone.slurEndpointThickness = original.slurEndpointThickness;
         clone.slurMidpointThickness = original.slurMidpointThickness;
         clone.staffLineThickness = original.staffLineThickness;
         clone.stemThickness = original.stemThickness;
         clone.thickBarlineThickness = original.thickBarlineThickness;
         clone.thinBarlineThickness = original.thinBarlineThickness;
         clone.thinThickBarlineSeparation = original.thinThickBarlineSeparation;
+        clone.tieEndpointThickness = original.tieEndpointThickness;
         clone.tieMidpointThickness = original.tieMidpointThickness;
         clone.tupletBracketThickness = original.tupletBracketThickness;
         clone.stemUp = new Map(original.stemUp);
@@ -97,6 +100,7 @@ export class EngravingSettingsCloner {
         clone.beatContentPadding = original.beatContentPadding;
         clone.barlineContentPadding = original.barlineContentPadding;
         clone.stemFlagHeight = new Map(original.stemFlagHeight);
+        clone.numberedChordNoteGap = original.numberedChordNoteGap;
         return clone;
     }
 }

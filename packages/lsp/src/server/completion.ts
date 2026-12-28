@@ -20,6 +20,7 @@ import {
     type CompletionItem,
     CompletionItemKind,
     InsertTextFormat,
+    type Range,
     type RemoteConsole,
     type TextDocumentPositionParams,
     type TextDocuments,
@@ -173,29 +174,9 @@ function createBeatCompletions(
     const afterDuration = beat.beatMultiplier?.start?.offset ?? beat.beatEffects?.start?.offset ?? beat.end!.offset;
 
     if (beat.durationDot && beat.durationDot.start!.offset < offset && (offset <= afterDuration || !beat.beatEffects)) {
-        const replacement: TextEdit[] | undefined = beat.durationValue
-            ? [
-                  TextEdit.del({
-                      start: {
-                          line: beat.durationDot.end!.line - 1,
-                          character: beat.durationDot.end!.col - 1
-                      },
-                      end: {
-                          line: beat.durationValue!.end!.line - 1,
-                          character: beat.durationValue!.end!.col - 1
-                      }
-                  })
-              ]
-            : undefined;
-
+        const durationValue = beat.durationValue;
         completions.push(
-            ...durationCompletionItems.map(
-                d =>
-                    ({
-                        ...d,
-                        additionalTextEdits: replacement
-                    }) satisfies CompletionItem
-            )
+            ...durationCompletionItems.map(d => (durationValue ? replacingNode(d, durationValue, offset) : d))
         );
     }
 
@@ -220,28 +201,8 @@ function createDurationChangeCompletions(
     const completions: CompletionItem[] = [];
 
     if (!durationChange.properties || offset < durationChange.properties.start!.offset) {
-        const endOfValue = durationChange.properties?.start ?? durationChange.end!;
-        const replacement: TextEdit[] | undefined = durationChange.properties
-            ? [
-                  TextEdit.del({
-                      start: {
-                          line: durationChange.colon.start!.line - 1,
-                          character: durationChange.colon.start!.col - 1
-                      },
-                      end: {
-                          line: endOfValue.line - 1,
-                          character: endOfValue.col - 1
-                      }
-                  })
-              ]
-            : undefined;
-
-        completions.push(
-            ...durationCompletionItems.map(d => ({
-                ...d,
-                additionalTextEdits: replacement
-            }))
-        );
+        const value = durationChange.value;
+        completions.push(...durationCompletionItems.map(d => (value ? replacingNode(d, value, offset) : d)));
     } else if (
         durationChange.properties &&
         durationChange.properties.start!.offset < offset &&
@@ -281,6 +242,36 @@ function createNoteCompletions(
         );
     }
     return completions;
+}
+
+function nodeRange(node: alphaTab.importer.alphaTex.IAlphaTexAstNode): Range {
+    return {
+        start: {
+            line: node.start!.line - 1,
+            character: node.start!.col - 1
+        },
+        end: {
+            line: node.end!.line - 1,
+            character: node.end!.col - 1
+        }
+    };
+}
+
+/**
+ * Makes the completion replace the source of the node. The replacement is the text edit of the
+ * completion while the cursor is on the node, so editors filter by the text typed so far, otherwise an
+ * additional edit deleting the node.
+ */
+function replacingNode(
+    item: CompletionItem,
+    node: alphaTab.importer.alphaTex.IAlphaTexAstNode,
+    offset: number
+): CompletionItem {
+    const range = nodeRange(node);
+    if (node.start!.offset <= offset && offset <= node.end!.offset) {
+        return { ...item, textEdit: TextEdit.replace(range, item.insertText ?? item.label) };
+    }
+    return { ...item, additionalTextEdits: [TextEdit.del(range)] };
 }
 
 function propertyToCompletion(p: PropertyDefinition, more?: Partial<CompletionItem>): CompletionItem {
@@ -368,22 +359,9 @@ function createMetaDataCompletions(
 
         if (metaData) {
             const keepValues = metaData.arguments || metaData.properties;
-            completions = completions.map(c => ({
-                ...c,
-                insertText: keepValues ? c.label : c.insertText,
-                additionalTextEdits: [
-                    TextEdit.del({
-                        start: {
-                            line: metaData.tag.start!.line - 1,
-                            character: metaData.tag.start!.col - 1
-                        },
-                        end: {
-                            line: metaData.tag.end!.line - 1,
-                            character: metaData.tag.end!.col - 1
-                        }
-                    })
-                ]
-            }));
+            completions = completions.map(c =>
+                replacingNode({ ...c, insertText: keepValues ? c.label : c.insertText }, metaData.tag, offset)
+            );
         }
 
         return completions;
@@ -446,22 +424,7 @@ function createArgumentCompletions(
 
                 const values = parameterIndex !== undefined ? v.parameters[parameterIndex].values : undefined;
                 if (values) {
-                    return values.map(i =>
-                        valueItemToCompletion(i, {
-                            additionalTextEdits: [
-                                TextEdit.del({
-                                    start: {
-                                        line: value.start!.line - 1,
-                                        character: value.start!.col - 1
-                                    },
-                                    end: {
-                                        line: value.end!.line - 1,
-                                        character: value.end!.col - 1
-                                    }
-                                })
-                            ]
-                        })
-                    );
+                    return values.map(i => replacingNode(valueItemToCompletion(i), value, offset));
                 }
             }
         }
@@ -524,23 +487,7 @@ function createPropertyCompletions(
     const propCompletion =
         !property || (property.property.start!.offset <= offset && offset <= property.property.end!.offset);
     if (propCompletion) {
-        completions.push(
-            ...allPropCompletions.map(c => ({
-                ...c,
-                additionalTextEdits: [
-                    TextEdit.del({
-                        start: {
-                            line: property.property.start!.line - 1,
-                            character: property.property.start!.col - 1
-                        },
-                        end: {
-                            line: property.property.end!.line - 1,
-                            character: property.property.end!.col - 1
-                        }
-                    })
-                ]
-            }))
-        );
+        completions.push(...allPropCompletions.map(c => replacingNode(c, property.property, offset)));
         return completions;
     } else if (offset >= property.end!.offset) {
         completions.push(...allPropCompletions);

@@ -23,7 +23,7 @@ const OutputDeviceControls: React.FC = () => {
   const [devices, setDevices] = useState<alphaTab.synth.ISynthOutputDevice[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [supported, setSupported] = useState(true);
-  const [status, setStatus] = useState('press refresh to list devices');
+  const [status, setStatus] = useState('');
 
   useEffect(() => {
     setSupported(isSupported());
@@ -36,9 +36,9 @@ const OutputDeviceControls: React.FC = () => {
       setDevices(list);
       const def = list.find((d) => d.isDefault) ?? list[0];
       if (def) { setSelectedId(def.deviceId); }
-      setStatus(`${list.length} device(s)`);
+      setStatus(`${list.length} found`);
     } catch (err) {
-      setStatus(`enumerate failed: ${(err as Error).message}`);
+      setStatus(`Error: ${(err as Error).message}`);
     }
   }, [api]);
 
@@ -48,43 +48,42 @@ const OutputDeviceControls: React.FC = () => {
     const dev = devices.find((d) => d.deviceId === id) ?? null;
     try {
       await api.setOutputDevice(dev);
-      setStatus(`routing to: ${dev?.label ?? 'system default'}`);
+      setStatus(`playing on ${dev?.label || 'this device'}`);
     } catch (err) {
-      setStatus(`setOutputDevice failed: ${(err as Error).message}`);
+      setStatus(`Error: ${(err as Error).message}`);
     }
   };
 
   if (!supported) {
     return (
       <div className={styles.notice}>
-        This browser does not expose output-device selection (`AudioContext.setSinkId`).
-        Transport still works, but device switching is unavailable.
+        This browser cannot switch the output device. The song plays on the default device.
       </div>
     );
   }
 
   return (
-    <div className={styles.extras}>
-      <button className={styles.mixerBtn} onClick={refresh} disabled={!api}>
-        Refresh devices
+    <div className="demo-controls">
+      <button className="button button--secondary" onClick={refresh} disabled={!api}>
+        Find devices
       </button>
-      <label className={styles.fieldRow}>
-        Output device:
+      <label>
+        Output device
         <select
           value={selectedId}
           onChange={(e) => onSelect(e.target.value)}
           disabled={devices.length === 0}
         >
-          {devices.length === 0 && <option value="">(none listed)</option>}
+          {devices.length === 0 && <option value="">System default</option>}
           {devices.map((d) => (
             <option key={d.deviceId} value={d.deviceId}>
-              {d.label || d.deviceId}
+              {d.label || 'Unnamed device'}
               {d.isDefault ? ' (default)' : ''}
             </option>
           ))}
         </select>
       </label>
-      <span className={styles.badge}>{status}</span>
+      {status && <span className="demo-value">{status}</span>}
     </div>
   );
 };
@@ -93,7 +92,7 @@ const OutputDeviceControls: React.FC = () => {
 export const OutputDeviceDemo: React.FC<OutputDeviceDemoProps> = ({ file, tex, showCode = true }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

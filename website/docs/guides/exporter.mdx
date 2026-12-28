@@ -49,13 +49,9 @@ document.body.removeChild(a);
 
 ```cs
 var exporter = new AlphaTab.Exporter.Gp7Exporter();
-AlphaTab.Core.EcmaScript.Uint8Array data = exporter.export(api.Score, api.Settings);
-ArraySegment<byte> bytes = data.Data;
+AlphaTab.Core.EcmaScript.Uint8Array data = exporter.Export(api.Score, api.Settings);
 string fileName = api.Score.Title.Length > 0 ? api.Score.Title + ".gp" : "Untitled.gp";
-using(var fs = new System.IO.FileStream(fileName, System.IO.FileMode.Create)) 
-{
-    fs.Write(bytes.Array, bytes.Offset, bytes.Count);
-}
+System.IO.File.WriteAllBytes(fileName, System.Linq.Enumerable.ToArray<byte>(data));
 ```
 
 </TabItem>
@@ -66,14 +62,15 @@ using(var fs = new System.IO.FileStream(fileName, System.IO.FileMode.Create))
 Starting with 1.7.0 alphaTab can also export the data model to its own music notation language [alphaTex](/docs/alphatex/introduction).
 The exporter supports all features which the importer can also handle. If you find something, please open a feature request. 
 
-Via the exporter settings [`settings.exporter`](/docs/reference/settings.mdx#exporter) the format of the exported code can be adjusted.
+The settings passed to the exporter constructor ([`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings)) adjust the format of the exported code.
 Especially the `comments` can be quite useful for alphaTex beginners to learn about the syntax.
+Before 1.10.0 these settings were [`settings.exporter`](/docs/reference/settings#exporter), which is deprecated.
 
 While you can use the standard `export` to export the code into a byte array, you can also use `exportToString` to get the alphaTex code
 back as plain string.
 
 ```js
-const exporter = new alphaTab.exporter.AlphaTexExporter();
+const exporter = new alphaTab.exporter.AlphaTexExporter({ comments: true });
 const data = exporter.export(api.score, api.settings); // will return a Uint8Array
 const texCode = exporter.exportToString(api.score, api.settings); // will return a string
 

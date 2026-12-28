@@ -7,6 +7,7 @@ import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { OverflowError } from '@coderline/alphatab/io/IReadable';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
@@ -35,7 +36,7 @@ describe('GpxImporterTest', () => {
             'LayoutConfiguration'
         ];
         const sizes = [8488, 130, 12204, 20, 12];
-        for (let i: number = 0; i < fileSystem.files.length; i++) {
+        for (let i = 0; i < fileSystem.files.length; i++) {
             const file: GpxFile = fileSystem.files[i];
             Logger.info('Test', `${file.fileName} - ${file.fileSize}`);
             expect(file.fileName).toBe(names[i]);
@@ -243,16 +244,13 @@ describe('GpxImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(60, 3);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].value).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(3);
+        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(2);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].offset).toBeCloseTo(0, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].value).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(30, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].offset).toBeCloseTo(60, 3);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].value).toBe(-4);
 
         expect(score.tracks[0].staves[0].bars[3].voices[0].beats[0].whammyBarPoints!.length).toBe(4);
 
@@ -278,7 +276,7 @@ describe('GpxImporterTest', () => {
     it('vibrato', async () => {
         const reader = await prepareImporterWithFile('guitarpro6/vibrato.gpx');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Slight);
     });
 
     it('trills', async () => {
@@ -401,5 +399,20 @@ describe('GpxImporterTest', () => {
         // the PartConfiguration of this file enables standard notation and tablature on the drum track
         expect(drums.showTablature).toBe(true);
         expect(drums.showStandardNotation).toBe(true);
+    });
+
+    it('tuning-alteration', async () => {
+        // GP6 has no flat preference for tunings, strings are spelled with sharps like in GP7+ without the preference
+        const score = (await prepareImporterWithFile('guitarpro6/tuning-alteration.gpx')).readScore();
+        const spellings = score.tracks.map(t => {
+            const tuning = t.staves[0].stringTuning;
+            return tuning.pitches.map(p => p.toString()).join(' ');
+        });
+        expect(spellings).toEqual([
+            'D#4 A#3 F#3 C#3 G#2 D#2',
+            'D#4 A#3 F#3 C#3 G#2 D#2',
+            'D#4 A#3 F#3 C#3 G#2 C#2',
+            'E4 B3 G3 D3 A2 E2'
+        ]);
     });
 });

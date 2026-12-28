@@ -1,5 +1,4 @@
-import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
-import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
@@ -33,6 +32,7 @@ import { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -44,6 +44,7 @@ import { Section } from '@coderline/alphatab/model/Section';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
 import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
@@ -58,18 +59,6 @@ import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
 
 /**
- * This structure represents a duration within a gpif
- * @internal
- */
-export class GpifRhythm {
-    public id: string = '';
-    public dots: number = 0;
-    public tupletDenominator: number = -1;
-    public tupletNumerator: number = -1;
-    public value: Duration = Duration.Quarter;
-}
-
-/**
  * @internal
  */
 class GpifSound {
@@ -82,6 +71,48 @@ class GpifSound {
 
     public program: number = 0;
     public bank: number = 0;
+}
+
+/**
+ * A Sound automation of a track: the sound it plays from a position in a bar on.
+ * @internal
+ */
+class GpifSoundChange {
+    public barIndex: number = 0;
+    /**
+     * The position in quarter notes from the start of the bar.
+     */
+    public position: number = 0;
+    public sound: GpifSound;
+    public text: string = '';
+    public isVisible: boolean = true;
+
+    public constructor(sound: GpifSound) {
+        this.sound = sound;
+    }
+}
+
+/**
+ * A volume or balance change of a track at a position in a bar.
+ * @internal
+ */
+class GpifMixChange {
+    public barIndex: number;
+    public automation: Automation;
+
+    public constructor(barIndex: number, automation: Automation) {
+        this.barIndex = barIndex;
+        this.automation = automation;
+    }
+}
+
+/**
+ * The volume and balance changes of a track, each in the order of the file, which is the order they are played.
+ * @internal
+ */
+class GpifMixChanges {
+    public volume: GpifMixChange[] = [];
+    public balance: GpifMixChange[] = [];
 }
 
 /**
@@ -110,37 +141,43 @@ export class GpifParser {
      */
     private static readonly _channelStripPanIndex: number = 11;
     private static readonly _channelStripVolumeIndex: number = 12;
+    private static readonly _mixValueRange: number = 16;
 
     // tests have shown that Guitar Pro seem to always work with 44100hz for the frame offsets,
     // they are NOT using the sample rate of the input file.
     // Downsampling a 44100hz ogg to 8000hz and using it in as audio track resulted in the same frame offset when placing sync points.
     private static readonly _sampleRate = 44100;
 
+    /**
+     * The ticks per quarter note of the Guitar Pro timeline, and the ticks the grace notes before a beat share
+     * in it right before their beat.
+     */
+    private static readonly _ticksPerQuarter = 480;
+    private static readonly _graceGroupTicks = 15;
+
     public score!: Score;
     private _backingTrackAssetId: string | undefined;
 
     private _masterTrackAutomations!: Map<number, Automation[]>;
-    private _automationsPerTrackIdAndBarIndex!: Map<string, Map<number, Automation[]>>;
+    private _soundChangesByTrackId!: Map<string, GpifSoundChange[]>;
+    private _mixChangesByTrackId!: Map<string, GpifMixChanges>;
     private _sustainPedalsPerTrackIdAndBarIndex!: Map<string, Map<number, SustainPedalMarker[]>>;
     private _tracksMapping!: string[];
     private _tracksById!: Map<string, Track>;
     private _masterBars!: MasterBar[];
     private _barsOfMasterBar!: Array<string[]>;
-    private _barsById!: Map<string, Bar>;
-    private _voicesOfBar!: Map<string, string[]>;
-    private _voiceById!: Map<string, Voice>;
-    private _beatsOfVoice!: Map<string, string[]>;
-    private _rhythmOfBeat!: Map<string, string>;
-    private _beatById!: Map<string, Beat>;
-    private _rhythmById!: Map<string, GpifRhythm>;
-    private _noteById!: Map<string, Note>;
-    private _notesOfBeat!: Map<string, string[]>;
-    private _tappedNotes!: Set<string>;
+    // Every reference to an ID is an own element of the model, hence the nodes are kept and read per reference.
+    // The readers from the bars down run per reference. They loop by index, as for-of allocates per step until the
+    // JIT compiler has optimized the loop.
+    private _barNodesById!: Map<string, XmlNode>;
+    private _voiceNodesById!: Map<string, XmlNode>;
+    private _beatNodesById!: Map<string, XmlNode>;
+    private _noteNodesById!: Map<string, XmlNode>;
+    private _rhythmNodesById!: Map<string, XmlNode>;
     private _lyricsByTrack!: Map<string, Lyrics[]>;
     private _soundsByTrack!: Map<string, Map<string, GpifSound>>;
     private _hasAnacrusis: boolean = false;
     private _articulationByName!: Map<string, InstrumentArticulation>;
-    private _skipApplyLyrics: boolean = false;
     private _backingTrackPadding: number = 0;
 
     /** Marks the input as a Guitar Pro 6 file. Also auto-detected from the GPIF header. */
@@ -156,25 +193,20 @@ export class GpifParser {
 
     public parseXml(xml: string, settings: Settings): void {
         this._masterTrackAutomations = new Map<number, Automation[]>();
-        this._automationsPerTrackIdAndBarIndex = new Map<string, Map<number, Automation[]>>();
+        this._soundChangesByTrackId = new Map<string, GpifSoundChange[]>();
+        this._mixChangesByTrackId = new Map<string, GpifMixChanges>();
         this._sustainPedalsPerTrackIdAndBarIndex = new Map<string, Map<number, SustainPedalMarker[]>>();
         this._tracksMapping = [];
         this._tracksById = new Map<string, Track>();
         this._masterBars = [];
         this._barsOfMasterBar = [];
-        this._voicesOfBar = new Map<string, string[]>();
-        this._barsById = new Map<string, Bar>();
-        this._voiceById = new Map<string, Voice>();
-        this._beatsOfVoice = new Map<string, string[]>();
-        this._beatById = new Map<string, Beat>();
-        this._rhythmOfBeat = new Map<string, string>();
-        this._rhythmById = new Map<string, GpifRhythm>();
-        this._notesOfBeat = new Map<string, string[]>();
-        this._noteById = new Map<string, Note>();
-        this._tappedNotes = new Set<string>();
+        this._barNodesById = new Map<string, XmlNode>();
+        this._voiceNodesById = new Map<string, XmlNode>();
+        this._beatNodesById = new Map<string, XmlNode>();
+        this._noteNodesById = new Map<string, XmlNode>();
+        this._rhythmNodesById = new Map<string, XmlNode>();
         this._lyricsByTrack = new Map<string, Lyrics[]>();
         this._soundsByTrack = new Map<string, Map<string, GpifSound>>();
-        this._skipApplyLyrics = false;
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -198,20 +230,55 @@ export class GpifParser {
             this._assignFingeringForGp6();
         }
         this.score.finish(settings);
-        if (!this._skipApplyLyrics && this._lyricsByTrack.size > 0) {
-            for (const [t, lyrics] of this._lyricsByTrack) {
-                const track: Track = this._tracksById.get(t)!;
-                track.applyLyrics(lyrics);
+        for (const trackId of this._tracksMapping) {
+            if (trackId) {
+                const track = this._tracksById.get(trackId)!;
+                this._applyLyrics(trackId, track);
+                this._applySoundChanges(trackId, track);
+                if (this._mixChangesByTrackId.has(trackId)) {
+                    const mixChanges = this._mixChangesByTrackId.get(trackId)!;
+                    this._applyMixChanges(track, mixChanges.volume);
+                    this._applyMixChanges(track, mixChanges.balance);
+                }
             }
+        }
+    }
+
+    /**
+     * Guitar Pro stores the lyric text of a track and the syllables of the beats as dispatched from it. The
+     * syllables of the beats become verses while the score is finished; the text of a verse is kept where it
+     * sings the same syllables, and used as it is when the beats have none.
+     */
+    private _applyLyrics(trackId: string, track: Track): void {
+        const texts = this._lyricsByTrack.has(trackId)
+            ? GuitarProLyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
+            : null;
+        if (texts === null) {
+            return;
+        }
+        const staff = track.staves[0];
+        const verses = staff.lyrics;
+        if (verses === null) {
+            staff.lyrics = texts;
+            return;
+        }
+        let rank = 0;
+        for (let i = 0; i < verses.length && rank < texts.length; i++) {
+            if (verses[i].voice !== 0) {
+                continue;
+            }
+            if (texts[rank].singsSameSyllables(verses[i], staff)) {
+                verses[i] = texts[rank];
+            }
+            rank++;
         }
     }
 
     private _parseDom(dom: XmlDocument): void {
         const root: XmlNode | null = dom.firstElement;
-        // the XML uses IDs for referring elements within the
-        //  Therefore we do the parsing in 2 steps:
-        // - at first we read all model elements and store them by ID in a lookup table
-        // - after that we need to join up the information.
+        // the XML uses IDs for referring elements within the file. Therefore we do the parsing in 2 steps:
+        // - at first we read the score, master bars and tracks and index the nodes of the other elements by ID
+        // - after that we read the bars with everything below them along the references of the master bars
         if (root && root.localName === 'GPIF') {
             this.score = new Score();
             // parse all children
@@ -243,19 +310,19 @@ export class GpifParser {
                         this._parseMasterBarsNode(n);
                         break;
                     case 'Bars':
-                        this._parseBars(n);
+                        GpifParser._indexById(n, this._barNodesById);
                         break;
                     case 'Voices':
-                        this._parseVoices(n);
+                        GpifParser._indexById(n, this._voiceNodesById);
                         break;
                     case 'Beats':
-                        this._parseBeats(n);
+                        GpifParser._indexById(n, this._beatNodesById);
                         break;
                     case 'Notes':
-                        this._parseNotes(n);
+                        GpifParser._indexById(n, this._noteNodesById);
                         break;
                     case 'Rhythms':
-                        this._parseRhythms(n);
+                        GpifParser._indexById(n, this._rhythmNodesById);
                         break;
                     case 'Assets':
                         this._parseAssets(n);
@@ -282,6 +349,9 @@ export class GpifParser {
         let embeddedFilePath = '';
         for (const c of element.childElements()) {
             switch (c.localName) {
+                case 'OriginalFilePath':
+                    this.score.backingTrack!.originalFilePath = c.innerText;
+                    break;
                 case 'EmbeddedFilePath':
                     embeddedFilePath = c.innerText;
                     break;
@@ -387,10 +457,15 @@ export class GpifParser {
             return [];
         }
 
-        return text
-            .split(separator)
-            .map(t => t.trim())
-            .filter(t => t.length > 0);
+        const parts: string[] = [];
+        const rawParts = text.split(separator);
+        for (let i = 0; i < rawParts.length; i++) {
+            const trimmed = rawParts[i].trim();
+            if (trimmed.length > 0) {
+                parts.push(trimmed);
+            }
+        }
+        return parts;
     }
 
     //
@@ -434,7 +509,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automations':
-                    this._parseAutomations(c, this._masterTrackAutomations, null, null);
+                    this._parseAutomations(c, this._masterTrackAutomations, null, null, null, null);
                     break;
                 case 'Tracks':
                     this._tracksMapping = GpifParser._splitSafe(c.innerText);
@@ -450,12 +525,14 @@ export class GpifParser {
         node: XmlNode,
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
-        sustainPedals: Map<number, SustainPedalMarker[]> | null
+        soundChanges: GpifSoundChange[] | null,
+        sustainPedals: Map<number, SustainPedalMarker[]> | null,
+        mixChanges: GpifMixChanges | null
     ): void {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automation':
-                    this._parseAutomation(c, automations, sounds, sustainPedals);
+                    this._parseAutomation(c, automations, sounds, soundChanges, sustainPedals, mixChanges);
                     break;
             }
         }
@@ -465,7 +542,9 @@ export class GpifParser {
         node: XmlNode,
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
-        sustainPedals: Map<number, SustainPedalMarker[]> | null
+        soundChanges: GpifSoundChange[] | null,
+        sustainPedals: Map<number, SustainPedalMarker[]> | null,
+        mixChanges: GpifMixChanges | null
     ): void {
         let type: string | null = null;
         let isLinear: boolean = false;
@@ -552,20 +631,32 @@ export class GpifParser {
                 newAutomations.push(syncPoint);
                 break;
             case 'Sound':
-                if (textValue && sounds && sounds.has(textValue)) {
-                    const bankChange: Automation = new Automation();
-                    bankChange.type = AutomationType.Bank;
-                    bankChange.ratioPosition = ratioPosition;
-                    bankChange.value = sounds.get(textValue)!.bank;
-                    bankChange.isVisible = isVisible;
-                    newAutomations.push(bankChange);
-
-                    const programChange = Automation.buildInstrumentAutomation(
-                        isLinear,
-                        ratioPosition,
-                        sounds.get(textValue)!.program
-                    );
-                    newAutomations.push(programChange);
+                // the value names the sound as path;name;role, the position is in quarter notes
+                if (textValue && sounds && soundChanges && sounds.has(textValue) && barIndex >= 0) {
+                    const soundChange = new GpifSoundChange(sounds.get(textValue)!);
+                    soundChange.barIndex = barIndex;
+                    soundChange.position = ratioPosition;
+                    soundChange.isVisible = isVisible;
+                    if (text) {
+                        soundChange.text = text;
+                    }
+                    soundChanges.push(soundChange);
+                }
+                break;
+            case 'DSPParam_11':
+            case 'DSPParam_12':
+                if (mixChanges && barIndex >= 0) {
+                    const mixChange = new Automation();
+                    mixChange.isLinear = isLinear;
+                    mixChange.ratioPosition = ratioPosition;
+                    mixChange.value = numberValue * GpifParser._mixValueRange;
+                    if (type === 'DSPParam_11') {
+                        mixChange.type = AutomationType.Balance;
+                        mixChanges.balance.push(new GpifMixChange(barIndex, mixChange));
+                    } else {
+                        mixChange.type = AutomationType.Volume;
+                        mixChanges.volume.push(new GpifMixChange(barIndex, mixChange));
+                    }
                 }
                 break;
             case 'SustainPedal':
@@ -698,24 +789,199 @@ export class GpifParser {
                     this._parseTranspose(trackId, track, c);
                     break;
                 case 'RSE':
-                    this._parseRSE(track, c);
+                    this._parseRSE(trackId, track, c);
                     break;
                 case 'Automations':
-                    this._parseTrackAutomations(trackId, c);
+                    this._parseTrackAutomations(trackId, track, c);
                     break;
             }
         }
         this._tracksById.set(trackId, track);
     }
 
-    private _parseTrackAutomations(trackId: string, c: XmlNode) {
-        const trackAutomations = new Map<number, Automation[]>();
-        this._automationsPerTrackIdAndBarIndex.set(trackId, trackAutomations);
+    private _parseTrackAutomations(trackId: string, track: Track, c: XmlNode) {
+        const soundChanges: GpifSoundChange[] = [];
+        this._soundChangesByTrackId.set(trackId, soundChanges);
 
         const sustainPedals = new Map<number, SustainPedalMarker[]>();
         this._sustainPedalsPerTrackIdAndBarIndex.set(trackId, sustainPedals);
 
-        this._parseAutomations(c, trackAutomations, this._soundsByTrack.get(trackId)!, sustainPedals);
+        const sounds = this._soundsByTrack.has(trackId) ? this._soundsByTrack.get(trackId)! : null;
+        this._parseAutomations(c, new Map<number, Automation[]>(), sounds, soundChanges, sustainPedals, null);
+
+        // Guitar Pro starts a track with the sound of its automation at the start of the first bar,
+        // which is not necessarily the first sound of the list.
+        let startIndex = -1;
+        for (let i = 0; i < soundChanges.length; i++) {
+            const change = soundChanges[i];
+            if (
+                change.barIndex === 0 &&
+                change.position <= 0 &&
+                (startIndex === -1 || change.position < soundChanges[startIndex].position)
+            ) {
+                startIndex = i;
+            }
+        }
+        if (startIndex >= 0) {
+            const start = soundChanges[startIndex];
+            track.playbackInfo.program = start.sound.program;
+            track.playbackInfo.bank = start.sound.bank;
+            soundChanges.splice(startIndex, 1);
+        }
+    }
+
+    /**
+     * Adds the sound changes of a track as instrument automations to the beats at their positions, with a bank
+     * automation where the bank differs from the one in effect. Needs the finished score for the beat positions.
+     */
+    private _applySoundChanges(trackId: string, track: Track): void {
+        // the program of a drum sound is no drum kit in Guitar Pro: kits have 0, single percussion
+        // instruments the key of their General MIDI percussion sound
+        const isPercussion = track.isPercussion;
+        if (isPercussion) {
+            track.playbackInfo.program = 0;
+        }
+        if (!this._soundChangesByTrackId.has(trackId)) {
+            return;
+        }
+        const changes = this._soundChangesByTrackId.get(trackId)!.slice();
+        changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
+        let bank = track.playbackInfo.bank;
+        for (const change of changes) {
+            const beat = GpifParser._changeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
+            if (!beat) {
+                continue;
+            }
+            const ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
+
+            if (change.sound.bank !== bank) {
+                bank = change.sound.bank;
+                const bankChange = new Automation();
+                bankChange.type = AutomationType.Bank;
+                bankChange.value = bank;
+                bankChange.ratioPosition = ratioPosition;
+                bankChange.isVisible = change.isVisible;
+                bankChange.text = change.text;
+                beat.automations.push(bankChange);
+            }
+
+            const programChange = Automation.buildInstrumentAutomation(
+                false,
+                ratioPosition,
+                isPercussion ? 0 : change.sound.program
+            );
+            programChange.isVisible = change.isVisible;
+            programChange.text = change.text;
+            beat.automations.push(programChange);
+        }
+    }
+
+    /**
+     * Adds the volume or the balance changes of a track to the beats at their positions. Guitar Pro ignores a single
+     * change; of several, one at the start of the first bar is the starting value.
+     */
+    private _applyMixChanges(track: Track, changes: GpifMixChange[]): void {
+        if (changes.length < 2) {
+            return;
+        }
+        let previousBeat: Beat | null = null;
+        for (const change of changes) {
+            if (change.barIndex >= this.score.masterBars.length) {
+                break;
+            }
+            const automation = change.automation;
+            if (change.barIndex === 0 && automation.ratioPosition <= 0) {
+                if (automation.type === AutomationType.Volume) {
+                    track.playbackInfo.volume = automation.value;
+                } else {
+                    track.playbackInfo.balance = automation.value;
+                }
+                if (!automation.isLinear) {
+                    continue;
+                }
+            }
+
+            const barDuration = this.score.masterBars[change.barIndex].calculateDuration(false);
+            const beat = GpifParser._changeBeat(track, change.barIndex, automation.ratioPosition * barDuration);
+            if (!beat) {
+                break;
+            }
+            if (beat === previousBeat) {
+                // no beat starts between the two changes: only the later one is heard
+                beat.automations.pop();
+            }
+            automation.ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
+            beat.automations.push(automation);
+            previousBeat = beat;
+        }
+    }
+
+    /**
+     * The first beat played at or after the given tick of a bar, on any staff and voice of the track: a change at this
+     * position is heard from it on. Null if no beat follows. A position before a beat with grace notes before the beat
+     * belongs to the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before
+     * it, else to the first one.
+     */
+    private static _changeBeat(track: Track, barIndex: number, tick: number): Beat | null {
+        if (track.staves.length === 0 || barIndex >= track.staves[0].bars.length) {
+            return null;
+        }
+        // Guitar Pro writes positions with 6 significant digits
+        tick = Math.round(tick);
+        let atOrAfter: Beat | null = null;
+        for (const staff of track.staves) {
+            for (const voice of staff.bars[barIndex].voices) {
+                if (voice.isEmpty) {
+                    continue;
+                }
+                for (const beat of voice.beats) {
+                    if (
+                        beat.graceType === GraceType.None &&
+                        beat.playbackStart >= tick &&
+                        (!atOrAfter || beat.playbackStart < atOrAfter.playbackStart)
+                    ) {
+                        atOrAfter = beat;
+                    }
+                }
+            }
+        }
+
+        if (!atOrAfter) {
+            // an empty bar has only the beat at its start
+            return tick <= 0
+                ? track.staves[0].bars[barIndex].voices[0].beats[0]
+                : GpifParser._changeBeat(track, barIndex + 1, 0);
+        }
+
+        if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
+            const graces = atOrAfter.graceGroup.beats;
+            const beatPosition = atOrAfter.playbackStart / MidiUtils.QuarterTime;
+            // whole ticks compare the positions exactly
+            const ticks = Math.round((tick / MidiUtils.QuarterTime) * GpifParser._ticksPerQuarter);
+            let grace = graces[0];
+            for (let i = 1; i < graces.length; i++) {
+                const graceTicks = Math.round(
+                    GpifParser.graceSoundChangePosition(beatPosition, i, graces.length) * GpifParser._ticksPerQuarter
+                );
+                if (graceTicks <= ticks) {
+                    grace = graces[i];
+                }
+            }
+            return grace;
+        }
+        return atOrAfter;
+    }
+
+    /**
+     * The position Guitar Pro gives a sound change on a grace note before a beat, in quarter notes from the bar
+     * start: the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat evenly.
+     * @param beatPosition The position of the beat the grace notes are played before.
+     * @param graceIndex The index of the grace note in its group.
+     * @param graceCount The number of grace notes in the group.
+     */
+    public static graceSoundChangePosition(beatPosition: number, graceIndex: number, graceCount: number): number {
+        const offset = Math.floor((graceIndex * GpifParser._graceGroupTicks) / graceCount) - GpifParser._graceGroupTicks;
+        return beatPosition + offset / GpifParser._ticksPerQuarter;
     }
 
     private _parseNotationPatch(track: Track, node: XmlNode) {
@@ -801,6 +1067,7 @@ export class GpifParser {
             switch (c.localName) {
                 case 'Name':
                     name = c.innerText;
+                    articulation.name = name;
                     break;
                 case 'InputMidiNumbers':
                     articulation.id = GpifParser._parseIntSafe(txt.split(' ')[0], 0);
@@ -984,24 +1251,14 @@ export class GpifParser {
         const propertyName: string = node.getAttribute('name');
         switch (propertyName) {
             case 'Tuning':
-                for (const c of node.childElements()) {
-                    switch (c.localName) {
-                        case 'Pitches':
-                            const tuningParts: string[] = GpifParser._splitSafe(
-                                node.findChildElement('Pitches')?.innerText
-                            );
-                            const tuning = new Array<number>(tuningParts.length);
-                            for (let i: number = 0; i < tuning.length; i++) {
-                                tuning[tuning.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
-                            }
-                            staff.stringTuning.tunings = tuning;
-                            break;
-                        case 'Label':
-                            staff.stringTuning.name = c.innerText;
-                            break;
-                    }
+                const staffPitches = GpifParser._parseTuningPitches(node);
+                if (staffPitches !== null) {
+                    staff.stringTuning.pitches = staffPitches;
                 }
-
+                const label = node.findChildElement('Label');
+                if (label !== null) {
+                    staff.stringTuning.name = label.innerText;
+                }
                 break;
             case 'DiagramCollection':
             case 'ChordCollection':
@@ -1034,7 +1291,7 @@ export class GpifParser {
                     lyrics.startBar = GpifParser._parseIntSafe(c.innerText, 0);
                     break;
                 case 'Text':
-                    lyrics.text = c.innerText;
+                    lyrics.text = GuitarProLyrics.toLyricSyntax(c.innerText);
                     break;
             }
         }
@@ -1095,7 +1352,7 @@ export class GpifParser {
         const stringCount: number = GpifParser._parseIntSafe(diagram.getAttribute('stringCount'), 6);
         const baseFret: number = GpifParser._parseIntSafe(diagram.getAttribute('baseFret'), 0);
         chord.firstFret = baseFret + 1;
-        for (let i: number = 0; i < stringCount; i++) {
+        for (let i = 0; i < stringCount; i++) {
             chord.strings.push(-1);
         }
         for (const c of diagram.childElements()) {
@@ -1169,17 +1426,37 @@ export class GpifParser {
         }
     }
 
+    /**
+     * Parses the strings of a tuning property, they are spelled with sharps unless the tuning is marked as flat.
+     * @returns The pitches of the strings or null if the property has no pitches.
+     */
+    private static _parseTuningPitches(node: XmlNode): SpelledPitch[] | null {
+        let values: number[] | null = null;
+        let preferFlat = false;
+        for (const c of node.childElements()) {
+            switch (c.localName) {
+                case 'Pitches':
+                    const tuningParts: string[] = GpifParser._splitSafe(c.innerText);
+                    values = new Array<number>(tuningParts.length);
+                    for (let i = 0; i < values.length; i++) {
+                        values[values.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
+                    }
+                    break;
+                case 'Flat':
+                    preferFlat = true;
+                    break;
+            }
+        }
+        return values === null ? null : values.map(v => SpelledPitch.fromValue(v, preferFlat));
+    }
+
     private _parseTrackProperty(track: Track, node: XmlNode): void {
         const propertyName: string = node.getAttribute('name');
         switch (propertyName) {
             case 'Tuning':
-                const tuningParts: string[] = GpifParser._splitSafe(node.findChildElement('Pitches')?.innerText);
-                const tuning = new Array<number>(tuningParts.length);
-                for (let i: number = 0; i < tuning.length; i++) {
-                    tuning[tuning.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
-                }
+                const trackPitches = GpifParser._parseTuningPitches(node) ?? [];
                 for (const staff of track.staves) {
-                    staff.stringTuning.tunings = tuning;
+                    staff.stringTuning.pitches = trackPitches.slice();
                 }
                 break;
             case 'DiagramCollection':
@@ -1323,8 +1600,16 @@ export class GpifParser {
         this._transposeKeySignaturePerTrack.set(trackId, transposeIndex);
     }
 
-    private _parseRSE(track: Track, node: XmlNode): void {
-        const mixer = node.findChildElement('ChannelStrip')?.findChildElement('Parameters');
+    private _parseRSE(trackId: string, track: Track, node: XmlNode): void {
+        const channelStrip = node.findChildElement('ChannelStrip');
+        const automations = channelStrip?.findChildElement('Automations');
+        if (automations) {
+            const mixChanges = new GpifMixChanges();
+            this._mixChangesByTrackId.set(trackId, mixChanges);
+            this._parseAutomations(automations, new Map<number, Automation[]>(), null, null, null, mixChanges);
+        }
+
+        const mixer = channelStrip?.findChildElement('Parameters');
         if (!mixer) {
             return;
         }
@@ -1346,7 +1631,7 @@ export class GpifParser {
 
     private static _parseChannelStripValue(values: string[], index: number, fallback: number): number {
         const normalized = index < values.length ? GpifParser._parseFloatSafe(values[index], fallback) : fallback;
-        return Math.floor(normalized * 16);
+        return normalized * GpifParser._mixValueRange;
     }
 
     //
@@ -1397,7 +1682,7 @@ export class GpifParser {
                 case 'AlternateEndings':
                     const alternateEndings: string[] = GpifParser._splitSafe(c.innerText);
                     let i: number = 0;
-                    for (let k: number = 0; k < alternateEndings.length; k++) {
+                    for (let k = 0; k < alternateEndings.length; k++) {
                         i = i | (1 << (-1 + GpifParser._parseIntSafe(alternateEndings[k], 0)));
                     }
                     masterBar.alternateEndings = i;
@@ -1584,29 +1869,30 @@ export class GpifParser {
         masterBar.addFermata(offset, fermata);
     }
 
-    //
-    // <Bars>...</Bars>
-    //
-    private _parseBars(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Bar':
-                    this._parseBar(c);
-                    break;
-            }
+    private static _indexById(node: XmlNode, nodesById: Map<string, XmlNode>): void {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
+            nodesById.set(c.getAttribute('id'), c);
         }
     }
 
-    private _parseBar(node: XmlNode): void {
+    //
+    // <Bar>...</Bar>
+    //
+    private _parseBar(node: XmlNode, staff: Staff): Bar {
         const bar: Bar = new Bar();
-        const barId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        staff.addBar(bar);
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Voices':
-                    this._voicesOfBar.set(barId, GpifParser._splitSafe(c.innerText));
+                    this._parseVoices(c, bar, staff);
                     break;
                 case 'Clef':
                     switch (c.innerText) {
+                        case 'P':
                         case 'Neutral':
                             bar.clef = Clef.Neutral;
                             break;
@@ -1658,58 +1944,62 @@ export class GpifParser {
                     break;
             }
         }
-        this._barsById.set(barId, bar);
+        return bar;
     }
 
-    //
-    // <Voices>...</Voices>
-    //
-    private _parseVoices(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Voice':
-                    this._parseVoice(c);
-                    break;
+    private _parseVoices(node: XmlNode, bar: Bar, staff: Staff): void {
+        const voiceIds = GpifParser._splitSafe(node.innerText);
+        for (let i = 0; i < voiceIds.length; i++) {
+            if (voiceIds[i] !== GpifParser._invalidId) {
+                while (bar.voices.length < i) {
+                    bar.addVoice(new Voice());
+                }
+                this._parseVoice(this._voiceNodesById.get(voiceIds[i])!, bar, staff);
             }
         }
     }
 
-    private _parseVoice(node: XmlNode): void {
+    //
+    // <Voice>...</Voice>
+    //
+    private _parseVoice(node: XmlNode, bar: Bar, staff: Staff): void {
         const voice: Voice = new Voice();
-        const voiceId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        bar.addVoice(voice);
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Beats':
-                    this._beatsOfVoice.set(voiceId, GpifParser._splitSafe(c.innerText));
-                    break;
-            }
-        }
-        this._voiceById.set(voiceId, voice);
-    }
-
-    //
-    // <Beats>...</Beats>
-    //
-    private _parseBeats(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Beat':
-                    this._parseBeat(c);
+                    const beatIds = GpifParser._splitSafe(c.innerText);
+                    for (let j = 0; j < beatIds.length; j++) {
+                        if (beatIds[j] !== GpifParser._invalidId) {
+                            this._parseBeat(this._beatNodesById.get(beatIds[j])!, voice, staff);
+                        }
+                    }
                     break;
             }
         }
     }
 
-    private _parseBeat(node: XmlNode): void {
+    //
+    // <Beat>...</Beat>
+    //
+    private _parseBeat(node: XmlNode, voice: Voice, staff: Staff): void {
         const beat: Beat = new Beat();
-        const beatId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Notes':
-                    this._notesOfBeat.set(beatId, GpifParser._splitSafe(c.innerText));
+                    const noteIds = GpifParser._splitSafe(c.innerText);
+                    for (let j = 0; j < noteIds.length; j++) {
+                        if (noteIds[j] !== GpifParser._invalidId) {
+                            this._parseNote(this._noteNodesById.get(noteIds[j])!, beat, staff);
+                        }
+                    }
                     break;
                 case 'Rhythm':
-                    this._rhythmOfBeat.set(beatId, c.getAttribute('ref'));
+                    this._parseRhythm(this._rhythmNodesById.get(c.getAttribute('ref'))!, beat);
                     break;
                 case 'Fadding':
                     switch (c.innerText) {
@@ -1813,6 +2103,7 @@ export class GpifParser {
                             break;
                         case 'BeforeBeat':
                             beat.graceType = GraceType.BeforeBeat;
+                            beat.graceSlash = true;
                             break;
                     }
                     break;
@@ -1831,16 +2122,18 @@ export class GpifParser {
                     );
                     beat.addWhammyBarPoint(whammyOrigin);
                     const whammyMiddle1: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle1.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle1.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle1.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset1'), 0)
                     );
                     beat.addWhammyBarPoint(whammyMiddle1);
                     const whammyMiddle2: BendPoint = new BendPoint(0, 0);
-                    whammyMiddle2.value = this._toBendValue(
-                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0)
+                    whammyMiddle2.value = this._toBendMiddleValue(
+                        GpifParser._parseFloatSafe(c.getAttribute('middleValue'), 0),
+                        whammyOrigin
                     );
                     whammyMiddle2.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset2'), 0)
@@ -1872,8 +2165,7 @@ export class GpifParser {
                     }
                     break;
                 case 'Lyrics':
-                    beat.lyrics = this._parseBeatLyrics(c);
-                    this._skipApplyLyrics = true;
+                    beat.pendingLyrics = this._parseBeatLyrics(c);
                     break;
                 case 'Slashed':
                     beat.slashed = true;
@@ -1920,7 +2212,15 @@ export class GpifParser {
                     break;
             }
         }
-        this._beatById.set(beatId, beat);
+        if (staff.isPercussion) {
+            GpifParser._fitPercussionStrings(beat, staff.tuning.length);
+        }
+        voice.addBeat(beat);
+        if (beat.graceType !== GraceType.None) {
+            // the rhythm of a grace beat is the playback time of its group, Guitar Pro draws the values by the number
+            beat.dots = 0;
+            voice.setDefaultGraceDurations();
+        }
     }
 
     private _parseBeatLyrics(node: XmlNode): string[] {
@@ -1929,7 +2229,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Line':
-                    lines.push(c.innerText);
+                    lines.push(GuitarProLyrics.toLyricSyntax(c.innerText));
                     break;
             }
         }
@@ -1977,6 +2277,30 @@ export class GpifParser {
                     break;
             }
         }
+    }
+
+    /**
+     * Guitar Pro has a slider for the trill speed and stores any length between the note values, often one or two
+     * ticks off. The closest note value is used.
+     */
+    private static _parseTrillSpeed(xProperties: XmlNode | null): Duration {
+        // the length of one trill note, with 480 ticks per quarter note
+        let ticks = 0;
+        if (xProperties) {
+            for (const c of xProperties.childElements()) {
+                if (c.getAttribute('id') === '688062467') {
+                    ticks = GpifParser._parseIntSafe(c.findChildElement('Int')?.innerText, 0);
+                }
+            }
+        }
+        if (ticks <= 0) {
+            return Duration.Sixteenth;
+        }
+        let speed = Duration.Half as number;
+        while (speed < (Duration.SixtyFourth as number) && speed * ticks * Math.SQRT2 < 480 * 4) {
+            speed *= 2;
+        }
+        return speed as Duration;
     }
 
     private _parseBarXProperties(node: XmlNode, bar: Bar) {
@@ -2053,7 +2377,9 @@ export class GpifParser {
         let whammyMiddleOffset1: number | null = null;
         let whammyMiddleOffset2: number | null = null;
         let whammyDestination: BendPoint | null = null;
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Property':
                     const name: string = c.getAttribute('name');
@@ -2115,9 +2441,7 @@ export class GpifParser {
                             );
                             break;
                         case 'WhammyBarMiddleValue':
-                            whammyMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            whammyMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'WhammyBarMiddleOffset1':
                             whammyMiddleOffset1 = this._toBendOffset(
@@ -2228,40 +2552,63 @@ export class GpifParser {
                 whammyDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             beat.addWhammyBarPoint(whammyOrigin);
-            if (whammyMiddleOffset1 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, whammyMiddleValue));
-            }
-            if (whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, whammyMiddleValue));
-            }
-            if (!whammyMiddleOffset1 && !whammyMiddleOffset2 && whammyMiddleValue) {
-                beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, whammyMiddleValue));
+            if (whammyMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(whammyMiddleValue, whammyOrigin);
+                if (whammyMiddleOffset1) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset1, middle));
+                }
+                if (whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint(whammyMiddleOffset2, middle));
+                }
+                if (!whammyMiddleOffset1 && !whammyMiddleOffset2) {
+                    beat.addWhammyBarPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             beat.addWhammyBarPoint(whammyDestination);
         }
     }
 
     //
-    // <Notes>...</Notes>
+    // <Note>...</Note>
     //
-    private _parseNotes(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Note':
-                    this._parseNote(c);
-                    break;
-            }
-        }
-    }
-
-    private _parseNote(node: XmlNode): void {
+    private _parseNote(node: XmlNode, beat: Beat, staff: Staff): void {
         const note: Note = new Note();
-        const noteId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Properties':
-                    this._parseNoteProperties(c, note, noteId);
+                    this._parseNoteProperties(c, note, beat);
                     break;
+                case 'Velocity': {
+                    // a MIDI velocity is a whole number, other values say nothing about the volume
+                    const velocity = c.innerText.includes('.') ? -1 : GpifParser._parseIntSafe(c.innerText, -1);
+                    if (velocity >= 0 && velocity <= 127) {
+                        note.playbackVelocity = velocity;
+                    }
+                    break;
+                }
+                case 'RelativeVelocity': {
+                    const gain = GpifParser._parseFloatSafe(c.innerText, 0);
+                    if (Number.isFinite(gain)) {
+                        note.playbackVelocityGain = gain;
+                    }
+                    break;
+                }
+                case 'Offset': {
+                    // GP8 shifts both ends of a note and uses 480 ticks per quarter note.
+                    const offset = (GpifParser._parseIntSafe(c.innerText, 0) * MidiUtils.QuarterTime) / 480;
+                    note.playbackStartOffset = offset;
+                    note.playbackEndOffset = offset;
+                    break;
+                }
+                case 'Duration': {
+                    const ratio = GpifParser._parseFloatSafe(c.innerText, 1);
+                    if (Number.isFinite(ratio) && ratio > 0) {
+                        note.durationPercent = ratio;
+                    }
+                    break;
+                }
                 case 'AntiAccent':
                     if (c.innerText.toLowerCase() === 'normal') {
                         note.isGhost = true;
@@ -2272,12 +2619,15 @@ export class GpifParser {
                     break;
                 case 'Trill':
                     note.trillValue = GpifParser._parseIntSafe(c.innerText, -1);
-                    note.trillSpeed = Duration.Sixteenth;
+                    note.trillSpeed = GpifParser._parseTrillSpeed(node.findChildElement('XProperties'));
                     break;
                 case 'Accent':
                     const accentFlags: number = GpifParser._parseIntSafe(c.innerText, 0);
                     if ((accentFlags & 0x01) !== 0) {
-                        note.isStaccato = true;
+                        note.staccato = StaccatoType.Staccato;
+                    }
+                    if ((accentFlags & 0x02) !== 0) {
+                        note.staccato = StaccatoType.Staccatissimo;
                     }
                     if ((accentFlags & 0x04) !== 0) {
                         note.accentuated = AccentuationType.Heavy;
@@ -2363,10 +2713,28 @@ export class GpifParser {
                     break;
             }
         }
-        this._noteById.set(noteId, note);
+        if (staff.isPercussion) {
+            note.fret = Number.NaN;
+        } else {
+            note.percussionArticulation = Number.NaN;
+        }
+        beat.addNote(note);
+        // Normalise `percussionArticulation` to the track-local index.
+        if (staff.isPercussion && note.percussionArticulation >= 0) {
+            const trackArticulations = staff.track.percussionArticulations;
+            let known: InstrumentArticulation | null = null;
+            if (note.percussionArticulation < trackArticulations.length) {
+                known = trackArticulations[note.percussionArticulation];
+            } else {
+                known = PercussionMapper.getArticulationById(note.percussionArticulation);
+            }
+            if (known !== null) {
+                note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(known);
+            }
+        }
     }
 
-    private _parseNoteProperties(node: XmlNode, note: Note, noteId: string): void {
+    private _parseNoteProperties(node: XmlNode, note: Note, beat: Beat): void {
         let isBended: boolean = false;
         let bendOrigin: BendPoint | null = null;
         let bendMiddleValue: number | null = null;
@@ -2378,7 +2746,9 @@ export class GpifParser {
         let element: number = -1;
         let variation: number = -1;
         let hasTransposedPitch = false;
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Property':
                     const name: string = c.getAttribute('name');
@@ -2401,7 +2771,7 @@ export class GpifParser {
                             variation = GpifParser._parseIntSafe(c.findChildElement('Variation')?.innerText, 0);
                             break;
                         case 'Tapped':
-                            this._tappedNotes.add(noteId);
+                            beat.tap = true;
                             break;
                         case 'HarmonicType':
                             const htype = c.findChildElement('HType');
@@ -2488,9 +2858,7 @@ export class GpifParser {
                             );
                             break;
                         case 'BendMiddleValue':
-                            bendMiddleValue = this._toBendValue(
-                                GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0)
-                            );
+                            bendMiddleValue = GpifParser._parseFloatSafe(c.findChildElement('Float')?.innerText, 0);
                             break;
                         case 'BendMiddleOffset1':
                             bendMiddleOffset1 = this._toBendOffset(
@@ -2524,9 +2892,8 @@ export class GpifParser {
                             }
                             break;
                         case 'HopoDestination':
-                            // NOTE: gets automatically calculated
-                            // if (FindChildElement(node, "Enable"))
-                            //     note.isHammerPullDestination = true;
+                            // Guitar Pro ignores this flag when reading: it links the origin to the note on the same
+                            // string on the next beat, which is what the model derives for an origin without destination
                             break;
                         case 'LeftHandTapped':
                             note.isLeftHandTapped = true;
@@ -2569,50 +2936,44 @@ export class GpifParser {
                 bendDestination = new BendPoint(BendPoint.MaxPosition, 0);
             }
             note.addBendPoint(bendOrigin);
-            if (bendMiddleOffset1 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset1, bendMiddleValue));
-            }
-            if (bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint(bendMiddleOffset2, bendMiddleValue));
-            }
-            if (!bendMiddleOffset1 && !bendMiddleOffset2 && bendMiddleValue) {
-                note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, bendMiddleValue));
+            if (bendMiddleValue !== null) {
+                const middle = this._toBendMiddleValue(bendMiddleValue, bendOrigin);
+                if (bendMiddleOffset1) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset1, middle));
+                }
+                if (bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint(bendMiddleOffset2, middle));
+                }
+                if (!bendMiddleOffset1 && !bendMiddleOffset2) {
+                    note.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, middle));
+                }
             }
             note.addBendPoint(bendDestination);
         }
 
-        // Temporary MIDI id; normalised to a track-local index in `_attachNoteToBeat`.
+        // Temporary MIDI id; normalised to a track-local index in `_parseNote`.
         if (element !== -1 && variation !== -1) {
             note.percussionArticulation = PercussionMapper.articulationFromElementVariation(element, variation);
         }
     }
 
     private _parseConcertPitch(node: XmlNode, note: Note) {
-        const pitch = node.findChildElement('Pitch');
-        if (pitch) {
-            for (const c of pitch.childElements()) {
-                switch (c.localName) {
-                    case 'Accidental':
-                        switch (c.innerText) {
-                            case '':
-                                note.accidentalMode = NoteAccidentalMode.ForceNatural;
-                                break;
-                            case 'x':
-                                note.accidentalMode = NoteAccidentalMode.ForceDoubleSharp;
-                                break;
-                            case '#':
-                                note.accidentalMode = NoteAccidentalMode.ForceSharp;
-                                break;
-                            case 'b':
-                                note.accidentalMode = NoteAccidentalMode.ForceFlat;
-                                break;
-                            case 'bb':
-                                note.accidentalMode = NoteAccidentalMode.ForceDoubleFlat;
-                                break;
-                        }
-                        break;
-                }
-            }
+        switch (node.findChildElement('Pitch')?.findChildElement('Accidental')?.innerText) {
+            case '':
+                note.accidentalMode = NoteAccidentalMode.ForceNatural;
+                break;
+            case 'x':
+                note.accidentalMode = NoteAccidentalMode.ForceDoubleSharp;
+                break;
+            case '#':
+                note.accidentalMode = NoteAccidentalMode.ForceSharp;
+                break;
+            case 'b':
+                note.accidentalMode = NoteAccidentalMode.ForceFlat;
+                break;
+            case 'bb':
+                note.accidentalMode = NoteAccidentalMode.ForceDoubleFlat;
+                break;
         }
     }
 
@@ -2620,73 +2981,70 @@ export class GpifParser {
         return (gpxValue * GpifParser._bendPointValueFactor) | 0;
     }
 
+    /**
+     * The middle value of a curve in whole quarter tones. A value between two of them becomes the one closer to the
+     * origin: it must not look like the destination value, which a curve reaches where it is first held.
+     */
+    private _toBendMiddleValue(gpxValue: number, origin: BendPoint): number {
+        const value = gpxValue * GpifParser._bendPointValueFactor;
+        return (value > origin.value ? Math.floor(value) : Math.ceil(value)) | 0;
+    }
+
     private _toBendOffset(gpxOffset: number): number {
         return gpxOffset * GpifParser._bendPointPositionFactor;
     }
 
-    private _parseRhythms(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Rhythm':
-                    this._parseRhythm(c);
-                    break;
-            }
-        }
-    }
-
-    private _parseRhythm(node: XmlNode): void {
-        const rhythm: GpifRhythm = new GpifRhythm();
-        const rhythmId: string = node.getAttribute('id');
-        rhythm.id = rhythmId;
-        for (const c of node.childElements()) {
+    private _parseRhythm(node: XmlNode, beat: Beat): void {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'NoteValue':
                     switch (c.innerText) {
                         case 'Long':
-                            rhythm.value = Duration.QuadrupleWhole;
+                            beat.duration = Duration.QuadrupleWhole;
                             break;
                         case 'DoubleWhole':
-                            rhythm.value = Duration.DoubleWhole;
+                            beat.duration = Duration.DoubleWhole;
                             break;
                         case 'Whole':
-                            rhythm.value = Duration.Whole;
+                            beat.duration = Duration.Whole;
                             break;
                         case 'Half':
-                            rhythm.value = Duration.Half;
+                            beat.duration = Duration.Half;
                             break;
                         case 'Quarter':
-                            rhythm.value = Duration.Quarter;
+                            beat.duration = Duration.Quarter;
                             break;
                         case 'Eighth':
-                            rhythm.value = Duration.Eighth;
+                            beat.duration = Duration.Eighth;
                             break;
                         case '16th':
-                            rhythm.value = Duration.Sixteenth;
+                            beat.duration = Duration.Sixteenth;
                             break;
                         case '32nd':
-                            rhythm.value = Duration.ThirtySecond;
+                            beat.duration = Duration.ThirtySecond;
                             break;
                         case '64th':
-                            rhythm.value = Duration.SixtyFourth;
+                            beat.duration = Duration.SixtyFourth;
                             break;
                         case '128th':
-                            rhythm.value = Duration.OneHundredTwentyEighth;
+                            beat.duration = Duration.OneHundredTwentyEighth;
                             break;
                         case '256th':
-                            rhythm.value = Duration.TwoHundredFiftySixth;
+                            beat.duration = Duration.TwoHundredFiftySixth;
                             break;
                     }
                     break;
                 case 'PrimaryTuplet':
-                    rhythm.tupletNumerator = GpifParser._parseIntSafe(c.getAttribute('num'), -1);
-                    rhythm.tupletDenominator = GpifParser._parseIntSafe(c.getAttribute('den'), -1);
+                    beat.tupletNumerator = GpifParser._parseIntSafe(c.getAttribute('num'), -1);
+                    beat.tupletDenominator = GpifParser._parseIntSafe(c.getAttribute('den'), -1);
                     break;
                 case 'AugmentationDot':
-                    rhythm.dots = GpifParser._parseIntSafe(c.getAttribute('count'), 0);
+                    beat.dots = GpifParser._parseIntSafe(c.getAttribute('count'), 0);
                     break;
             }
         }
-        this._rhythmById.set(rhythmId, rhythm);
     }
 
     private _keyFor(trackId: string, base: [KeySignature, KeySignatureType]): [KeySignature, KeySignatureType] {
@@ -2694,57 +3052,6 @@ export class GpifParser {
             return base;
         }
         return [ModelUtils.transposeKey(base[0], this._transposeKeySignaturePerTrack.get(trackId)!), base[1]];
-    }
-
-    private _equalizeVoiceCount(staff: Staff, bar: Bar, staffVoiceLimits: Map<Staff, number>): void {
-        const previousMax = staffVoiceLimits.get(staff) ?? 0;
-        const target = Math.max(previousMax, bar.voices.length, 1);
-        if (target > previousMax) {
-            staffVoiceLimits.set(staff, target);
-            ModelUtils.backfillStaffVoices(staff, target);
-        }
-        while (bar.voices.length < target) {
-            ModelUtils.appendPlaceholderVoice(bar);
-        }
-    }
-
-    private _attachVoiceToBar(bar: Bar, voiceId: string, staff: Staff): void {
-        const voice: Voice = this._voiceById.get(voiceId)!;
-        bar.addVoice(voice);
-        const beatIds = this._beatsOfVoice.get(voiceId);
-        if (!beatIds) {
-            return;
-        }
-        for (const beatId of beatIds) {
-            if (beatId !== GpifParser._invalidId) {
-                this._attachBeatToVoice(voice, beatId, staff);
-            }
-        }
-    }
-
-    // Beat objects in the parser scratch are shared across bars in gp6, so
-    // every attachment gets a fresh clone before being wired into the model.
-    private _attachBeatToVoice(voice: Voice, beatId: string, staff: Staff): void {
-        const beat: Beat = BeatCloner.clone(this._beatById.get(beatId)!);
-        voice.addBeat(beat);
-        const rhythmId: string = this._rhythmOfBeat.get(beatId)!;
-        const rhythm: GpifRhythm = this._rhythmById.get(rhythmId)!;
-        beat.duration = rhythm.value;
-        beat.dots = rhythm.dots;
-        beat.tupletNumerator = rhythm.tupletNumerator;
-        beat.tupletDenominator = rhythm.tupletDenominator;
-        const noteIds = this._notesOfBeat.get(beatId);
-        if (!noteIds) {
-            return;
-        }
-        for (const noteId of noteIds) {
-            if (noteId !== GpifParser._invalidId) {
-                this._attachNoteToBeat(beat, noteId, staff);
-            }
-        }
-        if (staff.isPercussion) {
-            GpifParser._fitPercussionStrings(beat, staff.tuning.length);
-        }
     }
 
     /**
@@ -2755,7 +3062,8 @@ export class GpifParser {
         if (stringCount === 0) {
             return;
         }
-        for (const note of beat.notes) {
+        for (let i = 0; i < beat.notes.length; i++) {
+            const note = beat.notes[i];
             if (Number.isNaN(note.string) || (note.string >= 1 && note.string <= stringCount)) {
                 continue;
             }
@@ -2776,32 +3084,6 @@ export class GpifParser {
         }
     }
 
-    private _attachNoteToBeat(beat: Beat, noteId: string, staff: Staff): void {
-        const note = NoteCloner.clone(this._noteById.get(noteId)!);
-        if (staff.isPercussion) {
-            note.fret = Number.NaN;
-        } else {
-            note.percussionArticulation = Number.NaN;
-        }
-        beat.addNote(note);
-        if (this._tappedNotes.has(noteId)) {
-            beat.tap = true;
-        }
-        // Normalise `percussionArticulation` to the track-local index.
-        if (staff.isPercussion && note.percussionArticulation >= 0) {
-            const trackArticulations = staff.track.percussionArticulations;
-            let known: InstrumentArticulation | null = null;
-            if (note.percussionArticulation < trackArticulations.length) {
-                known = trackArticulations[note.percussionArticulation];
-            } else {
-                known = PercussionMapper.getArticulationById(note.percussionArticulation);
-            }
-            if (known !== null) {
-                note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(known);
-            }
-        }
-    }
-
     private _assignFingeringForGp6(): void {
         for (const track of this.score.tracks) {
             for (const staff of track.staves) {
@@ -2817,8 +3099,7 @@ export class GpifParser {
                 if (isPercussion) {
                     staff.stringTuning.tunings = [0, 0, 0, 0, 0, 0];
                 } else {
-                    const fallback =
-                        staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
+                    const fallback = staff.index === 0 ? Tuning.getDefaultTuningFor(6) : Tuning.getDefaultTuningFor(5);
                     if (fallback !== null) {
                         staff.stringTuning.tunings = fallback.tunings.slice();
                         staff.stringTuning.name = fallback.name;
@@ -2848,7 +3129,7 @@ export class GpifParser {
 
     private _buildModel(): void {
         // build score
-        for (let i: number = 0, j: number = this._masterBars.length; i < j; i++) {
+        for (let i = 0, j = this._masterBars.length; i < j; i++) {
             const masterBar: MasterBar = this._masterBars[i];
             this.score.addMasterBar(masterBar);
         }
@@ -2872,8 +3153,6 @@ export class GpifParser {
             trackIndexToTrackId.push(trackId);
         }
 
-        const staffVoiceLimits = new Map<Staff, number>();
-
         // process all masterbars
         let keySignature: [KeySignature, KeySignatureType];
 
@@ -2894,10 +3173,9 @@ export class GpifParser {
                     trackIndex++;
                     continue;
                 }
-                const bar: Bar = this._barsById.get(barId)!;
                 const track: Track = this.score.tracks[trackIndex];
                 const staff: Staff = track.staves[staffIndex];
-                staff.addBar(bar);
+                const bar: Bar = this._parseBar(this._barNodesById.get(barId)!, staff);
 
                 const masterBarIndex = staff.bars.length - 1;
                 if (this._keySignatures.has(masterBarIndex)) {
@@ -2914,22 +3192,6 @@ export class GpifParser {
                     bar.barLineRight = BarLineStyle.LightLight;
                 }
 
-                const voiceIds = this._voicesOfBar.get(barId);
-                if (voiceIds) {
-                    let pendingPlaceholders = 0;
-                    for (const voiceId of voiceIds) {
-                        if (voiceId === GpifParser._invalidId) {
-                            pendingPlaceholders++;
-                        } else {
-                            while (pendingPlaceholders > 0) {
-                                ModelUtils.appendPlaceholderVoice(bar);
-                                pendingPlaceholders--;
-                            }
-                            this._attachVoiceToBar(bar, voiceId, staff);
-                        }
-                    }
-                }
-                this._equalizeVoiceCount(staff, bar, staffVoiceLimits);
                 staffIndex++;
                 if (staffIndex >= track.staves.length) {
                     trackIndex++;
@@ -2944,7 +3206,7 @@ export class GpifParser {
         }
 
         // clear out percussion articulations where not needed
-        // and add automations
+        // and add sustain pedals
         for (const trackId of this._tracksMapping) {
             if (!trackId) {
                 continue;
@@ -2960,31 +3222,6 @@ export class GpifParser {
             }
             if (!hasPercussion) {
                 track.percussionArticulations = [];
-            }
-
-            if (this._automationsPerTrackIdAndBarIndex.has(trackId)) {
-                const trackAutomations = this._automationsPerTrackIdAndBarIndex.get(trackId)!;
-
-                for (const [barNumber, automations] of trackAutomations) {
-                    if (track.staves.length > 0 && barNumber < track.staves[0].bars.length) {
-                        const bar = track.staves[0].bars[barNumber];
-                        if (bar.voices.length > 0 && bar.voices[0].beats.length > 0) {
-                            const beat = bar.voices[0].beats[0];
-                            for (const a of automations) {
-                                // NOTE: currently the automations of a bar are applied to the
-                                // first beat of a bar
-
-                                const skip =
-                                    // skip bank automations if they are 0 at start
-                                    a.type === AutomationType.Bank && a.value === 0 && bar.index === 0;
-
-                                if (!skip) {
-                                    beat.automations.push(a);
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             if (this._sustainPedalsPerTrackIdAndBarIndex.has(trackId)) {
@@ -3005,7 +3242,7 @@ export class GpifParser {
                 continue;
             }
             const masterBar: MasterBar = this.score.masterBars[barNumber];
-            for (let i: number = 0, j: number = automations.length; i < j; i++) {
+            for (let i = 0, j = automations.length; i < j; i++) {
                 const automation: Automation = automations[i];
                 switch (automation.type) {
                     case AutomationType.Tempo:

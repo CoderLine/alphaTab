@@ -22,8 +22,15 @@ export class Spring {
 
     public preBeatWidth: number = 0;
     public graceBeatWidth: number = 0;
+    /** The {@link preBeatWidth} of the grace beats at this position that follow another one of their group. */
+    public innerPreBeatWidth: number = 0;
 
     public postSpringWidth: number = 0;
+    /**
+     * The room the beats need between their post-beat content and the next beat (or the bar end): a minimum of that
+     * distance which takes the place of the content padding there, never added to it.
+     */
+    public postRoom: number = 0;
     public get preSpringWidth() {
         return this.preBeatWidth + this.graceBeatWidth;
     }

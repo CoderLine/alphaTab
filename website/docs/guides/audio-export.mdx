@@ -26,6 +26,8 @@ The external system can then be combined this with the [Audio & Video Sync](/doc
 > The audio export can be used regardless of the current mode the alphaTab player is in. This allows exporting audio even if an external audio backing track or video is used.
 > Just be sure to pass in the required soundfont in this case. If a synthesizer is already active, it can reuse the already loaded soundfont.
 
+Without an API object, a player of [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player) exports through `player.createAudioExporter()`, and `AlphaSynthAudioExporter` renders headless, for example in Node.js. See [Audio export](/docs/guides/lowlevel-apis#audio-export) in the low-level API guide.
+
 ## How to use this?
 
 The audio exporter follows an asynchronous pull pattern:
@@ -38,6 +40,8 @@ To export the audio you follow tree main steps:
 1. You start a new exporter with [`await api.exportAudio(...)`](/docs/reference/api/exportaudio.mdx). 
 2. You call [`exporter.render(<milliseconds>)`](/docs/reference/types/synth/iaudioexporter#render) to produce a chunk of audio which you can then process further. (repeated until end is reached).
 3. You cleanup the exporter via [`exporter.destroy()`](/docs/reference/types/synth/iaudioexporter#destroy). The exporter also implements `Disposable` (`IDisposable` for C#, `AutoCloseable` for `Kotlin`) which allows easy cleanup via language features if supported.
+
+Destroying the player or switching its synthesizer off ends an export that uses this synthesizer: the running `exportAudio()` or `render()` call is rejected with an error.
 
 > [!WARNING]
 > The raw audio samples for a whole song can consume quite a huge amount of memory: A calculation example:
@@ -61,12 +65,15 @@ The [`AudioExportOptions`](/docs/reference/types/synth/audioexportoptions/index.
 * [`metronomeVolume`](/docs/reference/types/synth/audioexportoptions#metronomevolume) controls the volume of the metronome ticks. (keep in mind that the use of `useSyncPoints` changes the audio duration, the metronome is aligned with the music notes, not with the synthesized audio)
 * [`playbackRange`](/docs/reference/types/synth/audioexportoptions#playbackrange) controls the audio range which is exported. 
 * [`trackVolume`](/docs/reference/types/synth/audioexportoptions#trackvolume) controls the volume of every track (percentage-wise to the already configured absolute volume)
+* [`trackProgram`](/docs/reference/types/synth/audioexportoptions#trackprogram) plays tracks with another instrument (MIDI program 0-127) than in the song.
+* [`trackBalance`](/docs/reference/types/synth/audioexportoptions#trackbalance) moves tracks to the left (0), center (8) or right (16) instead of the balance of the song.
 * [`trackTranspositionPitches`](/docs/reference/types/synth/audioexportoptions#tracktranspositionpitches) controls an additional transposition pitch for the tracks. 
 
 ## Example
 
 This example exports the audio and creates a [WAV File](https://en.wikipedia.org/wiki/WAV) out of the samples. WAV files contain the raw samples, we just need
 to write the correct file header. In this demo we then create a Blob URL in the browser to set the WAV file as source of an `<audio />` tag to play it. 
+[Add a download button](/docs/features/export/export-audio-to-wav#add-a-download-button) has the complete code, including the WAV header.
 
 import { AudioExportSample } from '@site/src/components/AudioExportSample';
 

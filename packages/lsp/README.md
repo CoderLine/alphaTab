@@ -13,4 +13,4 @@ Features:
 * Hover Documentation 
 * Code Completion 
 * Signature Help for Value Lists 
-* Formatter
+* Diagnostics: errors and warnings with their position and code

@@ -3,15 +3,25 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { PlaybackInformation } from "@coderline/alphatab/model/PlaybackInformation";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class PlaybackInformationSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["volume", "balance", "port", "program", "bank", "primarychannel", "secondarychannel", "ismute", "issolo"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'volume',
+        'balance',
+        'port',
+        'program',
+        'bank',
+        'primarychannel',
+        'secondarychannel',
+        'ismute',
+        'issolo'
+    ]);
     public static read(obj: PlaybackInformation, reader: IObjectReader): void {
         reader.readRecord(PlaybackInformationSerializer._fields, (id, k, r) => {
             switch (id) {

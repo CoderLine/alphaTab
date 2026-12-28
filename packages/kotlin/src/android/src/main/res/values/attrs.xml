@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme attribute referencing the default style of all AlphaTabViews. -->
+    <attr name="alphaTabViewStyle" format="reference" />
+
+    <declare-styleable name="AlphaTabView">
+        <!-- The score loaded when the view creates its engine: the path of an asset of the app
+             (scores/song.gp), the absolute path of a file (/…), or a content:, file:,
+             android.resource: or http(s): URI. -->
+        <attr name="alphaTabFile" format="string" />
+        <!-- alphaTex code rendered when the view creates its engine and no file is set. -->
+        <attr name="alphaTabTex" format="string" />
+        <!-- Comma separated indexes of the tracks to render, or "all"; the first track by default. -->
+        <attr name="alphaTabTrackSelection" format="string" />
+        <!-- Settings.display.layoutMode -->
+        <attr name="alphaTabLayoutMode" format="enum">
+            <enum name="page" value="0" />
+            <enum name="horizontal" value="1" />
+            <enum name="parchment" value="2" />
+        </attr>
+        <!-- Settings.display.scale -->
+        <attr name="alphaTabScale" format="float" />
+        <!-- Settings.player.playerMode -->
+        <attr name="alphaTabPlayerMode" format="enum">
+            <enum name="disabled" value="0" />
+            <enum name="enabledAutomatic" value="1" />
+            <enum name="enabledSynthesizer" value="2" />
+            <enum name="enabledBackingTrack" value="3" />
+            <enum name="enabledExternalMedia" value="4" />
+            <enum name="enabledBackingTrackWithSynthesizer" value="5" />
+            <enum name="enabledExternalMediaWithSynthesizer" value="6" />
+        </attr>
+        <!-- The fill color of the cursor highlighting the played bar. -->
+        <attr name="alphaTabBarCursorFillColor" format="color" />
+        <!-- The fill color of the cursor marking the played beat. -->
+        <attr name="alphaTabBeatCursorFillColor" format="color" />
+        <!-- The fill color of the playback range selection. -->
+        <attr name="alphaTabSelectionFillColor" format="color" />
+    </declare-styleable>
+</resources>

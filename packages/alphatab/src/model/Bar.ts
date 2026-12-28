@@ -12,6 +12,7 @@ import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Voice } from '@coderline/alphatab/model/Voice';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import type { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
@@ -246,7 +247,9 @@ export class Bar {
     }
 
     /**
-     * Gets or sets the unique id of this bar.
+     * Gets or sets the id of this bar.
+     * @deprecated Use the bar itself or its position (the index of the track, staff and bar) to identify it. Ids can
+     * repeat after another file is loaded.
      */
     public id: number = Bar._globalBarId++;
 
@@ -286,6 +289,10 @@ export class Bar {
 
     /**
      * Gets or sets the list of voices contained in this bar.
+     * @remarks
+     * In a finished score the first voice always has a beat, which is empty if nothing is written there. The bars
+     * of a staff can have different numbers of voices: imported bars only contain the voices up to the last used one.
+     * An unused voice before a used one has no beats.
      * @json_add addVoice
      */
     public voices: Voice[] = [];
@@ -317,6 +324,11 @@ export class Bar {
      * A relative scale for the size of the bar when displayed. The scale is relative
      * within a single line (system). The sum of all scales in one line make the total width,
      * and then this individual scale gives the relative size.
+     *
+     * Clefs, key signatures and time signatures keep their natural width, the scales distribute the rest of the line.
+     *
+     * When the scales of a line sum up to less than 1 and the line is not stretched to the full width
+     * (usually the last line), the sum is the share of the available width the bars of the line take.
      */
     public displayScale: number = 1;
 
@@ -540,18 +552,30 @@ export class Bar {
         this.voices.push(voice);
     }
 
+    /**
+     * Links the beats and notes of all voices, see {@link Voice.chain}.
+     * @internal
+     */
+    public chain(sharedDataBag: Map<string, unknown> | null = null): void {
+        for (const voice of this.voices) {
+            voice.chain(sharedDataBag);
+        }
+    }
+
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
         this._filledVoices.clear();
         this._filledVoices.add(0);
         this._isEmpty = true;
         this._isRestOnly = true;
         this.shortestDuration = Duration.DoubleWhole;
-        for (let i: number = 0, j: number = this.voices.length; i < j; i++) {
+        for (let i = 0, j = this.voices.length; i < j; i++) {
             const voice: Voice = this.voices[i];
             voice.finish(settings, sharedDataBag);
+            if (!voice.isEmpty || ModelUtils.hasAnnotations(voice)) {
+                this._filledVoices.add(i);
+            }
             if (!voice.isEmpty) {
                 this._isEmpty = false;
-                this._filledVoices.add(i);
                 if (voice.shortestDuration > this.shortestDuration) {
                     this.shortestDuration = voice.shortestDuration;
                 }

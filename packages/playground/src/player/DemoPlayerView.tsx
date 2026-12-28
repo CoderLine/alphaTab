@@ -48,7 +48,7 @@ export interface DemoPlayerViewProps {
     scoreOverlay?: React.ReactNode;
 }
 
-const FILE_ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl,.capx,.alphatex,.atex,.tex,.txt';
+const FILE_ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl,.capx,.tef,.alphatex,.atex,.tex,.txt';
 const noop = () => {};
 
 /**
@@ -65,7 +65,7 @@ export const DemoPlayerView: React.FC<DemoPlayerViewProps> = ({
     beforeWorkspace,
     scoreOverlay
 }) => {
-    const hasScore = usePlayerSelector(s => s.currentScore !== null);
+    const isShown = usePlayerSelector(s => s.renderedTracks.length > 0);
     const settings = useSchemaSettings({
         onReload: onReload ?? doc?.reload ?? noop,
         overridesKey: `alphatab.playground.${demo}.settings.v1`,
@@ -96,9 +96,9 @@ export const DemoPlayerView: React.FC<DemoPlayerViewProps> = ({
     const texErrors = doc?.texResult?.diagnostics.filter(d => d.severity === 'error') ?? [];
     const message = doc?.loadError
         ? `Could not open ${name}: ${doc.loadError}`
-        : !hasScore && texErrors.length > 0
-          ? 'The alphaTex has errors, see the editor'
-          : !hasScore && doc
+        : !isShown && texErrors.length > 0
+          ? `Could not open ${name}, line ${texErrors[0].start?.line ?? 1}: ${texErrors[0].message}`
+          : !isShown && doc
             ? `Loading ${name ?? ''}…`
             : null;
 
@@ -131,7 +131,6 @@ export const DemoPlayerView: React.FC<DemoPlayerViewProps> = ({
             start={panels.tracks && <TrackPanel onClose={() => setPanel('tracks', false)} />}
             end={panels.settings && <SettingsPanel settings={settings} onClose={() => setPanel('settings', false)} />}
             notationMessage={message}
-            notationDimmed={texErrors.length > 0}
             scoreOverlay={scoreOverlay}
             renderingIndicator
             waveform

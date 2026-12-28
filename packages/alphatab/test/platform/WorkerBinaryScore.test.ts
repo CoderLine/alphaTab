@@ -1,12 +1,15 @@
 /** @target web */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { ScoreSerializer } from '@coderline/alphatab/generated/model/ScoreSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { MessagePackObjectWriter } from '@coderline/alphatab/io/MessagePackObjectWriter';
+import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
+import { Color } from '@coderline/alphatab/model/Color';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { NoteStyle, NoteSubElement } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
 import type {
@@ -16,7 +19,6 @@ import type {
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import { WorkerScoreEncoding } from '@coderline/alphatab/platform/worker/WorkerScoreEncoding';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
 import { ScoreCorpus } from '../ScoreCorpus';
@@ -38,8 +40,7 @@ describe('WorkerBinaryScoreTests', () => {
             removeEventListener: () => {},
             terminate: () => {}
         };
-        const api = { settings } as unknown as AlphaTabApiBase<unknown>;
-        const renderer = new AlphaTabWorkerScoreRenderer(api, worker as unknown as IAlphaTabRenderingWorker);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, worker as unknown as IAlphaTabRenderingWorker);
         renderer.width = 1300;
         renderer.renderScore(
             score,
@@ -58,9 +59,15 @@ describe('WorkerBinaryScoreTests', () => {
             },
             removeEventListener: () => {}
         };
-        new AlphaTabWebWorker(scope);
-        for (const p of messages) {
-            handler!({ data: structuredClone(p.message) } as MessageEvent<IAlphaTabWorkerMessage>);
+        // the worker applies the settings' log level to the global logger, which this process shares
+        const previousLogLevel = Logger.logLevel;
+        try {
+            new AlphaTabWebWorker(scope);
+            for (const p of messages) {
+                handler!({ data: structuredClone(p.message) } as MessageEvent<IAlphaTabWorkerMessage>);
+            }
+        } finally {
+            Logger.logLevel = previousLogLevel;
         }
         return received;
     }
@@ -79,8 +86,7 @@ describe('WorkerBinaryScoreTests', () => {
             removeEventListener: () => {},
             terminate: () => {}
         };
-        const api = { settings } as unknown as AlphaTabApiBase<unknown>;
-        const renderer = new AlphaTabWorkerScoreRenderer(api, worker as unknown as IAlphaTabRenderingWorker);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, worker as unknown as IAlphaTabRenderingWorker);
         renderer.renderScore(score, [0]);
         renderer.renderScore(score, [0]);
         const scores = posted.filter(p => p.message.cmd === 'alphaTab.renderScore');
@@ -194,5 +200,22 @@ describe('WorkerBinaryScoreTests', () => {
             expectOtherBuildError(error!.error);
             expect(received.some(m => m.cmd === 'alphaTab.renderFinished')).toBe(false);
         }
+    });
+
+    it('css-colors-reach-the-svg-of-the-worker', () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.core.enableLazyLoading = false;
+        settings.core.logLevel = LogLevel.None;
+        settings.display.resources.mainGlyphColor = Color.fromJson('var(--ink)')!;
+        const score = ScoreLoader.loadAlphaTex('C4 D4 E4 F4', settings);
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        note.style = new NoteStyle();
+        note.style.colors.set(NoteSubElement.StandardNotationNoteHead, Color.fromJson('oklch(0.7 0.2 30)'));
+
+        const messages = runWorker(postFromMainThread(settings, score));
+        const svg = JSON.stringify(messages.filter(m => m.cmd === 'alphaTab.partialRenderFinished'));
+        expect(svg).toContain('fill=\\"var(--ink)\\"');
+        expect(svg).toContain('fill=\\"oklch(0.7 0.2 30)\\"');
     });
 });

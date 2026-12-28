@@ -24,7 +24,8 @@ export class EffectSystemPlacement {
      * {@link systemSkyline} minus the structural bar header. Bands with
      * {@link EffectInfo.ignoresStructuralHeader} (bar numbers) are placed against this so the
      * clef/key/time, a fixed fixture already priced into the staff via scalar overflow, never
-     * shoves them up. Only built for staves with such a band ({@link RenderStaff.placesAgainstContentOnly}).
+     * shoves them up. Built per side only where such a band is ({@link RenderStaff.placesTopAgainstContentOnly},
+     * {@link RenderStaff.placesBottomAgainstContentOnly}); elsewhere it stays empty.
      */
     public readonly contentSkyline: StaffSystemSkyline;
 
@@ -91,11 +92,12 @@ export class EffectSystemPlacement {
         EffectSystemPlacement._sortByPriority(bottom);
 
         // Content-only surface for bands that ignore the structural header (bar
-        // numbers). Null when no such band exists, in which case every band is
-        // placed against the full skyline exactly as before.
-        const contentSky = staff.placesAgainstContentOnly ? this.contentSkyline : null;
-        this._placeSide(top, sky.upSky, contentSky ? contentSky.upSky : null, pad, /* isTop */ true);
-        this._placeSide(bottom, sky.downSky, contentSky ? contentSky.downSky : null, pad, /* isTop */ false);
+        // numbers). Null on a side without such a band, in which case every band
+        // of that side is placed against the full skyline.
+        const contentUp = staff.placesTopAgainstContentOnly ? this.contentSkyline.upSky : null;
+        const contentDown = staff.placesBottomAgainstContentOnly ? this.contentSkyline.downSky : null;
+        this._placeSide(top, sky.upSky, contentUp, pad, /* isTop */ true);
+        this._placeSide(bottom, sky.downSky, contentDown, pad, /* isTop */ false);
     }
 
     /**
@@ -133,14 +135,95 @@ export class EffectSystemPlacement {
         }
     }
 
-    private static readonly _rangeScratch: EffectBandXRange = { xStart: 0, xEnd: 0 };
+    /**
+     * The lowest distance from the staff at which a box of the given height over `[xStart, xEnd)` keeps `gap` from
+     * the content and the bands placed above the staff, at least `floor` + `gap`. Valid between {@link place} and
+     * {@link apply} for the same staff.
+     */
+    public freeAbove(
+        staff: RenderStaff,
+        xStart: number,
+        xEnd: number,
+        height: number,
+        gap: number,
+        floor: number
+    ): number {
+        const left = xStart - gap;
+        const right = xEnd + gap;
+        let bottom = Math.max(EffectSystemPlacement._contentAbove(staff, left, right), floor) + gap;
+        const top = this._top;
+        const clearStarts = this._clearXStarts;
+        const clearEnds = this._clearXEnds;
+        const xStarts = this._groupXStarts;
+        const xEnds = this._groupXEnds;
+        let moved = true;
+        while (moved) {
+            moved = false;
+            for (let i = 0, n = top.length; i < n; i++) {
+                const band = top[i];
+                const bandBottom = band.placedMagnitude;
+                const bandTop = bandBottom + band.height;
+                if (bandTop + gap <= bottom || bandBottom >= bottom + height + gap) {
+                    continue;
+                }
+                while (clearStarts.length > 0) {
+                    clearStarts.pop();
+                }
+                while (clearEnds.length > 0) {
+                    clearEnds.pop();
+                }
+                while (xStarts.length > 0) {
+                    xStarts.pop();
+                }
+                while (xEnds.length > 0) {
+                    xEnds.pop();
+                }
+                if (!band.collectPlacementRanges(clearStarts, clearEnds, xStarts, xEnds)) {
+                    continue;
+                }
+                const x = band.renderer.x;
+                for (let r = 0; r < xStarts.length; r++) {
+                    if (x + xEnds[r] > left && x + xStarts[r] < right) {
+                        bottom = bandTop + gap;
+                        moved = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return bottom;
+    }
+
+    /** The highest content and structural header of the staff above it within `[xStart, xEnd)`. */
+    private static _contentAbove(staff: RenderStaff, xStart: number, xEnd: number): number {
+        let max = 0;
+        for (let i = 0, n = staff.barRenderers.length; i < n; i++) {
+            const renderer = staff.barRenderers[i];
+            const x = renderer.x;
+            const bar = renderer.barLocalSkylineOrNull;
+            if (bar !== null) {
+                max = Math.max(max, bar.upSky.maxHeightInRange(xStart - x, xEnd - x));
+            }
+            const pre = renderer.preBeatLocalSkylineOrNull;
+            if (pre !== null) {
+                max = Math.max(max, pre.upSky.maxHeightInRange(xStart - x, xEnd - x));
+            }
+            const post = renderer.postBeatLocalSkylineOrNull;
+            if (post !== null) {
+                const postX = x + renderer.postBeatGroupOffset;
+                max = Math.max(max, post.upSky.maxHeightInRange(xStart - postX, xEnd - postX));
+            }
+        }
+        return max;
+    }
 
     /** The height the placed bands add on top of the given content overflow. */
     private static _effectsHeight(bands: EffectBand[], contentOverflow: number): number {
+        const range: EffectBandXRange = { xStart: 0, xEnd: 0 };
         let max = 0;
         for (const b of bands) {
             // bands without extent (e.g. hidden bar numbers) take no part in the placement
-            if (b.computeLocalXRange(EffectSystemPlacement._rangeScratch)) {
+            if (b.computeLocalXRange(range)) {
                 const outer = b.placedMagnitude + b.height;
                 if (outer > max) {
                     max = outer;
@@ -195,6 +278,17 @@ export class EffectSystemPlacement {
                     bands[groupEnd].voice.index === groupVoiceIndex
                 ) {
                     groupEnd++;
+                }
+                // one row height for all bars: a band above the staff grows away from it, rows of
+                // different heights would not line up
+                let rowHeight = 0;
+                for (let k = i; k < groupEnd; k++) {
+                    if (bands[k].originalHeight > rowHeight) {
+                        rowHeight = bands[k].originalHeight;
+                    }
+                }
+                for (let k = i; k < groupEnd; k++) {
+                    bands[k].height = rowHeight;
                 }
             } else {
                 while (

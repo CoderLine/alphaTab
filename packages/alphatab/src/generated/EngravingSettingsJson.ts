@@ -3,9 +3,9 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { EngravingStemInfoJson } from "@coderline/alphatab/generated/EngravingStemInfoJson";
-import { Duration } from "@coderline/alphatab/model/Duration";
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { EngravingStemInfoJson } from '@coderline/alphatab/generated/EngravingStemInfoJson';
+import { Duration } from '@coderline/alphatab/model/Duration';
 /**
  * This class holds all all spacing, thickness and scaling metrics
  * related to engraving the music notation.
@@ -100,6 +100,13 @@ export interface EngravingSettingsJson {
      */
     legerLineExtension?: number;
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    lyricLineThickness?: number;
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */
@@ -119,6 +126,12 @@ export interface EngravingSettingsJson {
      * @smufl 1.4
      */
     repeatEndingLineThickness?: number;
+    /**
+     * The thickness of a slur at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    slurEndpointThickness?: number;
     /**
      * The thickness of the mid-point of a slur (i.e. its thickest point)
      * @smufl 1.4
@@ -150,7 +163,13 @@ export interface EngravingSettingsJson {
      */
     thinThickBarlineSeparation?: number;
     /**
-     * The thickness of the mid-point of a tie
+     * The thickness of a tie at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    tieEndpointThickness?: number;
+    /**
+     * The thickness of the mid-point of a tie. Ties shorter than 4 staff spaces are thinner in the middle.
      * @smufl 1.4
      */
     tieMidpointThickness?: number;
@@ -163,17 +182,26 @@ export interface EngravingSettingsJson {
      * Holds information about where to place upwards pointing stems on glyphs.
      * @smufl 1.4
      */
-    stemUp?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, EngravingStemInfoJson>;
+    stemUp?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        EngravingStemInfoJson
+    >;
     /**
      * Holds information about where to place downwards pointing stems on glyphs.
      * @smufl 1.4
      */
-    stemDown?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, EngravingStemInfoJson>;
+    stemDown?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        EngravingStemInfoJson
+    >;
     /**
      * Holds the x-coordinate offsets for glyphs which are drawn repeatedly (like vibrato waves).
      * @smufl 1.4
      */
-    repeatOffsetX?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, number>;
+    repeatOffsetX?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        number
+    >;
     /**
      * The standard stem length of a quarter note.
      * @smufl 1.4
@@ -205,7 +233,10 @@ export interface EngravingSettingsJson {
      * A lookup for the heights of the visual bounding box for the glyphs.
      * @smufl 1.4
      */
-    glyphHeights?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, number>;
+    glyphHeights?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        number
+    >;
     /**
      * The size of the bars drawn in numbered notation to indicate the durations.
      */
@@ -263,7 +294,8 @@ export interface EngravingSettingsJson {
      */
     sustainPedalLinePadding?: number;
     /**
-     * The height of ties.
+     * The height of the straight slurs drawn for bends and tied bends, and the space numbered notation keeps above
+     * the numbers for ties and slurs.
      */
     tieHeight?: number;
     /**
@@ -413,6 +445,7 @@ export interface EngravingSettingsJson {
      * The minimum horizontal padding between the content of two adjacent beats
      * (e.g. a notehead and the accidental or grace notes of the following beat).
      * Additional space is only added between beats where their content would come closer than this.
+     * Behind the flag or the numbers of a grace note it applies at the size of the grace note.
      * @remarks
      * Behind Bars: where space is limited, characters should not be closer than 1/2 stave-space and never collide.
      * @since 1.9.0
@@ -430,4 +463,10 @@ export interface EngravingSettingsJson {
      * The space needed by flags on the stem-side from top to bottom to place.
      */
     stemFlagHeight?: Map<Duration | keyof typeof Duration | Lowercase<keyof typeof Duration>, number>;
+    /**
+     * The vertical gap between the stacked numbers of a chord in numbered notation,
+     * measured between the octave dots of the lower and the higher number.
+     * @since 1.10.0
+     */
+    numberedChordNoteGap?: number;
 }

@@ -1,0 +1,194 @@
+---
+title: ".NET MAUI control"
+description: "Embed in .NET MAUI apps on Android with AlphaTabView."
+sidebar_custom_props:
+  feature_chapter: hosting
+  feature_order: 17
+  feature_platforms: [net]
+keywords:
+  - alphaTab
+  - .NET MAUI
+  - MAUI
+  - AlphaTabView
+  - Android
+  - C#
+  - MVVM
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+import * as Riffs from '@site/src/tex-riffs';
+
+You have a .NET MAUI app for Android and want to show and play scores in it. `AlphaTabView` from the package `AlphaTab.Maui` shows the score, the cursors and the selection. Everything else is on its engine, the `Api` property: loading, playback, settings and events.
+
+<AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
+
+This demo runs in the browser. In a MAUI app, `AlphaTabView` draws the same score.
+
+## Install
+
+```bash
+dotnet add package AlphaTab.Maui
+```
+
+The package needs .NET 11 and runs on Android 8.0 (API 26) and later. [Set the minimum Android version of your app](/docs/getting-started/installation-net-maui#install) to it. The Windows, iOS and Mac Catalyst heads of MAUI are not supported. For Windows desktop apps, use the [WPF and WinForms controls](wpf-and-winforms-controls) or the [Avalonia control](avalonia-control).
+
+Register the control in `MauiProgram.cs`:
+
+```csharp
+using AlphaTab.Maui;
+
+namespace ScoreViewer;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseAlphaTab();
+        return builder.Build();
+    }
+}
+```
+
+## Show a score
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+             x:Class="ScoreViewer.MainPage">
+    <Grid RowDefinitions="Auto,*">
+        <Button Text="Play / Pause"
+                Command="{Binding State.PlayPauseCommand, Source={x:Reference Score}, x:DataType=alphaTab:AlphaTabView}" />
+        <alphaTab:AlphaTabView x:Name="Score"
+                               Grid.Row="1"
+                               Source="song.gp"
+                               TrackSelection="all" />
+    </Grid>
+</ContentPage>
+```
+
+A relative path in `Source` names a file in the `Resources/Raw` folder of your app (build action `MauiAsset`).
+
+Set `Source` again to show another score, and `TrackSelection` to show other tracks. Without `TrackSelection`, the first track is shown. A source can also be a `content:` URI from the file picker, a web address, bytes, a stream, a `Score` or alphaTex: [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists all of them.
+
+## In a view model
+
+Keep the engine in the view model when it controls the playback, or when the score must survive navigation. Create it on the UI thread, and destroy it when the view model ends:
+
+```csharp
+using System.Windows.Input;
+using AlphaTab;
+using AlphaTab.Maui;
+
+namespace ScoreViewer;
+
+public sealed class SongViewModel : IDisposable
+{
+    public SongViewModel()
+    {
+        ZoomInCommand = new Command(() => Engine.UpdateSettings(s => s.Display.Scale += 0.1));
+    }
+
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
+
+    public ICommand ZoomInCommand { get; }
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+             xmlns:local="clr-namespace:ScoreViewer"
+             x:Class="ScoreViewer.SongPage"
+             x:DataType="local:SongViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <HorizontalStackLayout Spacing="8">
+            <Button Text="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+            <Button Text="Stop" Command="{Binding Engine.State.StopCommand}" />
+            <Button Text="Zoom in" Command="{Binding ZoomInCommand}" />
+            <Label VerticalOptions="Center" Text="{Binding Engine.State.Score.Title}" />
+        </HorizontalStackLayout>
+        <alphaTab:AlphaTabView Grid.Row="1"
+                               Api="{Binding Engine}"
+                               Source="{Binding Source}"
+                               TrackSelection="all"
+                               BeatCursorFillColor="{AppThemeBinding Light=#BF4040FF, Dark=#BF8080FF}" />
+    </Grid>
+</ContentPage>
+```
+
+## Settings
+
+The view starts with the player, the playback cursors, seek by tap and range selection turned on. To change settings, call `UpdateSettings` on the engine. It applies the changes and renders the score once:
+
+```csharp
+using AlphaTab;
+
+api.UpdateSettings(s =>
+{
+    s.Display.LayoutMode = LayoutMode.Horizontal;
+    s.Player.ScrollMode = AlphaTab.ScrollMode.Continuous;
+});
+```
+
+`api` is the engine of your view model, or the `Api` of the view once it is shown. Write `AlphaTab.ScrollMode` in full, because MAUI has a type of the same name.
+
+The view draws images of the Skia engine, the default. The SVG engine does not work in it.
+
+## Playback and state
+
+`State`, on the engine and on the view, tells your UI what the player does: `Score`, `PlayerState`, `IsReadyForPlayback`, `Position`, `Error` and more, all with `PropertyChanged` for data binding. `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand` enable and disable your buttons on their own. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+
+For everything beyond that, use the engine: `PlaybackSpeed`, `IsLooping`, `PlaybackRange`, `ChangeTrackMute` and every other member of the [API](/docs/reference/api).
+
+## Lifetime {#lifetime}
+
+- An engine you set or bind to `Api` is yours: the view shows it and never destroys it. Call `Destroy()` when you no longer need it.
+- Without one, the view creates its own engine when it is first shown, and destroys it when the user closes the page or the window. A page that stays in the navigation stack keeps its engine. With `HandlerProperties.DisconnectPolicy="Manual"`, the engine lives until you disconnect the handler of the view.
+- After a rotation or a switch to dark mode, the view shows the score at the new size and keeps playing.
+- Android can end your app in the background. MAUI does not save the state of views, so save which song was open and set `Source` again after the restart.
+- Show an engine in one view at a time. A second view with the same engine takes the display over, and the first one goes blank.
+
+## Audio
+
+The view plays with the [default SoundFont](/docs/getting-started/installation-net#default-soundfont). To play with another one, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts); to let users pick the output device, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#output-device). [Backing tracks](/docs/features/play-sync/backing-track-audio) can have every format that Android plays.
+
+The view behaves like a music app:
+
+- It pauses when the app goes to the background.
+- It pauses when another app starts to play or the headphones are unplugged. After a short interruption, such as a notification sound, it continues.
+
+To keep playing in the background, set `PauseOnBackground="False"`. If your app manages the audio focus itself, for example with a media session, also set `HandleAudioFocus="False"`.
+
+## Scrolling, taps and colors
+
+The score scrolls in both directions and follows the cursor during playback, as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says. A tap seeks to the beat. A long press followed by a drag, or a drag with the mouse, selects a playback range. You can [turn both off](/docs/features/interact/enabling-and-disabling-interaction) and [change the time of the long press](/docs/reference/settings/player/touchholdtimeinmilliseconds).
+
+To react to a tap yourself, subscribe to the events of the engine:
+
+```csharp
+api.BeatClicked.On(beat => api.PlayBeat(beat));
+```
+
+`NoteClicked` reports notes, but only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds) turned on. Selecting a range raises neither of them.
+
+The cursors and the selection lie below the notation. Color them with `BarCursorFillColor`, `BeatCursorFillColor` and `SelectionFillColor`, also with `AppThemeBinding` for light and dark themes, as in the page above. Notes and staves take their colors from [`display.resources`](/docs/reference/settings/display/resources).
+
+The score is sharp on every display. Screen readers announce the view with the title and artist of the score, unless you set `SemanticProperties.Description` yourself.
+
+## Where to look next
+
+- [.NET MAUI](/docs/getting-started/installation-net-maui): the first app, step by step.
+- [Configuration (.NET)](/docs/getting-started/configuration-net): sources, settings, state and events of every .NET control.
+- [NAudio (.NET)](/docs/features/play-sync/naudio-net): the audio devices and how to play without a control.
+- [Jetpack Compose on Android](/docs/features/extend/compose-android): the Kotlin control for native Android apps.

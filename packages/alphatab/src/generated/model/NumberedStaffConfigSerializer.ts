@@ -3,22 +3,30 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { NumberedStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { ElementDisplaySerializer } from "@coderline/alphatab/generated/model/ElementDisplaySerializer";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { NumberedStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { ElementDisplaySerializer } from '@coderline/alphatab/generated/model/ElementDisplaySerializer';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NumberedStaffConfigSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["timesignature", "barnumber"]);
+    private static readonly _fields: RecordFields = new RecordFields(['timesignature', 'barnumber', 'notes']);
     public static read(obj: NumberedStaffConfig, reader: IObjectReader): void {
-        reader.readRecord(NumberedStaffConfigSerializer._fields, (id, k, rr) => NumberedStaffConfigSerializer._readField(obj, id, rr, false));
+        reader.readRecord(NumberedStaffConfigSerializer._fields, (id, k, rr) =>
+            NumberedStaffConfigSerializer._readField(obj, id, rr, false)
+        );
     }
-    public static readProperty(obj: NumberedStaffConfig, property: string, r: IObjectReader, flexible: boolean): boolean {
+    public static readProperty(
+        obj: NumberedStaffConfig,
+        property: string,
+        r: IObjectReader,
+        flexible: boolean
+    ): boolean {
         const id = NumberedStaffConfigSerializer._fields.idOf(property);
         return id >= 0 ? NumberedStaffConfigSerializer._readField(obj, id, r, flexible) : false;
     }
@@ -27,8 +35,7 @@ export class NumberedStaffConfigSerializer {
             case 0:
                 if (r.isNullish()) {
                     obj.timeSignature = undefined;
-                }
-                else {
+                } else {
                     obj.timeSignature = {};
                     ElementDisplaySerializer.read(obj.timeSignature, r);
                 }
@@ -36,21 +43,30 @@ export class NumberedStaffConfigSerializer {
             case 1:
                 obj.barNumber = JsonHelper.parseEnum<BarNumberDisplay>(r.readValue(), BarNumberDisplay);
                 return true;
+            case 2:
+                obj.notes = JsonHelper.parseEnum<NumberedNoteMode>(r.readValue(), NumberedNoteMode);
+                return true;
         }
         return false;
     }
     public static readFlexible(obj: NumberedStaffConfig, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? NumberedStaffConfigSerializer._readField(obj, id, rr, false) : NumberedStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? NumberedStaffConfigSerializer._readField(obj, id, rr, false)
+                : NumberedStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: NumberedStaffConfig, property: string, r: IObjectReader): boolean {
-        if (["timesignature"].indexOf(property) < 0 && NumberedStaffConfigSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['timesignature'].indexOf(property) < 0 &&
+            NumberedStaffConfigSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["timesignature"].indexOf(property) >= 0) {
+        if (['timesignature'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.timeSignature = undefined;
-            }
-            else {
+            } else {
                 obj.timeSignature = {};
                 ElementDisplaySerializer.readFlexible(obj.timeSignature, r);
             }
@@ -69,6 +85,7 @@ export class NumberedStaffConfigSerializer {
             ElementDisplaySerializer.write(obj.timeSignature, w);
         }
         w.valueField(1, obj.barNumber as number | undefined);
+        w.valueField(2, obj.notes as number | undefined);
         w.endObject();
     }
 }

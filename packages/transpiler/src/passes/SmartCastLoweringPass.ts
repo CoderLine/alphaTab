@@ -1,8 +1,10 @@
-import ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -27,7 +29,7 @@ export type CreateLazyTypeRef = (
  *
  * The decisions themselves come from `context.smartCast.*`; this class
  * just translates those predicates into IR node mutations. Numeric
- * coercions performed by `makeInt`/`makeDouble` for operator narrowing
+ * coercions (`NumericConversion`) for operator narrowing
  * are deliberately NOT part of smart-cast lowering and remain on the
  * transformer.
  *
@@ -61,10 +63,19 @@ export class SmartCastLowering {
             }
         }
 
-        const type = this._context.typeChecker.getTypeAtLocation(expression.tsNode!);
+        const type = this._context.types.getTypeAtLocation(expression.tsNode!);
         if (type.flags & ts.TypeFlags.Boolean || type.flags & ts.TypeFlags.BooleanLiteral) {
             return expression as cs.Expression;
         }
+
+        // a family value is tested as a number: Kotlin's `isTruthy(Any?)` would take an `Int` as an object
+        const familyKind = ts.isExpression(expression.tsNode)
+            ? this._context.numericKinds.familyKindOf(expression.tsNode)
+            : NumericKind.None;
+        const argument =
+            familyKind === NumericKind.None
+                ? (expression as cs.Expression)
+                : NumericConversion.widen(expression as cs.Expression, familyKind, NumericKind.Double);
 
         // AlphaTab.Core.TypeHelper.IsTruthy(expression);
         const access = csf.staticMemberAccess(
@@ -73,7 +84,10 @@ export class SmartCastLowering {
             this._context.toMethodNameCase('isTruthy'),
             expression.tsNode
         );
-        const call = csf.invocation(expression.parent!, access, [expression as cs.Expression], expression.tsNode);
+        const call = csf.invocation(expression.parent!, access, [argument], expression.tsNode);
+        if (argument !== expression) {
+            argument.parent = call;
+        }
         return call;
     }
 
@@ -116,7 +130,7 @@ export class SmartCastLowering {
                             null,
                             expression,
                             smartCastType,
-                            smartCastType.symbol ?? node.tsSymbol
+                            this._context.types.getSymbolOfType(smartCastType) ?? node.tsSymbol
                         ),
                         expression: node,
                         parent: paren,

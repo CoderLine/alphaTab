@@ -1,88 +1,191 @@
 ---
 title: "Lyrics"
-description: "Multi-verse lyrics aligned to beats."
+description: "Show song texts under the notes, write them in the lyric syntax, place and style them, and edit verses and syllables in code."
 sidebar_custom_props:
   feature_chapter: notation-coverage
   feature_order: 60
 keywords:
   - alphaTab
   - lyrics
+  - verses
+  - syllables
+  - vocals
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 
-Lyrics render below the staff with each syllable positioned under the beat it belongs to. alphaTab reads lyric lines from the source file or accepts them programmatically through the API.
-
-## Aligning to beats {#alignment}
-
-Each lyric syllable sits under its target beat — the way songbook vocal lines are typeset so a singer reads word and melody at the same glance. Hyphens between syllables indicate a continuation across beats, and underscores extend a syllable across held notes.
+Singers read words and melody together. alphaTab writes every syllable under its note, with as many verses as the song has. The lyrics come with the file, or you write them as plain text and alphaTab spreads them over the notes.
 
 <AlphaTab tex={true}>{`
 \\title "Amazing Grace"
-\\tempo 76
-\\ts 3 4
+\\tempo 84
+\\hideDynamics
 \\track "Vocals"
-\\lyrics "A-ma-zing grace how sweet the sound that saved a wretch like me"
-.
-:4 G3 :8 C4 :4 E4 | :4 D4 :8 C4 :4 E4 | :4 D4 :8 C4 :4 A3 | :2. G3 |
-:4 G3 :8 C4 :4 E4 | :4 D4 :8 C4 :4 E4 | :4 D4 :8 C4 :4 A3 | :2. G3
+\\staff {score}
+\\ts (3 4)
+\\lyrics "A-ma-zing_ _ grace, how sweet the sound, that saved a_ _ wretch like me_ _"
+\\ac C4.4 | F4.2 A4{slur a}.8 F4{slur a} | A4.2 G4.4 | F4.2 D4.4 | C4.2 C4.4 | F4.2 A4{slur b}.8 F4{slur b} | A4.2 G4.4 | C5.2{d} | C5{t}.2
+`}</AlphaTab>
+
+## Aligning to beats {#alignment}
+
+Write the text of a verse, and alphaTab gives the first note the first syllable, the second note the second one, and so on. Rests get no syllable; tied notes and grace notes do. When you add a note in the middle of a verse, the following syllables move on by one note, as in Guitar Pro.
+
+## Lyric syntax {#syntax}
+
+The syntax is the one of Guitar Pro, with a few additions. You use it in the alphaTex tag [`\lyrics`](/docs/alphatex/staff-metadata#lyrics), in the alphaTex beat property `lyrics`, and in code with [`Lyrics.text`](/docs/reference/types/model/lyrics/#text).
+
+| Written | Meaning |
+|---|---|
+| `Joy to the world` | Four syllables on four notes. |
+| `re-ceive` | `re` and `ceive`, joined by a hyphen. |
+| `love_` | `love`, held over the following notes with empty syllables. |
+| `Do`, two spaces, `Mi` | The note between gets no syllable. |
+| `glo- - - ri-a` | A lone `-` is an empty syllable inside a hyphenated word. |
+| `love_ _ _` | A lone `_` is an empty syllable inside a held syllable. |
+| `world,+and` | `+` is a space inside one syllable: "world, and" on one note. |
+| `[Chorus]` | A comment at the start of a syllable, not shown. |
+| `di~a` | An elision: two vowels sung on one note, shown with an undertie. |
+| `\-` `\_` `\+` `\~` `\[` `\\` | The character itself, without its special meaning. |
+
+A `-` at the start of a syllable is a syllable of its own: `re -ceive` needs three notes. For a syllable that starts with a dash, write `\-ceive`. Inside an alphaTex string, write the backslash twice: `\lyrics "C\\+\\+ is fun"` sings "C++" on the first note.
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "[Chorus]Glo- - - ri-a in ex-cel-sis De~o_ _"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4
+`}</AlphaTab>
+
+Guitar Pro knows no backslash and no elision. When you export to Guitar Pro, a character that needed a backslash can get its special meaning there.
+
+## Hyphens, melisma lines and elisions {#rendering}
+
+Three signs show a singer how the syllables belong together:
+
+- Hyphens join the syllables of a word.
+- A melisma line runs behind a syllable that is held over several notes.
+- An elision is a small arc between two vowels that are sung on one note.
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a in ex-cel-sis De-o"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4 |
+:4 F4 E4 D4 E4 | :2 D4 C4
 `}</AlphaTab>
 
 ## Multi-verse handling {#multi-verse}
 
-Multiple verses stack below the staff, one line per verse — the way hymnals and folk songbooks fit two, three, or four sets of words under a single melodic line. alphaTab preserves the order the source file provides. Pass extra strings to alphaTex's `\lyrics` directive to add verses.
+Write one `\lyrics` tag per verse. The verses stand in rows below each other, in the order in which you write them.
 
 <AlphaTab tex={true}>{`
-\\title "Two verses"
-\\tempo 80
+\\title "The Star"
+\\tempo 100
+\\hideDynamics
 \\track "Vocals"
-\\lyrics "First verse falls on the down-beats"
-\\lyrics "Se-cond verse rides the same phrase"
-.
-:4 G3 :8 C4 :4 E4 D4 | :4 C4 :8 D4 :4 E4 C4
+\\staff {score}
+\\lyrics "Twin-kle, twin-kle, lit-tle star, how I won-der what you are!"
+\\lyrics "When the bla-zing sun is gone, when he no-thing shines up-on"
+:4 C4 C4 G4 G4 | A4 A4 G4.2 | F4 F4 E4 E4 | D4 D4 C4.2
 `}</AlphaTab>
+
+[`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween) sets the space between the rows.
+
+## Placement {#placement}
+
+Lyrics stand below the standard notation staff, or below the tablature when there is no standard notation. Put them above the staff when the space below is needed, or hide them for an instrumental sheet: set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `Below`, `Above` or `Hidden`. In alphaTex, use `\lyricsPlacement below|above|hidden`.
+
+<AlphaTab tex={true}>{`
+\\lyricsPlacement above
+\\track "Guitar"
+\\staff {score tabs}
+\\lyrics "Bend it up and let it ring"
+:4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
+`}</AlphaTab>
+
+The placement belongs to the score. Guitar Pro files bring it along, MusicXML files too when all their lyrics are above the staff. To hide the lyrics of every score in your app, turn off the [notation element](./coverage-toggle-elements) `EffectLyrics`.
 
 ## Rendering fonts {#fonts}
 
-Lyrics use a dedicated font entry so a chart can restyle them without touching the rest of the score — the typical case for a hymnal that pairs a serif melody with a large sans-serif lyric line. Point `display.resources.wordsFont` at any registered family to change size, weight, or face.
+Choose family, size and weight of the lyrics, for example large letters for a song book:
 
 <AlphaTab tex={true}
-  settings={ { display: { resources: { wordsFont: '20px "Georgia", serif' } } } }
+  settings={ { display: { resources: { elementFonts: new Map([['EffectLyrics', '20px Georgia, serif']]) } } } }
 >{`
-\\title "Styled lyrics"
-\\tempo 80
+\\title "Frère Jacques"
+\\tempo 100
+\\hideDynamics
 \\track "Vocals"
-\\lyrics "Ly-rics ren-der in Ge-or-gia se-rif be-low"
-.
-:4 G3 :8 C4 :4 E4 D4 | :4 C4 :8 D4 :4 E4 C4
+\\staff {score}
+\\lyrics "Frè-re Jac-ques, Frè-re Jac-ques, dor-mez vous, dor-mez vous?"
+:4 C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4.2 | E4 F4 G4.2
 `}</AlphaTab>
-
-See [Custom text fonts](./custom-text-fonts) for the full list of font slots and [Font family fallbacks](./font-family-fallbacks) for handling missing families.
-
-## Show it in code
-
-Lyrics render on by default. To hide them from a printout — for instance, an instrumental lead sheet — flip the `EffectLyrics` element off:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
   core: { file: '/scores/song.gp' },
-  notation: {
-    elements: new Map([
-      [alphaTab.NotationElement.EffectLyrics, false],
-    ]),
+  display: {
+    resources: {
+      elementFonts: new Map([
+        [alphaTab.NotationElement.EffectLyrics, '20px Georgia, serif'],
+      ]),
+    },
   },
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific render target. Lyrics can also be attached at runtime through the [`Lyrics`](/docs/reference/types/model/lyrics) model on the [model reference](/docs/reference/score).
+[Custom text fonts](./custom-text-fonts) lists the fonts of all other texts.
+
+## Editing lyrics {#editing}
+
+A lyrics editor, a translation under the original text, a karaoke view that needs the word at the cursor: read and change the lyrics in the model. [`staff.lyrics`](/docs/reference/types/model/staff/#lyrics) holds one [`Lyrics`](/docs/reference/types/model/lyrics) object per verse, or `null` without lyrics.
+
+```html
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {});
+api.scoreLoaded.on(score => {
+  const staff = score.tracks[0].staves[0];
+  const verse = staff.lyrics[0];
+
+  // the whole verse in lyric syntax
+  verse.text = 'Joy to the world, the Lord has come';
+
+  // correct one word: the third beat of the second bar
+  const beat = staff.bars[1].voices[0].beats[2];
+  if (verse.getSyllableAt(beat) === 'has') {
+    verse.setSyllableAt(beat, 'is');
+  }
+
+  // a second verse on the same staff
+  const second = new alphaTab.model.Lyrics();
+  second.text = 'He rules the world with truth and grace';
+  staff.lyrics.push(second);
+});
+api.tex(`
+  \\track "Vocals"
+  \\tuning voice
+  \\lyrics "Joy to the world"
+  :4 C4 D4 E4 F4 | G4 A4 B4 C5
+`);
+```
+
+- For a text field with the whole verse, read and assign [`text`](/docs/reference/types/model/lyrics/#text).
+- For a single note, use [`getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat) and [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat). A third argument draws a hyphen or a melisma line behind the syllable, for example [`LyricsConnector.Hyphen`](/docs/reference/types/model/lyricsconnector).
+- When you insert or remove notes, keep the other syllables on their notes with [`insertSyllables`](/docs/reference/types/model/lyrics/#insertsyllables) and [`removeSyllables`](/docs/reference/types/model/lyrics/#removesyllables).
+
+After the score is on screen, call `api.render()` to show a change of the lyrics. When you add or remove notes, call `score.finish(api.settings)` first.
 
 ## Where to look next
 
-- [Toggling notation elements off](./coverage-toggle-elements) — hide any category globally.
+- [`Lyrics`](/docs/reference/types/model/lyrics) — all members of a verse.
+- [Ties and slurs](./ties-and-slurs) — the slur over the notes of one syllable.
 - [Custom text fonts](./custom-text-fonts) — configure the lyric font family and size.
-- [Font family fallbacks](./font-family-fallbacks) — handle missing font families gracefully.
-- [`notation.elements`](/docs/reference/settings/notation/elements) — the settings entry point for the element map.
-- [`Lyrics`](/docs/reference/types/model/lyrics) — the model type for attaching lyrics programmatically.
+- [Export to alphaTex](/docs/features/export/export-to-alphatex) — save edited lyrics.

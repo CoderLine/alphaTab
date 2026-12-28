@@ -23,7 +23,7 @@ export class BeatTimerGlyph extends EffectGlyph {
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = this.renderer.resources.elementFonts.get(NotationElement.EffectBeatTimer)!;
 
-        const size = c.measureText(this._text);
+        const size = this.renderer.scoreRenderer.textMeasures.measure(c, this._text);
 
         this._textHeight = c.font.size + this.renderer.smuflMetrics.beatTimerPadding * 2;
         this._textWidth = size.width + this.renderer.smuflMetrics.beatTimerPadding * 2;

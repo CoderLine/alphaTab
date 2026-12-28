@@ -4,7 +4,6 @@
  *
  * @target web
  */
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -99,9 +98,8 @@ describe('WorkerResizeCoalescing', () => {
         settings.core.engine = 'svg';
         settings.display.layoutMode = layoutMode;
         const score: Score = ScoreLoader.loadAlphaTex(tex, settings);
-        const api = { settings, score } as unknown as AlphaTabApiBase<unknown>;
         const worker = new ManualWorker();
-        const renderer = new AlphaTabWorkerScoreRenderer<unknown>(api, worker);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, worker);
 
         const log: string[] = [];
         renderer.preRender.on(resize => log.push(`preRender:${resize}`));
@@ -118,7 +116,7 @@ describe('WorkerResizeCoalescing', () => {
         return { renderer, worker, log };
     }
 
-    function requestResize(renderer: AlphaTabWorkerScoreRenderer<unknown>, width: number) {
+    function requestResize(renderer: AlphaTabWorkerScoreRenderer, width: number) {
         renderer.width = width;
         renderer.resizeRender();
     }

@@ -63,8 +63,20 @@ export interface IBoundsLookupWriter {
 
     /**
      * Adds a bar to the current master bar; its visual and real bounds are the same.
+     * @param staffId The `BarRendererFactory.staffId` of the staff the bar is rendered on.
+     * @param firstLineY The absolute y position of the top staff line.
+     * @param lineSpacing The distance between two staff lines.
      */
-    addBar(bar: Bar, x: number, y: number, w: number, h: number): void;
+    addBar(
+        bar: Bar,
+        staffId: string,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        firstLineY: number,
+        lineSpacing: number
+    ): void;
 
     /**
      * Adds a beat to the current bar; its bounds span the bar vertically.

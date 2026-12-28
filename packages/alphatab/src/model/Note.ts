@@ -14,33 +14,38 @@ import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { Slur } from '@coderline/alphatab/model/Slur';
 import type { SlurSegment } from '@coderline/alphatab/model/SlurSegment';
 import { SlurSegmentKind } from '@coderline/alphatab/model/SlurSegmentKind';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
-import { Lazy } from '@coderline/alphatab/util/Lazy';
 import { Logger } from '@coderline/alphatab/Logger';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
+import type { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 
 /**
+ * The link numbers read for a note until {@link Note.chain} connects the notes, -1 for the ones not set.
  * @internal
  */
-class NoteIdBag {
-    public tieDestinationNoteId: number = -1;
-    public tieOriginNoteId: number = -1;
-    public slurDestinationNoteId: number = -1;
-    public slurOriginNoteId: number = -1;
-    public hammerPullDestinationNoteId: number = -1;
-    public hammerPullOriginNoteId: number = -1;
-    public slideTargetNoteId: number = -1;
-    public slideOriginNoteId: number = -1;
+class NoteLinkBag {
+    public link: number = -1;
+    public tieDestinationLink: number = -1;
+    public tieOriginLink: number = -1;
+    public slurDestinationLink: number = -1;
+    public slurOriginLink: number = -1;
+    public hammerPullDestinationLink: number = -1;
+    public hammerPullOriginLink: number = -1;
+    public slideTargetLink: number = -1;
+    public slideOriginLink: number = -1;
 }
 
 /**
@@ -150,7 +155,9 @@ export class Note {
     }
 
     /**
-     * Gets or sets the unique id of this note.
+     * Gets or sets the id of this note.
+     * @deprecated Use the note itself or its position (the index of the track, staff, bar, voice, beat and note) to
+     * identify it. Ids can repeat after another file is loaded.
      * @clone_ignore
      */
     public id: number = Note.globalNoteId++;
@@ -266,19 +273,31 @@ export class Note {
     }
 
     /**
-     * Gets or sets the index of percussion articulation in the related `track.percussionArticulations`.
-     * If the articulation is not listed in `track.percussionArticulations` the following list based on GP7 applies:
+     * Gets or sets the drum sound of this note, `NaN` for notes which are no percussion.
+     * @remarks
+     * The number has two meanings:
+     * - If it is lower than the length of `track.percussionArticulations`, it is the position of the sound in this list.
+     *   Tracks of imported files always have such a list.
+     * - Otherwise it is the id of a sound in the default Guitar Pro drum kit. This is always the case for tracks without
+     *   a list, for example in a score built in code.
+     *
+     * {@link getPercussionArticulation} resolves both. A number which is neither a position nor an id has no sound.
+     * As soon as sounds are added to the list of a track, low ids become positions: fill the list with
+     * {@link Track.getOrRegisterPercussionArticulation} or {@link Track.registerDefaultPercussionArticulations}
+     * before you add notes, and use the positions.
+     *
+     * The ids of the default kit (the id 83 exists twice, notes with this id use the tinkle bell):
      * - 029 Ride (choke)
-     * - 030 Cymbal (hit)
+     * - 030 Reverse Cymbal (hit)
      * - 031 Snare (side stick)
-     * - 033 Snare (side stick)
-     * - 034 Snare (hit)
+     * - 033 Metronome (hit)
+     * - 034 Metronome (bell)
      * - 035 Kick (hit)
      * - 036 Kick (hit)
      * - 037 Snare (side stick)
      * - 038 Snare (hit)
      * - 039 Hand Clap (hit)
-     * - 040 Snare (hit)
+     * - 040 Electric Snare (hit)
      * - 041 Low Floor Tom (hit)
      * - 042 Hi-Hat (closed)
      * - 043 Very Low Tom (hit)
@@ -298,15 +317,15 @@ export class Note {
      * - 057 Crash medium (hit)
      * - 058 Vibraslap (hit)
      * - 059 Ride (edge)
-     * - 060 Hand (hit)
-     * - 061 Hand (hit)
+     * - 060 Bongo High (hit)
+     * - 061 Bongo Low (hit)
      * - 062 Conga high (mute)
      * - 063 Conga high (hit)
      * - 064 Conga low (hit)
      * - 065 Timbale high (hit)
      * - 066 Timbale low (hit)
      * - 067 Agogo high (hit)
-     * - 068 Agogo tow (hit)
+     * - 068 Agogo low (hit)
      * - 069 Cabasa (hit)
      * - 070 Left Maraca (hit)
      * - 071 Whistle high (hit)
@@ -318,11 +337,11 @@ export class Note {
      * - 077 Woodblock low (hit)
      * - 078 Cuica (mute)
      * - 079 Cuica (open)
-     * - 080 Triangle (rnute)
+     * - 080 Triangle (mute)
      * - 081 Triangle (hit)
      * - 082 Shaker (hit)
-     * - 083 Tinkle Bell (hat)
      * - 083 Jingle Bell (hit)
+     * - 083 Tinkle Bell (hit)
      * - 084 Bell Tree (hit)
      * - 085 Castanets (hit)
      * - 086 Surdo (hit)
@@ -340,10 +359,10 @@ export class Note {
      * - 101 Cowbell medium (tip)
      * - 102 Cowbell high (hit)
      * - 103 Cowbell high (tip)
-     * - 104 Hand (mute)
-     * - 105 Hand (slap)
-     * - 106 Hand (mute)
-     * - 107 Hand (slap)
+     * - 104 Bongo High (mute)
+     * - 105 Bongo High (slap)
+     * - 106 Bongo Low (mute)
+     * - 107 Bongo Low (slap)
      * - 108 Conga low (slap)
      * - 109 Conga low (mute)
      * - 110 Conga high (slap)
@@ -351,20 +370,30 @@ export class Note {
      * - 112 Tambourine (roll)
      * - 113 Tambourine (hand)
      * - 114 Grancassa (hit)
-     * - 115 Piatti (hat)
+     * - 115 Piatti (hit)
      * - 116 Piatti (hand)
      * - 117 Cabasa (return)
      * - 118 Left Maraca (return)
      * - 119 Right Maraca (hit)
      * - 120 Right Maraca (return)
      * - 122 Shaker (return)
-     * - 123 Bell Tee (return)
+     * - 123 Bell Tree (return)
      * - 124 Golpe (thumb)
      * - 125 Golpe (finger)
      * - 126 Ride (middle)
      * - 127 Ride (bell)
      */
     public percussionArticulation: number = Number.NaN;
+
+    /**
+     * Gets the articulation this percussion note is shown and played with.
+     * @returns The articulation from `track.percussionArticulations` or, if the track does not list it, from
+     * the default Guitar Pro drum kit; null if the note references no articulation.
+     * @since 1.10.0
+     */
+    public getPercussionArticulation(): InstrumentArticulation | null {
+        return PercussionMapper.getArticulation(this);
+    }
 
     /**
      * Gets or sets whether this note is visible on the music sheet.
@@ -393,7 +422,11 @@ export class Note {
     public hammerPullOrigin: Note | null = null;
 
     /**
-     * Gets the destination for the hammeron/pullof started by this note.
+     * Gets or sets the destination for the hammeron/pullof started by this note.
+     * @remarks
+     * Importers set the destination their format defines. If it is not set, finishing the score takes the note on the
+     * same string on the next beat of the voice, or a left-hand tapped note on that beat. A hammer-on or pull-off
+     * without destination is drawn as a short arc after the note.
      * @clone_ignore
      * @json_ignore
      */
@@ -421,6 +454,12 @@ export class Note {
      * @json_ignore
      */
     public slurDestination: Note | null = null;
+
+    /**
+     * The direction of the slur starting at this note, or null to decide it automatically.
+     * @internal
+     */
+    public slurDirection: BeamDirection | null = null;
 
     public get isHarmonic(): boolean {
         return this.harmonicType !== HarmonicType.None;
@@ -471,9 +510,27 @@ export class Note {
     public isDead: boolean = false;
 
     /**
-     * Gets or sets whether the note is played as staccato.
+     * Gets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     * @json_read_only
      */
-    public isStaccato: boolean = false;
+    public get isStaccato(): boolean {
+        return this.staccato === StaccatoType.Staccato;
+    }
+
+    /**
+     * Sets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     */
+    public set isStaccato(value: boolean) {
+        this.staccato = value ? StaccatoType.Staccato : StaccatoType.None;
+    }
+
+    /**
+     * Gets or sets the staccato articulation this note is played with.
+     * @since 1.10.0
+     */
+    public staccato: StaccatoType = StaccatoType.None;
 
     /**
      * Gets or sets the slide-in type this note is played with.
@@ -487,6 +544,10 @@ export class Note {
 
     /**
      * Gets or sets the target note for several slide types.
+     * @remarks
+     * Importers set the target their format defines. If it is not set, finishing the score takes the note on the same
+     * string on the next beat of the voice for legato and shift slides. A legato or shift slide without target is drawn
+     * and played as a slide out downwards.
      * @clone_ignore
      * @json_ignore
      */
@@ -522,6 +583,12 @@ export class Note {
      * Gets or sets whether this note is ends a tied note.
      */
     public isTieDestination: boolean = false;
+
+    /**
+     * The direction of the tie ending at this note, or null to decide it automatically.
+     * @internal
+     */
+    public tieDirection: BeamDirection | null = null;
 
     public get isTieOrigin(): boolean {
         return this.tieDestination !== null;
@@ -570,7 +637,9 @@ export class Note {
     public isTrillStart: boolean = false;
 
     /**
-     * Gets or sets the percentual duration of the note relative to the overall beat duration.
+     * Multiplies the sounding duration of this note. A value of 1 leaves the duration unchanged.
+     * For tied notes and legato slides the value of the first note applies to the whole sound,
+     * a let ring note always sounds its full length.
      */
     public durationPercent: number = 1;
 
@@ -590,6 +659,36 @@ export class Note {
      * Gets or sets the dynamics for this note.
      */
     public dynamics: DynamicValue = DynamicValue.F;
+
+    /**
+     * The MIDI note-on velocity before applying {@link playbackVelocityGain}.
+     * Use 1 to 127 for an explicit base velocity, or null to derive it from the dynamics.
+     * Articulation and gain adjustments apply to either value.
+     * Use 0 for a note which is not played: it makes no sound, and articulation and gain adjustments do not apply.
+     * @since 1.10.0
+     */
+    public playbackVelocity: number | null = null;
+
+    /**
+     * Relative playback gain in decibels. MIDI generation approximates it with a velocity adjustment.
+     * @since 1.10.0
+     */
+    public playbackVelocityGain: number = 0;
+
+    /**
+     * Shifts the playback start by this many ticks (960 ticks per quarter note).
+     * Has no effect on notes that continue a tie or legato slide.
+     * @since 1.10.0
+     */
+    public playbackStartOffset: number = 0;
+
+    /**
+     * Shifts the playback end, in playback ticks, after applying {@link durationPercent}.
+     * This offset is independent of {@link playbackStartOffset}.
+     * For tied notes and legato slides the value of the first note moves the end of the whole sound.
+     * @since 1.10.0
+     */
+    public playbackEndOffset: number = 0;
 
     /**
      * @clone_ignore
@@ -638,6 +737,32 @@ export class Note {
      * @internal
      */
     public effectSlurSegment: SlurSegment | null = null;
+
+    /**
+     * Whether the note starts a hammer-on, pull-off or legato slide without a note to connect to, which is drawn as a
+     * short arc after the note. In {@link NotationMode.SongBook} a hammer-on or pull-off without destination has no arc.
+     * @internal
+     */
+    public hasUnconnectedEffectSlur(settings: Settings): boolean {
+        const isSongBook = settings.notation.notationMode === NotationMode.SongBook;
+        return (
+            (this.isHammerPullOrigin && !this.hammerPullDestination && !isSongBook) ||
+            (this.slideOutType === SlideOutType.Legato && !this.slideTarget)
+        );
+    }
+
+    /**
+     * The slide-out as drawn and played: a legato or shift slide without target slides out downwards.
+     * @internal
+     */
+    public get effectiveSlideOutType(): SlideOutType {
+        switch (this.slideOutType) {
+            case SlideOutType.Shift:
+            case SlideOutType.Legato:
+                return this.slideTarget ? this.slideOutType : SlideOutType.OutDown;
+        }
+        return this.slideOutType;
+    }
 
     /**
      * The ornament applied on the note.
@@ -730,12 +855,10 @@ export class Note {
             return Math.floor(this.bendPoints![0].value / 2);
         }
         if (this.bendOrigin) {
-            return Math.floor(this.bendOrigin.bendPoints![this.bendOrigin.bendPoints!.length - 1].value / 2);
+            return Math.floor(this.bendOrigin.heldBendPoint.value / 2);
         }
         if (this.isTieDestination && this.tieOrigin!.bendOrigin) {
-            return Math.floor(
-                this.tieOrigin!.bendOrigin.bendPoints![this.tieOrigin!.bendOrigin.bendPoints!.length - 1].value / 2
-            );
+            return Math.floor(this.tieOrigin!.bendOrigin.heldBendPoint.value / 2);
         }
         if (this.beat.hasWhammyBar) {
             return Math.floor(this.beat.whammyBarPoints![0].value / 2);
@@ -746,6 +869,54 @@ export class Note {
             );
         }
         return 0;
+    }
+
+    /**
+     * The point of this note's bend whose pitch the notes tied from it show: the peak of a bend that rises to it and
+     * falls back below it (the release is shown after the last tied note), otherwise the last point.
+     * @internal
+     */
+    public get heldBendPoint(): BendPoint {
+        const points = this.bendPoints!;
+        const last = points[points.length - 1];
+        const peak = this.maxBendPoint;
+        return peak !== null && peak !== points[0] && peak.value > last.value ? peak : last;
+    }
+
+    /**
+     * Whether the pitch moves across the tie from this note to its {@link tieDestination}: a bend slur instead of a
+     * tie leads into the destination. Valid after the score is finished.
+     *
+     * `true` when this note is a tie origin and
+     * - it has a bend of any type but {@link BendType.Hold} and {@link BendType.Prebend} (this includes the
+     *   {@link BendType.Bend} and {@link BendType.Release} that SongBook mode splits a tied bend-release into), or
+     * - its beat has a {@link WhammyType.Dip}, or a dive ({@link WhammyType.Dive}, {@link WhammyType.PrediveDive},
+     *   {@link WhammyType.Custom}) that is part of a whammy chain: the beat continues the previous beat's whammy
+     *   ({@link Beat.isContinuedWhammy}) or the destination's beat has a whammy bar.
+     *
+     * `false` when this note is no tie origin or holds its pitch into the destination: no bend or a held one
+     * ({@link BendType.Hold}, {@link BendType.Prebend}), and no whammy, a held one ({@link WhammyType.Hold},
+     * {@link WhammyType.Predive}) or a dive that ends on this beat.
+     * @internal
+     */
+    public get pitchChangesIntoTie(): boolean {
+        if (!this.isTieOrigin) {
+            return false;
+        }
+        if (this.hasBend && this.bendType !== BendType.Hold && this.bendType !== BendType.Prebend) {
+            return true;
+        }
+        const beat = this.beat;
+        switch (beat.hasWhammyBar ? beat.whammyBarType : WhammyType.None) {
+            case WhammyType.None:
+            case WhammyType.Hold:
+            case WhammyType.Predive:
+                return false;
+            case WhammyType.Dip:
+                return true;
+            default:
+                return beat.isContinuedWhammy || this.tieDestination!.beat.hasWhammyBar;
+        }
     }
 
     public get displayValue(): number {
@@ -797,7 +968,7 @@ export class Note {
             return this.bendPoints![0].value % 2 !== 0;
         }
         if (this.bendOrigin) {
-            return this.bendOrigin.bendPoints![this.bendOrigin.bendPoints!.length - 1].value % 2 !== 0;
+            return this.bendOrigin.heldBendPoint.value % 2 !== 0;
         }
         if (this.beat.hasWhammyBar) {
             return this.beat.whammyBarPoints![0].value % 2 !== 0;
@@ -828,9 +999,12 @@ export class Note {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        const nextNoteOnLine: Lazy<Note | null> = new Lazy<Note | null>(() => Note.nextNoteOnSameLine(this));
         const isSongBook: boolean = settings && settings.notation.notationMode === NotationMode.SongBook;
 
+        // the start of a slur can be missing, e.g. if its beat was removed before the score was serialized
+        if (this.slurOrigin === null) {
+            this.isSlurDestination = false;
+        }
         // connect ties
         if (this.isTieDestination) {
             this.chain(sharedDataBag);
@@ -839,12 +1013,13 @@ export class Note {
                 this.isLetRing = true;
             }
         }
+        const nextNoteOnLine = this.isLetRing || this.isPalmMute ? Note.nextNoteOnSameLine(this) : null;
         // connect letring
         if (this.isLetRing) {
-            if (!nextNoteOnLine.value || !nextNoteOnLine.value.isLetRing) {
+            if (!nextNoteOnLine || !nextNoteOnLine.isLetRing) {
                 this.letRingDestination = this;
             } else {
-                this.letRingDestination = nextNoteOnLine.value;
+                this.letRingDestination = nextNoteOnLine;
             }
             if (isSongBook && this.isTieDestination && !this.tieOrigin!.hasBend) {
                 this.isVisible = false;
@@ -852,20 +1027,19 @@ export class Note {
         }
         // connect palmmute
         if (this.isPalmMute) {
-            if (!nextNoteOnLine.value || !nextNoteOnLine.value.isPalmMute) {
+            if (!nextNoteOnLine || !nextNoteOnLine.isPalmMute) {
                 this.palmMuteDestination = this;
             } else {
-                this.palmMuteDestination = nextNoteOnLine.value;
+                this.palmMuteDestination = nextNoteOnLine;
             }
         }
         // set hammeron/pulloffs
         if (this.isHammerPullOrigin) {
-            const hammerPullDestination = Note.findHammerPullDestination(this);
-            if (!hammerPullDestination) {
-                this.isHammerPullOrigin = false;
-            } else {
-                this.hammerPullDestination = hammerPullDestination;
-                hammerPullDestination.hammerPullOrigin = this;
+            if (!this.hammerPullDestination) {
+                this.hammerPullDestination = Note.findHammerPullDestination(this, settings);
+            }
+            if (this.hammerPullDestination) {
+                this.hammerPullDestination.hammerPullOrigin = this;
             }
         }
         // set slides
@@ -873,12 +1047,9 @@ export class Note {
             case SlideOutType.Shift:
             case SlideOutType.Legato:
                 if (!this.slideTarget) {
-                    this.slideTarget = nextNoteOnLine.value;
+                    this.slideTarget = Note.findSlideTarget(this);
                 }
-
-                if (!this.slideTarget) {
-                    this.slideOutType = SlideOutType.None;
-                } else {
+                if (this.slideTarget) {
                     this.slideTarget.slideOrigin = this;
                 }
                 break;
@@ -948,6 +1119,7 @@ export class Note {
         }
 
         if (hasBend && this.bendType === BendType.Custom) {
+            ModelUtils.trimHeldCurveEnd(points!);
             if (points!.length === 4) {
                 const origin: BendPoint = points[0];
                 const middle1: BendPoint = points[1];
@@ -993,7 +1165,7 @@ export class Note {
                         }
                     }
                 } else {
-                    Logger.warning('Model', 'Unsupported bend type detected, fallback to custom');
+                    Logger.debug('Model', 'Unsupported bend type detected, fallback to custom');
                 }
             } else if (points!.length === 3) {
                 const origin: BendPoint = points[0];
@@ -1057,6 +1229,19 @@ export class Note {
                     }
                 }
             }
+        } else if (this.hasBend) {
+            const count = points!.length;
+            const value = points![count - 1].value;
+            if (this.bendType === BendType.BendRelease && count < 3) {
+                const origin = count > 1 ? Math.min(points![0].value, value) : 0;
+                this.bendPoints = null;
+                this.maxBendPoint = null;
+                this.addBendPoint(new BendPoint(0, origin));
+                this.addBendPoint(new BendPoint((BendPoint.MaxPosition / 2) | 0, Math.max(points![0].value, value)));
+                this.addBendPoint(new BendPoint(BendPoint.MaxPosition, origin));
+            } else if (count === 1) {
+                this.addBendPoint(new BendPoint(BendPoint.MaxPosition, value));
+            }
         }
 
         // initial bend pitch offsets and forced accidentals don't play well together
@@ -1081,26 +1266,23 @@ export class Note {
         return null;
     }
 
-    static findHammerPullDestination(note: Note): Note | null {
-        // For Hammer-Pull destinations we have 2 potential candidates
-        // 1. A note on the same string
-        // 2. A note on a different string, but with a left-hand-tapping applied
-
-        // for the second case we have a special logic to search for notes:
-        // 1. We first search on lower strings, then on higher strings
-        // 2. If we find a note with a left-hand-tap applied it becomes the target
-        // 3. If we find a note without a left-hand-tap we stop searching in this direction
-
+    /**
+     * The destination a hammer-on or pull-off of the note has without explicit destination: the note on the same
+     * string on the next beat of the voice, or else the nearest left-hand tapped note on that beat with no other note
+     * between it and the string of the origin. In {@link NotationMode.SongBook} the search continues on the following
+     * beats (up to three bars ahead) until a beat has such a note.
+     * @param settings The settings the score is finished with, they define the notation mode.
+     */
+    public static findHammerPullDestination(note: Note, settings: Settings | null = null): Note | null {
+        const searchLaterBeats = !!settings && settings.notation.notationMode === NotationMode.SongBook;
         let nextBeat: Beat | null = note.beat.nextBeat;
-        // keep searching in same bar
         while (nextBeat && nextBeat.voice.bar.index <= note.beat.voice.bar.index + Note._maxOffsetForSameLineSearch) {
-            // 1. same string first
             let noteOnString: Note | null = nextBeat.getNoteOnString(note.string);
             if (noteOnString) {
                 return noteOnString;
             }
 
-            // 2. search toward lower strings
+            // search toward lower strings, then toward higher strings
             for (let str = note.string; str > 0; str--) {
                 noteOnString = nextBeat.getNoteOnString(str);
                 if (noteOnString) {
@@ -1110,8 +1292,6 @@ export class Note {
                     break;
                 }
             }
-
-            // 3. search toward higher strings
             for (let str = note.string; str <= note.beat.voice.bar.staff.tuning.length; str++) {
                 noteOnString = nextBeat.getNoteOnString(str);
                 if (noteOnString) {
@@ -1122,14 +1302,40 @@ export class Note {
                 }
             }
 
-            // nothing found, search on next beat
+            if (!searchLaterBeats) {
+                return null;
+            }
             nextBeat = nextBeat.nextBeat;
         }
         return null;
     }
 
+    /**
+     * Whether a hammer-on or pull-off can lead from the origin to the destination: to a note on the same string or to
+     * a left-hand tapped note. Notes without string (e.g. on staves without tablature) can always be linked.
+     * @internal
+     */
+    public static canHammerPullTo(origin: Note, destination: Note): boolean {
+        return (
+            !origin.isStringed ||
+            !destination.isStringed ||
+            origin.string === destination.string ||
+            destination.isLeftHandTapped
+        );
+    }
+
+    /**
+     * The target a legato or shift slide of the note has without explicit target: the note on the same string on
+     * the next beat of the voice.
+     * @internal
+     */
+    public static findSlideTarget(note: Note): Note | null {
+        const nextBeat: Beat | null = note.beat.nextBeat;
+        return nextBeat ? nextBeat.getNoteOnString(note.string) : null;
+    }
+
     public static findTieOrigin(note: Note): Note | null {
-        let previousBeat: Beat | null = note.beat.previousBeat;
+        let previousBeat: Beat | null = note.beat.findPreviousBeat();
         // keep searching in same bar
         while (
             previousBeat &&
@@ -1154,64 +1360,156 @@ export class Note {
                     }
                 }
             }
-            previousBeat = previousBeat.previousBeat;
+            previousBeat = previousBeat.findPreviousBeat();
         }
         return null;
     }
 
-    private static _noteIdLookupKey = 'NoteIdLookup';
+    private static _linkLookupKey = 'NoteLinkLookup';
 
-    private _noteIdBag: NoteIdBag | null = null;
+    /**
+     * The origin note with the given link number. Origins in earlier voices and bars are registered already, an origin
+     * in a later voice of the same bar (e.g. a tie from another voice) is not chained yet.
+     */
+    private _linkedNote(linkLookup: Map<number, Note>, link: number): Note | null {
+        if (!linkLookup.has(link)) {
+            for (const voice of this.beat.voice.bar.voices) {
+                for (const beat of voice.beats) {
+                    for (const note of beat.notes) {
+                        if (note._linkBag !== null && note._linkBag.link === link) {
+                            linkLookup.set(link, note);
+                        }
+                    }
+                }
+            }
+        }
+        return linkLookup.has(link) ? linkLookup.get(link)! : null;
+    }
+
+    /**
+     * The note with the given link number in the bar of the given note or a later bar of its staff.
+     */
+    private static _laterLinkedNote(note: Note, link: number): Note | null {
+        const staff = note.beat.voice.bar.staff;
+        for (let i = note.beat.voice.bar.index; i < staff.bars.length; i++) {
+            for (const voice of staff.bars[i].voices) {
+                for (const beat of voice.beats) {
+                    for (const n of beat.notes) {
+                        if (n._linkBag !== null && n._linkBag.link === link) {
+                            return n;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Removes the tie, slur, slide and hammer-on/pull-off links between this note and other notes, on both sides.
+     * @internal
+     */
+    public unlink(): void {
+        if (this.tieOrigin !== null) {
+            this.tieOrigin.tieDestination = null;
+            this.tieOrigin = null;
+        }
+        if (this.tieDestination !== null) {
+            this.tieDestination.tieOrigin = null;
+            this.tieDestination = null;
+        }
+        if (this.slurOrigin !== null) {
+            this.slurOrigin.slurDestination = null;
+            this.slurOrigin = null;
+        }
+        if (this.slurDestination !== null) {
+            this.slurDestination.slurOrigin = null;
+            this.slurDestination = null;
+        }
+        if (this.slideOrigin !== null) {
+            this.slideOrigin.slideTarget = null;
+            this.slideOrigin = null;
+        }
+        if (this.slideTarget !== null) {
+            this.slideTarget.slideOrigin = null;
+            this.slideTarget = null;
+        }
+        if (this.hammerPullOrigin !== null) {
+            this.hammerPullOrigin.hammerPullDestination = null;
+            this.hammerPullOrigin = null;
+        }
+        if (this.hammerPullDestination !== null) {
+            this.hammerPullDestination.hammerPullOrigin = null;
+            this.hammerPullDestination = null;
+        }
+    }
+
+    private _linkBag: NoteLinkBag | null = null;
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
         // mainly for backwards compat in case we reach this code from somewhere outside.
         if (sharedDataBag === null) {
             return;
         }
 
-        // if we have some IDs from a serialization flow,
+        // if we have some link numbers from a serialization flow,
         // we need to lookup/register the notes correctly
-        if (this._noteIdBag !== null) {
+        const links = this._linkBag;
+        if (links !== null) {
             // get or create lookup
-            let noteIdLookup: Map<number, Note>;
-            if (sharedDataBag.has(Note._noteIdLookupKey)) {
-                noteIdLookup = sharedDataBag.get(Note._noteIdLookupKey) as Map<number, Note>;
+            let linkLookup: Map<number, Note>;
+            if (sharedDataBag.has(Note._linkLookupKey)) {
+                linkLookup = sharedDataBag.get(Note._linkLookupKey) as Map<number, Note>;
             } else {
-                noteIdLookup = new Map<number, Note>();
-                sharedDataBag.set(Note._noteIdLookupKey, noteIdLookup);
+                linkLookup = new Map<number, Note>();
+                sharedDataBag.set(Note._linkLookupKey, linkLookup);
+            }
+            linkLookup.set(links.link, this);
+
+            // the destinations of hammer-ons and slides are needed when the origin is finished, which can be before
+            // the destination is chained (e.g. in a later bar)
+            if (links.hammerPullDestinationLink !== -1 && !this.hammerPullDestination) {
+                this.hammerPullDestination = Note._laterLinkedNote(this, links.hammerPullDestinationLink);
+            }
+            if (links.slideTargetLink !== -1 && !this.slideTarget) {
+                this.slideTarget = Note._laterLinkedNote(this, links.slideTargetLink);
             }
 
-            // if this note is a source note for any effect, remember it for later
-            // the destination note will look it up for linking
-            if (
-                this._noteIdBag.hammerPullDestinationNoteId !== -1 ||
-                this._noteIdBag.tieDestinationNoteId !== -1 ||
-                this._noteIdBag.slurDestinationNoteId !== -1 ||
-                this._noteIdBag.slideTargetNoteId !== -1
-            ) {
-                noteIdLookup.set(this.id, this);
+            // on any effect destination, lookup the origin
+            if (links.hammerPullOriginLink !== -1) {
+                this.hammerPullOrigin = this._linkedNote(linkLookup, links.hammerPullOriginLink);
+                if (this.hammerPullOrigin !== null) {
+                    this.hammerPullOrigin.hammerPullDestination = this;
+                }
+            }
+            if (links.tieOriginLink !== -1) {
+                this.tieOrigin = this._linkedNote(linkLookup, links.tieOriginLink);
+                if (this.tieOrigin !== null) {
+                    this.tieOrigin.tieDestination = this;
+                }
+            }
+            if (links.slurOriginLink !== -1) {
+                this.slurOrigin = this._linkedNote(linkLookup, links.slurOriginLink);
+                if (this.slurOrigin !== null) {
+                    this.slurOrigin.slurDestination = this;
+                }
+            }
+            // the destination of a slur on an earlier staff or bar is chained before its origin
+            if (links.slurDestinationLink !== -1 && linkLookup.has(links.slurDestinationLink)) {
+                const destination = linkLookup.get(links.slurDestinationLink)!;
+                if (destination.slurOrigin === null) {
+                    destination.slurOrigin = this;
+                    destination.isSlurDestination = true;
+                    this.slurDestination = destination;
+                }
+            }
+            if (links.slideOriginLink !== -1) {
+                this.slideOrigin = this._linkedNote(linkLookup, links.slideOriginLink);
+                if (this.slideOrigin !== null) {
+                    this.slideOrigin.slideTarget = this;
+                }
             }
 
-            // on any effect destiniation, lookup the origin which should already be
-            // registered
-            if (this._noteIdBag.hammerPullOriginNoteId !== -1) {
-                this.hammerPullOrigin = noteIdLookup.get(this._noteIdBag.hammerPullOriginNoteId)!;
-                this.hammerPullOrigin.hammerPullDestination = this;
-            }
-            if (this._noteIdBag.tieOriginNoteId !== -1) {
-                this.tieOrigin = noteIdLookup.get(this._noteIdBag.tieOriginNoteId)!;
-                this.tieOrigin.tieDestination = this;
-            }
-            if (this._noteIdBag.slurOriginNoteId !== -1) {
-                this.slurOrigin = noteIdLookup.get(this._noteIdBag.slurOriginNoteId)!;
-                this.slurOrigin.slurDestination = this;
-            }
-
-            if (this._noteIdBag.slideOriginNoteId !== -1) {
-                this.slideOrigin = noteIdLookup.get(this._noteIdBag.slideOriginNoteId)!;
-                this.slideOrigin.slideTarget = this;
-            }
-
-            this._noteIdBag = null; // not needed anymore
+            this._linkBag = null; // not needed anymore
         } else {
             // no tie destination at all?
             if (!this.isTieDestination && this.tieOrigin === null) {
@@ -1227,9 +1525,7 @@ export class Note {
                 this.fret = tieOrigin.fret;
                 this.octave = tieOrigin.octave;
                 this.tone = tieOrigin.tone;
-                if (tieOrigin.hasBend) {
-                    this.bendOrigin = this.tieOrigin;
-                }
+                this.bendOrigin = tieOrigin.hasBend ? tieOrigin : null;
             }
         }
     }
@@ -1238,38 +1534,33 @@ export class Note {
      * @internal
      */
     public toJson(w: IObjectWriter) {
-        // inject linked note ids into JSON
-        if (this.tieDestination !== null) {
-            w.prop('tiedestinationnoteid');
-            w.writeNumber(this.tieDestination.id);
+        if (
+            this.tieDestination === null &&
+            this.tieOrigin === null &&
+            this.slurDestination === null &&
+            this.slurOrigin === null &&
+            this.hammerPullOrigin === null &&
+            this.hammerPullDestination === null &&
+            this.slideTarget === null &&
+            this.slideOrigin === null
+        ) {
+            return;
         }
-        if (this.tieOrigin !== null) {
-            w.prop('tieoriginnoteid');
-            w.writeNumber(this.tieOrigin.id);
-        }
-        if (this.slurDestination !== null) {
-            w.prop('slurdestinationnoteid');
-            w.writeNumber(this.slurDestination.id);
-        }
-        if (this.slurOrigin !== null) {
-            w.prop('sluroriginnoteid');
-            w.writeNumber(this.slurOrigin.id);
-        }
-        if (this.hammerPullOrigin !== null) {
-            w.prop('hammerpulloriginnoteid');
-            w.writeNumber(this.hammerPullOrigin.id);
-        }
-        if (this.hammerPullDestination !== null) {
-            w.prop('hammerpulldestinationnoteid');
-            w.writeNumber(this.hammerPullDestination.id);
-        }
-        if (this.slideTarget !== null) {
-            w.prop('slidetargetnoteid');
-            w.writeNumber(this.slideTarget.id);
-        }
-        if (this.slideOrigin !== null) {
-            w.prop('slideoriginnoteid');
-            w.writeNumber(this.slideOrigin.id);
+        Note._writeLink(w, 'link', this);
+        Note._writeLink(w, 'tiedestinationlink', this.tieDestination);
+        Note._writeLink(w, 'tieoriginlink', this.tieOrigin);
+        Note._writeLink(w, 'slurdestinationlink', this.slurDestination);
+        Note._writeLink(w, 'sluroriginlink', this.slurOrigin);
+        Note._writeLink(w, 'hammerpulloriginlink', this.hammerPullOrigin);
+        Note._writeLink(w, 'hammerpulldestinationlink', this.hammerPullDestination);
+        Note._writeLink(w, 'slidetargetlink', this.slideTarget);
+        Note._writeLink(w, 'slideoriginlink', this.slideOrigin);
+    }
+
+    private static _writeLink(w: IObjectWriter, key: string, note: Note | null) {
+        if (note !== null) {
+            w.prop(key);
+            w.writeNumber(w.noteLinkNumbers.numberOf(note));
         }
     }
 
@@ -1311,57 +1602,41 @@ export class Note {
      */
     public setProperty(property: string, r: IObjectReader): boolean {
         switch (property) {
-            case 'tiedestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.tieDestinationNoteId = r.readNumber();
+            case 'link':
+                this._links().link = r.readNumber();
                 return true;
-            case 'tieoriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.tieOriginNoteId = r.readNumber();
+            case 'tiedestinationlink':
+                this._links().tieDestinationLink = r.readNumber();
                 return true;
-
-            case 'slurdestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slurDestinationNoteId = r.readNumber();
+            case 'tieoriginlink':
+                this._links().tieOriginLink = r.readNumber();
                 return true;
-            case 'sluroriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slurOriginNoteId = r.readNumber();
+            case 'slurdestinationlink':
+                this._links().slurDestinationLink = r.readNumber();
                 return true;
-
-            case 'hammerpulloriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.hammerPullOriginNoteId = r.readNumber();
+            case 'sluroriginlink':
+                this._links().slurOriginLink = r.readNumber();
                 return true;
-            case 'hammerpulldestinationnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.hammerPullDestinationNoteId = r.readNumber();
+            case 'hammerpulloriginlink':
+                this._links().hammerPullOriginLink = r.readNumber();
                 return true;
-            case 'slidetargetnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slideTargetNoteId = r.readNumber();
+            case 'hammerpulldestinationlink':
+                this._links().hammerPullDestinationLink = r.readNumber();
                 return true;
-            case 'slideoriginnoteid':
-                if (this._noteIdBag == null) {
-                    this._noteIdBag = new NoteIdBag();
-                }
-                this._noteIdBag.slideOriginNoteId = r.readNumber();
+            case 'slidetargetlink':
+                this._links().slideTargetLink = r.readNumber();
+                return true;
+            case 'slideoriginlink':
+                this._links().slideOriginLink = r.readNumber();
                 return true;
         }
         return false;
+    }
+
+    private _links(): NoteLinkBag {
+        if (this._linkBag === null) {
+            this._linkBag = new NoteLinkBag();
+        }
+        return this._linkBag!;
     }
 }

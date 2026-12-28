@@ -14,12 +14,12 @@ export const numberedBarKeySignatureEffectInfo: EffectInfo = {
     notationElement: NotationElement.EffectNumberedNotationKeySignature,
     hideOnMultiTrack: false,
     sizingMode: EffectBarGlyphSizing.FullBar,
-    shouldCreateGlyph: (_renderer: BarRendererBase, beat: Beat): boolean => {
+    shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat): boolean => {
         const bar = beat.voice.bar;
         return (
             beat.index === 0 &&
             beat.voice.index === 0 &&
-            (!bar.previousBar || bar.keySignature !== bar.previousBar.keySignature)
+            (!renderer.previousRenderedMasterBar || bar.keySignature !== bar.previousBar!.keySignature)
         );
     },
     createNewGlyph: (renderer: BarRendererBase, _beat: Beat): EffectGlyph => {

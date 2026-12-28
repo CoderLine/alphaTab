@@ -17,8 +17,10 @@ export class BarNumberGlyph extends EffectGlyph {
     }
 
     public override doLayout(): void {
-        this.renderer.scoreRenderer.canvas!.font = this.renderer.resources.elementFonts.get(NotationElement.BarNumber)!;
-        const size = this.renderer.scoreRenderer.canvas!.measureText(this._barNumberText);
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        canvas.font = this.renderer.resources.elementFonts.get(NotationElement.BarNumber)!;
+        const size = scoreRenderer.textMeasures.measure(canvas, this._barNumberText);
         this.width = size.width;
         this.height = size.height;
         // Center the number over the start barline (Behind Bars) rather than

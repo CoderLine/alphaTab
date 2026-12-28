@@ -16,6 +16,11 @@ describe('CssFontSvgCanvasTests', () => {
         return canvas;
     }
 
+    function countOccurrences(svg: string, text: string): number {
+        const parts = svg.split(text);
+        return parts.length - 1;
+    }
+
     it('terminates-single-symbol-references', () => {
         const canvas = createCanvas();
         canvas.fillMusicFontSymbol(10, 10, 1, MusicFontSymbol.GClef, false);
@@ -91,5 +96,21 @@ describe('CssFontSvgCanvasTests', () => {
         expect(second.indexOf('<rect x="1"') < 0).toBe(true);
         expect(second.indexOf('<rect x="5"') > 0).toBe(true);
         expect(second.indexOf('</svg>')).toBe(second.length - 6);
+    });
+
+    it('css-colors-are-written-as-they-are', () => {
+        const canvas = createCanvas();
+        canvas.color = Color.fromJson('var(--ink, #000)')!;
+        canvas.fillRect(1, 2, 3, 4);
+        canvas.strokeRect(1, 2, 3, 4);
+        canvas.fillText('a', 5, 6);
+        canvas.fillMusicFontSymbol(10, 10, 1, MusicFontSymbol.GClef, false);
+        canvas.color = Color.fromJson('currentColor')!;
+        canvas.fillText('b', 5, 6);
+        canvas.fillMusicFontSymbol(10, 10, 1, MusicFontSymbol.GClef, false);
+        const svg = canvas.endRender() as string;
+        expect(countOccurrences(svg, ' fill="var(--ink, #000)"')).toBe(3);
+        expect(countOccurrences(svg, ' stroke="var(--ink, #000)"')).toBe(1);
+        expect(countOccurrences(svg, ' fill="currentColor"')).toBe(2);
     });
 });

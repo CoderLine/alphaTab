@@ -17,13 +17,15 @@ Not every track is a six-string guitar. alphaTab detects drum kits, percussion s
 
 ## Drum notation {#drums}
 
-Drum tracks are the five-line staves that show a kit part with piece-specific noteheads — x-heads for cymbals, normal heads for toms, slashed heads for the snare — so a drummer can identify each piece without a legend. alphaTab hides the tab staff on drum tracks because it carries no useful information.
+Drum tracks stand on a five-line staff. Each drum has its own place and note head, for example an *x* for cymbals and a normal head for toms and the snare. The tablature is hidden by default. [Drum and percussion notation](./drum-tabs) shows how to change the look and how to add a drum tablature.
 
 <AlphaTab file="/files/features/Drums.gp5" />
 
 ## Percussion multi-line staves {#percussion}
 
-Percussion tracks other than the full kit render on staves with one, two, three, or five lines, matching the number of distinct pitches the part uses — the single-line staff for a shaker, the five-line staff for a mallet part. Each line maps to a percussion instrument defined in the source file.
+Hand percussion often needs fewer lines than a drum kit: one line for a shaker, two for a pair of bongos. Guitar Pro 6 to 8 and MusicXML files contain the number of lines for each track, and alphaTab uses it. For other files, [set the number yourself](./drum-tabs#staff-lines).
+
+The lines have no fixed instrument. Every drum sound has its own position on the staff, and several sounds can share one line.
 
 <AlphaTab file="/files/features/Percussion.gp" tracks="all" />
 

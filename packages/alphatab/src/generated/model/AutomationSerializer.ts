@@ -3,19 +3,27 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Automation } from "@coderline/alphatab/model/Automation";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { AutomationType } from "@coderline/alphatab/model/Automation";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { SyncPointData } from "@coderline/alphatab/model/Automation";
-import { SyncPointDataSerializer } from "@coderline/alphatab/generated/model/SyncPointDataSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Automation } from '@coderline/alphatab/model/Automation';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { SyncPointData } from '@coderline/alphatab/model/Automation';
+import { SyncPointDataSerializer } from '@coderline/alphatab/generated/model/SyncPointDataSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class AutomationSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["islinear", "type", "value", "syncpointvalue", "ratioposition", "text", "isvisible"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'islinear',
+        'type',
+        'value',
+        'syncpointvalue',
+        'ratioposition',
+        'text',
+        'isvisible'
+    ]);
     public static read(obj: Automation, reader: IObjectReader): void {
         reader.readRecord(AutomationSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -31,8 +39,7 @@ export class AutomationSerializer {
                 case 3:
                     if (r.isNullish()) {
                         obj.syncPointValue = undefined;
-                    }
-                    else {
+                    } else {
                         obj.syncPointValue = new SyncPointData();
                         SyncPointDataSerializer.read(obj.syncPointValue, r);
                     }

@@ -1,0 +1,987 @@
+---
+title: Render a PNG image
+sidebar_position: 5
+description: Render the first track as PNG with the skia engine of alphaTab, initialize alphaSkia with the music font, register text fonts, and stitch the image chunks into one PNG file.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - PNG
+  - alphaSkia
+  - skia
+  - enableAlphaSkia
+  - registerAlphaSkiaCustomFont
+  - fonts
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch variant="runtime" />
+
+In this step `score-tool` renders the first track a second time, as a PNG image that looks the same in every viewer.
+
+You learn:
+
+- what the `skia` engine does differently from the SVG engine;
+- how alphaTab and alphaSkia are connected, and which fonts alphaSkia needs;
+- how to give alphaTab your own text fonts, so the image looks the same on every machine;
+- how to stitch image chunks into one image and free their memory.
+
+## Images instead of SVG
+
+The SVG of the previous step leaves the drawing to the viewer: the viewer loads the music font and draws the texts with its own fonts. The `skia` engine draws every chunk itself, through alphaSkia, into an image in memory. Your program gets pixels, which it can save as PNG, send as a web response or compare with an earlier image in a test. Texts are measured and drawn with the same font, so they sit exactly where the layout placed them.
+
+The renderer, its events and the chunks stay the same. Only two things change: `core.engine` is `skia`, and each `renderResult` is an image instead of a string.
+
+## Fonts
+
+alphaSkia draws with fonts it knows. It needs two kinds:
+
+- The music font: alphaTab draws clefs, note heads, rests and the other music symbols with the Bravura font. alphaSkia must know it before the first chunk is drawn.
+- Text fonts: the title, the tuning, the fret numbers of the tablature and every other text use the fonts named in the settings. By default, these are `Arial` with the fallback `sans-serif`, and `Georgia` with the fallback `serif`. alphaSkia asks the operating system for these names and uses what it gets.
+
+Fonts from the operating system make the image depend on the machine: a Linux server draws with other fonts than a Windows laptop, a container without fonts draws no text at all, and a font that lacks a character draws a box instead. The ♭ in the tuning of Iron Waltz is such a character: common text fonts do not have it.
+
+The program therefore brings its own text fonts. It registers the font files with `Environment.registerAlphaSkiaCustomFont`, which makes them known to alphaSkia under the family name stored in the file. Then it points every text font of the settings at these families. The [Noto](https://notofonts.github.io/) fonts are free to use and cover many characters: Noto Sans replaces Arial, Noto Serif replaces Georgia, and Noto Music follows both in the list of families, for the characters they lack.
+
+Download the fonts into a folder `fonts` of the project:
+
+```bash
+mkdir fonts
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSerif/hinted/ttf/NotoSerif-Regular.ttf
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSerif/hinted/ttf/NotoSerif-Italic.ttf
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSerif/hinted/ttf/NotoSerif-Bold.ttf
+curl -L --output-dir fonts -O https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoMusic/hinted/ttf/NotoMusic-Regular.ttf
+```
+
+The default fonts of alphaTab use regular, italic and bold styles, which these six files cover. Each style is a file of its own, and alphaSkia picks the file whose style matches.
+
+<Platform only="kotlin">
+
+On the JVM, the music font is a file you provide as well. Download Bravura from the npm package of alphaTab into the project folder:
+
+```bash
+curl -L -O https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.otf
+```
+
+</Platform>
+
+## Connect alphaTab and alphaSkia
+
+<Platform only="js">
+
+alphaTab does not import alphaSkia itself, so a web app that never renders images does not need it. `Environment.enableAlphaSkia` hands alphaTab the alphaSkia module and the Bravura font, which the alphaTab package ships as `font/Bravura.otf`. `import.meta.resolve` finds the file in `node_modules`. The function takes the font as an `ArrayBuffer`; copying the `Buffer` into a new `Uint8Array` gives an `ArrayBuffer` that holds exactly the file.
+
+Add the import of alphaSkia and the function below to `index.js`. The function also registers every file in `fonts`. Call it once at the start of the program, before any renderer with the `skia` engine exists:
+
+```js title="index.js"
+import * as alphaSkia from '@coderline/alphaskia';
+
+// before loading the score
+enableAlphaSkia();
+
+function enableAlphaSkia() {
+    const bravura = fs.readFileSync(new URL(import.meta.resolve('@coderline/alphatab/font/Bravura.otf')));
+    alphaTab.Environment.enableAlphaSkia(new Uint8Array(bravura).buffer, alphaSkia);
+    for (const file of fs.readdirSync('fonts')) {
+        alphaTab.Environment.registerAlphaSkiaCustomFont(new Uint8Array(fs.readFileSync(path.join('fonts', file))));
+    }
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, alphaTab connects to alphaSkia by itself: the `AlphaTab` package references alphaSkia and has Bravura built in. The program only registers its text fonts. Add the method below to `Program.cs` and call it once at the start of the program:
+
+```csharp title="Program.cs"
+// before loading the score
+RegisterTextFonts();
+
+static void RegisterTextFonts()
+{
+    foreach (var file in Directory.GetFiles("fonts"))
+    {
+        AlphaTab.Environment.RegisterAlphaSkiaCustomFont(File.ReadAllBytes(file));
+    }
+}
+```
+
+`RegisterAlphaSkiaCustomFont` takes alphaTab's byte array type `Uint8Array`, which a `byte[]` converts to by itself.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The program already loads the native library of alphaSkia for the SVG. For images, `Environment.enableAlphaSkia` also gives alphaTab the Bravura font, as the bytes of the file in alphaTab's byte array type: `asUByteArray()` views the `ByteArray` as one without copying it. Unsigned arrays are an experimental part of Kotlin, so `main` opts in with `@OptIn`. The second argument exists for the JavaScript version of the function and is `null` on the JVM.
+
+Add the function below to `Main.kt` and call it at the start of `main`, in place of `AlphaSkiaLinux.INSTANCE.initialize()`. It also registers every file in `fonts`:
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Environment
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun main(args: Array<String>) {
+    enableAlphaSkia()
+    // …
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun enableAlphaSkia() {
+    AlphaSkiaLinux.INSTANCE.initialize()
+    Environment.enableAlphaSkia(File("Bravura.otf").readBytes().asUByteArray(), null)
+    for (file in File("fonts").listFiles()!!) {
+        Environment.registerAlphaSkiaCustomFont(Uint8Array(file.readBytes()))
+    }
+}
+```
+
+</Platform>
+
+## Use the text fonts
+
+The settings hold the text fonts in `display.resources`. Most of them sit in the map `elementFonts`, one font per element of the music sheet: title, artist, tuning, bar numbers and so on. A few sit in properties of their own: `tablatureFont` for the fret numbers, `graceFont` for the fret numbers of grace notes, and the two fonts of numbered notation.
+
+The function below replaces each of them with a font of the same size, style and weight in the Noto families: Noto Serif where the default is a serif font, Noto Sans otherwise, followed by Noto Music. `Font.withFamilyList` creates a font with a list of families.
+
+<Platform only="js">
+
+```js title="index.js"
+function useTextFonts(settings) {
+    const resources = settings.display.resources;
+    for (const [element, font] of [...resources.elementFonts]) {
+        resources.elementFonts.set(element, toNotoFont(font));
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont);
+    resources.graceFont = toNotoFont(resources.graceFont);
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont);
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont);
+}
+
+function toNotoFont(font) {
+    const family = font.families.includes('serif') ? 'Noto Serif' : 'Noto Sans';
+    return alphaTab.model.Font.withFamilyList([family, 'Noto Music'], font.size, font.style, font.weight);
+}
+```
+
+The loop copies the map entries into an array first, so it does not change the map while it walks it.
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+static void UseTextFonts(Settings settings)
+{
+    var resources = settings.Display.Resources;
+    foreach (var element in resources.ElementFonts.Keys().ToList())
+    {
+        resources.ElementFonts.Set(element, ToNotoFont(resources.ElementFonts.Get(element)!));
+    }
+    resources.TablatureFont = ToNotoFont(resources.TablatureFont);
+    resources.GraceFont = ToNotoFont(resources.GraceFont);
+    resources.NumberedNotationFont = ToNotoFont(resources.NumberedNotationFont);
+    resources.NumberedNotationGraceFont = ToNotoFont(resources.NumberedNotationGraceFont);
+}
+
+static Font ToNotoFont(Font font)
+{
+    var family = font.Families.Contains("serif") ? "Noto Serif" : "Noto Sans";
+    return Font.WithFamilyList(new List<string> { family, "Noto Music" }, font.Size, font.Style, font.Weight);
+}
+```
+
+The loop copies the keys into a list first, so it does not change the map while it walks it.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.model.Font
+
+fun useTextFonts(settings: Settings) {
+    val resources = settings.display.resources
+    for (element in resources.elementFonts.keys().toList()) {
+        resources.elementFonts.set(element, toNotoFont(resources.elementFonts.get(element)!!))
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont)
+    resources.graceFont = toNotoFont(resources.graceFont)
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont)
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont)
+}
+
+fun toNotoFont(font: Font): Font {
+    val family = if (font.families.includes("serif")) "Noto Serif" else "Noto Sans"
+    return Font.withFamilyList(alphaTab.collections.List(family, "Noto Music"), font.size, font.style, font.weight)
+}
+```
+
+The loop copies the keys into a list first, so it does not change the map while it walks it. `withFamilyList` takes alphaTab's own list type, `alphaTab.collections.List`, which the code names in full to keep it apart from the `List` of Kotlin.
+
+</Platform>
+
+## Render the PNG
+
+`renderPng` is `renderSvg` with the `skia` engine and the text fonts. It collects the image chunks the same way and stitches them in `renderFinished`:
+
+1. Create an alphaSkia canvas of the full size, and fill it white. Without the fill, the image is transparent.
+2. Draw each chunk at its position, then free it. A chunk holds native memory that the garbage collector does not see, so the program frees it as soon as it is drawn.
+3. End the drawing, which returns the full image, encode it as PNG and free the image and the canvas.
+
+<Platform only="js">
+
+Call `renderPng` after `renderSvg`:
+
+```js title="index.js"
+// after renderSvg(…);
+renderPng(score, `${path.parse(inputFile).name}.png`);
+
+function renderPng(score, outputFile) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'skia';
+    settings.core.enableLazyLoading = false;
+    useTextFonts(settings);
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = 1200;
+
+    const chunks = [];
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        fs.writeFileSync(outputFile, stitchPng(chunks, result.totalWidth, result.totalHeight));
+        console.log(`Wrote ${outputFile} (${result.totalWidth}x${result.totalHeight} pixels, ${chunks.length} chunks)`);
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    renderer.renderScore(score, [0]);
+}
+
+function stitchPng(chunks, width, height) {
+    const canvas = new alphaSkia.AlphaSkiaCanvas();
+    canvas.beginRender(width, height);
+    canvas.color = alphaSkia.AlphaSkiaCanvas.rgbaToColor(255, 255, 255, 255);
+    canvas.fillRect(0, 0, width, height);
+    for (const chunk of chunks) {
+        canvas.drawImage(chunk.renderResult, chunk.x, chunk.y, chunk.width, chunk.height);
+        chunk.renderResult[Symbol.dispose]();
+    }
+    const image = canvas.endRender();
+    const png = new Uint8Array(image.toPng());
+    image[Symbol.dispose]();
+    canvas[Symbol.dispose]();
+    return png;
+}
+```
+
+Each `renderResult` is an `AlphaSkiaImage` of the alphaSkia module, which `drawImage` accepts directly. alphaSkia objects free their native memory in `[Symbol.dispose]()`.
+
+</Platform>
+
+<Platform only="net">
+
+Add `using AlphaSkia;` and an alias for alphaTab's image type at the top, and call `RenderPng` after `RenderSvg`:
+
+```csharp title="Program.cs"
+using AlphaSkia;
+using AlphaTabSkiaImage = AlphaTab.Platform.Skia.AlphaSkiaBridge.AlphaSkiaImage;
+
+// after RenderSvg(…);
+RenderPng(score, Path.ChangeExtension(Path.GetFileName(inputFile), ".png"));
+
+static void RenderPng(Score score, string outputFile)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "skia";
+    settings.Core.EnableLazyLoading = false;
+    UseTextFonts(settings);
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = 1200
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result =>
+    {
+        File.WriteAllBytes(outputFile, StitchPng(chunks, result.TotalWidth, result.TotalHeight));
+        Console.WriteLine($"Wrote {outputFile} ({result.TotalWidth}x{result.TotalHeight} pixels, {chunks.Count} chunks)");
+    });
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    renderer.RenderScore(score, new List<double> { 0 });
+}
+
+static byte[] StitchPng(List<RenderFinishedEventArgs> chunks, double width, double height)
+{
+    using var canvas = new AlphaSkiaCanvas();
+    canvas.BeginRender((int)width, (int)height);
+    canvas.Color = AlphaSkiaCanvas.RgbaToColor(255, 255, 255, 255);
+    canvas.FillRect(0, 0, (float)width, (float)height);
+    foreach (var chunk in chunks)
+    {
+        using var image = (AlphaTabSkiaImage)chunk.RenderResult!;
+        canvas.DrawImage(image.Image, (float)chunk.X, (float)chunk.Y, (float)chunk.Width, (float)chunk.Height);
+    }
+    using var fullImage = canvas.EndRender()!;
+    return fullImage.ToPng()!;
+}
+```
+
+Each `RenderResult` is alphaTab's wrapper `AlphaSkiaImage` in `AlphaTab.Platform.Skia.AlphaSkiaBridge`. Its `Image` property is the `AlphaSkiaImage` of the alphaSkia package, which `DrawImage` takes. Both classes have the same name, so the alias keeps them apart. `using var` frees each native object at the end of its block.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Call `renderPng` after `renderSvg`:
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.alphaSkia.AlphaSkiaCanvas
+import alphaTab.alphaSkia.AlphaSkiaImage
+import alphaTab.platform.skia.AlphaSkiaImage as AlphaTabSkiaImage
+
+// after renderSvg(…)
+renderPng(score, "${File(inputFile).nameWithoutExtension}.png")
+
+fun renderPng(score: Score, outputFile: String) {
+    val settings = Settings()
+    settings.core.engine = "skia"
+    settings.core.enableLazyLoading = false
+    useTextFonts(settings)
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = 1200.0
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result ->
+        File(outputFile).writeBytes(stitchPng(chunks, result.totalWidth, result.totalHeight))
+        println("Wrote $outputFile (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels, ${chunks.size} chunks)")
+    }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    renderer.renderScore(score, DoubleList(0.0), null)
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun stitchPng(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double): ByteArray {
+    AlphaSkiaCanvas().use { canvas ->
+        canvas.beginRender(width.toInt(), height.toInt())
+        canvas.color = AlphaSkiaCanvas.rgbaToColor(255.toByte(), 255.toByte(), 255.toByte(), 255.toByte())
+        canvas.fillRect(0f, 0f, width.toFloat(), height.toFloat())
+        for (chunk in chunks) {
+            (chunk.renderResult as AlphaTabSkiaImage).use { image ->
+                val pixels = image.readPixels()!!.asByteArray()
+                AlphaSkiaImage.fromPixels(image.width.toInt(), image.height.toInt(), pixels)!!.use { copy ->
+                    canvas.drawImage(copy, chunk.x.toFloat(), chunk.y.toFloat(), chunk.width.toFloat(), chunk.height.toFloat())
+                }
+            }
+        }
+        canvas.endRender().use { fullImage -> return fullImage.toPng() }
+    }
+}
+```
+
+Each `renderResult` is alphaTab's wrapper `alphaTab.platform.skia.AlphaSkiaImage`. Its alphaSkia image is not public, so the code copies its pixels into an `alphaTab.alphaSkia.AlphaSkiaImage` of the alphaSkia package, which `drawImage` takes. Both classes have the same name, so the import alias keeps them apart. `use` frees each native object at the end of its block. `rgbaToColor` takes signed bytes, so `255.toByte()` passes the bits of 255.
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+```bash
+node index.js
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run
+```
+
+</Platform>
+
+After the details of the song and the SVG, the program prints:
+
+```text
+Wrote iron-waltz.png (1200x4203 pixels, 21 chunks)
+```
+
+`iron-waltz.png` is the music sheet as one image. Unlike the SVG, it looks the same on every runtime and every machine, as long as the program registers the same fonts:
+
+<PlatformImage
+  variant="runtime"
+  src="/img/tutorial/headless/png.png"
+  alt="The top of iron-waltz.png: title, artist, the tuning with flat signs and the first system of the lead guitar"
+/>
+
+<details>
+<summary>If it does not work</summary>
+
+- Texts are missing or boxes appear in the tuning: the program found no font files. Check that `fonts` contains the six files and that you start the program in the project folder.
+- The image is transparent in your viewer: the canvas was not filled before drawing the chunks; check the `fillRect` call.
+
+<Platform only="js">
+
+- `TypeError: Cannot read properties of undefined (reading 'AlphaSkiaCanvas')`: a renderer with the `skia` engine was created before `enableAlphaSkia` ran. The renderer creates its canvas in its constructor.
+- An error about a missing native addon of alphaSkia: the package for your operating system and processor is not installed. Run `npm install` again, and check on the [alphaSkia page](https://github.com/CoderLine/alphaSkia) that your platform is supported.
+
+</Platform>
+
+<Platform only="net">
+
+- `DllNotFoundException` for `libalphaskia`: the native package `AlphaSkia.Native.…` for the operating system the program runs on is missing.
+- `InvalidCastException`: `RenderResult` holds a string, because `core.engine` is not `skia`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- No music symbols, or an exception from `SkiaCanvas`: `Environment.enableAlphaSkia` must run before the first renderer with the `skia` engine exists, and `Bravura.otf` must be in the project folder.
+- `ClassCastException`: `renderResult` holds a string, because `core.engine` is not `skia`.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- The list of families works per character: alphaSkia draws each character with the first family in the list that has it. That is how the ♭ of the tuning comes from Noto Music while the letters come from Noto Serif.
+- `display.scale` scales the whole music sheet: with a scale of 2, the chunks, `totalWidth` and `totalHeight` are twice as large, and so is the image.
+- Keeping every chunk until `renderFinished` holds the whole music sheet in memory twice for a moment. For very long songs, keep lazy loading on instead: collect the `id` of each chunk in `partialLayoutFinished`, create the canvas in `renderFinished` and call `renderer.renderResult(id)` for one chunk after the other, drawing and freeing each in `partialRenderFinished`.
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+```js title="index.js"
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as alphaSkia from '@coderline/alphaskia';
+import * as alphaTab from '@coderline/alphatab';
+
+const inputFile = process.argv[2] ?? 'iron-waltz.gp';
+
+enableAlphaSkia();
+
+let score;
+try {
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputFile)));
+} catch (error) {
+    console.error(`Cannot read ${inputFile}: ${error.message}`);
+    process.exit(1);
+}
+
+printScore(score);
+renderSvg(score, `${path.parse(inputFile).name}.svg`);
+renderPng(score, `${path.parse(inputFile).name}.png`);
+
+function enableAlphaSkia() {
+    const bravura = fs.readFileSync(new URL(import.meta.resolve('@coderline/alphatab/font/Bravura.otf')));
+    alphaTab.Environment.enableAlphaSkia(new Uint8Array(bravura).buffer, alphaSkia);
+    for (const file of fs.readdirSync('fonts')) {
+        alphaTab.Environment.registerAlphaSkiaCustomFont(new Uint8Array(fs.readFileSync(path.join('fonts', file))));
+    }
+}
+
+function printScore(score) {
+    const firstBar = score.masterBars[0];
+    console.log(`Title:  ${score.title}`);
+    console.log(`Artist: ${score.artist}`);
+    console.log(`Tempo:  ${score.tempo} BPM`);
+    console.log(
+        `Bars:   ${score.masterBars.length}, starting in ${firstBar.timeSignatureNumerator}/${firstBar.timeSignatureDenominator}`
+    );
+    console.log(`Tracks: ${score.tracks.length}`);
+    for (const track of score.tracks) {
+        const instrument = track.isPercussion ? 'percussion' : `MIDI program ${track.playbackInfo.program}`;
+        console.log(`  ${track.index + 1}. ${track.name} (${instrument})`);
+        for (const staff of track.staves) {
+            console.log(`     staff ${staff.index + 1}: ${describeStaff(staff)}`);
+        }
+    }
+}
+
+function describeStaff(staff) {
+    const notations = [];
+    if (staff.showStandardNotation) {
+        notations.push(staff.isPercussion ? 'drum notation' : 'standard notation');
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.push(`tablature with ${staff.tuning.length} strings`);
+    }
+    return notations.join(' and ');
+}
+
+function renderSvg(score, outputFile) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'svg';
+    settings.core.enableLazyLoading = false;
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = 1200;
+
+    const chunks = [];
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        const musicFontSize = settings.display.resources.engravingSettings.musicFontSize;
+        fs.writeFileSync(outputFile, stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize));
+        console.log(`Wrote ${outputFile} (${result.totalWidth}x${result.totalHeight} pixels, ${chunks.length} chunks)`);
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    renderer.renderScore(score, [0]);
+}
+
+function stitchSvg(chunks, width, height, musicFontSize) {
+    const musicFontUrl = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2';
+    const parts = chunks.map(chunk => `<g transform="translate(${chunk.x} ${chunk.y})">${chunk.renderResult}</g>`);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<style>
+@font-face { font-family: 'alphaTab'; src: url('${musicFontUrl}') format('woff2'); }
+.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+text { dominant-baseline: alphabetic; white-space: pre; }
+</style>
+<rect width="100%" height="100%" fill="white" />
+${parts.join('\n')}
+</svg>`;
+}
+
+function useTextFonts(settings) {
+    const resources = settings.display.resources;
+    for (const [element, font] of [...resources.elementFonts]) {
+        resources.elementFonts.set(element, toNotoFont(font));
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont);
+    resources.graceFont = toNotoFont(resources.graceFont);
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont);
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont);
+}
+
+function toNotoFont(font) {
+    const family = font.families.includes('serif') ? 'Noto Serif' : 'Noto Sans';
+    return alphaTab.model.Font.withFamilyList([family, 'Noto Music'], font.size, font.style, font.weight);
+}
+
+function renderPng(score, outputFile) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'skia';
+    settings.core.enableLazyLoading = false;
+    useTextFonts(settings);
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = 1200;
+
+    const chunks = [];
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        fs.writeFileSync(outputFile, stitchPng(chunks, result.totalWidth, result.totalHeight));
+        console.log(`Wrote ${outputFile} (${result.totalWidth}x${result.totalHeight} pixels, ${chunks.length} chunks)`);
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    renderer.renderScore(score, [0]);
+}
+
+function stitchPng(chunks, width, height) {
+    const canvas = new alphaSkia.AlphaSkiaCanvas();
+    canvas.beginRender(width, height);
+    canvas.color = alphaSkia.AlphaSkiaCanvas.rgbaToColor(255, 255, 255, 255);
+    canvas.fillRect(0, 0, width, height);
+    for (const chunk of chunks) {
+        canvas.drawImage(chunk.renderResult, chunk.x, chunk.y, chunk.width, chunk.height);
+        chunk.renderResult[Symbol.dispose]();
+    }
+    const image = canvas.endRender();
+    const png = new Uint8Array(image.toPng());
+    image[Symbol.dispose]();
+    canvas[Symbol.dispose]();
+    return png;
+}
+```
+
+`package.json` is unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files.
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+using AlphaSkia;
+using AlphaTab;
+using AlphaTab.Importer;
+using AlphaTab.Model;
+using AlphaTab.Rendering;
+using AlphaTabSkiaImage = AlphaTab.Platform.Skia.AlphaSkiaBridge.AlphaSkiaImage;
+
+var inputFile = args.Length > 0 ? args[0] : "iron-waltz.gp";
+
+RegisterTextFonts();
+
+Score score;
+try
+{
+    score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(inputFile));
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Cannot read {inputFile}: {e.Message}");
+    return 1;
+}
+
+PrintScore(score);
+RenderSvg(score, Path.ChangeExtension(Path.GetFileName(inputFile), ".svg"));
+RenderPng(score, Path.ChangeExtension(Path.GetFileName(inputFile), ".png"));
+return 0;
+
+static void RegisterTextFonts()
+{
+    foreach (var file in Directory.GetFiles("fonts"))
+    {
+        AlphaTab.Environment.RegisterAlphaSkiaCustomFont(File.ReadAllBytes(file));
+    }
+}
+
+static void PrintScore(Score score)
+{
+    var firstBar = score.MasterBars[0];
+    Console.WriteLine($"Title:  {score.Title}");
+    Console.WriteLine($"Artist: {score.Artist}");
+    Console.WriteLine($"Tempo:  {score.Tempo} BPM");
+    Console.WriteLine(
+        $"Bars:   {score.MasterBars.Count}, starting in {firstBar.TimeSignatureNumerator}/{firstBar.TimeSignatureDenominator}");
+    Console.WriteLine($"Tracks: {score.Tracks.Count}");
+    foreach (var track in score.Tracks)
+    {
+        var instrument = track.IsPercussion ? "percussion" : $"MIDI program {track.PlaybackInfo.Program}";
+        Console.WriteLine($"  {track.Index + 1}. {track.Name} ({instrument})");
+        foreach (var staff in track.Staves)
+        {
+            Console.WriteLine($"     staff {staff.Index + 1}: {DescribeStaff(staff)}");
+        }
+    }
+}
+
+static string DescribeStaff(Staff staff)
+{
+    var notations = new List<string>();
+    if (staff.ShowStandardNotation)
+    {
+        notations.Add(staff.IsPercussion ? "drum notation" : "standard notation");
+    }
+    if (staff.ShowTablature && staff.IsStringed)
+    {
+        notations.Add($"tablature with {staff.Tuning.Count} strings");
+    }
+    return string.Join(" and ", notations);
+}
+
+static void RenderSvg(Score score, string outputFile)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "svg";
+    settings.Core.EnableLazyLoading = false;
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = 1200
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result =>
+    {
+        var musicFontSize = settings.Display.Resources.EngravingSettings.MusicFontSize;
+        File.WriteAllText(outputFile, StitchSvg(chunks, result.TotalWidth, result.TotalHeight, musicFontSize));
+        Console.WriteLine($"Wrote {outputFile} ({result.TotalWidth}x{result.TotalHeight} pixels, {chunks.Count} chunks)");
+    });
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    renderer.RenderScore(score, new List<double> { 0 });
+}
+
+static string StitchSvg(List<RenderFinishedEventArgs> chunks, double width, double height, double musicFontSize)
+{
+    const string musicFontUrl = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2";
+    var parts = chunks.Select(chunk =>
+        FormattableString.Invariant($"<g transform=\"translate({chunk.X} {chunk.Y})\">{chunk.RenderResult}</g>"));
+    return FormattableString.Invariant($$"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="{{width}}" height="{{height}}">
+        <style>
+        @font-face { font-family: 'alphaTab'; src: url('{{musicFontUrl}}') format('woff2'); }
+        .at { font-family: 'alphaTab'; font-size: {{musicFontSize}}px; }
+        text { dominant-baseline: alphabetic; white-space: pre; }
+        </style>
+        <rect width="100%" height="100%" fill="white" />
+        {{string.Join("\n", parts)}}
+        </svg>
+        """);
+}
+
+static void UseTextFonts(Settings settings)
+{
+    var resources = settings.Display.Resources;
+    foreach (var element in resources.ElementFonts.Keys().ToList())
+    {
+        resources.ElementFonts.Set(element, ToNotoFont(resources.ElementFonts.Get(element)!));
+    }
+    resources.TablatureFont = ToNotoFont(resources.TablatureFont);
+    resources.GraceFont = ToNotoFont(resources.GraceFont);
+    resources.NumberedNotationFont = ToNotoFont(resources.NumberedNotationFont);
+    resources.NumberedNotationGraceFont = ToNotoFont(resources.NumberedNotationGraceFont);
+}
+
+static Font ToNotoFont(Font font)
+{
+    var family = font.Families.Contains("serif") ? "Noto Serif" : "Noto Sans";
+    return Font.WithFamilyList(new List<string> { family, "Noto Music" }, font.Size, font.Style, font.Weight);
+}
+
+static void RenderPng(Score score, string outputFile)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "skia";
+    settings.Core.EnableLazyLoading = false;
+    UseTextFonts(settings);
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = 1200
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result =>
+    {
+        File.WriteAllBytes(outputFile, StitchPng(chunks, result.TotalWidth, result.TotalHeight));
+        Console.WriteLine($"Wrote {outputFile} ({result.TotalWidth}x{result.TotalHeight} pixels, {chunks.Count} chunks)");
+    });
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    renderer.RenderScore(score, new List<double> { 0 });
+}
+
+static byte[] StitchPng(List<RenderFinishedEventArgs> chunks, double width, double height)
+{
+    using var canvas = new AlphaSkiaCanvas();
+    canvas.BeginRender((int)width, (int)height);
+    canvas.Color = AlphaSkiaCanvas.RgbaToColor(255, 255, 255, 255);
+    canvas.FillRect(0, 0, (float)width, (float)height);
+    foreach (var chunk in chunks)
+    {
+        using var image = (AlphaTabSkiaImage)chunk.RenderResult!;
+        canvas.DrawImage(image.Image, (float)chunk.X, (float)chunk.Y, (float)chunk.Width, (float)chunk.Height);
+    }
+    using var fullImage = canvas.EndRender()!;
+    return fullImage.ToPng()!;
+}
+```
+
+`ScoreTool.csproj` is unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Environment
+import alphaTab.Settings
+import alphaTab.alphaSkia.AlphaSkiaCanvas
+import alphaTab.alphaSkia.AlphaSkiaImage
+import alphaTab.alphaSkia.AlphaSkiaLinux
+import alphaTab.collections.DoubleList
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.model.Font
+import alphaTab.model.Score
+import alphaTab.model.Staff
+import alphaTab.rendering.RenderFinishedEventArgs
+import alphaTab.rendering.ScoreRenderer
+import java.io.File
+import kotlin.system.exitProcess
+import alphaTab.platform.skia.AlphaSkiaImage as AlphaTabSkiaImage
+
+fun main(args: Array<String>) {
+    enableAlphaSkia()
+
+    val inputFile = args.getOrElse(0) { "iron-waltz.gp" }
+
+    val score = try {
+        ScoreLoader.loadScoreFromBytes(Uint8Array(File(inputFile).readBytes()), null)
+    } catch (e: Throwable) {
+        System.err.println("Cannot read $inputFile: ${e.message}")
+        exitProcess(1)
+    }
+
+    printScore(score)
+    renderSvg(score, "${File(inputFile).nameWithoutExtension}.svg")
+    renderPng(score, "${File(inputFile).nameWithoutExtension}.png")
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun enableAlphaSkia() {
+    AlphaSkiaLinux.INSTANCE.initialize()
+    Environment.enableAlphaSkia(File("Bravura.otf").readBytes().asUByteArray(), null)
+    for (file in File("fonts").listFiles()!!) {
+        Environment.registerAlphaSkiaCustomFont(Uint8Array(file.readBytes()))
+    }
+}
+
+fun printScore(score: Score) {
+    val firstBar = score.masterBars[0]
+    println("Title:  ${score.title}")
+    println("Artist: ${score.artist}")
+    println("Tempo:  ${score.tempo.toInt()} BPM")
+    println(
+        "Bars:   ${score.masterBars.length.toInt()}, " +
+            "starting in ${firstBar.timeSignatureNumerator.toInt()}/${firstBar.timeSignatureDenominator.toInt()}"
+    )
+    println("Tracks: ${score.tracks.length.toInt()}")
+    for (track in score.tracks) {
+        val instrument = if (track.isPercussion) "percussion" else "MIDI program ${track.playbackInfo.program.toInt()}"
+        println("  ${track.index.toInt() + 1}. ${track.name} ($instrument)")
+        for (staff in track.staves) {
+            println("     staff ${staff.index.toInt() + 1}: ${describeStaff(staff)}")
+        }
+    }
+}
+
+fun describeStaff(staff: Staff): String {
+    val notations = mutableListOf<String>()
+    if (staff.showStandardNotation) {
+        notations.add(if (staff.isPercussion) "drum notation" else "standard notation")
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.add("tablature with ${staff.tuning.length.toInt()} strings")
+    }
+    return notations.joinToString(" and ")
+}
+
+fun renderSvg(score: Score, outputFile: String) {
+    val settings = Settings()
+    settings.core.engine = "svg"
+    settings.core.enableLazyLoading = false
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = 1200.0
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result ->
+        val musicFontSize = settings.display.resources.engravingSettings.musicFontSize
+        File(outputFile).writeText(stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize))
+        println("Wrote $outputFile (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels, ${chunks.size} chunks)")
+    }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    renderer.renderScore(score, DoubleList(0.0), null)
+}
+
+const val MUSIC_FONT_URL = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2"
+
+fun stitchSvg(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double, musicFontSize: Double): String {
+    val parts = chunks.joinToString("\n") { chunk ->
+        "<g transform=\"translate(${chunk.x} ${chunk.y})\">${chunk.renderResult}</g>"
+    }
+    return """
+        |<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height">
+        |<style>
+        |@font-face { font-family: 'alphaTab'; src: url('$MUSIC_FONT_URL') format('woff2'); }
+        |.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+        |text { dominant-baseline: alphabetic; white-space: pre; }
+        |</style>
+        |<rect width="100%" height="100%" fill="white" />
+        |$parts
+        |</svg>
+        """.trimMargin()
+}
+
+fun useTextFonts(settings: Settings) {
+    val resources = settings.display.resources
+    for (element in resources.elementFonts.keys().toList()) {
+        resources.elementFonts.set(element, toNotoFont(resources.elementFonts.get(element)!!))
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont)
+    resources.graceFont = toNotoFont(resources.graceFont)
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont)
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont)
+}
+
+fun toNotoFont(font: Font): Font {
+    val family = if (font.families.includes("serif")) "Noto Serif" else "Noto Sans"
+    return Font.withFamilyList(alphaTab.collections.List(family, "Noto Music"), font.size, font.style, font.weight)
+}
+
+fun renderPng(score: Score, outputFile: String) {
+    val settings = Settings()
+    settings.core.engine = "skia"
+    settings.core.enableLazyLoading = false
+    useTextFonts(settings)
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = 1200.0
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result ->
+        File(outputFile).writeBytes(stitchPng(chunks, result.totalWidth, result.totalHeight))
+        println("Wrote $outputFile (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels, ${chunks.size} chunks)")
+    }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    renderer.renderScore(score, DoubleList(0.0), null)
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun stitchPng(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double): ByteArray {
+    AlphaSkiaCanvas().use { canvas ->
+        canvas.beginRender(width.toInt(), height.toInt())
+        canvas.color = AlphaSkiaCanvas.rgbaToColor(255.toByte(), 255.toByte(), 255.toByte(), 255.toByte())
+        canvas.fillRect(0f, 0f, width.toFloat(), height.toFloat())
+        for (chunk in chunks) {
+            (chunk.renderResult as AlphaTabSkiaImage).use { image ->
+                val pixels = image.readPixels()!!.asByteArray()
+                AlphaSkiaImage.fromPixels(image.width.toInt(), image.height.toInt(), pixels)!!.use { copy ->
+                    canvas.drawImage(copy, chunk.x.toFloat(), chunk.y.toFloat(), chunk.width.toFloat(), chunk.height.toFloat())
+                }
+            }
+        }
+        canvas.endRender().use { fullImage -> return fullImage.toPng() }
+    }
+}
+```
+
+`settings.gradle.kts` and `build.gradle.kts` are unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files, the project folder `Bravura.otf`.
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Skia rendering](/docs/features/render/skia-backend) describes the engine on all runtimes.
+- [Custom text fonts](/docs/features/render/custom-text-fonts), [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia) and [Font family fallbacks](/docs/features/render/font-family-fallbacks) cover the font settings.
+- [Zoom and scale](/docs/features/render/zoom-and-scale) changes the size of the music sheet.
+- [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) is the short version of this pipeline for Node.js.

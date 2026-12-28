@@ -67,7 +67,7 @@ export class MapObjectReader implements IObjectReader {
      */
     private _readPlainObject(handler: (name: string, r: IObjectReader) => boolean): boolean {
         const v = this._value;
-        if (v instanceof Map || typeof v !== 'object' || v === null) {
+        if (typeof v !== 'object' || v === null || JsonHelper.isMap(v)) {
             return false;
         }
         for (const k in v) {
@@ -102,7 +102,7 @@ export class MapObjectReader implements IObjectReader {
         handler: (id: number, name: string, r: IObjectReader) => boolean
     ): boolean {
         const v = this._value;
-        if (v instanceof Map || typeof v !== 'object' || v === null) {
+        if (typeof v !== 'object' || v === null || JsonHelper.isMap(v)) {
             return false;
         }
         for (const k in v) {

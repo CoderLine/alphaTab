@@ -1,5 +1,6 @@
-import { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
+import type { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
 import type { Cursors } from '@coderline/alphatab/platform/Cursors';
+import { CursorGeometry } from '@coderline/alphatab/platform/hosted/CursorPlacement';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { BeatBounds } from '@coderline/alphatab/rendering/_barrel';
 
@@ -76,15 +77,13 @@ export class ToNextBeatAnimatingCursorHandler implements ICursorHandler {
     }
 
     public placeBeatCursor(beatCursor: IContainer, beatBounds: BeatBounds, startBeatX: number): void {
-        const barBoundings = beatBounds.barBounds.masterBarBounds;
-        const barBounds = barBoundings.visualBounds;
+        const barBounds = CursorGeometry.barCursorBounds(beatBounds);
         beatCursor.transitionToX(0, startBeatX);
         beatCursor.setBounds(startBeatX, barBounds.y, 1, barBounds.h);
     }
 
     public placeBarCursor(barCursor: IContainer, beatBounds: BeatBounds): void {
-        const barBoundings = beatBounds.barBounds.masterBarBounds;
-        const barBounds = barBoundings.visualBounds;
+        const barBounds = CursorGeometry.barCursorBounds(beatBounds);
         barCursor.setBounds(barBounds.x, barBounds.y, barBounds.w, barBounds.h);
     }
 
@@ -96,16 +95,10 @@ export class ToNextBeatAnimatingCursorHandler implements ICursorHandler {
         duration: number,
         cursorMode: MidiTickLookupFindBeatResultCursorMode
     ): void {
-        // it can happen that the cursor reaches the target position slightly too early (especially on backing tracks)
-        // to avoid the cursor stopping, causing a wierd look, we animate the cursor to the double position in double time.
-        // beatCursor!.transitionToX((duration / cursorSpeed), nextBeatX);
-        const factor = cursorMode === MidiTickLookupFindBeatResultCursorMode.ToNextBext ? 2 : 1;
-        nextBeatX = startBeatX + (nextBeatX - startBeatX) * factor;
-        duration = duration * factor;
-
-        // we need to put the transition to an own animation frame
-        // otherwise the stop animation above is not applied.
-        beatCursor!.transitionToX(duration, nextBeatX);
+        beatCursor.transitionToX(
+            CursorGeometry.transitionDuration(duration, cursorMode),
+            CursorGeometry.transitionTargetX(startBeatX, nextBeatX, cursorMode)
+        );
     }
 }
 
@@ -127,15 +120,13 @@ export class NonAnimatingCursorHandler implements ICursorHandler {
     }
 
     public placeBeatCursor(beatCursor: IContainer, beatBounds: BeatBounds, _startBeatX: number): void {
-        const barBoundings = beatBounds.barBounds.masterBarBounds;
-        const barBounds = barBoundings.visualBounds;
+        const barBounds = CursorGeometry.barCursorBounds(beatBounds);
         beatCursor.transitionToX(0, beatBounds.onNotesX);
         beatCursor.setBounds(beatBounds.onNotesX, barBounds.y, 1, barBounds.h);
     }
 
     public placeBarCursor(barCursor: IContainer, beatBounds: BeatBounds): void {
-        const barBoundings = beatBounds.barBounds.masterBarBounds;
-        const barBounds = barBoundings.visualBounds;
+        const barBounds = CursorGeometry.barCursorBounds(beatBounds);
         barCursor.setBounds(barBounds.x, barBounds.y, barBounds.w, barBounds.h);
     }
 

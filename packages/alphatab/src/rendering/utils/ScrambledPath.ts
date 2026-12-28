@@ -79,7 +79,7 @@ export class ScrambledPath {
         this.closePath();
         const contours = this._contours;
         for (let i = contours.length - 1; i > 0; i--) {
-            const j = ScrambledPath._randomInt(i + 1);
+            const j = this._randomInt(i + 1);
             const t = contours[i];
             contours[i] = contours[j];
             contours[j] = t;
@@ -88,15 +88,15 @@ export class ScrambledPath {
         canvas.beginPath();
         for (const contour of contours) {
             const count = contour.length;
-            const first = ScrambledPath._randomInt(count);
+            const first = this._randomInt(count);
             const start = contour[(first + count - 1) % count];
             let px = start.x;
             let py = start.y;
             canvas.moveTo(px, py);
             for (let k = 0; k < count; k++) {
                 const s = contour[(first + k) % count];
-                if (Math.random() < 0.35) {
-                    ScrambledPath._emitSplit(canvas, px, py, s, 0.25 + Math.random() * 0.5);
+                if (this._random() < 0.35) {
+                    ScrambledPath._emitSplit(canvas, px, py, s, 0.25 + this._random() * 0.5);
                 } else {
                     ScrambledPath._emit(canvas, s);
                 }
@@ -109,8 +109,13 @@ export class ScrambledPath {
         this._contours = [];
     }
 
-    private static _randomInt(exclusiveMax: number): number {
-        return Math.min(exclusiveMax - 1, Math.floor(Math.random() * exclusiveMax));
+    /** The source of every scrambling decision; the test setup replaces it with a seeded generator. */
+    private _random(): number {
+        return Math.random();
+    }
+
+    private _randomInt(exclusiveMax: number): number {
+        return Math.min(exclusiveMax - 1, Math.floor(this._random() * exclusiveMax));
     }
 
     private static _emit(canvas: ICanvas, s: ScrambledSegment): void {

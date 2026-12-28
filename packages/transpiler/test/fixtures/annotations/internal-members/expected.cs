@@ -22,12 +22,7 @@ namespace AlphaTab
         }
          = 0;
         
-        internal double InternalField
-        {
-            get;
-            set;
-        }
-         = 0;
+        internal double InternalField = 0;
         
         public double PublicMethod()
         {
@@ -41,6 +36,58 @@ namespace AlphaTab
         }
         
         
+        public double PlatformField
+        {
+            get;
+            set;
+        }
+         = 0;
+        
+        public double PlatformAccessor
+        {
+            get
+            {
+                return this.PlatformField;
+            }
+        }
+        
+        public double PlatformMethod()
+        {
+            return this.PlatformField;
+        }
+        
+        
+        protected double PlatformProtectedMethod()
+        {
+            return this.PlatformField;
+        }
+        
+        
+    }
+    
+    /// <summary>
+    /// Type visible in C# and Kotlin only.
+    /// </summary>
+    public class PlatformOnly
+    {
+        public double Value
+        {
+            get;
+            set;
+        }
+         = 0;
+        
+        internal double InternalValue = 0;
+        
+    }
+    
+    /// <summary>
+    /// Enum visible in C# and Kotlin only.
+    /// </summary>
+    public enum PlatformOnlyKind
+    {
+        First = 0,
+        Second = 1,
     }
     
 }

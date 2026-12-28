@@ -4,7 +4,7 @@
  *
  * @internal
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -13,6 +13,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from '../TestUiFacade';
 import { VisualTestHelper } from '../VisualTestHelper';
 
@@ -144,9 +145,9 @@ export class SkylineTestHarness {
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let captured: StaffSkylineSnapshot[] = [];
         try {
@@ -176,7 +177,9 @@ export class SkylineTestHarness {
 
     /** Find the score-staff snapshot for the given track index. */
     public static findScoreStaff(snapshots: StaffSkylineSnapshot[], trackIndex: number = 0): StaffSkylineSnapshot {
-        const staff = snapshots.find(s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'score'));
+        const staff = snapshots.find(
+            s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'score')
+        );
         if (!staff) {
             throw new Error(`no score staff found for track ${trackIndex}`);
         }
@@ -185,7 +188,9 @@ export class SkylineTestHarness {
 
     /** Find the tab-staff snapshot for the given track index. */
     public static findTabStaff(snapshots: StaffSkylineSnapshot[], trackIndex: number = 0): StaffSkylineSnapshot {
-        const staff = snapshots.find(s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'tab'));
+        const staff = snapshots.find(
+            s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'tab')
+        );
         if (!staff) {
             throw new Error(`no tab staff found for track ${trackIndex}`);
         }
@@ -194,7 +199,9 @@ export class SkylineTestHarness {
 
     /** Find the slash-staff snapshot for the given track index. */
     public static findSlashStaff(snapshots: StaffSkylineSnapshot[], trackIndex: number = 0): StaffSkylineSnapshot {
-        const staff = snapshots.find(s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'slash'));
+        const staff = snapshots.find(
+            s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'slash')
+        );
         if (!staff) {
             throw new Error(`no slash staff found for track ${trackIndex}`);
         }
@@ -203,7 +210,9 @@ export class SkylineTestHarness {
 
     /** Find the numbered-staff snapshot for the given track index. */
     public static findNumberedStaff(snapshots: StaffSkylineSnapshot[], trackIndex: number = 0): StaffSkylineSnapshot {
-        const staff = snapshots.find(s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'numbered'));
+        const staff = snapshots.find(
+            s => s.staffKey.startsWith(`${trackIndex}/`) && s.bars.some(b => b.renderer === 'numbered')
+        );
         if (!staff) {
             throw new Error(`no numbered staff found for track ${trackIndex}`);
         }

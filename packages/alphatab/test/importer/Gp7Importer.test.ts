@@ -4,10 +4,12 @@ import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { Clef } from '@coderline/alphatab/model/Clef';
 import { FermataType } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
@@ -74,6 +76,36 @@ describe('Gp7ImporterTest', () => {
         const reader = await prepareImporterWithFile('guitarpro7/dead.gp');
         const score: Score = reader.readScore();
         GpImporterTestHelper.checkDead(score);
+    });
+
+    it('grace-values-by-number', () => {
+        // Guitar Pro 8 stores the playback time of the whole group and draws the values by the number of grace beats
+        const source = ScoreLoader.loadAlphaTex(
+            'C4.2 D4 {gr} C4.2 | C4.2 D4 {gr} E4 {gr} C4.2 | C4.2 D4 {gr} E4 {gr} F4 {gr} C4.2 | C4.2 D4 {gr ob} C4.2'
+        );
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const root = doc.firstElement!;
+        const rhythms = root.findChildElement('Rhythms')!;
+        const rhythm = rhythms.addElement('Rhythm');
+        rhythm.attributes.set('id', '1000');
+        rhythm.addElement('NoteValue').innerText = 'Quarter';
+        rhythm.addElement('AugmentationDot').attributes.set('count', '1');
+        for (const beat of root.findChildElement('Beats')!.getElementsByTagName('Beat')) {
+            if (beat.findChildElement('GraceNotes') !== null) {
+                beat.findChildElement('Rhythm')!.attributes.set('ref', '1000');
+            }
+        }
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const values = parser.score.tracks[0].staves[0].bars.map(b =>
+            b.voices[0].beats
+                .filter(beat => beat.graceType !== GraceType.None)
+                .map(beat => `${beat.duration as number}${'.'.repeat(beat.dots)}`)
+                .join(' ')
+        );
+        expect(values).toEqual(['8', '16 16', '32 32 32', '8']);
     });
 
     it('grace', async () => {
@@ -339,6 +371,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 12
         note = score.tracks[0].staves[0].bars[11].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.BeforeBeat);
+        expect(note.beat.graceSlash).toBe(true);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);
@@ -368,6 +401,7 @@ describe('Gp7ImporterTest', () => {
         // // Bar 14
         note = score.tracks[0].staves[0].bars[13].voices[0].beats[0].notes[0];
         expect(note.beat.graceType).toBe(GraceType.OnBeat);
+        expect(note.beat.graceSlash).toBe(false);
         expect(note.bendType).toBe(BendType.Bend);
         expect(note.bendPoints!.length).toBe(2);
         expect(note.bendPoints![0].offset).toBeCloseTo(0, 3);
@@ -605,19 +639,13 @@ describe('Gp7ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(60, 3);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].whammyBarPoints![1].value).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(4);
+        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints!.length).toBe(2);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].offset).toBeCloseTo(0, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![0].value).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].offset).toBeCloseTo(30, 3);
         expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![1].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].offset).toBeCloseTo(30, 3);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![2].value).toBe(-4);
-
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![3].offset).toBeCloseTo(60, 3);
-        expect(score.tracks[0].staves[0].bars[2].voices[0].beats[0].whammyBarPoints![3].value).toBe(-4);
 
         expect(score.tracks[0].staves[0].bars[3].voices[0].beats[0].whammyBarPoints!.length).toBe(4);
 
@@ -643,7 +671,7 @@ describe('Gp7ImporterTest', () => {
     it('vibrato', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/vibrato.gp');
         const score: Score = reader.readScore();
-        GpImporterTestHelper.checkVibrato(score, true);
+        GpImporterTestHelper.checkVibrato(score, VibratoType.Slight);
     });
 
     it('trills', async () => {
@@ -785,7 +813,7 @@ describe('Gp7ImporterTest', () => {
             (MidiUtils.QuarterTime * (3 / 1)) | 0
         ];
         const types: FermataType[] = [FermataType.Short, FermataType.Medium, FermataType.Long];
-        for (let i: number = 0; i < 3; i++) {
+        for (let i = 0; i < 3; i++) {
             const masterBar: MasterBar = score.masterBars[i];
             expect(masterBar.fermata!.size).toBe(5);
             for (const offset of offsets) {
@@ -870,14 +898,146 @@ describe('Gp7ImporterTest', () => {
     it('beat-lyrics', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/beat-lyrics.gp');
         const score: Score = reader.readScore();
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].lyrics![0]).toBe('This');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].lyrics![0]).toBe('is');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].lyrics![0]).toBe('a');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].lyrics![0]).toBe('test file');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].lyrics![0]).toBe('for');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[1].lyrics![0]).toBe('lyrics');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[2].lyrics).toBe(null);
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[3].lyrics).toBe(null);
+        const staff = score.tracks[0].staves[0];
+        // the track text does not produce the lyrics of the beats, the beats win and the text is rebuilt
+        expect(staff.lyrics!.length).toBe(1);
+        const verse = staff.lyrics![0];
+        expect(verse.text).toBe('This is a test+file for lyrics');
+        expect(verse.getSyllableAt(staff.bars[0].voices[0].beats[0])).toBe('This');
+        expect(verse.getSyllableAt(staff.bars[0].voices[0].beats[3])).toBe('test file');
+        expect(verse.getSyllableAt(staff.bars[1].voices[0].beats[1])).toBe('lyrics');
+        expect(verse.getSyllableAt(staff.bars[1].voices[0].beats[2])).toBe('');
+    });
+
+    it('lyrics-null', async () => {
+        // five lines of blank text (some with line breaks) are no lyrics
+        const score = (await prepareImporterWithFile('guitarpro7/lyrics-null.gp')).readScore();
+        expect(score.tracks[0].staves[0].lyrics).toBe(null);
+        const template = (await prepareImporterWithFile('guitarpro7/lyrics-template.gp')).readScore();
+        for (const track of template.tracks) {
+            expect(track.staves[0].lyrics).toBe(null);
+        }
+    });
+
+    it('lyrics-per-track-decision', () => {
+        const source = ScoreLoader.loadAlphaTex(`
+            \\track "Consistent" \\instrument piano \\lyrics "[Chorus]Hal-le-lu-jah" C4 D4 E4 F4
+            \\track "Changed" \\instrument piano \\lyrics "Joy to the world" C4 D4 E4 F4
+            \\track "TextOnly" \\instrument piano \\lyrics "Ah_ _ men" C4 D4 E4 F4
+        `);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const tracks = doc.firstElement!.findChildElement('Tracks')!.getElementsByTagName('Track');
+        tracks[1].findChildElement('Lyrics')!.getElementsByTagName('Text', true)[0].setCData('Some other text');
+        const textOnlyBeats = new Set<string>(
+            source.tracks[2].staves[0].bars[0].voices[0].beats.map(b => b.id.toString())
+        );
+        for (const beat of doc.firstElement!.findChildElement('Beats')!.getElementsByTagName('Beat')) {
+            const lyrics = beat.findChildElement('Lyrics');
+            if (lyrics !== null && textOnlyBeats.has(beat.getAttribute('id'))) {
+                // an element the parser does not know
+                lyrics.localName = 'NoLyrics';
+            }
+        }
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const score = parser.score;
+
+        // the text produces the beat lyrics: kept with its comment
+        expect(score.tracks[0].staves[0].lyrics!.map(v => v.text)).toEqual(['[Chorus]Hal-le-lu-jah']);
+        // the beat lyrics differ from the text: the beat lyrics win, only for this track
+        expect(score.tracks[1].staves[0].lyrics!.map(v => v.text)).toEqual(['Joy to the world']);
+        // no beat lyrics: the text is used
+        const textOnly = score.tracks[2].staves[0].lyrics![0];
+        expect(textOnly.text).toBe('Ah_ _ men');
+        expect(textOnly.getConnector(0)).toBe(LyricsConnector.Extender);
+    });
+
+    it('lyrics-beat-lines-literal', () => {
+        const source = ScoreLoader.loadAlphaTex('\\track "T" \\instrument piano C4 D4 E4 F4');
+        const sourceStaff = source.tracks[0].staves[0];
+        const sourceVerse = sourceStaff.getOrAddVerse(0, 0, 0);
+        sourceVerse.setSyllable(0, 'a\\b', LyricsConnector.Hyphen);
+        sourceVerse.setSyllable(1, 'c~d');
+        sourceVerse.setSyllable(2, 'e‿f', LyricsConnector.Extender);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        // a text that differs from the beat lines, so the verse comes from the beat lines
+        const tracks = doc.firstElement!.findChildElement('Tracks')!.getElementsByTagName('Track');
+        tracks[0].findChildElement('Lyrics')!.getElementsByTagName('Text', true)[0].setCData('x');
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const verse = parser.score.tracks[0].staves[0].lyrics![0];
+        expect(verse.getSyllable(0)).toBe('a\\b');
+        expect(verse.getConnector(0)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getSyllable(1)).toBe('c~d');
+        expect(verse.getConnector(1)).toBe(LyricsConnector.None);
+        expect(verse.getSyllable(2)).toBe('e‿f');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Extender);
+    });
+
+    it('reused-bar-and-voice-ids', () => {
+        const source = ScoreLoader.loadAlphaTex(`
+            \\track "T"
+            3.3.4 5.3.4 7.3.4 5.3.4 | \\clef F4 5.2.2 7.2.2 | 0.6.1 | 0.6.1 | 0.6.1
+        `);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const root = doc.firstElement!;
+        // the third and fourth measure use the bars of the first two, the fifth has an own bar with the first voice
+        const barsOfMasterBars = root
+            .findChildElement('MasterBars')!
+            .getElementsByTagName('MasterBar')
+            .map(m => m.findChildElement('Bars')!);
+        barsOfMasterBars[2].innerText = barsOfMasterBars[0].innerText;
+        barsOfMasterBars[3].innerText = barsOfMasterBars[1].innerText;
+        const voicesOfBars = root
+            .findChildElement('Bars')!
+            .getElementsByTagName('Bar')
+            .map(b => b.findChildElement('Voices')!);
+        voicesOfBars[4].innerText = voicesOfBars[0].innerText;
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+
+        const bars = parser.score.tracks[0].staves[0].bars;
+        expect(bars.map(b => b.voices.length)).toEqual([1, 1, 1, 1, 1]);
+        expect(bars.map(b => b.voices[0].beats.map(x => x.notes[0].fret.toString()).join(' '))).toEqual([
+            '3 5 7 5',
+            '5 7',
+            '3 5 7 5',
+            '5 7',
+            '3 5 7 5'
+        ]);
+        expect(bars[1].clef).toBe(Clef.F4);
+        expect(bars[3].clef).toBe(Clef.F4);
+        expect(new Set<number>(bars.map(b => b.id)).size).toBe(5);
+        for (let i = 0; i < bars.length; i++) {
+            expect(bars[i].index).toBe(i);
+            expect(bars[i].voices[0].bar === bars[i]).toBe(true);
+            expect(bars[i].nextBar === (i < bars.length - 1 ? bars[i + 1] : null)).toBe(true);
+        }
+    });
+
+    it('velocity-with-fraction', () => {
+        const source = ScoreLoader.loadAlphaTex(
+            ':4 0.6{playbackVelocity 60} 1.6{playbackVelocity 60} 2.6{playbackVelocity 60} 3.6{playbackVelocity 60}'
+        );
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const written = ['0.992188', '1.0', '1', '0'];
+        const notes = doc.firstElement!.findChildElement('Notes')!.getElementsByTagName('Note');
+        expect(notes.length).toBe(written.length);
+        for (let i = 0; i < notes.length; i++) {
+            notes[i].findChildElement('Velocity')!.innerText = written[i];
+        }
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+
+        const beats = parser.score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.notes[0].playbackVelocity)).toEqual([null, null, 1, 0]);
     });
 
     it('track-mixer-roundtrip', () => {
@@ -896,7 +1056,6 @@ describe('Gp7ImporterTest', () => {
     it('track-mixer-channel-strip', () => {
         const unrelated = '0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1 0.5';
         const channelStrips = [
-            // pan and volume between the steps of the internal range are rounded down
             `${unrelated} 0.33 0.71 0.5 0.5 0.5`,
             `${unrelated} 0.999 0.0624 0.5 0.5 0.5`,
             // unreadable values fall back to a centered pan and the Guitar Pro default volume
@@ -929,8 +1088,17 @@ describe('Gp7ImporterTest', () => {
         const score = parser.score;
 
         const defaults = new PlaybackInformation();
-        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5, 15, 8, 4, defaults.balance]);
-        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11, 0, 14, 14, defaults.volume]);
+        expect(score.tracks.map(t => t.playbackInfo.balance)).toEqual([5.28, 15.984, 8, 4, defaults.balance]);
+        expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11.36, 0.9984, 14.4, 14.4, defaults.volume]);
+    });
+
+    it('percussion-sound-program', async () => {
+        const score = ScoreLoader.loadScoreFromBytes(
+            await TestPlatform.loadFile('test-data/visual-tests/special-tracks/percussion.gp')
+        );
+        // single percussion sounds store their percussion key as program (Cabasa 69, Maracas 70, Cowbell 56)
+        expect(score.tracks.map(t => t.isPercussion)).toEqual([true, true, true]);
+        expect(score.tracks.map(t => t.playbackInfo.program)).toEqual([0, 0, 0]);
     });
 
     it('program-change', async () => {
@@ -1050,6 +1218,17 @@ describe('Gp7ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[5].voices[0].beats[0].beamingMode).toBe(BeatBeamingMode.Auto);
         expect(score.tracks[0].staves[0].bars[5].voices[0].beats[0].invertBeamDirection).toBe(false);
         expect(score.tracks[0].staves[0].bars[5].voices[0].beats[0].preferredBeamDirection).toBe(BeamDirection.Up);
+    });
+
+    it('percussion-clef-values', () => {
+        const source = ScoreLoader.loadAlphaTex('\\clef neutral C4.1');
+        const xml = new GpifWriter().writeXml(source).replace('<Clef>Neutral</Clef>', '<Clef>P</Clef>');
+        expect(xml).toContain('<Clef>P</Clef>');
+
+        const parser = new GpifParser();
+        parser.parseXml(xml, new Settings());
+
+        expect(parser.score.tracks[0].staves[0].bars[0].clef).toBe(Clef.Neutral);
     });
 
     it('drum-tabs-preserves-percussion-tab-data', async () => {

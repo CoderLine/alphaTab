@@ -1411,7 +1411,9 @@ Map {
       "barnumber" => 0,
     },
   },
-  "backingtrack" => Map {},
+  "backingtrack" => Map {
+    "originalfilepath" => "C:/Users/Daniel/Downloads/Canon Rock (JerryC) - The Original/Canon Rock (JerryC) - The Original (128kbit_AAC).ogg",
+  },
   "style" => Map {
     "headerandfooter" => Map {
       "3" => Map {

@@ -1,4 +1,4 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
+import type { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
@@ -10,6 +10,7 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 export class FlagGlyph {
     /**
      * Paints the flag symbol of a beat with the given properties.
+     * @param scale The factor the flag is drawn at.
      * @returns The width of the flag.
      */
     public static paintFlag(
@@ -19,11 +20,10 @@ export class FlagGlyph {
         y: number,
         duration: Duration,
         direction: BeamDirection,
-        isGrace: boolean
+        scale: number
     ): number {
-        const symbol = FlagGlyph.getSymbol(duration, direction, isGrace);
-        const scale = isGrace ? EngravingSettings.GraceScale : 1;
-        const width = metrics.glyphWidths.get(symbol)! * scale;
+        const symbol = FlagGlyph.getSymbol(duration, direction);
+        const width = FlagGlyph.getWidth(metrics, duration, direction, scale);
         const height = metrics.glyphHeights.get(symbol)! * scale;
         if (width !== 0 || height !== 0) {
             canvas.fillMusicFontSymbol(x, y, scale, symbol, false);
@@ -31,10 +31,17 @@ export class FlagGlyph {
         return width;
     }
 
-    public static getSymbol(duration: Duration, direction: BeamDirection, isGrace: boolean): MusicFontSymbol {
-        if (isGrace) {
-            duration = Duration.Eighth;
-        }
+    /** The width {@link paintFlag} draws the flag with for the same properties, right of the stem. */
+    public static getWidth(
+        metrics: EngravingSettings,
+        duration: Duration,
+        direction: BeamDirection,
+        scale: number
+    ): number {
+        return metrics.glyphWidths.get(FlagGlyph.getSymbol(duration, direction))! * scale;
+    }
+
+    public static getSymbol(duration: Duration, direction: BeamDirection): MusicFontSymbol {
         if (direction === BeamDirection.Up) {
             switch (duration) {
                 case Duration.Eighth:
@@ -65,7 +72,7 @@ export class FlagGlyph {
             case Duration.OneHundredTwentyEighth:
                 return MusicFontSymbol.Flag128thDown;
             case Duration.TwoHundredFiftySixth:
-                return MusicFontSymbol.Flag128thDown;
+                return MusicFontSymbol.Flag256thDown;
             default:
                 return MusicFontSymbol.Flag8thDown;
         }

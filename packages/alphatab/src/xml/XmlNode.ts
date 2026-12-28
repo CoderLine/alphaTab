@@ -100,6 +100,11 @@ export class XmlNode {
     }
 
     /**
+     * Whether whitespace around the text was removed while reading it.
+     */
+    public isTextTrimmed: boolean = false;
+
+    /**
      * Whether the text of this node was written as CDATA section.
      */
     public get isCData(): boolean {
@@ -192,9 +197,10 @@ export class XmlNode {
      * Finds the first child element with the given name.
      */
     public findChildElement(name: string): XmlNode | null {
-        for (const e of this.childElements()) {
-            if (e.localName === name) {
-                return e;
+        const elements = this.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            if (elements[i].localName === name) {
+                return elements[i];
             }
         }
         return null;

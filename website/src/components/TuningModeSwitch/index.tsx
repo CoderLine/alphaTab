@@ -8,8 +8,14 @@ import {
 } from '@coderline/alphatab-react';
 import CodeBlock from "@theme/CodeBlock";
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
+import { DemoChoice } from '@site/src/components/DemoChoice';
 
 type ModeName = "Score" | "Staff";
+
+const MODES: [ModeName, string][] = [
+  ["Score", "Score (block above)"],
+  ["Staff", "Staff (next to lines)"],
+];
 
 export interface TuningModeSwitchProps {
   showCode?: boolean;
@@ -59,41 +65,15 @@ export const TuningModeSwitch: React.FC<TuningModeSwitchProps> = ({
   api.render();
 });`;
 
-  const modes: { key: ModeName; label: string }[] = [
-    { key: "Score", label: "Score (block above)" },
-    { key: "Staff", label: "Staff (next to lines)" },
-  ];
-
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "1rem",
-          marginBottom: "0.75rem",
-          alignItems: "center",
-        }}
-      >
-        <ul className="pills" style={{ margin: 0 }}>
-          {modes.map((m) => (
-            <li
-              key={m.key}
-              className={`pills__item${
-                mode === m.key ? " pills__item--active" : ""
-              }`}
-              onClick={() => setMode(m.key)}
-            >
-              {m.label}
-            </li>
-          ))}
-        </ul>
-        <label style={{ cursor: "pointer", userSelect: "none" }}>
+      <div className="demo-controls">
+        <DemoChoice label="Tuning" options={MODES} value={mode} onChange={setMode} />
+        <label>
           <input
             type="checkbox"
             checked={hidden}
             onChange={(e) => setHidden(e.target.checked)}
-            style={{ marginRight: "0.5rem" }}
           />
           Hide tuning globally
         </label>

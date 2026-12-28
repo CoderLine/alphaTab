@@ -1,5 +1,9 @@
-import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
+import {
+    type InstrumentArticulation,
+    TechniqueSymbolPlacement
+} from '@coderline/alphatab/model/InstrumentArticulation';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import type { Note } from '@coderline/alphatab/model/Note';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Track } from '@coderline/alphatab/model/Track';
@@ -65,6 +69,11 @@ export class GpifInstrumentSet {
     public name: string = '';
     public type: string = '';
     public elements: GpifInstrumentElement[] = [];
+    /**
+     * The model articulations the elements were built from in the order of the file, empty for pitched instruments.
+     * Notes reference them by their position.
+     */
+    public articulations: InstrumentArticulation[] = [];
 
     public static create(name: string, type: string, lineCount: number, elements: GpifInstrumentElement[]) {
         const insturmentSet = new GpifInstrumentSet();
@@ -277,6 +286,159 @@ export class GpifSoundMapper {
         [126, new GpifMidiProgramInfo(GpifIconIds.Fx, 'Recorder')],
         [127, new GpifMidiProgramInfo(GpifIconIds.Fx, 'Timpani')]
     ]);
+
+    /**
+     * The path Guitar Pro 8 gives a pitched sound when the file names no path it knows, indexed by MIDI program.
+     */
+    private static readonly _soundPaths: string[] = [
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Electric Piano',
+        'Orchestra/Keyboard/Electric Piano',
+        'Orchestra/Keyboard/Clavinet',
+        'Orchestra/Keyboard/Clavinet',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Other/Vibraphone',
+        'Orchestra/Other/Vibraphone',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Other/Vibraphone',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Winds/Other Winds',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Orchestra/Winds/Harmonica',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Stringed/Acoustic Guitars/Nylon Guitar',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Stringed/Electric Guitars/Jazz Guitar',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Electric Guitars/Overdrive Guitar',
+        'Stringed/Electric Guitars/Distortion Guitar',
+        'Stringed/Electric Guitars/Distortion Guitar',
+        'Stringed/Basses/Acoustic Bass',
+        'Stringed/Basses/Clean Bass',
+        'Stringed/Basses/Clean Bass',
+        'Stringed/Basses/Fretless Bass',
+        'Stringed/Basses/Slap Bass',
+        'Stringed/Basses/Slap Bass',
+        'Stringed/Basses/Synth Bass',
+        'Orchestra/Synth/Bass',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Viola',
+        'Orchestra/Strings/Cello',
+        'Orchestra/Strings/Contrabass',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Harp',
+        'Orchestra/Other/Timpani',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Other/Singer',
+        'Orchestra/Other/Singer',
+        'Orchestra/Other/Singer',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Winds/Trumpet',
+        'Orchestra/Winds/Trombone',
+        'Orchestra/Winds/Tuba',
+        'Orchestra/Winds/Trumpet',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Synth/Brass',
+        'Orchestra/Synth/Brass',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Bassoon',
+        'Orchestra/Winds/Clarinet',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Brass',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Stringed/Other Stringed Instruments/Ukulele',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Idiophone Percussion/Maracas',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Idiophone Percussion/Hand Clap',
+        'Drums/Idiophone Percussion/Maracas'
+    ];
+
+    private static readonly _drumKitSoundPath = 'Drums/Drums/Drumkit';
+
+    /**
+     * The RSE patch of the Guitar Pro drum kits.
+     */
+    public static readonly drumKitSoundbankPatch = 'Drumkit-Master';
+
+    /**
+     * The path of the Guitar Pro sound of a track for a MIDI program.
+     */
+    public static getSoundPath(track: Track, program: number): string {
+        if (track.isPercussion) {
+            return GpifSoundMapper._drumKitSoundPath;
+        }
+        return program >= 0 && program < GpifSoundMapper._soundPaths.length
+            ? GpifSoundMapper._soundPaths[program]
+            : GpifSoundMapper._soundPaths[0];
+    }
 
     // To update the following generated code, use the GpExporterTest.sound-mapper unit test
     // which will generate the new code to copy for here.
@@ -578,53 +740,99 @@ export class GpifSoundMapper {
                 ? track.percussionArticulations
                 : Array.from(PercussionMapper.instrumentArticulations.values());
 
-        // NOTE: GP files are very sensitive in terms of articulation and element order.
-        // notes reference articulations index based within the overall file.
-        let element: GpifInstrumentElement | undefined = undefined;
         for (const articulation of articulations) {
-            // main info from own articulation
-            const gpifArticulation = new GpifInstrumentArticulation(
-                articulation.elementType,
-                articulation.staffLine,
-                [articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole],
-                articulation.techniqueSymbol,
-                articulation.techniqueSymbolPlacement,
-                [articulation.id],
-                articulation.outputMidiNumber,
-                ''
-            );
-
-            // additional details we try to lookup from the known templates
-            const gpId = articulation.uniqueId;
-            if (GpifSoundMapper._articulationsById!.has(gpId)) {
-                const knownArticulation = GpifSoundMapper._articulationsById!.get(gpId)!;
-                gpifArticulation.inputMidiNumbers = knownArticulation.inputMidiNumbers;
-                gpifArticulation.name = knownArticulation.name;
-                gpifArticulation.outputRSESound = knownArticulation.outputRSESound;
-            }
-
-            // check for element change
-            if (GpifSoundMapper._elementByArticulation!.has(gpId)) {
-                const knownElement = GpifSoundMapper._elementByArticulation!.get(gpId)!;
-                if (!element || element.name !== articulation.elementType) {
-                    element = new GpifInstrumentElement(
-                        knownElement.name,
-                        knownElement.type,
-                        knownElement.soundbankName,
-                        []
-                    );
-                    instrumentSet.elements.push(element);
-                }
-            } else {
-                if (!element || element.name !== articulation.elementType) {
-                    element = new GpifInstrumentElement(articulation.elementType, articulation.elementType, '', []);
-                    instrumentSet.elements.push(element);
-                }
-            }
-
-            element.articulations.push(gpifArticulation);
+            GpifSoundMapper._addPercussionArticulation(instrumentSet, articulation);
         }
 
         return instrumentSet;
+    }
+
+    /**
+     * The position of the sound of the given note in the instrument set of its track. A sound of the default kit which
+     * is missing in the set is added at its end. Numbers without a sound are kept.
+     */
+    public static getArticulationIndex(instrumentSet: GpifInstrumentSet, note: Note): number {
+        const articulationIndex = note.percussionArticulation;
+        if (Number.isNaN(articulationIndex) || articulationIndex < 0) {
+            return 0;
+        }
+
+        const articulations = instrumentSet.articulations;
+        if (
+            articulations.length === 0 ||
+            articulationIndex < note.beat.voice.bar.staff.track.percussionArticulations.length
+        ) {
+            return articulationIndex;
+        }
+
+        const articulation = PercussionMapper.getArticulationById(articulationIndex);
+        if (articulation === null) {
+            return articulationIndex;
+        }
+
+        for (let i = 0; i < articulations.length; i++) {
+            if (articulations[i].id === articulation.id && articulations[i].elementType === articulation.elementType) {
+                return i;
+            }
+        }
+
+        GpifSoundMapper._addPercussionArticulation(instrumentSet, articulation);
+        return articulations.length - 1;
+    }
+
+    private static _addPercussionArticulation(
+        instrumentSet: GpifInstrumentSet,
+        articulation: InstrumentArticulation
+    ): void {
+        // main info from own articulation
+        const gpifArticulation = new GpifInstrumentArticulation(
+            articulation.name.length > 0 ? articulation.name : articulation.elementType,
+            articulation.staffLine,
+            [articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole],
+            articulation.techniqueSymbol,
+            articulation.techniqueSymbolPlacement,
+            [articulation.id],
+            articulation.outputMidiNumber,
+            ''
+        );
+
+        // additional details we try to lookup from the known templates
+        const gpId = articulation.uniqueId;
+        if (GpifSoundMapper._articulationsById!.has(gpId)) {
+            const knownArticulation = GpifSoundMapper._articulationsById!.get(gpId)!;
+            gpifArticulation.inputMidiNumbers = knownArticulation.inputMidiNumbers;
+            if (articulation.name.length === 0) {
+                gpifArticulation.name = knownArticulation.name;
+            }
+            gpifArticulation.outputRSESound = knownArticulation.outputRSESound;
+        }
+
+        // NOTE: GP files are very sensitive in terms of articulation and element order.
+        // notes reference articulations index based within the overall file.
+        const elements = instrumentSet.elements;
+        let element: GpifInstrumentElement | undefined =
+            elements.length > 0 ? elements[elements.length - 1] : undefined;
+
+        // check for element change
+        if (GpifSoundMapper._elementByArticulation!.has(gpId)) {
+            const knownElement = GpifSoundMapper._elementByArticulation!.get(gpId)!;
+            if (!element || element.name !== articulation.elementType) {
+                element = new GpifInstrumentElement(
+                    knownElement.name,
+                    knownElement.type,
+                    knownElement.soundbankName,
+                    []
+                );
+                elements.push(element);
+            }
+        } else {
+            if (!element || element.name !== articulation.elementType) {
+                element = new GpifInstrumentElement(articulation.elementType, articulation.elementType, '', []);
+                elements.push(element);
+            }
+        }
+
+        element.articulations.push(gpifArticulation);
+        instrumentSet.articulations.push(articulation);
     }
 }

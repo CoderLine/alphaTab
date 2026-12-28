@@ -38,16 +38,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -60,13 +50,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -112,22 +102,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 0,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 1,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -140,13 +120,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -159,7 +139,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 0,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -177,13 +157,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -235,16 +215,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -257,13 +227,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -313,29 +283,6 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 1,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 1,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
                       "displayduration" => 960,
@@ -350,13 +297,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -408,16 +355,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -430,13 +367,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -490,16 +427,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -512,13 +439,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -566,22 +493,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 0,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 1,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -594,13 +511,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -613,7 +530,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 0,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -631,13 +548,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -691,16 +608,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -713,13 +620,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -771,29 +678,6 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 1,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 1,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
                       "displayduration" => 960,
@@ -808,13 +692,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -862,22 +746,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 0,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 1,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -890,13 +764,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -920,22 +794,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 0,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -948,13 +812,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1003,22 +867,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 0,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 1,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -1031,13 +885,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1062,22 +916,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 0,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -1090,13 +934,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1151,16 +995,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -1173,13 +1007,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1231,29 +1065,6 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 1,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 1,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
                       "displayduration" => 960,
@@ -1268,13 +1079,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1328,16 +1139,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -1350,13 +1151,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1406,29 +1207,6 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 1,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 1,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
                       "displayduration" => 960,
@@ -1443,13 +1221,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1515,18 +1293,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1553,6 +1322,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1565,7 +1335,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -1590,7 +1360,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -1646,13 +1416,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1718,18 +1488,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1756,6 +1517,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -1768,7 +1530,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -1849,13 +1611,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1868,7 +1630,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -1924,13 +1686,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -1996,18 +1758,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2034,6 +1787,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2046,7 +1800,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -2071,7 +1825,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -2127,13 +1881,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -2199,18 +1953,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2237,6 +1982,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2249,11 +1995,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 4,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 3,
+                      "id" => 2,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -2274,24 +2020,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 4,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 4,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 2,
+                      "id" => 3,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -2310,20 +2043,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 5,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 6,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 6,
+                      "id" => 4,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -2338,24 +2058,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 7,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 8,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 8,
+                      "id" => 5,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -2369,13 +2076,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -2441,18 +2148,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2479,6 +2177,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2491,7 +2190,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -2525,22 +2224,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -2591,13 +2280,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -2666,18 +2355,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2704,6 +2384,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2716,7 +2397,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -2750,22 +2431,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -2816,13 +2487,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -2891,18 +2562,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2929,6 +2591,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -2941,7 +2604,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -2981,16 +2644,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 4,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3041,13 +2694,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -3060,7 +2713,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3116,13 +2769,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -3191,18 +2844,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3229,6 +2873,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3241,7 +2886,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3275,22 +2920,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3341,13 +2976,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -3416,18 +3051,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3454,6 +3080,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3466,11 +3093,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 4,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 3,
+                      "id" => 2,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -3500,34 +3127,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 4,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 4,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 2,
+                      "id" => 3,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -3546,20 +3150,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 5,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 6,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 6,
+                      "id" => 4,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -3574,24 +3165,11 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 7,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 8,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 8,
+                      "id" => 5,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -3605,13 +3183,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -3680,18 +3258,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3718,6 +3287,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -3730,7 +3300,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3770,16 +3340,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 4,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3830,13 +3390,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -3861,22 +3421,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -3927,13 +3477,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -4002,18 +3552,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4040,6 +3581,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4052,7 +3594,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -4092,16 +3634,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 4,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -4152,13 +3684,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -4184,22 +3716,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -4252,13 +3774,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -4327,18 +3849,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4365,6 +3878,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4377,7 +3891,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -4411,22 +3925,12 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
                       "id" => 2,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -4477,13 +3981,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -4536,29 +4040,6 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 1,
-                      "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 1,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
                       "displayduration" => 960,
@@ -4573,13 +4054,13 @@ Map {
           "stringtuning" => Map {
             "isstandard" => true,
             "name" => "Guitar Standard Tuning",
-            "tunings" => [
-              64,
-              59,
-              55,
-              50,
-              45,
-              40,
+            "pitches" => [
+              "E4",
+              "B3",
+              "G3",
+              "D3",
+              "A2",
+              "E2",
             ],
           },
         },
@@ -4647,31 +4128,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 3,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 3,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4698,19 +4157,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 4,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 4,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4723,20 +4170,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 5,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 5,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -4814,44 +4248,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 3,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 3,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 6,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 4,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4878,32 +4277,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 4,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 5,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 7,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 6,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -4916,33 +4290,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 7,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 5,
-                  "beats" => [
-                    Map {
-                      "__kind" => "Beat",
-                      "id" => 8,
-                      "isempty" => true,
-                      "displayduration" => 960,
-                      "playbackduration" => 960,
-                    },
-                  ],
-                },
-                Map {
-                  "__kind" => "Voice",
-                  "id" => 8,
+                  "id" => 4,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -5009,16 +4357,6 @@ Map {
                       "__kind" => "Beat",
                       "id" => 0,
                       "isempty" => true,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 0,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
                     },
@@ -5034,7 +4372,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -5061,7 +4399,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -5082,7 +4420,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -5182,18 +4520,9 @@ Map {
                         },
                       ],
                       "duration" => 8,
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5211,6 +4540,7 @@ Map {
                       "playbackstart" => 480,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5228,6 +4558,7 @@ Map {
                       "playbackstart" => 960,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5245,6 +4576,7 @@ Map {
                       "playbackstart" => 1440,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5262,6 +4594,7 @@ Map {
                       "playbackstart" => 1920,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5279,6 +4612,7 @@ Map {
                       "playbackstart" => 2400,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5296,6 +4630,7 @@ Map {
                       "playbackstart" => 2880,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5313,6 +4648,7 @@ Map {
                       "playbackstart" => 3360,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -5340,6 +4676,7 @@ Map {
                       "duration" => 8,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5357,6 +4694,7 @@ Map {
                       "playbackstart" => 480,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5374,6 +4712,7 @@ Map {
                       "playbackstart" => 960,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5391,6 +4730,7 @@ Map {
                       "playbackstart" => 1440,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5408,6 +4748,7 @@ Map {
                       "playbackstart" => 1920,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5425,6 +4766,7 @@ Map {
                       "playbackstart" => 2400,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5442,6 +4784,7 @@ Map {
                       "playbackstart" => 2880,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5459,6 +4802,7 @@ Map {
                       "playbackstart" => 3360,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -5486,6 +4830,7 @@ Map {
                       "duration" => 8,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5503,6 +4848,7 @@ Map {
                       "playbackstart" => 480,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5520,6 +4866,7 @@ Map {
                       "playbackstart" => 960,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5537,6 +4884,7 @@ Map {
                       "playbackstart" => 1440,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5554,6 +4902,7 @@ Map {
                       "playbackstart" => 1920,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5571,6 +4920,7 @@ Map {
                       "playbackstart" => 2400,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5588,6 +4938,7 @@ Map {
                       "playbackstart" => 2880,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5605,6 +4956,7 @@ Map {
                       "playbackstart" => 3360,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5622,6 +4974,7 @@ Map {
                       "playbackstart" => 3840,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5639,6 +4992,7 @@ Map {
                       "playbackstart" => 4320,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5656,6 +5010,7 @@ Map {
                       "playbackstart" => 4800,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5673,6 +5028,7 @@ Map {
                       "playbackstart" => 5280,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5690,6 +5046,7 @@ Map {
                       "playbackstart" => 5760,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5707,6 +5064,7 @@ Map {
                       "playbackstart" => 6240,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5724,6 +5082,7 @@ Map {
                       "playbackstart" => 6720,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                     Map {
                       "__kind" => "Beat",
@@ -5741,6 +5100,7 @@ Map {
                       "playbackstart" => 7200,
                       "displayduration" => 480,
                       "playbackduration" => 480,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -5863,7 +5223,7 @@ exports[`AlphaTexImporterTest > errors > at209 > trill > semantic-diagnostics 1`
   Map {
     "code" => 209,
     "severity" => 2,
-    "message" => "Unexpected trill duration value '0', expected: 16, 32 or 64",
+    "message" => "Unexpected trill duration value '0', expected: 2, 4, 8, 16, 32 or 64",
     "start" => Map {
       "col" => 14,
       "line" => 1,
@@ -6151,6 +5511,26 @@ exports[`AlphaTexImporterTest > errors > at219 > firstsystemtracknameorientation
 
 exports[`AlphaTexImporterTest > errors > at219 > firstsystemtracknameorientation > semantic-diagnostics 1`] = `[]`;
 
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > lexer-diagnostics 1`] = `[]`;
+
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > parser-diagnostics 1`] = `
+[
+  Map {
+    "code" => 219,
+    "severity" => 2,
+    "message" => "Error parsing arguments: no overload matched arguments (). Signatures:
+(none|rests|notesandrests)",
+    "start" => Map {
+      "col" => 22,
+      "line" => 1,
+      "offset" => 21,
+    },
+  },
+]
+`;
+
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > semantic-diagnostics 1`] = `[]`;
+
 exports[`AlphaTexImporterTest > errors > at219 > gracetype > lexer-diagnostics 1`] = `[]`;
 
 exports[`AlphaTexImporterTest > errors > at219 > gracetype > parser-diagnostics 1`] = `[]`;
@@ -6169,6 +5549,26 @@ exports[`AlphaTexImporterTest > errors > at219 > gracetype > semantic-diagnostic
   },
 ]
 `;
+
+exports[`AlphaTexImporterTest > errors > at219 > lyricsplacement > lexer-diagnostics 1`] = `[]`;
+
+exports[`AlphaTexImporterTest > errors > at219 > lyricsplacement > parser-diagnostics 1`] = `
+[
+  Map {
+    "code" => 219,
+    "severity" => 2,
+    "message" => "Error parsing arguments: no overload matched arguments (). Signatures:
+(below|above|hidden)",
+    "start" => Map {
+      "col" => 17,
+      "line" => 1,
+      "offset" => 16,
+    },
+  },
+]
+`;
+
+exports[`AlphaTexImporterTest > errors > at219 > lyricsplacement > semantic-diagnostics 1`] = `[]`;
 
 exports[`AlphaTexImporterTest > errors > at219 > multitracktracknamepolicy > lexer-diagnostics 1`] = `[]`;
 
@@ -6790,18 +6190,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6822,6 +6213,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6848,6 +6240,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6868,6 +6261,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6934,18 +6328,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6966,6 +6351,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -6992,6 +6378,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -7012,6 +6399,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -7078,18 +6466,9 @@ Map {
                           "tone" => 0,
                         },
                       ],
-                      "automations" => [
-                        Map {
-                          "islinear" => false,
-                          "type" => 2,
-                          "value" => 25,
-                          "ratioposition" => 0,
-                          "text" => "",
-                          "isvisible" => true,
-                        },
-                      ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -7110,6 +6489,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -7136,6 +6516,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },
@@ -7156,6 +6537,7 @@ Map {
                       ],
                       "displayduration" => 960,
                       "playbackduration" => 960,
+                      "showdynamics" => false,
                     },
                   ],
                 },

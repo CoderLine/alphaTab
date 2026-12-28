@@ -1,6 +1,6 @@
 ---
 title: "Backing-track audio"
-description: "Drive the alphaTab playback cursor from an embedded or external audio track instead of the synth."
+description: "Play a score with a recording of the song instead of the synthesizer."
 sidebar_custom_props:
   feature_chapter: sync
   feature_order: 10
@@ -12,65 +12,112 @@ keywords:
   - Guitar Pro 8
 ---
 
-import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
 import { TransportControls } from '@site/src/components/PlaySync';
 
-A student learning a song wants to play along with the studio recording — not a MIDI approximation. Set the player to backing-track mode and the cursor on the score follows the real audio file, note for note. Guitar Pro 8 files embed both the audio and the sync points, so a `.gp` file loaded into alphaTab plays the full-band recording out of the box. For other formats, attach the audio bytes on `score.backingTrack` before render. alphaTab plays **either** the synthesized audio or the backing track — the two do not mix.
+A student wants to play along with the real band, not with a synthesizer. Give alphaTab the recording of the song: it plays the recording, and the cursor follows it through the score.
 
-<ExternalMediaSample showCode={false} />
-
-## What alphaTab needs
-
-The backing-track pipeline expects three things on the score:
-
-- **`score.backingTrack.rawAudioFile`** — the audio bytes as a `Uint8Array`. OGG Vorbis and MP3 are the safe formats across browsers.
-- **Sync points on `MasterBar.syncPoints`** — automations of type `SyncPoint` that anchor bar positions to audio timestamps. Guitar Pro 8 files ship these; for other formats generate them with the [Media Sync Editor](/playground) or [set them at runtime](sync-points-at-runtime).
-- **`player.playerMode` set to `EnabledBackingTrack` or `EnabledAutomatic`** — `Automatic` picks the backing track when one is present and falls back to the synth otherwise.
-
-On the web, playback is driven by `AudioElementBackingTrackSynthOutput`, which owns a hidden `<audio>` element sourced from a blob URL of the raw audio.
-
-## Guitar Pro 8
-
-If the audio file is embedded in the `.gp` file, alphaTab loads and wires it automatically once you enable the backing-track mode. Nothing else to configure.
-
-The demo below loads [Iron Waltz](pathname:///files/iron-waltz-synced.gp), a Guitar Pro 8 file with the recording and its sync points embedded:
+The demo plays [Iron Waltz](pathname:///files/iron-waltz-synced.gp), a Guitar Pro 8 file with an embedded recording.
 
 <TransportControls file="/files/iron-waltz-synced.gp" showCode={false} />
 
+## What alphaTab needs
+
+- The recording: the bytes of an audio file in `score.backingTrack.rawAudioFile`. MP3 plays in every browser, see [formats](#formats) for the others.
+- [Sync points](./sync-points-at-runtime): they tell alphaTab at which time of the recording a bar starts.
+- A player mode that uses the recording. `PlayerMode.EnabledAutomatic` plays the recording when the score has one, and the synthesizer otherwise.
+
+A Guitar Pro 8 file with an audio track contains the recording and the sync points. For other files, create the sync points with the [Media Sync Editor](/docs/guides/media-sync-editor), which can also export score, recording and sync points as one Guitar Pro file.
+
 ## Show it in code
+
+With such a Guitar Pro 8 file, you only set the player mode:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
-  core: { file: '/scores/my-song.gp' },
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song-with-recording.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-    soundFont: '/soundfont/sonivox.sf2',
+    soundFont: '/soundfont/default.sf3',
   },
 });
 
-// For non-GP8 scores: attach the backing track before rendering.
-const response = await fetch('/audio/my-song.ogg');
+document.querySelector('#play').addEventListener('click', () => api.playPause());
+```
+
+## Add a recording to any score
+
+Load the audio file first, then attach it in [`scoreLoaded`](/docs/reference/api/scoreloaded) together with the sync points:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const response = await fetch('/audio/song.mp3');
 const audioBytes = new Uint8Array(await response.arrayBuffer());
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+  core: { file: '/scores/song.musicxml' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledBackingTrack },
+});
 
 api.scoreLoaded.on((score) => {
   score.backingTrack = new alphaTab.model.BackingTrack();
   score.backingTrack.rawAudioFile = audioBytes;
 
-  // Point sync points at the score's masterbars — see the sync-points page
-  // for the runtime API.
-  api.updateSyncPoints();
+  // Bar 1 starts at 0 s, bar 2 at 2.6 s, bar 3 at 5.2 s.
+  score.applyFlatSyncPoints([
+    { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 },
+    { barIndex: 1, barPosition: 0, barOccurence: 0, millisecondOffset: 2600 },
+    { barIndex: 2, barPosition: 0, barOccurence: 0, millisecondOffset: 5200 },
+  ]);
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+## Formats and recordings that cannot be played {#formats}
+
+The browser plays the recording, so the browser decides which formats work. The author of a score chooses the recording, so your users can open files with different formats:
+
+| Format | Plays in |
+| --- | --- |
+| MP3, WAV, FLAC, M4A with AAC | all current browsers |
+| Ogg Vorbis | all current browsers, Safari from version 18.4 |
+| AIFF, M4A with Apple Lossless | Safari |
+
+When the browser cannot play a recording, [`error`](/docs/reference/api/error) fires with an error of the type `AlphaTabErrorType.BackingTrack`, normally right after the score is loaded. The player then stays paused. Tell your user, and let the synthesizer play the song instead:
+
+```js
+api.error.on((error) => {
+  if (error.type === alphaTab.AlphaTabErrorType.BackingTrack) {
+    showMessage('Your browser cannot play this recording.');
+    api.settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+    api.updateSettings();
+  }
+});
+
+// The next score may have a recording that plays.
+api.scoreLoaded.on(() => {
+  api.settings.player.playerMode = alphaTab.PlayerMode.EnabledAutomatic;
+});
+```
+
+The synthesizer needs `player.soundFont`. When it already [plays along with the recording](./synthesizer-with-a-recording), it goes on alone and you only show the message.
+
+## The recording and the score do not have the same length {#end}
+
+Playback ends at the last bar of the score. When the recording goes on after it, for example with applause, [hold the cursor on the last beat](./video-sync#end) until the recording ends. The code is the same, with the length of the recording instead of `video.duration`.
+
+When the recording ends first, playback stops there. [`playerFinished`](/docs/reference/api/playerfinished) fires only at the end of the score, so also check [`playerStateChanged`](/docs/reference/api/playerstatechanged) if your app then opens the next song.
+
+When the recording starts with an intro that is not in the score, [shift the sync points](./sync-points-at-runtime#shift).
+
+## Hear the synthesizer with the recording {#with-the-synthesizer}
+
+Let the synthesizer play a guide track or a click over the recording, or let the user switch between the two: see [Synthesizer with a recording](./synthesizer-with-a-recording).
 
 ## Where to look next
 
-- [Video sync](video-sync) — the same pattern with an HTML5 video element or a YouTube iframe.
-- [Sync points at runtime](sync-points-at-runtime) — building and updating the sync-point list programmatically.
-- [The MIDI event stream](midi-event-stream) — even in backing-track mode, alphaTab still emits the score's MIDI events for tracking.
-- [Media Sync Editor](/playground) — the interactive tool for creating sync points against a waveform.
-- [`PlayerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.
+- [Video sync](./video-sync) — the recording plays in a video or audio player of your page.
+- [Times of bars and beats](/docs/guides/times-of-bars-and-beats#recording) — draw bar markers on the waveform of the recording.
+- [Looping a section](./looping-a-section) — repeat a passage of the recording.
+- [`player.playerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.

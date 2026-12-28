@@ -40,7 +40,6 @@ const api = new alphaTab.AlphaTabApi(container, {
 api.scoreLoaded.on((score) => {
   score.stylesheet.globalDisplayChordDiagramsOnTop = false;
   score.stylesheet.globalDisplayChordDiagramsInScore = true;
-  api.render();
 });
 ```
 
@@ -51,4 +50,4 @@ api.scoreLoaded.on((score) => {
 - [Chord diagrams and chord names](/docs/features/render/coverage-chord-diagrams) — the notation coverage page for chord elements.
 - [Toggling notation elements off](/docs/features/render/coverage-toggle-elements) — hide `EffectChordDiagrams` or `EffectChordNames` score-wide through `notation.elements`.
 - [`globalDisplayChordDiagramsOnTop`](/docs/reference/types/model/renderstylesheet/#globaldisplaychorddiagramsontop), [`globalDisplayChordDiagramsInScore`](/docs/reference/types/model/renderstylesheet/#globaldisplaychorddiagramsinscore), and [`perTrackChordDiagramsOnTop`](/docs/reference/types/model/renderstylesheet/#pertrackchorddiagramsontop) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
-- [`scoreLoaded`](/docs/reference/api/scoreloaded) and [`render`](/docs/reference/api/render) — the API surface used above.
+- [`scoreLoaded`](/docs/reference/api/scoreloaded) — the event used above.

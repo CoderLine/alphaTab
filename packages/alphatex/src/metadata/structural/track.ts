@@ -47,9 +47,9 @@ export const track: MetadataTagDefinition = {
                     parameters: [
                         {
                             name: 'colorCode',
-                            shortDescription: 'The color as CSS color',
+                            shortDescription: 'The RGB color',
                             longDescription:
-                                'The colorCode in [any supported color format](https://alphatab.net/docs/reference/settings/display/resources#colors)',
+                                'The color as `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)` or `rgba(r,g,b,a)`. Other CSS colors, such as color names, are an error.',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.String,
                             parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
                         }
@@ -70,6 +70,8 @@ export const track: MetadataTagDefinition = {
 
                 The \`systemsLayout\` and \`defaultSystemsLayout\` allow configuring the system layout. 
                 The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net/docs/reference/settings/display/systemslayoutmode).
+
+                In the [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout) a value of \`0\` or less is treated as \`1\`.
                 `,
             signatures: [
                 {
@@ -101,7 +103,9 @@ export const track: MetadataTagDefinition = {
                 Defines the default number of bars to display per system. 
 
                 The \`systemsLayout\` and \`defaultSystemsLayout\` allow configuring the system layout. 
-                The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net//docs/reference/settings/display/systemslayoutmode).`,
+                The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net/docs/reference/settings/display/systemslayoutmode).
+
+                In the [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout) a value of \`0\` or less is treated as \`1\`.`,
             signatures: [
                 {
                     parameters: [
@@ -166,7 +170,7 @@ export const track: MetadataTagDefinition = {
                             name: 'value',
                             shortDescription: 'The volume to set (0-16)',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number,
-                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat
                         }
                     ]
                 }
@@ -189,7 +193,7 @@ export const track: MetadataTagDefinition = {
                             name: 'value',
                             shortDescription: 'The balance to set (0-16; 8 is centered)',
                             type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number,
-                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.RequiredAsFloat
                         }
                     ]
                 }
@@ -209,7 +213,7 @@ export const track: MetadataTagDefinition = {
             examples: `
                 \\track { instrument 0 } 
                 C4 C5 r r
-                \\track { instrument "Acoustic Steel Guitar" }
+                \\track { instrument "Acoustic Guitar Steel" }
                 \\tuning (E4 B3 G3 D3 A2 E2)
                 r r 12.1 13.1
                 `

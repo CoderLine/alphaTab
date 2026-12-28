@@ -4,21 +4,17 @@
  */
 
 import path from 'node:path';
-import ts from 'typescript';
 import createEmitter from './EmitterBase';
 import { createReadMethods } from './Serializer.read';
 import { createWriteMethods } from './Serializer.write';
 import { buildTypeSchema, toImportPath } from './TypeSchema';
 
-export default createEmitter('json', (program, input) => {
+export default createEmitter('json', (context, input) => {
     console.log(`Writing Serializer for ${input.name!.text}`);
-    const sourceFileName = path.relative(
-        path.dirname(program.getCompilerOptions().configFilePath as string),
-        path.resolve(input.getSourceFile().fileName)
-    );
+    const sourceFileName = path.relative(context.projectDir, path.resolve(input.getSourceFile().fileName));
 
     const className = input.name!.text;
-    const serializable = buildTypeSchema(program, input);
+    const serializable = buildTypeSchema(context, input);
 
     const imports = new Map<string, { module: string; typeOnly: boolean }>();
     imports.set(className, { module: toImportPath(sourceFileName), typeOnly: false });
@@ -32,7 +28,7 @@ export default createEmitter('json', (program, input) => {
     }
 
     const methods = [
-        createReadMethods(className, serializable, importer),
+        createReadMethods(context.api, className, serializable, importer),
         createWriteMethods(className, serializable, importer)
     ];
 
@@ -49,5 +45,5 @@ ${methods.join('\n')}
 }
 `;
 
-    return ts.createSourceFile(`${className}Serializer.ts`, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    return { name: `${className}Serializer`, source };
 });

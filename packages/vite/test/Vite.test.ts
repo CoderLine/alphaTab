@@ -38,8 +38,13 @@ async function runBundleSmokeTest(vite: ViteLike) {
         path.join(bundlerProject, 'dist', 'font', 'Bravura.woff2'),
         path.join(bundlerProject, 'dist', 'font', 'Bravura-OFL.txt'),
 
-        path.join(bundlerProject, 'dist', 'soundfont', 'LICENSE'),
-        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf2')
+        path.join(bundlerProject, 'dist', 'soundfont', 'default.sf3'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'default-LICENSE.txt'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'default-README.md'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf2'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf3'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox-LICENSE.txt'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox-README.md')
     ];
     for (const file of files) {
         expect(fs.existsSync(file), `File '${file}' Missing`).toBe(true);
@@ -82,8 +87,9 @@ async function runBundleSmokeTest(vite: ViteLike) {
     expect(indexCode).toMatch(new RegExp(`new Worker\\(new URL\\([^)]*${escapeRegExp(workerName)}`));
     expect(indexCode).toMatch(new RegExp(`addModule\\(new URL\\([^)]*${escapeRegExp(workletName)}`));
 
-    // the alphaTabUrl fallback markers are not bundler syntax and stay as written
-    expect(indexCode).toMatch(/\.alphaTabUrl\(\s*["'`]\.\/alphaTab\.worker\.mjs["'`]/);
+    // a page of another origin imports the emitted worker chunk in a blob worker
+    expect(indexCode).toMatch(new RegExp(`\\.alphaTabUrl\\([^)]*${escapeRegExp(workerName)}`));
+    expect(indexCode).not.toContain('alphaTab.worker.mjs');
 
     for (const [name, code] of jsFiles) {
         expect(code, `${name} contains the detection marker`).not.toContain('__ALPHATAB_VITE__');

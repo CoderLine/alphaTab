@@ -151,6 +151,8 @@ Group multiple [Notes](#notes) with parentheses `()`. As with [argument lists](.
     (C4 E4) // multiple notes with parenthesis
 `}</AlphaTexSample>
 
+Parentheses without a note, such as `().2`, take their time but draw nothing. Use them in a second voice to [hide a rest](/docs/features/render/coverage-rests#hide-a-rest).
+
 ### Beat Duration (optional)
 
 You can also set the beat duration after the beat content as `. duration`. The new duration is remembered for the next beat, but tuplet effects are not.
@@ -161,6 +163,8 @@ C4 .8
 C4 // .8 remembered
 C4 .2
 `}</AlphaTexSample>
+
+If you generate alphaTex from data with other lengths than note values, see [`displayDuration`](./beat-properties#displayduration).
 
 ### Beat Effects (optional)
 

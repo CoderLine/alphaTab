@@ -26,14 +26,37 @@ function loadedScore(api: AlphaTabApi): alphaTab.model.Score {
     return api.score;
 }
 
+/** The options of the score exporters, as the UI offers them; each `PlayerStore` holds its own. */
+export interface ScoreExportSettings {
+    alphaTex: alphaTab.exporter.AlphaTexExporterSettings;
+    gp7: alphaTab.exporter.Gp7ExporterSettings;
+}
+
+/** Partial {@link ScoreExportSettings} as JSON, filled over alphaTab's defaults. */
+export interface ScoreExportSettingsJson {
+    alphaTex?: alphaTab.json.AlphaTexExporterSettingsJson;
+    gp7?: alphaTab.json.Gp7ExporterSettingsJson;
+}
+
+/** Export options with alphaTab's default values, and `json` filled over them. */
+export function createScoreExportSettings(json?: ScoreExportSettingsJson): ScoreExportSettings {
+    const settings: ScoreExportSettings = {
+        alphaTex: new alphaTab.exporter.AlphaTexExporterSettings(),
+        gp7: new alphaTab.exporter.Gp7ExporterSettings(),
+    };
+    if (json?.alphaTex) { settings.alphaTex.fillFromJson(json.alphaTex); }
+    if (json?.gp7) { settings.gp7.fillFromJson(json.gp7); }
+    return settings;
+}
+
 /** The loaded score as Guitar Pro 7+ file, including its backing track and sync points. */
-export function exportGp7(api: AlphaTabApi): Uint8Array {
-    return new alphaTab.exporter.Gp7Exporter().export(loadedScore(api), api.settings);
+export function exportGp7(api: AlphaTabApi, settings: alphaTab.exporter.Gp7ExporterSettings): Uint8Array {
+    return new alphaTab.exporter.Gp7Exporter(settings).export(loadedScore(api), api.settings);
 }
 
 /** The loaded score as alphaTex. */
-export function exportAlphaTex(api: AlphaTabApi): string {
-    return new alphaTab.exporter.AlphaTexExporter().exportToString(loadedScore(api), api.settings);
+export function exportAlphaTex(api: AlphaTabApi, settings: alphaTab.exporter.AlphaTexExporterSettings): string {
+    return new alphaTab.exporter.AlphaTexExporter(settings).exportToString(loadedScore(api), api.settings);
 }
 
 /** Offers the MIDI of the loaded score as download, as `api.downloadMidi` does. */

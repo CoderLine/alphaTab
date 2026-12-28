@@ -5,7 +5,6 @@ import * as alphaTab from '@coderline/alphatab';
 import { AlphaTabHost, AlphaTabProvider, useAlphaTabApi, useAlphaTabEvent } from '@coderline/alphatab-react';
 import { useSiteAlphaTabSettings } from '@site/src/alphatab-settings';
 import { TransportBar } from './TransportControls';
-import styles from './styles.module.scss';
 
 export interface CountInMetronomeDemoProps {
   file?: string;
@@ -20,7 +19,6 @@ const CountInControls: React.FC = () => {
   const [countIn, setCountIn] = useState(true);
   const [metronome, setMetronome] = useState(false);
   const [phase, setPhase] = useState<PlaybackPhase>('Stopped');
-  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     if (api) { api.countInVolume = countIn ? 0.7 : 0; }
@@ -34,21 +32,11 @@ const CountInControls: React.FC = () => {
     'playerStateChanged',
     (e) => {
       const isPlaying = e.state === alphaTab.synth.PlayerState.Playing;
-      setPlaying(isPlaying);
-      if (e.stopped) {
-        setPhase('Stopped');
-      } else if (!isPlaying) {
-        setPhase('Paused');
-      }
-    },
-  );
-
-  // A negative currentTick means the count-in bar is currently playing.
-  useAlphaTabEvent(
-    'playerPositionChanged',
-    (e) => {
-      if (playing) {
-        setPhase(e.currentTick < 0 ? 'Count-in bar' : 'Playing');
+      if (!isPlaying) {
+        setPhase(e.stopped ? 'Stopped' : 'Paused');
+      } else {
+        // The first Playing starts the count-in, the second one ends it.
+        setPhase((p) => (countIn && p !== 'Count-in bar' ? 'Count-in bar' : 'Playing'));
       }
     },
   );
@@ -61,8 +49,8 @@ const CountInControls: React.FC = () => {
   };
 
   return (
-    <div className={styles.extras}>
-      <label className={styles.fieldRow}>
+    <div className="demo-controls">
+      <label>
         <input
           type="checkbox"
           checked={countIn}
@@ -70,7 +58,7 @@ const CountInControls: React.FC = () => {
         />
         One-bar count-in
       </label>
-      <label className={styles.fieldRow}>
+      <label>
         <input
           type="checkbox"
           checked={metronome}
@@ -78,10 +66,10 @@ const CountInControls: React.FC = () => {
         />
         Metronome during playback
       </label>
-      <button className={styles.mixerBtn} onClick={restart} disabled={!api}>
+      <button className="button button--secondary" onClick={restart} disabled={!api}>
         Restart from top
       </button>
-      <span className={styles.badge}>Playback state: {phase}</span>
+      <span className="demo-value">Playback state: {phase}</span>
     </div>
   );
 };
@@ -94,7 +82,7 @@ export const CountInMetronomeDemo: React.FC<CountInMetronomeDemoProps> = ({
 }) => {
   const site = useSiteAlphaTabSettings({ player: true });
   return (
-    <div className={styles.wrapper}>
+    <div>
       <AlphaTabProvider
         file={file}
         tex={tex}

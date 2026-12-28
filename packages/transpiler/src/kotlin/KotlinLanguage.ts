@@ -1,5 +1,4 @@
 import path from 'node:path';
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import type { LanguageDescriptor } from '../AstTransformer';
 import { CSharpLanguage } from '../csharp/CSharpLanguage';
@@ -8,8 +7,12 @@ import type { HandlerRegistry } from '../HandlerRegistry';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
+import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
+import { getFamilyMapTypes, getNarrowingFilterTypes } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
+import * as ts from '../typescript';
 
 export const KotlinLanguage: LanguageDescriptor = {
     fileExtension: '.kt',
@@ -52,8 +55,8 @@ export const KotlinLanguage: LanguageDescriptor = {
                         // `this.x++` looks like a parameter ref for parameter properties
                         // because TS shares the symbol — but it mutates the property.
                         if (ts.isIdentifier(node.operand)) {
-                            const op = t.context.typeChecker.getSymbolAtLocation(node.operand);
-                            if (op?.valueDeclaration && op.valueDeclaration.kind === ts.SyntaxKind.Parameter) {
+                            const op = t.context.types.getSymbolAtLocation(node.operand);
+                            if (op && t.context.types.getValueDeclaration(op)?.kind === ts.SyntaxKind.Parameter) {
                                 paramsWithAssignment[paramsWithAssignment.length - 1]?.add(op.name);
                             }
                         }
@@ -71,8 +74,8 @@ export const KotlinLanguage: LanguageDescriptor = {
                     case '++':
                     case '--': {
                         if (ts.isIdentifier(node.operand)) {
-                            const op = t.context.typeChecker.getSymbolAtLocation(node.operand);
-                            if (op?.valueDeclaration && op.valueDeclaration.kind === ts.SyntaxKind.Parameter) {
+                            const op = t.context.types.getSymbolAtLocation(node.operand);
+                            if (op && t.context.types.getValueDeclaration(op)?.kind === ts.SyntaxKind.Parameter) {
                                 paramsWithAssignment[paramsWithAssignment.length - 1]?.add(op.name);
                             }
                         }
@@ -96,8 +99,8 @@ export const KotlinLanguage: LanguageDescriptor = {
             ) {
                 // Only bare-identifier LHS can be a parameter reassignment.
                 if (ts.isIdentifier(node.left)) {
-                    const left = t.context.typeChecker.getSymbolAtLocation(node.left);
-                    if (left?.valueDeclaration && left.valueDeclaration.kind === ts.SyntaxKind.Parameter) {
+                    const left = t.context.types.getSymbolAtLocation(node.left);
+                    if (left && t.context.types.getValueDeclaration(left)?.kind === ts.SyntaxKind.Parameter) {
                         paramsWithAssignment[paramsWithAssignment.length - 1]?.add(left.name);
                     }
                 }
@@ -107,9 +110,7 @@ export const KotlinLanguage: LanguageDescriptor = {
                 cs.isBinaryExpression(bin) &&
                 (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
                     node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken) &&
-                t.currentClassElement?.name &&
-                ts.isIdentifier(t.currentClassElement.name) &&
-                t.currentClassElement.name.text === 'equals' &&
+                (t.currentClassElement as ts.NamedDeclaration | undefined)?.name?.getText() === 'equals' &&
                 (node.left.kind === ts.SyntaxKind.ThisKeyword || node.right.kind === ts.SyntaxKind.ThisKeyword)
             ) {
                 (bin as cs.BinaryExpression).operator = '===';
@@ -123,7 +124,7 @@ export const KotlinLanguage: LanguageDescriptor = {
                 return invocation;
             }
             if (cs.isInvocationExpression(invocation)) {
-                const method = t.context.typeChecker.getSymbolAtLocation(node.expression);
+                const method = t.context.types.getSymbolAtLocation(node.expression);
                 if (method?.name === 'filter' && node.arguments.length === 1 && ts.isArrowFunction(node.arguments[0])) {
                     const body = node.arguments[0].body;
                     if (
@@ -138,10 +139,42 @@ export const KotlinLanguage: LanguageDescriptor = {
                         (invocation.expression as cs.MemberAccessExpression).member =
                             t.context.toMethodNameCase('filterNotNull');
                         invocation.arguments = [];
+                        invocation.typeArguments = undefined;
+                        return invocation;
                     }
+                }
+                const narrowing = getNarrowingFilterTypes(t, node);
+                if (narrowing) {
+                    // List.filter<TCast> casts the matches to the narrowed type
+                    invocation.typeArguments = [createLazyTypeRef(t.context, invocation, node, narrowing.narrowed)];
+                } else if (getFamilyMapTypes(t, node)) {
+                    // the specialised `map` overloads select the result list by the callback's return type
+                    invocation.typeArguments = undefined;
                 }
             }
             return invocation;
+        });
+
+        registry.wrap<ts.NewExpression>(ts.SyntaxKind.NewExpression, (base, t, p, node) => {
+            const created = base(t, p, node);
+            // `new Array(n)` has length n; a Double argument would select the vararg list constructor
+            if (
+                created &&
+                cs.isNewExpression(created) &&
+                ts.isIdentifier(node.expression) &&
+                node.expression.text === 'Array' &&
+                node.arguments?.length === 1 &&
+                created.arguments.length === 1 &&
+                !(
+                    cs.isCastExpression(created.arguments[0]) &&
+                    cs.isPrimitiveTypeNode(created.arguments[0].type) &&
+                    created.arguments[0].type.type === cs.PrimitiveType.Int
+                ) &&
+                (t.context.types.getTypeAtLocation(node.arguments[0]).flags & ts.TypeFlags.NumberLike) !== 0
+            ) {
+                created.arguments[0] = csf.castToPrimitive(created, cs.PrimitiveType.Int, created.arguments[0]);
+            }
+            return created;
         });
 
         registry.wrap<ts.ArrowFunction>(ts.SyntaxKind.ArrowFunction, (base, t, p, node) =>
@@ -174,7 +207,9 @@ export const KotlinLanguage: LanguageDescriptor = {
                 if (!expr) {
                     return null;
                 }
-                call.arguments.push(expr);
+                // `fromValue` takes the `Double` of a number slot, also for a family value like a `getAt` read
+                const kind = t.context.numericKinds.operandKind(node.expression);
+                call.arguments.push(NumericConversion.widen(expr, kind, NumericKind.Double));
                 return call;
             }
             if (_isCastFromEnumToNumber(t, node)) {
@@ -195,7 +230,8 @@ export const KotlinLanguage: LanguageDescriptor = {
                 ? (_findInner(result, cs.isIdentifier) as cs.Identifier | null)
                 : null;
 
-            if (identifier?.tsSymbol?.valueDeclaration && ts.isParameter(identifier.tsSymbol.valueDeclaration)) {
+            const valueDeclaration = t.context.types.getValueDeclaration(identifier?.tsSymbol);
+            if (identifier && valueDeclaration && ts.isParameterDeclaration(valueDeclaration)) {
                 if (!_isSuperCall(node.parent)) {
                     const currentParamRefs = paramReferences[paramReferences.length - 1];
                     if (currentParamRefs) {
@@ -229,17 +265,17 @@ export const KotlinLanguage: LanguageDescriptor = {
             // property-declaration parentage.  This correctly resolves through non-null
             // assertions (s!!) and other transparent wrapper expressions where
             // getSymbolAtLocation(node.expression) can return null or the wrong symbol.
-            let parentSymbol = (memberAccess.tsSymbol as any).parent as ts.Symbol | undefined;
+            let parentSymbol = t.context.types.getParentOfSymbol(memberAccess.tsSymbol);
             if (!parentSymbol) {
-                const propertyDeclaration = memberAccess.tsSymbol.declarations?.find(
-                    d => ts.isPropertyDeclaration(d) || ts.isPropertySignature(d)
-                );
+                const propertyDeclaration = t.context.types
+                    .getDeclarations(memberAccess.tsSymbol)
+                    ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignatureDeclaration(d));
                 if (propertyDeclaration) {
                     parentSymbol =
                         propertyDeclaration.parent &&
                         (ts.isClassLike(propertyDeclaration.parent) ||
                             ts.isInterfaceDeclaration(propertyDeclaration.parent))
-                            ? t.context.typeChecker.getSymbolAtLocation(propertyDeclaration.parent.name!)
+                            ? t.context.types.getSymbolAtLocation(propertyDeclaration.parent.name!)
                             : undefined;
                 }
             }
@@ -261,6 +297,14 @@ export const KotlinLanguage: LanguageDescriptor = {
                     }
                 }
                 // convertPropertyToInvocation: Kotlin always returns false (same as C#)
+            }
+            if (t.context.numericKinds.isTypedArrayIntLength(node)) {
+                memberAccess.member = t.context.toPropertyNameCase('intLength');
+            } else if (t.context.numericKinds.isArrayOrStringIntLength(node)) {
+                // Kotlin strings have an `Int` length, the alphaTab lists a `Double` one
+                const isString =
+                    (t.context.types.getTypeAtLocation(node.expression).flags & ts.TypeFlags.StringLike) !== 0;
+                memberAccess.member = isString ? 'length' : 'length.toInt()';
             }
             return result;
         });
@@ -350,14 +394,18 @@ export const KotlinLanguage: LanguageDescriptor = {
 
         // ── Class element wraps ───────────────────────────────────────────────
 
-        registry.wrap<ts.MethodSignature>(ts.SyntaxKind.MethodSignature, (base, t, p, node) => {
+        registry.wrap<ts.MethodSignatureDeclaration>(ts.SyntaxKind.MethodSignature, (base, t, p, node) => {
             base(t, p, node);
             // Parent is either a ClassDeclaration or an InterfaceDeclaration —
             // both expose `members`. The method may have been skipped, so
             // verify the last member actually corresponds to this signature.
             const parentDecl = p as unknown as { members: cs.Node[] };
             const last = parentDecl.members[parentDecl.members.length - 1] as cs.MethodDeclaration | undefined;
-            if (last && last.tsNode === node && hasTag(node as unknown as ts.MethodSignature, JsDocTag.async)) {
+            if (
+                last &&
+                last.tsNode === node &&
+                hasTag(node as unknown as ts.MethodSignatureDeclaration, JsDocTag.async)
+            ) {
                 last.isAsync = true;
             }
             return null;
@@ -454,7 +502,10 @@ export const KotlinLanguage: LanguageDescriptor = {
                 (node as unknown as ts.PropertyDeclaration).parent !== csClass.tsNode
             ) {
                 prop.isOverride = true;
-                if (!(node as unknown as ts.PropertyDeclaration).questionToken && !prop.initializer) {
+                if (
+                    (node as unknown as ts.PropertyDeclaration).postfixToken?.kind !== ts.SyntaxKind.QuestionToken &&
+                    !prop.initializer
+                ) {
                     prop.initializer = {
                         nodeType: cs.SyntaxKind.NonNullExpression,
                         parent: prop,
@@ -627,17 +678,17 @@ function _findInnerMemberAccess(node: cs.Node): cs.MemberAccessExpression | null
 }
 
 function _isCastFromEnumToNumber(t: AstTransformer, expression: ts.AsExpression): boolean {
-    const targetType = t.context.typeChecker.getTypeFromTypeNode(expression.type);
-    const nonNullable = t.context.typeChecker.getNonNullableType(targetType);
+    const targetType = t.context.types.getTypeFromTypeNode(expression.type);
+    const nonNullable = t.context.types.getNonNullableType(targetType);
     if (nonNullable.flags === ts.TypeFlags.Number) {
-        const sourceType = t.context.typeChecker.getNonNullableType(t.context.getType(expression.expression));
+        const sourceType = t.context.types.getNonNullableType(t.context.getType(expression.expression));
         return !!(sourceType.flags & ts.TypeFlags.Enum || sourceType.flags & ts.TypeFlags.EnumLiteral);
     }
     return false;
 }
 
 function _isCastToEnum(t: AstTransformer, expression: ts.AsExpression): boolean {
-    const targetType = t.context.typeChecker.getTypeFromTypeNode(expression.type);
+    const targetType = t.context.types.getTypeFromTypeNode(expression.type);
     return !!(targetType.flags & ts.TypeFlags.Enum || targetType.flags & ts.TypeFlags.EnumLiteral);
 }
 
@@ -667,6 +718,13 @@ function _getSymbolName(parentSymbol: ts.Symbol, symbol: ts.Symbol): string | nu
             switch (symbol.name) {
                 case 'toString':
                     return 'toInvariantString';
+            }
+            break;
+        case 'Error':
+            switch (symbol.name) {
+                case 'message':
+                    // Throwable.message is nullable; JS errors always carry a string
+                    return 'message.orEmpty()';
             }
             break;
     }

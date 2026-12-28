@@ -1,0 +1,29 @@
+.page {
+  margin-bottom: var(--ifm-leading);
+  padding: 1rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.light {
+  --page: #fff;
+  --ink: #1b1b1f;
+  --staff-line: #a5a5a5;
+  --accent: #3b6db8;
+}
+
+.dark {
+  --page: #1b1b1f;
+  --ink: #e8e8ea;
+  --staff-line: #5c5c66;
+  --accent: #8ab4f8;
+}
+
+.paper {
+  --page: #f4ecd8;
+  --ink: #4a3424;
+  --staff-line: #bda98a;
+  --accent: #a0522d;
+}

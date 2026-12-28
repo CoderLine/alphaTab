@@ -3,17 +3,22 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { BackingTrack } from "@coderline/alphatab/model/BackingTrack";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BackingTrackSerializer {
-    private static readonly _fields: RecordFields = new RecordFields([]);
+    private static readonly _fields: RecordFields = new RecordFields(['originalfilepath']);
     public static read(obj: BackingTrack, reader: IObjectReader): void {
         reader.readRecord(BackingTrackSerializer._fields, (id, k, r) => {
+            switch (id) {
+                case 0:
+                    obj.originalFilePath = r.readString();
+                    return true;
+            }
             return false;
         });
     }
@@ -23,6 +28,7 @@ export class BackingTrackSerializer {
             return;
         }
         w.startObject(BackingTrackSerializer._fields);
+        w.stringField(0, obj.originalFilePath);
         w.endObject();
     }
 }

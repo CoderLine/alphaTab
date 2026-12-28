@@ -1,0 +1,132 @@
+---
+title: "Synthesizer"
+description: "Play any score with the built-in synthesizer: choose the player mode, the SoundFont and the instrument of each track."
+sidebar_custom_props:
+  feature_chapter: synthesis
+  feature_order: 10
+keywords:
+  - alphaTab
+  - alphaSynth
+  - synthesizer
+  - SoundFont
+  - SF2
+  - SF3
+  - instrument
+  - General MIDI
+  - MIDI
+---
+
+import { TransportControls } from '@site/src/components/PlaySync';
+import * as Riffs from '@site/src/tex-riffs';
+
+Your users want to hear a score, and there is no recording of it. alphaTab's built-in synthesizer, alphaSynth, plays every score you can load. Because it plays the notes themselves, users can mute a track, hear it with another instrument or transpose it. It works on the web, on .NET and on Android.
+
+<TransportControls
+  tex={Riffs.PACHELBEL_CANON}
+  showCode={false}
+/>
+
+## Show it in code {#code}
+
+Set the player mode, and on the web also the URL of a *SoundFont*: the file with the sounds of the instruments. The alphaTab package contains one, and the [Vite](/docs/getting-started/installation-vite) and [webpack](/docs/getting-started/installation-webpack) plugins copy it to `/soundfont/default.sf3`.
+
+```html
+<button id="play" disabled>Play</button>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const playButton = document.getElementById('play');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.playerReady.on(() => {
+  playButton.disabled = false;
+});
+playButton.addEventListener('click', () => api.playPause());
+```
+
+The .NET and Android controls bring this SoundFont and load it on their own. There you only set the player mode.
+
+## Synthesizer or recording {#player-mode}
+
+The [player mode](/docs/reference/types/playermode) decides what your users hear:
+
+| Your users hear | Player mode |
+| --- | --- |
+| the notes of the score | `EnabledSynthesizer` |
+| the recording in the file, or the synthesizer if there is none | `EnabledAutomatic` |
+| the recording in the file | `EnabledBackingTrack`, see [Backing track audio](./backing-track-audio) |
+| your own audio or video | `EnabledExternalMedia`, see [Video sync](./video-sync) |
+| a recording together with single tracks or a metronome | see [Synthesizer with a recording](./synthesizer-with-a-recording) |
+
+## Pick a SoundFont {#soundfonts}
+
+Start with the bundled `default.sf3`. It has all General MIDI instruments and a standard drum kit.
+
+- For a better piano, a different guitar or another drum kit, load [a SoundFont of your own](./custom-soundfonts).
+- To add single instruments to the bundled ones, [combine several SoundFonts](./combining-multiple-soundfonts).
+
+### SF2 or SF3 {#sf2-or-sf3}
+
+alphaTab reads SoundFont 2 files (`.sf2`) and SoundFont 3 files (`.sf3`). An SF3 file holds the same instruments with compressed samples. Use SF3 when users download the SoundFont. Use SF2 when the file is already on the device and the first note must sound without delay.
+
+| | SF3 | SF2 |
+| --- | --- | --- |
+| Download | small | several times larger |
+| First playback of a song | starts after a short wait | starts at once |
+| Memory | the file and the instruments the song uses | the whole file |
+
+The compression can change the sound slightly. If you convert a SoundFont, compare both files by ear.
+
+:::tip
+Does your page load `sonivox.sf2` or `sonivox.sf3`? They are deprecated. Change the URL to `default.sf3` in the same folder.
+:::
+
+## Change the instrument of a track {#instrument-changes}
+
+If your users try out other sounds, use [`changeTrackProgram`](./per-track-mixing#instrument-and-balance). It takes effect while the song plays and leaves the score as it is.
+
+If the new instrument belongs to the song, for example in an editor, change it in the score. `program` is the number of a General MIDI instrument from `0` to `127`:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.scoreLoaded.on((score) => {
+  score.tracks[0].playbackInfo.program = 30; // distortion guitar
+});
+```
+
+When you change a score that is already on screen, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) afterwards. On a drum track, `program` selects the drum kit.
+
+This sets the instrument the track starts with. A song can also change it later: such a change is an [automation](/docs/reference/types/model/automationtype) of the type `Instrument` on a beat.
+
+## Set the volume and add effects {#sound}
+
+- [`masterVolume`](./master-and-monitoring-volumes) makes the whole song louder or quieter.
+- [Per-track mixing](./per-track-mixing) sets the volume and the balance of each track.
+- Songs play with a light reverb. For an equalizer, a limiter or your own sounds on the web, see [Effects and own sounds](./effects-and-own-sounds).
+
+## Where to look next
+
+- [Play, pause, stop](./play-pause-stop) — build the transport controls.
+- [Playing a beat or a note](./playing-a-beat-or-note) — let users hear a single chord.
+- [Audio buffer size](./audio-buffer-size) — help devices on which the sound stutters.
+- [Export audio to WAV](/docs/features/export/export-audio-to-wav) — save the song as an audio file.
+- [Playing MIDI files](/docs/guides/lowlevel-apis#playing-files) — play a MIDI file you build yourself. It can use the [General MIDI and GS controllers](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphasynth/docs/GM-GS-FEATURE-MATRIX.md) of alphaSynth, but no system exclusive messages.
+- [`player.playerMode`](/docs/reference/settings/player/playermode), [`player.soundFont`](/docs/reference/settings/player/soundfont) and [`playbackInfo`](/docs/reference/types/model/playbackinformation) in the reference.

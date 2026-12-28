@@ -1,6 +1,9 @@
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
@@ -15,6 +18,7 @@ import { TremoloPickingGlyph } from '@coderline/alphatab/rendering/glyphs/Tremol
 import type { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 import { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
+import { TabFingering } from '@coderline/alphatab/rendering/utils/TabFingering';
 
 /**
  * @internal
@@ -131,8 +135,12 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
         if (!this.container.beat.isRest) {
             //
             // Note numbers
-            const isGrace: boolean =
-                this.renderer.settings.notation.smallGraceTabNotes && this.container.beat.graceType !== GraceType.None;
+            const beat = this.container.beat;
+            const isSmall: boolean =
+                beat.size === BeatSize.Cue ||
+                (beat.size === BeatSize.Auto &&
+                    beat.graceType !== GraceType.None &&
+                    this.renderer.settings.notation.smallGraceTabNotes);
 
             if (this.container.beat.slashed) {
                 const line = Math.floor((this.renderer.bar.staff.tuning.length - 1) / 2);
@@ -144,16 +152,24 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
                 slashNoteHead.beat = this.container.beat;
                 slashNoteHead.renderer = this.renderer;
             } else {
-                const tabNoteNumbers = new TabNoteChordGlyph(0, 0, isGrace);
+                const tabNoteNumbers = new TabNoteChordGlyph(0, 0, isSmall);
                 this.noteNumbers = tabNoteNumbers;
                 tabNoteNumbers.beat = this.container.beat;
+                tabNoteNumbers.renderer = this.renderer;
                 for (const note of this.container.beat.notes) {
                     // pitched notes without tab position (e.g. string annotations) have no fret to show
                     if (note.isVisible && (note.isStringed || note.isPercussion)) {
-                        this._createNoteGlyph(note);
+                        const noteNumberGlyph = new NoteNumberGlyph(0, 0, note);
+                        noteNumberGlyph.renderer = this.renderer;
+                        tabNoteNumbers.addNoteGlyph(noteNumberGlyph);
                     }
                 }
-                tabNoteNumbers.renderer = this.renderer;
+                TabFingering.assign(tabRenderer, tabNoteNumbers.noteGlyphs);
+                for (let i = 0; i < tabNoteNumbers.noteGlyphs.length; i++) {
+                    const noteNumberGlyph = tabNoteNumbers.noteGlyphs[i];
+                    this._layoutNoteGlyph(noteNumberGlyph);
+                }
+                tabNoteNumbers.updateStringRange();
             }
 
             //
@@ -174,25 +190,33 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             // Note dots
             //
             if (this.container.beat.dots > 0 && tabRenderer.rhythmMode !== TabRhythmMode.Hidden) {
-                const y: number = this.getNoteY(this.container.beat.maxNote!, NoteYPosition.BottomWithStem);
+                // the dots sit at the tip of a flag, or on top of the beams of the beat like a further beam would
+                const smufl = this.renderer.smuflMetrics;
+                const stemEndY = this._getStemEndY(NoteYPosition.BottomWithStem);
+                const dotsBottomY = tabRenderer.hasFlag(beat)
+                    ? stemEndY + smufl.stemFlagOffsets.get(beat.duration)!
+                    : stemEndY -
+                      tabRenderer.getBeamsHeightForCount(ModelUtils.getIndex(beat.duration) - 2, this.container.scale);
+                const y: number = dotsBottomY + smufl.glyphBottom.get(MusicFontSymbol.AugmentationDot)!;
 
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
-                    this.addEffect(new AugmentationDotGlyph(0, y));
+                for (let i = 0; i < this.container.beat.dots; i++) {
+                    this.addEffect(new AugmentationDotGlyph(0, y, this.container.scale));
                 }
             }
         } else {
             const line = Math.floor((this.renderer.bar.staff.tuning.length - 1) / 2);
             const y: number = tabRenderer.getLineY(line);
-            const restGlyph = new TabRestGlyph(0, y, tabRenderer.showRests, this.container.beat.duration);
+            const showRest = tabRenderer.showRests && !this.container.beat.isEmpty;
+            const restGlyph = new TabRestGlyph(0, y, showRest, this.container.beat.duration, this.container.scale);
             this.restGlyph = restGlyph;
             restGlyph.beat = this.container.beat;
             restGlyph.renderer = this.renderer;
             //
             // Note dots
             //
-            if (this.container.beat.dots > 0 && tabRenderer.showRests) {
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
-                    this.addEffect(new AugmentationDotGlyph(0, y));
+            if (this.container.beat.dots > 0 && showRest) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
+                    this.addEffect(new AugmentationDotGlyph(0, y, this.container.scale));
                 }
             }
         }
@@ -230,14 +254,11 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
         }
     }
 
-    private _createNoteGlyph(n: Note): void {
+    private _layoutNoteGlyph(noteNumberGlyph: NoteNumberGlyph): void {
         const tr: TabBarRenderer = this.renderer as TabBarRenderer;
-        const noteNumberGlyph: NoteNumberGlyph = new NoteNumberGlyph(0, 0, n);
-        const l: number = tr.getNoteLine(n);
+        const l: number = this.renderer.bar.staff.tuning.length - noteNumberGlyph.displayString;
         noteNumberGlyph.y = tr.getLineY(l);
-        noteNumberGlyph.renderer = this.renderer;
         noteNumberGlyph.doLayout();
-        this.noteNumbers!.addNoteGlyph(noteNumberGlyph, n);
         if (tr.drawsRhythm) {
             tr.collisionHelper.reserveBeatSlot(
                 this.container.beat,

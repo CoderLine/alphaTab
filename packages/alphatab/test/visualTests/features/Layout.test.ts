@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
+import { describe, expect, it } from 'vitest';
 
 describe('LayoutTests', () => {
     it('page-layout', async () => {
@@ -62,6 +62,52 @@ describe('LayoutTests', () => {
         await VisualTestHelper.runVisualTestTex(
             '\\track \\staff {score tabs} :2 5.3 7.3 | 7.3{t} 5.3 | 5.3{t} 3.3 | 3.3{t} 5.3 | 5.3{t} 7.3',
             'test-data/visual-tests/layout/horizontal-layout-tie-across-partial.png',
+            settings
+        );
+    });
+
+    function horizontalPartials(tex: string, startBar: number, barCount: number = -1): string[] {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        settings.display.barCountPerPartial = 2;
+        settings.display.startBar = startBar;
+        settings.display.barCount = barCount;
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 1300;
+        const partials: string[] = [];
+        renderer.partialLayoutFinished.on(e => {
+            partials.push(`${e.firstMasterBarIndex}-${e.lastMasterBarIndex}`);
+        });
+        renderer.renderScore(ScoreLoader.loadAlphaTex(tex, settings), [0]);
+        return partials;
+    }
+
+    it('horizontal-layout-partials-keep-ties', () => {
+        expect(horizontalPartials(':1 C4 | D4 | E4 | E4{t} | F4 | G4', 1)).toEqual(['0-1', '2-3', '4-5']);
+        expect(horizontalPartials(':1 C4 | D4 | D4{t} | E4 | F4 | G4', 1)).toEqual(['0-2', '3-4', '5-5']);
+    });
+
+    it('horizontal-layout-partials-keep-slurs', () => {
+        expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 1)).toEqual(['0-3', '4-5']);
+        // the slur starts before the rendered bars and hangs from the first one
+        expect(horizontalPartials(':1 C4{slur s1} | D4 | E4 | F4{slur s1} | G4 | A4', 2)).toEqual(['1-3', '4-5']);
+    });
+
+    it('horizontal-layout-partials-multi-bar-rest', () => {
+        const tex = '\\track {multiBarRest} :1 C4 | r | r | r | r | C4 | C4 | r | r | r';
+        // a multi-bar rest counts as one bar and reports all its bars
+        expect(horizontalPartials(tex, 1)).toEqual(['0-4', '5-6', '7-9']);
+        expect(horizontalPartials(tex, 3, 5)).toEqual(['2-5', '6-6']);
+    });
+
+    it('horizontal-layout-multi-bar-rest', async () => {
+        const settings: Settings = new Settings();
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        settings.display.barCountPerPartial = 2;
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} \\staff {score tabs} 3.3.4*4 | r.1 | r.1 | r.1 | r.1 | 3.3.4*4 | r.1 | 3.3.4*4 | r.1 | r.1',
+            'test-data/visual-tests/layout/horizontal-layout-multi-bar-rest.png',
             settings
         );
     });
@@ -232,6 +278,21 @@ describe('LayoutTests', () => {
         );
     });
 
+    it('inline-tuning-accidentals', async () => {
+        const settings: Settings = new Settings();
+        settings.display.layoutMode = LayoutMode.Parchment;
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\tuningDisplayMode staff
+            \\tuning (D#4 Bb3 Gb3 C#3 Ab2 Ebb2)
+            \\staff { tabs }
+            0.6.4 2.6.4 3.6.4 0.5.4 |
+        `,
+            'test-data/visual-tests/layout/inline-tuning-accidentals.png',
+            settings
+        );
+    });
+
     it('inline-tuning-per-track-hidden', async () => {
         const settings: Settings = new Settings();
         settings.display.layoutMode = LayoutMode.Parchment;
@@ -288,6 +349,20 @@ describe('LayoutTests', () => {
             o.tracks = [0, 1, 2];
             o.runs[0].referenceFileName = 'test-data/visual-tests/layout/multibar-rest-all-tracks.png';
         });
+    });
+
+    it('multibar-rests-bar-lines', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} C4.1 | \\ro r.1 | r.1 | \\rc 3 r.1 | C4.1 | r.1 | \\db r.1 | C4.1 | r.1 | r.1',
+            'test-data/visual-tests/layout/multibar-rests-bar-lines.png'
+        );
+    });
+
+    it('multibar-rests-tempo', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            '\\track {multiBarRest} \\tempo 120 . r.1 | r.1 | r.1 | r.1 | C4.4*4 | \\tempo 90 r.1 | r.1 | r.1 | C4.4*4',
+            'test-data/visual-tests/layout/multibar-rests-tempo.png'
+        );
     });
 
     it('extended-barlines', async () => {

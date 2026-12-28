@@ -12,7 +12,6 @@ import type { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSyst
  * @internal
  */
 export class HorizontalScreenLayoutPartialInfo {
-    public x: number = 0;
     public width: number = 0;
     public masterBars: MasterBar[] = [];
     public results: MasterBarsRenderers[] = [];
@@ -30,10 +29,8 @@ export class HorizontalScreenLayout extends ScoreLayout {
         return this._systems;
     }
 
-    private _firstPartialBarCount: number = 0;
-
-    protected override getAttributionRendererIndex(_system: StaffSystem): number {
-        return this._firstPartialBarCount - 1;
+    protected override get systemsHaveEnds(): boolean {
+        return false;
     }
 
     public get name(): string {
@@ -41,10 +38,6 @@ export class HorizontalScreenLayout extends ScoreLayout {
     }
 
     public override get sharesMinDurationAcrossBars(): boolean {
-        return false;
-    }
-
-    public get supportsResize(): boolean {
         return false;
     }
 
@@ -84,7 +77,12 @@ export class HorizontalScreenLayout extends ScoreLayout {
         endBarIndex = Math.min(score.masterBars.length - 1, Math.max(0, endBarIndex));
         this._system = this.createEmptyStaffSystem(0);
         this._systems.splice(0, this._systems.length);
-        this._systems.push(this._system);
+        if (this._system.allStaves.length > 0) {
+            this._systems.push(this._system);
+        } else {
+            // no visible staff: no bars to lay out
+            endBarIndex = -1;
+        }
         // Each bar in horizontal layout is sized independently (by bar.displayWidth or the bar's
         // intrinsic width), so there is no shared staff width to distribute across bars. Keep each
         // bar's spring constants referenced against its own local minimum-duration so rendering
@@ -94,7 +92,9 @@ export class HorizontalScreenLayout extends ScoreLayout {
         this._system.y = this.pagePadding![1];
         const countPerPartial: number = this.renderer.settings.display.barCountPerPartial;
         const partials: HorizontalScreenLayoutPartialInfo[] = [];
-        let currentPartial: HorizontalScreenLayoutPartialInfo = new HorizontalScreenLayoutPartialInfo();
+        const results: MasterBarsRenderers[] = [];
+        // the last bar a curve reaches; slurs starting before the rendered bars hang from the first one
+        let curveReach = -1;
         while (currentBarIndex <= endBarIndex) {
             const multiBarRestInfo = this.multiBarRestInfo;
             const additionalMultiBarsRestBarIndices: number[] | null =
@@ -107,26 +107,47 @@ export class HorizontalScreenLayout extends ScoreLayout {
                 currentBarIndex,
                 additionalMultiBarsRestBarIndices
             );
+            results.push(result);
+            for (const renderer of result.renderers) {
+                curveReach = Math.max(curveReach, renderer.hangingSlurReach);
+            }
+            currentBarIndex = result.lastMasterBarIndex + 1;
+        }
 
-            // complete partial if its full and we are not linked
-            if (currentPartial.masterBars.length >= countPerPartial && !result.isLinkedToPrevious) {
+        // a partial ends only where no linked effect and no curve continues into the next bar
+        let currentPartial: HorizontalScreenLayoutPartialInfo = new HorizontalScreenLayoutPartialInfo();
+        for (const result of results) {
+            if (
+                currentPartial.masterBars.length >= countPerPartial &&
+                !result.isLinkedToPrevious &&
+                result.masterBar.index > curveReach
+            ) {
                 currentPartial = this._completePartial(partials, currentPartial);
             }
 
-            this._scaleBars(result);
-
             currentPartial.results.push(result);
-            currentPartial.masterBars.push(score.masterBars[currentBarIndex]);
-            currentPartial.width += result.width;
-            currentBarIndex++;
+            currentPartial.masterBars.push(result.masterBar);
+            for (const renderer of result.renderers) {
+                curveReach = Math.max(curveReach, renderer.curveReach);
+            }
         }
 
         // don't miss the last partial if not empty
         if (currentPartial.masterBars.length > 0) {
             this._completePartial(partials, currentPartial);
         }
-        this._firstPartialBarCount = partials.length > 0 ? partials[0].masterBars.length : 0;
-        this._finalizeStaffSystem();
+
+        // as in the page layouts, the bars are scaled once the system holds all of them
+        this._system.resetAllStavesOverflows();
+        for (const partial of partials) {
+            for (const result of partial.results) {
+                this._scaleBars(result);
+                partial.width += result.width;
+            }
+        }
+        if (partials.length > 0) {
+            this._finalizeStaffSystem();
+        }
 
         this.height = Math.floor(this._system.y + this._system.height);
         this.width =
@@ -140,7 +161,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
         }
 
         let x = 0;
-        for (let i: number = 0; i < partials.length; i++) {
+        for (let i = 0; i < partials.length; i++) {
             const partial: HorizontalScreenLayoutPartialInfo = partials[i];
 
             const e = new RenderFinishedEventArgs();
@@ -152,7 +173,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
             e.width = partial.width;
             e.height = this.height;
             e.firstMasterBarIndex = partial.masterBars[0].index;
-            e.lastMasterBarIndex = partial.masterBars[partial.masterBars.length - 1].index;
+            e.lastMasterBarIndex = partial.results[partial.results.length - 1].lastMasterBarIndex;
 
             x += partial.width;
 
@@ -160,7 +181,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
             const partialBarIndex = currentBarIndex;
             const partialIndex = i;
             this.registerPartial(e, canvas => {
-                let renderX: number = this._system!.getBarX(partial.masterBars[0].index) + this._system!.accoladeWidth;
+                let renderX: number = partial.results[0].renderers[0].x + this._system!.accoladeWidth;
                 if (partialIndex === 0) {
                     renderX -= this._system!.x + this._system!.accoladeWidth;
                 }
@@ -185,7 +206,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
 
         this.height = this.layoutAndRenderBottomScoreInfo(this.height);
 
-        this.height += this.pagePadding![3];
+        this.height += this.pagePaddingBottomBesideAttribution;
 
         this.height *= this.renderer.settings.display.scale;
     }
@@ -222,9 +243,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
         );
 
         // start new partial
-        const newPartial = new HorizontalScreenLayoutPartialInfo();
-        newPartial.x = currentPartial.x + currentPartial.width;
-        return newPartial;
+        return new HorizontalScreenLayoutPartialInfo();
     }
 
     private _finalizeStaffSystem() {
@@ -235,8 +254,8 @@ export class HorizontalScreenLayout extends ScoreLayout {
     private _alignRenderers(): void {
         this.width = 0;
         const system = this._system!;
-        // `_scaleBars` already ran. supportsResize=false ⇒ fresh
-        // StaffSystem per render, so no shared-layout-data reset is needed.
+        // `_scaleBars` already ran. A resize never lays this layout out again, so every render has a fresh
+        // StaffSystem and no shared layout data needs a reset.
         for (const s of system.allStaves) {
             let w = 0;
             for (const renderer of s.barRenderers) {

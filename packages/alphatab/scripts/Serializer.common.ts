@@ -1,21 +1,26 @@
-import ts from 'typescript';
+import { getTextOfJSDocComment } from 'typescript/ast';
+import type { API } from 'typescript/sync';
 import type { TypeProperty, TypeSchema, TypeWithNullableInfo } from './TypeSchema';
 
-export function findSerializerModule(type: TypeWithNullableInfo) {
-    const module = type.modulePath;
-    const importPath = module.split('/');
+/**
+ * The module of the generated file `generatedName` belonging to the source module `modulePath`,
+ * e.g. `@coderline/alphatab/generated/model/ScoreSerializer` for `@coderline/alphatab/model/Score`.
+ */
+export function findGeneratedModule(modulePath: string, generatedName: string) {
+    const importPath = modulePath.split('/');
     importPath.splice(2, 0, 'generated');
-    importPath[importPath.length - 1] = `${type.typeAsString}Serializer`;
+    importPath[importPath.length - 1] = generatedName;
     return importPath.join('/');
+}
+
+export function findSerializerModule(type: TypeWithNullableInfo) {
+    return findGeneratedModule(type.modulePath, `${type.typeAsString}Serializer`);
 }
 
 export type Importer = (name: string, module: string, typeOnly?: boolean) => void;
 
-const printer = ts.createPrinter();
-const printerSourceFile = ts.createSourceFile('serializer.ts', '', ts.ScriptTarget.Latest);
-
-export function printTypeNode(type: TypeWithNullableInfo): string {
-    return printer.printNode(ts.EmitHint.Unspecified, type.createTypeNode(), printerSourceFile);
+export function printTypeNode(api: API, type: TypeWithNullableInfo): string {
+    return api.printer.printNode(type.createTypeNode());
 }
 
 /**
@@ -38,9 +43,7 @@ export function isStrictType(type: TypeWithNullableInfo) {
 }
 
 export function jsonAddMethod(prop: TypeProperty): string | undefined {
-    return prop.jsDocTags.filter(t => t.tagName.text === 'json_add').map(t => t.comment ?? '')[0] as
-        | string
-        | undefined;
+    return prop.jsDocTags.filter(t => t.tagName.text === 'json_add').map(t => getTextOfJSDocComment(t.comment) ?? '')[0];
 }
 
 /**

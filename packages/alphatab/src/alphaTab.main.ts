@@ -23,56 +23,50 @@ if (alphaTab.Environment.isRunningInWorker) {
                 alphaTab.Environment.isTurbopackBundled
             ) {
                 alphaTab.Logger.debug('AlphaTab', 'Creating webworker');
+                let workerUrl: URL | null = null;
+                const webpackUrl = getWebpackWorkerUrl();
                 try {
-                    // the standard form bundlers (webpack, Rspack, Vite, Parcel, Turbopack) turn into a worker entry
-                    return new Worker(new URL('./alphaTab.worker.ts', import.meta.url), {
-                        type: 'module'
-                    });
+                    // Note: prevent bundlers to copy worker as asset via alphaTabUrl
+                    workerUrl =
+                        webpackUrl ??
+                        (new alphaTab.Environment.alphaTabUrl('./alphaTab.worker.ts', import.meta.url) as URL);
+                    // No browser starts a worker from another origin, and Firefox reports that only through the
+                    // `error` event. A file URL is the build path of a bundler which rewrites only the standard form.
+                    if (!workerUrl.protocol.startsWith('http') || workerUrl.origin === window.origin) {
+                        // the standard form bundlers (webpack, Rspack, Vite, Parcel, Turbopack) turn into a worker entry
+                        return new Worker(new URL('./alphaTab.worker.ts', import.meta.url), {
+                            type: 'module'
+                        });
+                    }
                 } catch (e) {
                     alphaTab.Logger.debug('AlphaTab', 'ESM webworker construction with direct URL failed', e);
                     // continue with fallbacks
                 }
 
-                // fallback to blob worker with ESM URL
-                let workerUrl: URL | string = '';
+                // fallback to blob worker with ESM URL, or the configured one where the module has no URL
                 try {
-                    // Note: prevent bundlers to copy worker as asset via alphaTabUrl
-                    workerUrl = new alphaTab.Environment.alphaTabUrl('./alphaTab.worker.ts', import.meta.url);
-                    const script: string = `import ${JSON.stringify(workerUrl)}`;
+                    if (!workerUrl) {
+                        if (!settings.core.scriptFile) {
+                            throw new Error('Could not detect alphaTab script file');
+                        }
+                        workerUrl = new URL(settings.core.scriptFile, document.baseURI);
+                    }
+                    const url = JSON.stringify(workerUrl);
+                    // webpack's classic scripts find their other chunks next to `location`, relative addresses included
+                    const script: string = webpackUrl
+                        ? `Object.defineProperty(self,'location',{value:new URL(${url})});importScripts=(load=>(...urls)=>load(...urls.map(u=>new URL(u,location))))(importScripts);importScripts(${url})`
+                        : `import ${url}`;
                     const blob: Blob = new Blob([script], {
                         type: 'application/javascript'
                     });
                     return new Worker(URL.createObjectURL(blob), {
-                        type: 'module'
+                        type: webpackUrl ? 'classic' : 'module'
                     });
                 } catch (e) {
                     alphaTab.Logger.debug(
                         'AlphaTab',
                         'ESM webworker construction with blob import failed',
                         workerUrl,
-                        e
-                    );
-                }
-
-                // fallback to worker with configurable fallback URL
-                try {
-                    // Note: prevent bundlers to copy worker as asset
-                    if (!settings.core.scriptFile) {
-                        throw new Error('Could not detect alphaTab script file');
-                    }
-                    workerUrl = settings.core.scriptFile;
-                    const script: string = `import ${JSON.stringify(settings.core.scriptFile)}`;
-                    const blob: Blob = new Blob([script], {
-                        type: 'application/javascript'
-                    });
-                    return new Worker(URL.createObjectURL(blob), {
-                        type: 'module'
-                    });
-                } catch (e) {
-                    alphaTab.Logger.debug(
-                        'AlphaTab',
-                        'ESM webworker construction with blob import failed',
-                        settings.core.scriptFile,
                         e
                     );
                 }
@@ -86,20 +80,24 @@ if (alphaTab.Environment.isRunningInWorker) {
                 );
             }
 
-            try {
-                alphaTab.Logger.debug('AlphaTab', 'Creating Blob worker');
-                const script: string = `importScripts('${settings.core.scriptFile}')`;
-                const blob: Blob = new Blob([script], {
-                    type: 'application/javascript'
-                });
-                return new Worker(URL.createObjectURL(blob));
-            } catch {
-                alphaTab.Logger.warning('Rendering', 'Could not create inline worker, fallback to normal worker');
-                return new Worker(settings.core.scriptFile!);
+            // inside a blob worker, relative URLs have no base
+            const scriptUrl = new URL(settings.core.scriptFile, document.baseURI);
+            // a file URL has no origin to compare, browsers return 'null' or 'file://'
+            if (scriptUrl.protocol.startsWith('http') && scriptUrl.origin === window.origin) {
+                alphaTab.Logger.debug('AlphaTab', 'Creating worker');
+                return new Worker(scriptUrl);
             }
+
+            alphaTab.Logger.debug('AlphaTab', 'Creating Blob worker');
+            const script: string = `importScripts(${JSON.stringify(scriptUrl)})`;
+            const blob: Blob = new Blob([script], {
+                type: 'application/javascript'
+            });
+            return new Worker(URL.createObjectURL(blob));
         },
 
-        (context, settings) => {
+        // async: a missing script file has to reject like a failed download, so the player falls back
+        async (context, settings) => {
             if (alphaTab.Environment.webPlatform === alphaTab.WebPlatform.NodeJs) {
                 throw new alphaTab.AlphaTabError(
                     alphaTab.AlphaTabErrorType.General,
@@ -132,6 +130,16 @@ if (alphaTab.Environment.isRunningInWorker) {
             return context.audioWorklet.addModule(settings.core.scriptFile);
         }
     );
+}
+
+// The address of the worker script in a webpack build (provided by @coderline/alphatab-webpack).
+function getWebpackWorkerUrl(): URL | null {
+    // @ts-expect-error
+    if (typeof __webpack_require__ === 'function' && typeof __webpack_require__.atwu === 'function') {
+        // @ts-expect-error
+        return new URL(__webpack_require__.atwu(), document.baseURI);
+    }
+    return null;
 }
 
 // The `audioWorklet` of an AudioContext, with `addModule` preloading the bundler chunks a
@@ -178,4 +186,9 @@ async function addAudioWorkletModule(context: AudioContext, moduleUrl: URL | str
     }
 
     await context.audioWorklet.addModule(moduleUrl);
+    if (preload.length > 0) {
+        // The bundler runtime registers the processor in a promise callback, which WebKit does not await.
+        // Adding the entry again does not run it twice, but resolves only after that callback.
+        await context.audioWorklet.addModule(moduleUrl);
+    }
 }

@@ -7,6 +7,8 @@ export const alphaTexMappedEnumLookup = {
     WhammyType: alphaTab.model.WhammyType,
     BendStyle: alphaTab.model.BendStyle,
     GraceType: alphaTab.model.GraceType,
+    BeatSize: alphaTab.model.BeatSize,
+    StaffRole: alphaTab.model.StaffRole,
     FermataType: alphaTab.model.FermataType,
     AlphaTexAccidentalMode: alphaTab.importer.alphaTex.AlphaTexAccidentalMode,
     AlphaTexVoiceMode: alphaTab.importer.alphaTex.AlphaTexVoiceMode,
@@ -21,6 +23,8 @@ export const alphaTexMappedEnumLookup = {
     TrackNameOrientation: alphaTab.model.TrackNameOrientation,
     TrackNameMode: alphaTab.model.TrackNameMode,
     TuningDisplayMode: alphaTab.model.TuningDisplayMode,
+    LyricsPlacement: alphaTab.model.LyricsPlacement,
+    FullBarCenteringMode: alphaTab.model.FullBarCenteringMode,
     TextAlign: alphaTab.platform.TextAlign,
     BendType: alphaTab.model.BendType,
     KeySignature: alphaTab.model.KeySignature,
@@ -34,7 +38,9 @@ export const alphaTexMappedEnumLookup = {
     BarNumberDisplay: alphaTab.model.BarNumberDisplay,
     StaffPlacement: alphaTab.model.StaffPlacement,
     SystemDisplay: alphaTab.model.SystemDisplay,
-    TabRhythmMode: alphaTab.TabRhythmMode
+    TabRhythmMode: alphaTab.TabRhythmMode,
+    NumberedNoteMode: alphaTab.model.NumberedNoteMode,
+    BeamDirection: alphaTab.rendering.BeamDirection
 };
 export type AlphaTexMappedEnumName = keyof typeof alphaTexMappedEnumLookup;
 
@@ -104,6 +110,24 @@ export const alphaTexMappedEnumMapping: {
                 "A bend grace note, a mechanism used in alphaTab for the 'songbook style' bends notes. You will likely not apply this type manually.",
             aliases: ['b']
         }
+    },
+    BeatSize: {
+        Auto: null,
+        Full: { snippet: 'full', shortDescription: 'Full size, also for grace beats' },
+        Cue: { snippet: 'cue', shortDescription: 'Cue size, also for non-grace beats' }
+    },
+    StaffRole: {
+        Regular: { snippet: 'regular', shortDescription: 'A normal staff which is played' },
+        Alternate: {
+            snippet: 'alternate',
+            shortDescription: 'The music of the staff before, displayed differently, not played'
+        },
+        Cue: { snippet: 'cue', shortDescription: 'Music from another part, not played' },
+        Ossia: {
+            snippet: 'ossia',
+            shortDescription: 'Music which can be played instead of the regular staff, not played'
+        },
+        Editorial: { snippet: 'editorial', shortDescription: 'Alternatives from an editor, not played' }
     },
     FermataType: {
         Short: { snippet: 'short', shortDescription: '' },
@@ -245,6 +269,20 @@ export const alphaTexMappedEnumMapping: {
     TuningDisplayMode: {
         Score: { snippet: 'score', shortDescription: 'Display tuning information above the score.' },
         Staff: { snippet: 'staff', shortDescription: 'Display tuning note names beside tab staff lines.' }
+    },
+    LyricsPlacement: {
+        Below: { snippet: 'below', shortDescription: 'Display lyrics below the standard notation staff.' },
+        Above: { snippet: 'above', shortDescription: 'Display lyrics above the standard notation staff.' },
+        Hidden: { snippet: 'hidden', shortDescription: 'Do not display lyrics.' }
+    },
+    FullBarCenteringMode: {
+        None: { snippet: 'none', shortDescription: 'Place all notes and rests at the start of the bar.' },
+        Rests: { snippet: 'rests', shortDescription: 'Center bar rests, place notes at the start of the bar.' },
+        NotesAndRests: {
+            snippet: 'notesAndRests',
+            shortDescription:
+                'Center bar rests, and full-bar notes and rests when every voice and staff holds a single beat filling the bar.'
+        }
     },
     TextAlign: {
         Left: {
@@ -488,6 +526,20 @@ export const alphaTexMappedEnumMapping: {
         ShowWithBeams: { snippet: 'showWithBeams', shortDescription: 'Individual beams per beat' },
         ShowWithBars: { snippet: 'showWithBars', shortDescription: 'Connected bars like standard notation' },
         Automatic: { snippet: 'automatic', shortDescription: 'Shown if no standard notation is shown' }
+    },
+    NumberedNoteMode: {
+        AllNotes: {
+            snippet: 'allNotes',
+            shortDescription: 'Every voice on its own row, chords as stacked numbers'
+        },
+        SingleNote: {
+            snippet: 'singleNote',
+            shortDescription: 'Only the first voice, one number per beat showing the highest note'
+        }
+    },
+    BeamDirection: {
+        Up: { snippet: 'up', shortDescription: 'Above the notes' },
+        Down: { snippet: 'down', shortDescription: 'Below the notes' }
     }
 };
 

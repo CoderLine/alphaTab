@@ -62,8 +62,8 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
                 this.container.beat.notes[0],
                 (cx + this.x + this.noteHeads.x) * scale,
                 (cy + this.y + this.noteHeads.y - this.noteHeads.height / 2) * scale,
-                this.width * scale,
-                this.height * scale
+                this.noteHeads.width * scale,
+                this.noteHeads.height * scale
             );
         }
     }
@@ -152,7 +152,7 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
                     this._alignTremoloPickingGlyph();
                 }
             } else {
-                const restGlyph = new SlashRestGlyph(0, glyphY, this.container.beat.duration);
+                const restGlyph = new SlashRestGlyph(0, glyphY, this.container.beat.duration, this.container.scale);
                 this.restGlyph = restGlyph;
                 restGlyph.beat = this.container.beat;
                 this.addNormal(restGlyph);
@@ -162,9 +162,9 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
         //
         // Note dots
         //
-        if (this.container.beat.dots > 0) {
-            for (let i: number = 0; i < this.container.beat.dots; i++) {
-                this.addEffect(new AugmentationDotGlyph(0, glyphY - sr.getLineHeight(0.5)));
+        if (this.container.beat.dots > 0 && !this.container.beat.isEmpty) {
+            for (let i = 0; i < this.container.beat.dots; i++) {
+                this.addEffect(new AugmentationDotGlyph(0, glyphY - sr.getLineHeight(0.5), this.container.scale));
             }
         }
 

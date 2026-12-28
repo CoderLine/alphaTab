@@ -12,7 +12,7 @@
   // Track Properties
   color "#EB987D"
   systemsLayout (3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 1)
-  volume 12
+  volume 12.72
   balance 8
   instrument distortionguitar
 }
@@ -72,7 +72,7 @@
     \voice /* Voice 1 */
       // Masterbar 1 Metadata
       \ts (4 4)
-      \tempo 60
+      \tempo (60)
       // Bar 1 Metadata
       \accidentals auto
       \clef g2
@@ -80,7 +80,7 @@
       \simile none
       \ks c
         // Bar 1 / Voice 1 contents
-        9.4{be (bend 0 0 15.6 1)}.4{dy mf instrument distortionguitar beam Down}
+        9.4{be (bend 0 0 15.6 1)}.4{dy mf beam Down}
         9.4{be (bend 0 0 15.6 2)}.4{beam Down}
         9.4{be (bend 0 0 14.399999999999999 4)}.4{beam Down}
         9.4{be (bend 0 0 15.6 6)}.8{beam Up}
@@ -380,7 +380,7 @@
         9.5.2{tp 3 beam Up}
       |
         // Bar 59 / Voice 1 contents
-        7.3{tr (9 16)}.1{beam Down}
+        7.3{tr (9 64)}.1{beam Down}
       |
         // Bar 60 / Voice 1 contents
         7.5{x}.8{beam Up}
@@ -432,7 +432,7 @@
         5.6{h}.16{tu (6 4) beam Up}
         9.6{h}.16{tu (6 4) beam Up}
         12.6{h}.16{tt tu (6 4) beam Up}
-        7.4.16{tu (6 4) beam Up}
+        7.4{h}.16{tu (6 4) beam Up}
         9.6{h}.16{tu (6 4) beam Up}
         12.6.16{tt tu (6 4) beam Up}
         r.2{d beam Up}
@@ -519,7 +519,7 @@
         7.5.8{dec beam Up}
       |
       // Masterbar 82 Metadata
-      \tempo 164
+      \tempo (164)
         // Bar 82 / Voice 1 contents
         7.5.8{beam Up}
         7.5.8{beam Up}
@@ -542,7 +542,7 @@
       // Masterbar 84 Metadata
       \ts (4 4)
       \beaming (8 2 2 2 2)
-      \tempo 60
+      \tempo (60)
         // Bar 84 / Voice 1 contents
         7.5.8{beam Up}
         7.5.8{beam Up}
@@ -587,12 +587,12 @@
         (2.5 5.4).2{ch "G(no5)/B" beam Up}
       |
         // Bar 90 / Voice 1 contents
-        5.5.8{beam Up}
-        6.5.8{beam Up}
-        8.5.8{beam Up}
-        10.5.8{beam Up}
-        12.5.4{beam Up}
-        13.5.4{beam Up}
+        5.5{sti}.8{beam Up}
+        6.5{sti}.8{beam Up}
+        8.5{sti}.8{beam Up}
+        10.5{sti}.8{beam Up}
+        12.5{sti}.4{beam Up}
+        13.5{sti}.4{beam Up}
       |
         // Bar 91 / Voice 1 contents
         5.5.8{waho beam Up}

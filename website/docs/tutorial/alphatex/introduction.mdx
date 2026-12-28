@@ -1,0 +1,77 @@
+---
+title: Write music in alphaTex
+sidebar_label: Introduction
+sidebar_position: 1
+description: What alphaTex is, when to write music as text instead of loading a file, and the short song you write in this tutorial.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - text notation
+  - music notation
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+This tutorial teaches you to write music as plain text in alphaTex, one small step at a time, with every example live on the page.
+
+You learn:
+
+- what alphaTex is and when it is the right input for alphaTab;
+- how each step of this tutorial is built, so you can work through it on your own.
+
+## What alphaTex is
+
+alphaTex is alphaTab's own music notation language. You type notes, rhythms and song details as text, and alphaTab turns the text into the same [score](/docs/glossary#score) it builds from a Guitar Pro or MusicXML file: it draws the music sheet and plays it. See [alphaTex](/docs/glossary#alphatex) in the glossary for the one-line version.
+
+Write alphaTex when the music comes from you or from your code rather than from a notation program:
+
+- Generated content: exercises, scales or drum grooves your app builds from code.
+- Short examples: a riff in a lesson, a bar in a blog post, a snippet in a chat.
+- Tests: a score with exactly the notes a unit test needs, readable in a code review.
+- Quick sketches: an idea written down in a text editor without opening a notation program.
+
+For long arrangements, a notation program such as Guitar Pro or MuseScore is the better tool; alphaTab loads those files directly.
+
+## What you write
+
+By the last step you write this song: a title and artist, a piano melody with a chord and dynamics, and a bass line shown as tablature. Press play to hear it, or change a note in the editor and watch the music sheet update.
+
+<AlphaTexLivePreview showCode={false} tracks="all" initialTex={`\\title "First Steps"
+\\artist "alphaTab tutorial"
+\\tempo 100
+\\track "Piano" { instrument acousticgrandpiano }
+:4 C4 {dy mf} E4 G4 E4 |
+F4 A4 :2 G4 |
+:8 E4 {st} F4 {st} :4 G4 C5 {ac} G4 |
+(C4 E4 G4).1 {dy f}
+\\track "Bass" { instrument electricbassfinger }
+\\staff {tabs}
+:2 3.3 3.3 |
+1.4 3.4 |
+3.4 :4 3.4 {sl} 5.4 |
+:1 3.3`} />
+
+You do not need to read this yet. Each line is explained in one of the next steps.
+
+## How the steps work
+
+Every step has the same parts:
+
+1. A one-sentence goal and the concepts you learn.
+2. A short explanation of the concept.
+3. A live editor: the text box holds alphaTex, the music sheet below renders it, and the play button plays it. Your edits render as you type. **Reset** brings the example back.
+4. A "Try it" exercise with the solution in a collapsed box.
+
+When your text has a mistake, the editor lists the problem under the text box and keeps the last music sheet that worked.
+
+## Before you start
+
+You need nothing but this page: no installation, no code. You do not need to read music either. The [glossary](/docs/glossary) explains terms such as [bar](/docs/glossary#bar), [beat](/docs/glossary#beat), [note](/docs/glossary#note) and [tablature](/docs/glossary#tablature) in plain words, and the steps link to it on first use.
+
+When you want to put your alphaTex into an app, the last step shows the code for the web, .NET and Android.
+
+## Go further
+
+- [alphaTex language reference](/docs/alphatex/introduction): every construct of the language, for looking things up.
+- [Playground](/playground): a full alphaTex editor with code completion and error markers.

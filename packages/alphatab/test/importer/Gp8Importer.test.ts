@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import {
     BarNumberDisplay,
     BracketExtendMode,
+    LyricsPlacement,
     TrackNameMode,
     TrackNameOrientation,
     TrackNamePolicy,
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -32,6 +36,34 @@ describe('Gp8ImporterTest', () => {
         readerBase.init(ByteBuffer.fromBuffer(buffer), new Settings());
         return readerBase;
     }
+
+    it('reads audio settings written by Guitar Pro 8', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/note-audio-settings.gp')).readScore();
+        const bars = score.tracks[0].staves[0].bars;
+        const first = bars[0].voices[0].beats;
+        const second = bars[1].voices[0].beats;
+        const third = bars[2].voices[0].beats;
+        const fourth = bars[3].voices[0].beats;
+
+        expect(first[0].notes[0].durationPercent).toBe(1);
+        expect(first[1].notes[0].durationPercent).toBe(0.5);
+        expect(first[2].notes[0].durationPercent).toBe(12);
+        // Guitar Pro writes ±60 ticks at 480 PPQN, alphaTab uses 960 PPQN.
+        expect(first[3].notes[0].playbackStartOffset).toBe(120);
+        expect(first[3].notes[0].playbackEndOffset).toBe(120);
+        expect(second[0].notes[0].playbackStartOffset).toBe(-120);
+        expect(second[0].notes[0].playbackEndOffset).toBe(-120);
+        expect(second[1].notes[0].playbackVelocityGain).toBe(6);
+        expect(second[2].notes[0].playbackVelocityGain).toBe(-2);
+        expect(second[3].notes[0].durationPercent).toBe(0.5);
+        expect(second[3].notes[0].playbackStartOffset).toBe(60);
+        expect(second[3].notes[0].playbackVelocityGain).toBe(3);
+        expect(third[1].notes[0].isTieDestination).toBe(true);
+        expect(third[1].notes[0].durationPercent).toBe(0.5);
+        expect(third[2].notes.filter(n => n.playbackVelocity === 60).map(n => n.fret)).toEqual([0]);
+        expect(fourth[1].notes[0].staccato).toBe(StaccatoType.Staccato);
+        expect(fourth[1].notes[0].durationPercent).toBe(0.5);
+    });
 
     it('layout-configuration', async () => {
         const track1 = (await prepareImporterWithFile('guitarpro8/layout-configuration-multi-track-1.gp')).readScore();
@@ -432,11 +464,8 @@ describe('Gp8ImporterTest', () => {
         expect(score.tracks[0].playbackInfo.program).toBe(25);
         expect(score.tracks[0].playbackInfo.bank).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].automations.length).toBe(1);
-        expect(
-            score.tracks[0].staves[0].bars[0].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
-        ).toBe(25);
-        // expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].getAutomation(AutomationType.Bank)?.value).toBe(0); skipped
+        // the sound at the start is the playback information of the track
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].automations.length).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].automations.length).toBe(2);
         expect(
@@ -445,6 +474,81 @@ describe('Gp8ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].getAutomation(AutomationType.Bank)?.value).toBe(
             256
         );
+    });
+
+    it('sound-start-not-first', async () => {
+        // the automation at the start of bar 1 names the starting sound, here the second of the list
+        const score = (await prepareImporterWithFile('guitarpro8/sound-start-not-first.gp')).readScore();
+        expect(score.tracks[0].playbackInfo.program).toBe(25);
+        expect(
+            score.tracks[0].staves[0].bars[2].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
+        ).toBe(30);
+    });
+
+    it('sound-change-positions', async () => {
+        // positions are quarter notes from the bar start; a change on a grace note sits just before its beat
+        const score = (await prepareImporterWithFile('guitarpro8/sound-change-positions.gp')).readScore();
+        const changes: number[][] = [];
+        let bankChanges = 0;
+        for (const bar of score.tracks[0].staves[0].bars) {
+            for (const beat of bar.voices[0].beats) {
+                const instrument = beat.getAutomation(AutomationType.Instrument);
+                if (instrument) {
+                    changes.push([bar.index, beat.index, instrument.value]);
+                }
+                if (beat.getAutomation(AutomationType.Bank)) {
+                    bankChanges++;
+                }
+            }
+        }
+        // all sounds use bank 0
+        expect(bankChanges).toBe(0);
+        expect(changes).toEqual([
+            [1, 2, 0],
+            [2, 1, 25],
+            [3, 3, 0],
+            [4, 1, 25],
+            [5, 1, 0],
+            [6, 2, 25],
+            [7, 1, 0]
+        ]);
+        expect(score.tracks[0].staves[0].bars[7].voices[0].beats[1].graceType).toBe(GraceType.BeforeBeat);
+    });
+
+    it('sound-grace-group', async () => {
+        // the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat
+        const score = (await prepareImporterWithFile('guitarpro8/sound-grace-group.gp')).readScore();
+        const changes: number[][] = [];
+        for (const bar of score.tracks[0].staves[0].bars) {
+            for (const beat of bar.voices[0].beats) {
+                const instrument = beat.getAutomation(AutomationType.Instrument);
+                if (instrument) {
+                    expect(beat.graceType).toBe(GraceType.BeforeBeat);
+                    changes.push([bar.index, beat.index, instrument.value]);
+                }
+            }
+        }
+        expect(changes).toEqual([
+            [0, 1, 0],
+            [1, 2, 25],
+            [2, 2, 0]
+        ]);
+    });
+
+    it('sound-bank-change-in-bar', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/sound-bank-change-in-bar.gp')).readScore();
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+        expect(beat.getAutomation(AutomationType.Bank)?.value).toBe(256);
+        expect(beat.getAutomation(AutomationType.Instrument)?.value).toBe(25);
+    });
+
+    it('sound-drum-kits', async () => {
+        // drum kits differ only by name, their program is 0
+        const score = (await prepareImporterWithFile('guitarpro8/sound-drum-kits.gp')).readScore();
+        expect(score.tracks[1].playbackInfo.program).toBe(0);
+        expect(
+            score.tracks[1].staves[0].bars[1].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
+        ).toBe(0);
     });
 
     it('extend-bar-lines', async () => {
@@ -557,6 +661,20 @@ describe('Gp8ImporterTest', () => {
         expect(checkPercussionStrings(orphan)).toBe(1301);
     });
 
+    it('tuning-alteration', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/tuning-alteration.gp')).readScore();
+        const spellings = score.tracks.map(t => {
+            const tuning = t.staves[0].stringTuning;
+            return tuning.pitches.map(p => p.toString()).join(' ');
+        });
+        expect(spellings).toEqual([
+            'D#4 A#3 F#3 C#3 G#2 D#2',
+            'Eb4 Bb3 Gb3 Db3 Ab2 Eb2',
+            'D#4 A#3 F#3 C#3 G#2 C#2',
+            'E4 B3 G3 D3 A2 E2'
+        ]);
+    });
+
     it('tuning-before-staff', async () =>{
         const reader = await prepareImporterWithFile('guitarpro8/tuning-before-staff.gp');
         const score = reader.readScore();
@@ -564,4 +682,36 @@ describe('Gp8ImporterTest', () => {
         expect(score.stylesheet.tuningDisplayMode).toBe(TuningDisplayMode.Staff);
         
     })
+
+    async function lyricsPlacement(name: string): Promise<LyricsPlacement> {
+        const reader = await prepareImporterWithFile(`guitarpro8/lyrics-placement-${name}.gp`);
+        return reader.readScore().stylesheet.lyricsPlacement;
+    }
+
+    it('lyrics-placement', async () => {
+        expect(await lyricsPlacement('above-score-tab')).toBe(LyricsPlacement.Above);
+        expect(await lyricsPlacement('below-score-tab')).toBe(LyricsPlacement.Below);
+        expect(await lyricsPlacement('below-tab')).toBe(LyricsPlacement.Below);
+        expect(await lyricsPlacement('hide-score-tab')).toBe(LyricsPlacement.Hidden);
+    });
+
+    it('accentuations', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/accentuations.gp')).readScore();
+        const notes = score.tracks[0].staves[0].bars.flatMap(b => b.voices[0].beats.map(beat => beat.notes[0]));
+
+        expect(notes.map(n => n.accentuated)).toEqual([
+            AccentuationType.Normal,
+            AccentuationType.Heavy,
+            AccentuationType.None,
+            AccentuationType.None,
+            AccentuationType.Tenuto
+        ]);
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.None
+        ]);
+    });
 });

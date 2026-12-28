@@ -1,4 +1,5 @@
 import type { Bar } from '@coderline/alphatab/model/Bar';
+import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Chord } from '@coderline/alphatab/model/Chord';
 import type {
     NumberedStaffConfig,
@@ -6,9 +7,12 @@ import type {
     SlashStaffConfig,
     TabStaffConfig
 } from '@coderline/alphatab/model/StaffConfigs';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 
 /**
  * This class describes a single staff within a track. There are instruments like pianos
@@ -141,7 +145,22 @@ export class Staff {
      */
     public standardNotationLineCount: number = Staff.DefaultStandardNotationLineCount;
 
+    /**
+     * The verses of lyrics sung on this staff, null if the staff has none.
+     * @remarks
+     * The verses of one voice are drawn in rows in the order of this list.
+     * @since 1.10.0
+     */
+    public lyrics: Lyrics[] | null = null;
+
+    /**
+     * The role of this staff within its track. Only {@link StaffRole.Regular} staves are played.
+     * @since 1.10.0
+     */
+    public role: StaffRole = StaffRole.Regular;
+
     private _filledVoices: Set<number> = new Set<number>([0]);
+    private _pendingLyricsBeats: Beat[] | null = null;
 
     /**
      * The indexes of the non-empty voices in this staff..
@@ -161,12 +180,93 @@ export class Staff {
             this.showTablature = false;
         }
 
-        for (let i: number = 0, j: number = this.bars.length; i < j; i++) {
+        if (this.bars.length > 0) {
+            ModelUtils.ensureFirstBeat(this.bars[0]);
+        }
+        // ties into later bars must be linked before a beat is finished (e.g. the SongBook bend conversion)
+        for (let i = 0, j = this.bars.length; i < j; i++) {
+            // the last beat of a bar links to the first beat of the next bar
+            if (i + 1 < j) {
+                ModelUtils.ensureFirstBeat(this.bars[i + 1]);
+            }
+            this.bars[i].chain(sharedDataBag);
+        }
+        this._filledVoices.clear();
+        this._filledVoices.add(0);
+        for (let i = 0, j = this.bars.length; i < j; i++) {
             this.bars[i].finish(settings, sharedDataBag);
             for (const v of this.bars[i].filledVoices) {
                 this._filledVoices.add(v);
             }
         }
+
+        const verses = this.lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                verse.staff = this;
+            }
+        }
+        const pendingLyricsBeats = this._pendingLyricsBeats;
+        if (pendingLyricsBeats !== null) {
+            this._pendingLyricsBeats = null;
+            for (const beat of pendingLyricsBeats) {
+                beat.applyPendingLyrics();
+            }
+        }
+    }
+
+    /**
+     * Registers a finished beat whose lyrics were assigned through the deprecated `Beat.lyrics` before it was
+     * finished. They are moved into the verses at the end of {@link finish}, when all beats are mapped.
+     * @internal
+     */
+    public addPendingLyrics(beat: Beat): void {
+        let beats = this._pendingLyricsBeats;
+        if (beats === null) {
+            beats = [];
+            this._pendingLyricsBeats = beats;
+        }
+        beats.push(beat);
+    }
+
+    /**
+     * Gets a verse of a voice by its position among the verses of this voice. Missing verses up to it are
+     * added with the given start bar.
+     * @param voice The index of the voice.
+     * @param rank The position of the verse among the verses of the voice.
+     * @param startBar The start bar of added verses.
+     * @internal
+     */
+    public getOrAddVerse(voice: number, rank: number, startBar: number): Lyrics {
+        let verses = this.lyrics;
+        if (verses === null) {
+            verses = [];
+            this.lyrics = verses;
+        }
+        let current = 0;
+        for (const existing of verses) {
+            if (existing.voice === voice) {
+                if (current === rank) {
+                    return existing;
+                }
+                current++;
+            }
+        }
+        while (current < rank) {
+            verses.push(this._createVerse(voice, startBar));
+            current++;
+        }
+        const verse = this._createVerse(voice, startBar);
+        verses.push(verse);
+        return verse;
+    }
+
+    private _createVerse(voice: number, startBar: number): Lyrics {
+        const verse = new Lyrics();
+        verse.voice = voice;
+        verse.startBar = startBar;
+        verse.staff = this;
+        return verse;
     }
 
     public addChord(chordId: string, chord: Chord): void {

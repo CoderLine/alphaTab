@@ -1,5 +1,4 @@
-import type { OutputOptions } from 'rollup';
-import { defineConfig } from 'vite';
+import { defineConfig, type Rollup } from 'vite';
 import { addDts, defaultBuildUserConfig, esm } from '../tooling/src/vite';
 
 export default defineConfig(() => {
@@ -8,7 +7,7 @@ export default defineConfig(() => {
     esm(config, import.meta.dirname, 'index', 'src/index.tsx', { withMin: false });
     // the bundler drops module-level directives, so the client boundary for React Server Components
     // is added to the output; the licence comment may precede it
-    for (const output of config.build!.rollupOptions!.output as OutputOptions[]) {
+    for (const output of config.build!.rollupOptions!.output as Rollup.OutputOptions[]) {
         output.banner = "'use client';";
     }
     // the tsconfig path aliases would otherwise bundle alphaTab's source

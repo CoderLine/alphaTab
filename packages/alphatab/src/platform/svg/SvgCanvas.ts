@@ -1,10 +1,15 @@
 /** biome-ignore-all lint/style/useTemplate: String concatenation is more efficient */
+import { Environment } from '@coderline/alphatab/Environment';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
+import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
-import { SvgBuffer } from '@coderline/alphatab/platform/svg/SvgBuffer';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -12,7 +17,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 export abstract class SvgCanvas implements ICanvas {
-    protected readonly buffer: SvgBuffer = new SvgBuffer();
+    protected readonly buffer: StringBuilder = new StringBuilder();
 
     private _currentPath: string = '';
     private _currentPathIsEmpty: boolean = true;
@@ -34,11 +39,27 @@ export abstract class SvgCanvas implements ICanvas {
     public textBaseline: TextBaseline = TextBaseline.Top;
     public settings!: Settings;
 
-    public destroy() {}
+    /**
+     * The first text engine alphaTab ships with which is available here, `null` if none is. Resolved on the first
+     * measurement which needs it.
+     */
+    private _builtInMeasurer: ITextMeasurer | null = null;
+    private _isBuiltInMeasurerResolved: boolean = false;
+    private _skiaMeasurer: SkiaTextMeasurer | null = null;
+
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
+
+    public destroy() {
+        this._skiaMeasurer?.destroy();
+        this._skiaMeasurer = null;
+        this._builtInMeasurer = null;
+        this._isBuiltInMeasurerResolved = false;
+    }
 
     public beginRender(width: number, height: number): void {
         this.scale = this.settings.display.scale;
-        this.buffer.reset(
+        this.buffer.clear();
+        this.buffer.append(
             `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${width | 0}px" height="${
                 height | 0
             }px" class="at-surface-svg">`
@@ -58,7 +79,7 @@ export abstract class SvgCanvas implements ICanvas {
 
     public endRender(): unknown {
         this.buffer.append('</svg>');
-        return this.buffer.build();
+        return this.buffer.toString();
     }
 
     public fillRect(x: number, y: number, w: number, h: number): void {
@@ -128,8 +149,7 @@ export abstract class SvgCanvas implements ICanvas {
         this._currentPathIsEmpty = false;
         const s = this.scale;
         if (s === 1) {
-            this._currentPath +=
-                ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
+            this._currentPath += ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
         } else {
             this._currentPath += ` C${cp1X * s},${cp1Y * s},${cp2X * s},${cp2Y * s},${x * s},${y * s}`;
         }
@@ -269,17 +289,42 @@ export abstract class SvgCanvas implements ICanvas {
         }
     }
 
-    public measureText(text: string) {
+    /**
+     * Measures with the {@link Environment.textMeasurer}, unless it hands the font back, else with the first
+     * built-in text engine available here, else with the font size tables.
+     */
+    public measureText(text: string): MeasuredText {
+        const result = this._measured;
         if (!text) {
-            return new MeasuredText(0, 0);
+            result.width = 0;
+            result.height = 0;
+            result.ascent = 0;
+            result.descent = 0;
+            return result;
         }
-        return FontSizes.measureString(
-            text,
-            this.font.families,
-            this.font.size,
-            this.font.style,
-            this.font.weight
-        );
+        const font = this.font;
+        const custom = Environment.textMeasurer;
+        if (custom !== null && custom.measureText(text, font, result)) {
+            return result;
+        }
+        const builtIn = this._getBuiltInMeasurer();
+        if (builtIn === null || !builtIn.measureText(text, font, result)) {
+            FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
+        }
+        return result;
+    }
+
+    private _getBuiltInMeasurer(): ITextMeasurer | null {
+        if (!this._isBuiltInMeasurerResolved) {
+            this._isBuiltInMeasurerResolved = true;
+            /*@target web*/
+            this._builtInMeasurer = Canvas2dTextMeasurer.create();
+            if (this._builtInMeasurer === null && SkiaCanvas.isAvailable()) {
+                this._skiaMeasurer = new SkiaTextMeasurer();
+                this._builtInMeasurer = this._skiaMeasurer;
+            }
+        }
+        return this._builtInMeasurer;
     }
 
     public abstract fillMusicFontSymbol(

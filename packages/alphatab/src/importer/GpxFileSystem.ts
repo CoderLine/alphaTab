@@ -104,7 +104,7 @@ export class GpxFileSystem {
                 } else {
                     // on raw content we need to read the data from the source buffer
                     const size: number = src.readBitsReversed(2);
-                    for (let i: number = 0; i < size; i++) {
+                    for (let i = 0; i < size; i++) {
                         uncompressed.writeByte(src.readByte());
                     }
                 }
@@ -232,7 +232,7 @@ export class GpxFileSystem {
      */
     private _getString(data: Uint8Array, offset: number, length: number): string {
         let buf: string = '';
-        for (let i: number = 0; i < length; i++) {
+        for (let i = 0; i < length; i++) {
             const code: number = data[offset + i] & 0xff;
             if (code === 0) {
                 break;

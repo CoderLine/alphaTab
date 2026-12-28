@@ -1,13 +1,18 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { FullBarCenteringMode } from '@coderline/alphatab/model/RenderStylesheet';
 import type { TupletGroup } from '@coderline/alphatab/model/TupletGroup';
-import { VoiceSubElement } from '@coderline/alphatab/model/Voice';
+import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
-import type { BeatContainerGlyphBase } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
+import {
+    BeatContainerGlyph,
+    type BeatContainerGlyphBase
+} from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
 import type { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
@@ -62,11 +67,11 @@ export class MultiVoiceContainerGlyph extends Glyph {
 
     /**
      * `true` when every voice/track/staff contributes exactly one beat, of uniform duration,
-     * spanning the bar's entire duration - i.e. a single full-bar note/rest. Common engraving
-     * practice centers such notes horizontally within the bar rather than anchoring them right
-     * after the pre-beat content (Behind Bars, p. 41; see #2464).
+     * spanning the bar's entire duration - i.e. the bar holds a single beat per voice that fills it.
+     * Traditional engraving centers such notes horizontally within the bar rather than anchoring them
+     * right after the pre-beat content (Behind Bars, p. 41; see #2464).
      */
-    private _isCenteredFullBar(): boolean {
+    private _isFullBarBeat(): boolean {
         // single spring which starts at start and spans the whole bar?
         // also ensure we do not have any grace notes
         const masterBar = this.renderer.bar.masterBar;
@@ -81,34 +86,58 @@ export class MultiVoiceContainerGlyph extends Glyph {
         return spring.allDurations.size === 1 && spring.longestDuration === masterBar.calculateDuration(false);
     }
 
+    /**
+     * `true` when the voice is a bar rest: a sole whole rest filling the bar in any time signature, drawn by
+     * the beat's own container. A bar rest is centered in the free space of its bar regardless of other voices
+     * and staves (Behind Bars, pp. 159-160).
+     */
+    private static _isBarRest(beatGlyphs: BeatContainerGlyphBase[], voice: Voice): boolean {
+        if (beatGlyphs.length !== 1) {
+            return false;
+        }
+        const beat = voice.beats[0];
+        // multi-bar rests and numbered dashes use containers of their own
+        return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].isContainerOf(beat);
+    }
+
     private _scaleToForce(force: number): void {
-        this.width = this.renderer.layoutingInfo.calculateVoiceWidth(force);
+        const layoutingInfo = this.renderer.layoutingInfo;
+        this.width = layoutingInfo.calculateVoiceWidth(force);
 
-        if (this._isCenteredFullBar()) {
-            // Sole full-bar beat: keep x=0/width=full-bar so bounds lookups, hit-testing and
-            // skyline emission still span the whole bar, and shift only the ink via
-            // applyCenterOffset instead of moving the container itself (which would leave the
-            // bar's left portion outside this beat's bounds).
+        const bar = this.renderer.bar;
+        const centeringMode = bar.staff.track.score.stylesheet.fullBarCenteringMode;
+        const centerFullBarBeats = centeringMode === FullBarCenteringMode.NotesAndRests && this._isFullBarBeat();
+        // centred between the bar header content (or start barline) and the end barline
+        const centerTarget = (this.width - layoutingInfo.preBeatTrailingSpace) / 2;
 
-            // centred between the bar header content (or start barline) and the end barline
-            const target = (this.width - this.renderer.layoutingInfo.preBeatTrailingSpace) / 2;
-            for (const beatGlyphs of this.beatGlyphs) {
-                if (beatGlyphs.length === 0) {
-                    continue;
-                }
+        let positions: number[] | null = null;
+        for (let voiceIndex = 0; voiceIndex < this.beatGlyphs.length; voiceIndex++) {
+            const beatGlyphs = this.beatGlyphs[voiceIndex];
+            if (beatGlyphs.length === 0) {
+                continue;
+            }
+
+            if (
+                centerFullBarBeats ||
+                (centeringMode !== FullBarCenteringMode.None &&
+                    MultiVoiceContainerGlyph._isBarRest(beatGlyphs, bar.voices[voiceIndex]))
+            ) {
+                // Sole full-bar beat: keep x=0/width=full-bar so bounds lookups, hit-testing and
+                // skyline emission still span the whole bar, and shift only the ink via
+                // applyCenterOffset instead of moving the container itself (which would leave the
+                // bar's left portion outside this beat's bounds).
                 const soleBeatGlyph = beatGlyphs[0];
                 soleBeatGlyph.x = 0;
-                soleBeatGlyph.applyCenterOffset(target);
+                soleBeatGlyph.applyCenterOffset(centerTarget);
                 soleBeatGlyph.scaleToWidth(this.width);
                 this._emitBeatContainerSkyline(soleBeatGlyph);
+                continue;
             }
-            return;
-        }
 
-        const layoutingInfo = this.renderer.layoutingInfo;
-        const positions = layoutingInfo.buildOnTimePositions(force);
-        for (const beatGlyphs of this.beatGlyphs) {
-            for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+            if (positions === null) {
+                positions = layoutingInfo.buildOnTimePositions(force);
+            }
+            for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                 const currentBeatGlyph = beatGlyphs[i];
 
                 switch (currentBeatGlyph.graceType) {
@@ -116,71 +145,22 @@ export class MultiVoiceContainerGlyph extends Glyph {
                         currentBeatGlyph.x = positions[currentBeatGlyph.spring!.index] - currentBeatGlyph.onTimeX;
                         break;
                     default:
-                        const graceDisplayStart = currentBeatGlyph.graceGroup!.beats[0].absoluteDisplayStart;
-                        const graceGroupId = currentBeatGlyph.graceGroup!.id;
-                        const graceTargetSpring = layoutingInfo.springs.get(graceDisplayStart);
-                        // placement for proper grace notes which have a following note
-                        if (currentBeatGlyph.graceGroup!.isComplete && graceTargetSpring !== undefined) {
-                            currentBeatGlyph.x = positions[graceTargetSpring.index] - currentBeatGlyph.onTimeX;
-
-                            const graceSprings = this.renderer.layoutingInfo.allGraceRods.get(graceGroupId)!;
-
+                        const graceGroup = currentBeatGlyph.graceGroup!;
+                        const firstGraceBeat = graceGroup.beats[0];
+                        const graceTargetSpring = layoutingInfo.springs.get(firstGraceBeat.absoluteDisplayStart);
+                        // a group ending the bar stands right before the bar line in all voices and staves
+                        let graceEnd = this.width;
+                        if (graceTargetSpring !== undefined) {
                             // get the pre beat stretch of this voice/staff, not the
                             // shared space. This way we use the potentially empty space (see discussions/1092).
-                            const afterGraceBeat =
-                                currentBeatGlyph.graceGroup!.beats[currentBeatGlyph.graceGroup!.beats.length - 1]
-                                    .nextBeat;
-                            const preBeatStretch = afterGraceBeat
-                                ? this.renderer.layoutingInfo.getPreBeatSize(afterGraceBeat)
-                                : 0;
-
-                            // move right in front to the note
-                            currentBeatGlyph.x -= preBeatStretch;
-                            // respect the post beat width of the grace note
-                            currentBeatGlyph.x -= graceSprings[currentBeatGlyph.graceIndex].postSpringWidth;
-                            // shift to right position of the particular grace note
-
-                            currentBeatGlyph.x += graceSprings[currentBeatGlyph.graceIndex].graceBeatWidth;
-                            // move the whole group again forward for cases where another track has e.g. 3 beats and here we have only 2.
-                            // so we shift the whole group of this voice to stick to the end of the group.
-                            const lastGraceSpring = graceSprings[currentBeatGlyph.graceGroup!.beats.length - 1];
-                            currentBeatGlyph.x -= lastGraceSpring.graceBeatWidth;
-                        } else {
-                            // placement for improper grace beats where no beat in the same bar follows
-                            const graceSpring = this.renderer.layoutingInfo.incompleteGraceRods.get(graceGroupId)!;
-                            const ownPreBeatWidth = graceSpring[currentBeatGlyph.graceIndex].preBeatWidth;
-
-                            if (i > 0) {
-                                if (currentBeatGlyph.graceIndex === 0) {
-                                    // we place the grace beat directly after the content of the previous one
-                                    // (its on-time position plus the post-beat size the spacing reserves for it).
-                                    // the previous beat width is not used as it is resized to this gap below
-                                    // which would cause flickers on resizing
-                                    const previous = beatGlyphs[i - 1];
-                                    const previousSpring = this.renderer.layoutingInfo.springs.get(
-                                        previous.absoluteDisplayStart
-                                    );
-                                    currentBeatGlyph.x =
-                                        previous.graceType === GraceType.None && previousSpring
-                                            ? previous.x +
-                                              previous.onTimeX +
-                                              previousSpring.postSpringWidth +
-                                              this.renderer.layoutingInfo.beatContentPadding
-                                            : previous.x + previous.width;
-                                } else {
-                                    // the following grace beats are placed by their rods, after the previous grace beat
-                                    const previous = beatGlyphs[i - 1];
-                                    currentBeatGlyph.x =
-                                        previous.x +
-                                        previous.onTimeX +
-                                        graceSpring[currentBeatGlyph.graceIndex - 1].postSpringWidth +
-                                        ownPreBeatWidth -
-                                        currentBeatGlyph.onTimeX;
-                                }
-                            } else {
-                                currentBeatGlyph.x = ownPreBeatWidth - currentBeatGlyph.onTimeX;
-                            }
+                            const preBeatStretch = graceGroup.isComplete
+                                ? layoutingInfo.getPreBeatSize(graceGroup.beats[graceGroup.beats.length - 1].nextBeat!)
+                                : graceTargetSpring.preBeatWidth;
+                            graceEnd = positions[graceTargetSpring.index] - preBeatStretch;
                         }
+
+                        const graceRod = layoutingInfo.getGraceRod(graceGroup.beats[currentBeatGlyph.graceIndex]);
+                        currentBeatGlyph.x = graceEnd - graceRod.graceBeatWidth - currentBeatGlyph.onTimeX;
                         break;
                 }
 
@@ -205,45 +185,91 @@ export class MultiVoiceContainerGlyph extends Glyph {
 
     private _emitBeatContainerSkyline(beatContainer: BeatContainerGlyphBase): void {
         const renderer = this.renderer;
-        const rendererBottom = renderer.height;
         const base = this.x + beatContainer.x;
-        const containerTop = beatContainer.getBoundingBoxTop();
-        const containerBottom = beatContainer.getBoundingBoxBottom();
-        const topOver = !Number.isNaN(containerTop) && containerTop < 0;
-        const botOver = !Number.isNaN(containerBottom) && containerBottom > rendererBottom;
-
-        // Notehead extent (PreNotes..PostNotes), not slot width (which includes spring spacing).
-        if (topOver || botOver) {
-            const xStart = base + beatContainer.getBeatX(BeatXPosition.PreNotes, false);
-            const xEnd = base + beatContainer.getBeatX(BeatXPosition.PostNotes, false);
-            if (xEnd > xStart) {
-                if (topOver) {
-                    renderer.insertSkylineTop(xStart, xEnd, containerTop * -1);
-                }
-                if (botOver) {
-                    renderer.insertSkylineBottom(xStart, xEnd, containerBottom - rendererBottom);
-                }
-            }
+        if (renderer.tracesContent) {
+            this._emitTracedBeat(beatContainer, base);
+            return;
         }
-
+        // Notehead extent (PreNotes..PostNotes), not slot width (which includes spring spacing).
+        renderer.insertSkylineBox(
+            base + beatContainer.getBeatX(BeatXPosition.PreNotes, false),
+            base + beatContainer.getBeatX(BeatXPosition.PostNotes, false),
+            beatContainer.getNotesBoundingBoxTop(),
+            beatContainer.getNotesBoundingBoxBottom()
+        );
         const pending = beatContainer.pendingEffectOverflowsOrNull;
-        if (pending && pending.length > 0) {
-            const pendingXStart = base;
-            const pendingXEnd = base + beatContainer.width;
-            if (pendingXEnd > pendingXStart) {
-                for (const r of pending) {
-                    if (r.minY < 0) {
-                        renderer.insertSkylineTop(pendingXStart, pendingXEnd, r.minY * -1);
-                    }
-                    if (r.maxY > rendererBottom) {
-                        renderer.insertSkylineBottom(pendingXStart, pendingXEnd, r.maxY - rendererBottom);
-                    }
-                }
+        if (pending) {
+            for (let i = 0; i < pending.length; i++) {
+                renderer.insertSkylineBox(base, base + beatContainer.width, pending[i].minY, pending[i].maxY);
             }
         }
 
         beatContainer.emitSkyline(base);
         renderer.emitBeatSkyline(beatContainer);
+    }
+
+    /**
+     * Writes what the beat draws as boxes, left to right, into the skyline and, but for a numbered dash, into the
+     * renderer's {@link BarRendererBase.obstacles}: what stands before the accidentals, the accidentals with the
+     * parentheses opening before them, then the notes or the rest together with the marks stacked on them.
+     */
+    private _emitTracedBeat(beatContainer: BeatContainerGlyphBase, base: number): void {
+        const pre = base + beatContainer.getBeatX(BeatXPosition.PreNotes, false);
+        const accidentals = base + beatContainer.getAccidentalsX();
+        const on = base + beatContainer.getBeatX(BeatXPosition.OnNotes, false);
+        const post = base + beatContainer.getBeatX(BeatXPosition.PostNotes, false);
+        const beat = beatContainer instanceof BeatContainerGlyph ? beatContainer.beat : null;
+        const rest = beat === null || beat.isRest;
+        const notes =
+            (rest || beat!.graceType !== GraceType.None ? 0 : 2) + (rest || beat!.duration < Duration.Half ? 0 : 1);
+        const voice = beat !== null ? beat.voice.index : -1;
+        const index = beat !== null ? beat.index : -1;
+        this._emitTracedBox(
+            pre,
+            accidentals,
+            beatContainer.getPreNotesExtent(true, true),
+            beatContainer.getPreNotesExtent(true, false),
+            voice,
+            0,
+            index
+        );
+        this._emitTracedBox(
+            accidentals,
+            on,
+            beatContainer.getPreNotesExtent(false, true),
+            beatContainer.getPreNotesExtent(false, false),
+            voice,
+            0,
+            index
+        );
+        this._emitTracedBox(
+            on,
+            post,
+            beatContainer.getMarkedOnNotesExtent(true),
+            beatContainer.getMarkedOnNotesExtent(false),
+            voice,
+            notes,
+            index
+        );
+        beatContainer.emitSkyline(base);
+        this.renderer.emitBeatSkyline(beatContainer);
+    }
+
+    /** Writes one box of {@link _emitTracedBeat} into the skyline and, but for `voice` −1, into the obstacles. */
+    private _emitTracedBox(
+        left: number,
+        right: number,
+        top: number,
+        bottom: number,
+        voice: number,
+        kind: number,
+        index: number
+    ): void {
+        const renderer = this.renderer;
+        renderer.insertSkylineBox(left, right, top, bottom);
+        if (voice >= 0) {
+            renderer.addObstacle(left, right, top, bottom, voice, kind, index);
+        }
     }
 
     public registerLayoutingInfo(info: BarLayoutingInfo): void {
@@ -374,10 +400,9 @@ export class MultiVoiceContainerGlyph extends Glyph {
         }
         // containers without a beat (e.g. numbered dashes) can precede the beat's container
         const beatGlyphs = allBeatGlyphs[voice.index];
-        const id = beat.id;
         for (let i = beat.index, j = beatGlyphs.length; i < j; i++) {
             const container = beatGlyphs[i];
-            if (container.beatId === id) {
+            if (container.isContainerOf(beat)) {
                 return container;
             }
         }
@@ -462,7 +487,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
             const voice = this.renderer.bar.voices[v];
             const previousColor = ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, voice, true);
             try {
-                for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+                for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                     beatGlyphs[i].paint(x, y, canvas);
                 }
             } finally {

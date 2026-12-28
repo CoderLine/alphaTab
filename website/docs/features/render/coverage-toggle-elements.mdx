@@ -25,7 +25,7 @@ Every enum entry maps to one rendered piece of the score. The categories fall in
 
 - **Score info** — `ScoreTitle`, `ScoreSubTitle`, `ScoreArtist`, `ScoreAlbum`, `ScoreWords`, `ScoreMusic`, `ScoreWordsAndMusic`, `ScoreCopyright`.
 - **Track chrome** — `TrackNames`, `GuitarTuning`, `BarNumber`, `ChordDiagrams`, `ChordDiagramFretboardNumbers`, `RepeatCount`.
-- **Effect bands** — `EffectAlternateEndings`, `EffectChordNames`, `EffectDynamics`, `EffectFermata`, `EffectFingering`, `EffectHarmonics`, `EffectLetRing`, `EffectLyrics`, `EffectMarker`, `EffectOttavia`, `EffectPalmMute`, `EffectPickSlide`, `EffectPickStroke`, `EffectSlightBeatVibrato`, `EffectSlightNoteVibrato`, `EffectTap`, `EffectTempo`, `EffectText`, `EffectTrill`, `EffectTripletFeel`, `EffectWhammyBar`, `EffectWideBeatVibrato`, `EffectWideNoteVibrato`, `EffectLeftHandTap`, `EffectFreeTime`, `EffectSustainPedal`, `EffectGolpe`, `EffectWahPedal`, `EffectBeatBarre`, `EffectNoteOrnament`, `EffectRasgueado`, `EffectDirections`, `EffectBeatTimer`, `EffectCapo`, `EffectCrescendo`, `EffectFadeIn`.
+- **Effect bands** — `EffectAlternateEndings`, `EffectChordNames`, `EffectDynamics`, `EffectFermata`, `EffectFingering`, `EffectHarmonics`, `EffectLetRing`, `EffectLyrics`, `EffectMarker`, `EffectOttavia`, `EffectPalmMute`, `EffectPickSlide`, `EffectPickStroke`, `EffectSlightBeatVibrato`, `EffectSlightNoteVibrato`, `EffectTap`, `EffectTempo`, `EffectText`, `EffectTrill`, `EffectTripletFeel`, `EffectWhammyBar`, `EffectWideBeatVibrato`, `EffectWideNoteVibrato`, `EffectLeftHandTap`, `EffectFreeTime`, `EffectSustainPedal`, `EffectGolpe`, `EffectWahPedal`, `EffectBeatBarre`, `EffectNoteOrnament`, `EffectRasgueado`, `EffectDirections`, `EffectBeatTimer`, `EffectCapo`, `EffectCrescendo`, `EffectFadeIn`, `EffectArticulations`.
 - **Notation glyphs** — `ScoreBendSlur`, `EffectWhammyBarLine`, `EffectNumberedNotationKeySignature`, `EffectHammerOnPullOffText`, `EffectSlideText`, `ParenthesisOnTiedBends`, `TabNotesOnTiedBends`, `ZerosOnDiveWhammys`.
 
 `ZerosOnDiveWhammys` is off by default; every other entry is on by default.
@@ -78,6 +78,6 @@ api.render();
 - [`NotationElement`](/docs/reference/types/notationelement) — the full enumeration with every value.
 - [`notation.elements`](/docs/reference/settings/notation/elements) — the setting reference.
 - [Effects and articulations](./coverage-effects-articulations) — the effect bands you can flip individually.
-- [Dynamics, hairpins, and accents](./coverage-dynamics) — hide dynamics with the granular `EffectDynamics` toggle, or use the stylesheet-wide [`hideDynamics`](./hide-dynamics) shortcut.
+- [Dynamics, hairpins, and accents](./coverage-dynamics) — hide dynamics with the granular `EffectDynamics` toggle or the stylesheet-wide [`hideDynamics`](./hide-dynamics) shortcut, and accents and staccato marks with `EffectArticulations`.
 - [Hiding dynamics](./hide-dynamics) — the score-wide stylesheet shortcut for the dynamics category.
 - [`updateSettings`](/docs/reference/api/updatesettings) and [`render`](/docs/reference/api/render) — the API surface used when flipping toggles after load.

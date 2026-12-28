@@ -2,6 +2,7 @@
  * Per-beat effect overflow ranges live on each BeatContainerGlyphBase as
  * `pendingEffectOverflows`.
  */
+import { Beat } from '@coderline/alphatab/model/Beat';
 import type { BeatEffectOverflow } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { MultiBarRestBeatContainerGlyph } from '@coderline/alphatab/rendering/MultiBarRestBeatContainerGlyph';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ describe('PendingBeatEffects', () => {
     it('MultiBarRestBeatContainerGlyph inherits pendingEffectOverflows as an empty array', () => {
         const c = new MultiBarRestBeatContainerGlyph();
         expect(c.pendingEffectOverflows.length).toBe(0);
-        expect(c.beatId).toBe(-1);
+        expect(c.isContainerOf(new Beat())).toBe(false);
     });
 
     it('pendingEffectOverflows accepts push and preserves insertion order', () => {

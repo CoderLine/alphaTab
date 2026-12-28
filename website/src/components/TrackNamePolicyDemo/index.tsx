@@ -79,28 +79,14 @@ export const TrackNamePolicyDemo: React.FC<TrackNamePolicyDemoProps> = ({
   api.render();
 });`;
 
-  const selectStyle: React.CSSProperties = {
-    padding: "0.25rem 0.5rem",
-    marginLeft: "0.5rem",
-  };
-
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "1rem",
-          marginBottom: "0.75rem",
-          alignItems: "center",
-        }}
-      >
+      <div className="demo-controls">
         <label>
           Policy
           <select
             value={policy}
             onChange={(e) => setPolicy(e.target.value as PolicyName)}
-            style={selectStyle}
           >
             <option value="Hidden">Hidden</option>
             <option value="FirstSystem">FirstSystem</option>
@@ -112,7 +98,6 @@ export const TrackNamePolicyDemo: React.FC<TrackNamePolicyDemoProps> = ({
           <select
             value={mode}
             onChange={(e) => setMode(e.target.value as ModeName)}
-            style={selectStyle}
           >
             <option value="FullName">FullName</option>
             <option value="ShortName">ShortName</option>
@@ -125,7 +110,6 @@ export const TrackNamePolicyDemo: React.FC<TrackNamePolicyDemoProps> = ({
             onChange={(e) =>
               setOrientation(e.target.value as OrientationName)
             }
-            style={selectStyle}
           >
             <option value="Horizontal">Horizontal</option>
             <option value="Vertical">Vertical</option>

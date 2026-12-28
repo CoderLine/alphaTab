@@ -6,7 +6,11 @@ export const dy: PropertyDefinition = {
     property: 'dy',
     snippet: 'dy $1$0',
     shortDescription: 'Dynamics',
-    longDescription: `Defines the play dynamics for this beat.`,
+    longDescription: `
+    Defines the dynamics of this beat and all following beats of the voice.
+
+    The marking is drawn below the beat. On a rest, it is drawn at the next note. The same dynamics written again are not
+    drawn again. Every voice starts with \`f\`. Beats before the first marking show no marking.`,
     signatures: [
         {
             parameters: [

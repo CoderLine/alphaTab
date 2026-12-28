@@ -1,0 +1,164 @@
+---
+title: "Scroll to a bar or section"
+description: "Jump to a section, a bar number or a linked bar of the score with api.scrollToBeat."
+sidebar_custom_props:
+  feature_chapter: scroll
+  feature_order: 15
+keywords:
+  - alphaTab
+  - scroll
+  - scrollToBeat
+  - section list
+  - go to bar
+  - deep link
+---
+
+import { SectionListDemo } from '@site/src/components/SectionListDemo';
+
+In a long song, users look for the solo or for bar 57, not for a place on the page. Give them a list of the sections, a "go to bar" field, or a link that opens the score at a bar. [`api.scrollToBeat(beat)`](/docs/reference/api/scrolltobeat) *(new in 1.10)* shows any beat of the score, with or without a player.
+
+<SectionListDemo />
+
+## Build a section list {#sections}
+
+Many files name the parts of the song. The first bar of each part has a `section` with the text:
+
+```html
+<nav id="sections"></nav>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const sections = document.getElementById('sections');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+api.scoreLoaded.on((score) => {
+  sections.replaceChildren();
+  for (const masterBar of score.masterBars) {
+    if (!masterBar.section) {
+      continue;
+    }
+    const button = document.createElement('button');
+    button.textContent = masterBar.section.text;
+    button.addEventListener('click', () => {
+      const bar = api.tracks[0].staves[0].bars[masterBar.index];
+      api.scrollToBeat(bar.voices[0].beats[0]);
+    });
+    sections.append(button);
+  }
+});
+```
+
+[`api.tracks`](/docs/reference/api/tracks) are the displayed tracks. The first beat of the bar in one of them is enough to show the bar.
+
+## Play from the section {#play}
+
+While the song plays, the score follows the music and scrolls back with the next beat. In a page with a player, move the playback position too:
+
+```html
+<select id="section"></select>
+<button id="play">Play</button>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const select = document.getElementById('section');
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.scoreLoaded.on((score) => {
+  const starts = score.masterBars.filter((masterBar) => masterBar.section);
+  select.replaceChildren(
+    ...starts.map((masterBar) => new Option(masterBar.section.text, masterBar.index)),
+  );
+});
+
+select.addEventListener('change', () => {
+  const bar = api.tracks[0].staves[0].bars[Number(select.value)];
+  api.tickPosition = api.tickCache.getMasterBarStart(bar.masterBar);
+  api.scrollToBeat(bar.voices[0].beats[0]);
+});
+
+document.getElementById('play').addEventListener('click', () => api.playPause());
+```
+
+## Add a "go to bar" field {#go-to-bar}
+
+Bars are counted from 0 in the model and from 1 on the page. The `max` value lets the browser refuse bars the song does not have.
+
+```html
+<form id="go-to-bar">
+  <label>Go to bar <input name="bar" type="number" min="1" required /></label>
+  <button>Go</button>
+</form>
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const form = document.getElementById('go-to-bar');
+const { bar } = form.elements;
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+api.scoreLoaded.on((score) => {
+  bar.max = score.masterBars.length;
+});
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const target = api.tracks[0].staves[0].bars[bar.valueAsNumber - 1];
+  api.scrollToBeat(target.voices[0].beats[0]);
+});
+```
+
+## Open a link to a bar {#link}
+
+With a link like `/song?bar=17`, a teacher sends the class to the right place. The score must be on the page before it can scroll, so wait for the first [`postRenderFinished`](/docs/reference/api/postrenderfinished):
+
+```html
+<div id="alphaTab"></div>
+```
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const barNumber = Number(new URLSearchParams(location.search).get('bar'));
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+});
+
+const unsubscribe = api.postRenderFinished.on(() => {
+  unsubscribe();
+  const bar = api.tracks[0].staves[0].bars[barNumber - 1];
+  if (bar) {
+    api.scrollToBeat(bar.voices[0].beats[0]);
+  }
+});
+```
+
+## Where the bar appears
+
+`scrollToBeat()` uses your scroll settings. The bar goes to the top of the visible area, moved by the [offsets](./scroll-target-and-offsets#offsets). With the [mode](./auto-scroll-modes) `OffScreen`, nothing moves if the bar is already fully visible. The mode `Off` does not matter here: the score scrolls.
+
+The method returns `false` if the bar is not displayed, for example because the page shows only [a range of bars](/docs/features/render/bar-range).
+
+## Where to look next
+
+- [Auto-scroll modes](./auto-scroll-modes) — how the score scrolls while the song plays.
+- [Scroll target and offsets](./scroll-target-and-offsets) — scroll inside a panel, and keep space for a toolbar.
+- [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time) — move the playback position.
+- [Range selection](./range-selection) — select and loop the bars.

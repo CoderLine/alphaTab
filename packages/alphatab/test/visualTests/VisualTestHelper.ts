@@ -1,6 +1,6 @@
 import * as alphaSkiaModule from '@coderline/alphaskia';
 import { AlphaSkiaCanvas, AlphaSkiaImage } from '@coderline/alphaskia';
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Environment } from '@coderline/alphatab/Environment';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
@@ -11,6 +11,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Settings } from '@coderline/alphatab/Settings';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { PixelMatch, PixelMatchOptions } from 'test/visualTests/PixelMatch';
 import { TestUiFacade } from './TestUiFacade';
 
@@ -121,10 +122,10 @@ export class VisualTestHelper {
         const results: RenderFinishedEventArgs[][] = [];
         const totalWidths: number[] = [];
         const totalHeights: number[] = [];
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = runs[runIndex++].width;
+        const platform = new TestPlatformFacade();
+        platform.host.width = runs[runIndex++].width;
 
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         const render = new Promise<void>((resolve, reject) => {
             api.renderStarted.on(_ => {
@@ -143,12 +144,15 @@ export class VisualTestHelper {
                 results[results.length - 1].push(e);
             });
             api.renderer.postRenderFinished.on(() => {
-                if (runIndex < runs.length) {
-                    uiFacade.rootContainer.width = runs[runIndex++].width;
-                    api.triggerResize();
-                } else {
-                    resolve();
-                }
+                // the partials of a layout render in the UI turn after it
+                platform.beginInvoke(() => {
+                    if (runIndex < runs.length) {
+                        platform.host.width = runs[runIndex++].width;
+                        api.triggerResize();
+                    } else {
+                        resolve();
+                    }
+                });
             });
             api.error.on(e => {
                 reject(
@@ -226,6 +230,8 @@ export class VisualTestHelper {
             'font/noto-serif/NotoSerif-Bold.otf',
             'font/noto-serif/NotoSerif-BoldItalic.otf',
             'font/noto-music/NotoMusic-Regular.otf',
+            'font/noto-sans-math/NotoSansMath-Regular.ttf',
+            'font/noto-sans-sc/NotoSansSC-Regular.otf',
             'font/noto-color-emoji/NotoColorEmoji_WindowsCompatible.ttf',
             'font/petaluma/Petaluma.otf'
         ];
@@ -251,18 +257,26 @@ export class VisualTestHelper {
         Environment.highDpiFactor = 1; // test data is in scale 1
         settings.core.enableLazyLoading = false;
 
-        settings.display.resources.tablatureFont.families = ['Noto Sans', 'Noto Music', 'Noto Color Emoji'];
-        settings.display.resources.graceFont.families = ['Noto Sans', 'Noto Music', 'Noto Color Emoji'];
-        settings.display.resources.numberedNotationFont.families = ['Noto Sans', 'Noto Music', 'Noto Color Emoji'];
-        settings.display.resources.numberedNotationGraceFont.families = ['Noto Sans', 'Noto Music', 'Noto Color Emoji'];
+        settings.display.resources.tablatureFont.families = VisualTestHelper._testFontFamilies('Noto Sans');
+        settings.display.resources.graceFont.families = VisualTestHelper._testFontFamilies('Noto Sans');
+        settings.display.resources.numberedNotationFont.families = VisualTestHelper._testFontFamilies('Noto Sans');
+        settings.display.resources.numberedNotationGraceFont.families = VisualTestHelper._testFontFamilies('Noto Sans');
 
         for (const f of settings.display.resources.elementFonts.values()) {
             if (f.families.includes('sans-serif')) {
-                f.families = ['Noto Sans', 'Noto Music', 'Noto Color Emoji'];
+                f.families = VisualTestHelper._testFontFamilies('Noto Sans');
             } else {
-                f.families = ['Noto Serif', 'Noto Music', 'Noto Color Emoji'];
+                f.families = VisualTestHelper._testFontFamilies('Noto Serif');
             }
         }
+    }
+
+    /**
+     * The registered test fonts covering every character drawn by the tests, so no font of the operating system is used.
+     * Noto Sans Math also has the accidentals and must come after Noto Music.
+     */
+    private static _testFontFamilies(textFamily: string): string[] {
+        return [textFamily, 'Noto Music', 'Noto Sans Math', 'Noto Sans SC', 'Noto Color Emoji'];
     }
 
     /**
