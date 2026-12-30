@@ -42,7 +42,8 @@ export class RenderingResourcesSerializer {
         'mainglyphcolor',
         'secondaryglyphcolor',
         'scoreinfocolor',
-        'tabunplayablefretcolor'
+        'tabunplayablefretcolor',
+        'additionallyricscolor'
     ]);
     public static read(obj: RenderingResources, reader: IObjectReader): void {
         reader.readRecord(RenderingResourcesSerializer._fields, (id, k, rr) =>
@@ -138,6 +139,9 @@ export class RenderingResourcesSerializer {
             case 25:
                 obj.tabUnplayableFretColor = Color.fromJson(r.readValue())!;
                 return true;
+            case 26:
+                obj.additionalLyricsColor = Color.fromJson(r.readValue())!;
+                return true;
         }
         return false;
     }
@@ -196,6 +200,7 @@ export class RenderingResourcesSerializer {
         w.valueField(23, Color.toJson(obj.secondaryGlyphColor));
         w.valueField(24, Color.toJson(obj.scoreInfoColor));
         w.valueField(25, Color.toJson(obj.tabUnplayableFretColor));
+        w.valueField(26, Color.toJson(obj.additionalLyricsColor));
         w.endObject();
     }
 }

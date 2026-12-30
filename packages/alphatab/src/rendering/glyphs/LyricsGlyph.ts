@@ -33,11 +33,13 @@ export class LyricsGlyph extends EffectGlyph {
     private _heldOffset: number = 0;
 
     public font: Font;
+    private readonly _verses: Lyrics[];
 
-    public constructor(x: number, y: number, beat: Beat, font: Font) {
+    public constructor(x: number, y: number, beat: Beat, font: Font, verses: Lyrics[]) {
         super(x, y);
         this.beat = beat;
         this.font = font;
+        this._verses = verses;
     }
 
     public override doLayout(): void {
@@ -45,11 +47,11 @@ export class LyricsGlyph extends EffectGlyph {
         const renderer = this.renderer;
         const scoreRenderer = renderer.scoreRenderer;
         const layout = scoreRenderer.layout!;
-        const staff = renderer.bar.staff;
+        const staff = this.beat!.voice.bar.staff;
         let rows = layout.lyricsRows.get(staff);
         if (!rows) {
             const spacing = renderer.settings.display.lyricLinesPaddingBetween;
-            rows = LyricsRows.measure(staff, this._measureCanvas(), scoreRenderer.textMeasures, spacing);
+            rows = LyricsRows.measure(staff, this._verses, this._measureCanvas(), scoreRenderer.textMeasures, spacing);
             layout.lyricsRows.set(staff, rows);
         }
         this._rows = rows;
@@ -63,7 +65,7 @@ export class LyricsGlyph extends EffectGlyph {
         const firstSungInBar = beat.lyricsOrdinal === beat.voice.beats[0].lyricsOrdinal;
         let height = 0;
         let rank = 0;
-        for (const verse of staff.lyrics!) {
+        for (const verse of this._verses) {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
@@ -141,7 +143,7 @@ export class LyricsGlyph extends EffectGlyph {
         const oldBaseline = canvas.textBaseline;
         canvas.textBaseline = TextBaseline.Alphabetic;
         let rank = 0;
-        for (const verse of beat.voice.bar.staff.lyrics!) {
+        for (const verse of this._verses) {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
@@ -197,7 +199,7 @@ export class LyricsGlyph extends EffectGlyph {
         const beat = this.beat!;
         const baselines = this._rows!.baselines;
         let rank = 0;
-        for (const verse of beat.voice.bar.staff.lyrics!) {
+        for (const verse of this._verses) {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
@@ -284,8 +286,7 @@ export class LyricsGlyph extends EffectGlyph {
         let anchorEnd: number;
         if (following !== null) {
             end = offset + this._syllableLeft(verse, verse.getSyllableIndex(following), following, walked) - pad;
-            const container = walked.getBeatContainer(following)!;
-            anchorEnd = offset + walked.beatGlyphsStart + container.x + container.onTimeX;
+            anchorEnd = offset + walked.getBeatX(following, BeatXPosition.OnTime);
         } else if (syllable.length > 0) {
             // a word continuing on the next system: one hyphen right after the syllable (Gould p.448)
             end = start + this._rows!.hyphenWidth;
@@ -346,7 +347,7 @@ export class LyricsGlyph extends EffectGlyph {
      * The renderer of a beat following the beats of the given renderer, null if the beat is not in the system.
      */
     private static _rendererInSystem(beat: Beat, current: BarRendererBase): BarRendererBase | null {
-        if (beat.voice.bar === current.bar) {
+        if (beat.voice.bar.index === current.bar.index) {
             return current;
         }
         const next = current.nextRenderer;
@@ -354,7 +355,7 @@ export class LyricsGlyph extends EffectGlyph {
             next === null ||
             !next.isFinalized ||
             next.staff !== current.staff ||
-            next.getBeatContainer(beat) === undefined
+            next.bar.index !== beat.voice.bar.index
         ) {
             return null;
         }
@@ -368,8 +369,7 @@ export class LyricsGlyph extends EffectGlyph {
         if (verse.getConnector(index) === LyricsConnector.Extender) {
             return renderer.getBeatX(beat, BeatXPosition.OnNotes);
         }
-        const container = renderer.getBeatContainer(beat)!;
-        const anchor = renderer.beatGlyphsStart + container.x + container.onTimeX;
+        const anchor = renderer.getBeatX(beat, BeatXPosition.OnTime);
         return anchor - this._rows!.syllableWidth(verse, index) / 2;
     }
 

@@ -235,6 +235,17 @@ const OutputDeviceSelect: React.FC = () => {
     );
 };
 
+const LyricsTrackSelect: React.FC<{ label: string; value: number; onChange: (index: number) => void }> = (props) => {
+    const score = usePlayerSelector((s) => s.currentScore);
+    const options = [{ label: 'Off', value: -1 }];
+    for (const track of score?.tracks ?? []) {
+        if (track.staves.some((staff) => staff.lyrics?.some((verse) => verse.textSyllableCount > 0))) {
+            options.push({ label: `${track.index + 1}. ${track.name}`, value: track.index });
+        }
+    }
+    return <Select {...props} options={options} />;
+};
+
 const SettingRow: React.FC<{ entry: SchemaEntry; settings: SchemaSettings; quick?: boolean }> = ({ entry, settings, quick }) => {
     const value = settings.valueOf(entry);
     const overridden = settings.isOverridden(entry);
@@ -263,6 +274,9 @@ const SettingRow: React.FC<{ entry: SchemaEntry; settings: SchemaSettings; quick
             break;
         case 'number':
             input = <NumberField label={entry.label} value={value as number} min={control.min} max={control.max} step={control.step} onChange={set} />;
+            break;
+        case 'lyricsTrack':
+            input = <LyricsTrackSelect label={entry.label} value={value as number} onChange={set} />;
             break;
         case 'enum':
             input = <Select label={entry.label} value={value as number} options={control.options} onChange={set} />;

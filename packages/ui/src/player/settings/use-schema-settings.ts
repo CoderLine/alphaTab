@@ -1,13 +1,14 @@
 import * as alphaTab from '@coderline/alphatab';
 import type { Settings } from '@coderline/alphatab';
 import { useAlphaTabApi } from '@coderline/alphatab-react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUiEnvironment } from '../../environment';
 import type { PlayerViewSettings } from '../../state/store';
 import { usePlayerControls, usePlayerSelector } from '../PlayerProvider';
 import { usePersistedState } from '../use-persisted-state';
 import { buildQuickEntries, buildSchema, type SchemaEntry, type SchemaGroup, type SettingsEntry, type SettingValue } from './schema';
 
+const SINGER = 'notation.additionalLyricsTrackIndex';
 const RENDER_DEBOUNCE_MS = 120;
 
 type Overrides = Record<string, SettingValue>;
@@ -69,9 +70,20 @@ export function useSchemaSettings({
     const onReloadRef = useRef(onReload);
     onReloadRef.current = onReload;
 
-    const [overrides, setOverrides] = usePersistedState<Overrides>(overridesKey, {});
+    // A track index belongs to one score. Keep it across theme changes but never save it for the next file.
+    const [singer, setSinger] = useState(-1);
+    const [savedOverrides, setOverrides] = usePersistedState<Overrides>(overridesKey, {});
+    const overrides = useMemo(() => singer === -1 ? savedOverrides : { ...savedOverrides, [SINGER]: singer }, [savedOverrides, singer]);
     const overridesRef = useRef(overrides);
     overridesRef.current = overrides;
+
+    useEffect(() => api?.scoreLoaded.on(() => {
+        if (SINGER in overridesRef.current) {
+            api.settings.notation.additionalLyricsTrackIndex = -1;
+            api.updateSettings();
+        }
+        setSinger(-1);
+    }), [api]);
 
     const defaults = useMemo(() => {
         const result: Overrides = {};
@@ -173,6 +185,7 @@ export function useSchemaSettings({
     const setValue = useCallback(
         (entry: SchemaEntry, value: SettingValue) => {
             applyEntry(entry, value);
+            if (entry.id === SINGER) { setSinger(value as number); return; }
             if (entry.effect === 'stylesheet') { return; }
             setOverrides((prev) => {
                 const next = { ...prev };
@@ -207,6 +220,7 @@ export function useSchemaSettings({
             effects.add(entry.effect);
         }
         overridesRef.current = {};
+        setSinger(-1);
         setOverrides({});
         store.resetSettings();
         if (effects.has('midi') || effects.has('renderMidi')) { store.regenerateMidi(); }

@@ -521,20 +521,20 @@ export class EffectBand extends Glyph {
                 return;
         }
 
-        const container = this.renderer.getBeatContainer(beat)!;
+        const anchor = this.renderer.getBeatX(beat, BeatXPosition.OnTime);
         switch (sizing) {
             case EffectBarGlyphSizing.SinglePreBeat:
                 const offsetToBegin = this.renderer.layoutingInfo.getPreBeatSize(beat);
-                g.x = this.renderer.beatGlyphsStart + container.x + container.onTimeX - offsetToBegin;
+                g.x = anchor - offsetToBegin;
                 break;
             case EffectBarGlyphSizing.SingleOnBeat:
             case EffectBarGlyphSizing.GroupedOnBeat:
-                g.x = this.renderer.beatGlyphsStart + container.x + container.onTimeX;
+                g.x = anchor;
                 break;
             case EffectBarGlyphSizing.SingleOnBeatToEnd:
             case EffectBarGlyphSizing.GroupedOnBeatToEnd:
-                g.x = this.renderer.beatGlyphsStart + container.x + container.onTimeX;
-                if (container.isLastOfVoice) {
+                g.x = anchor;
+                if (this.renderer.getBeatContainer(beat)!.isLastOfVoice) {
                     g.width = this.renderer.width - g.x;
                 } else {
                     // shift to the start using the biggest post-beat size of the respective beat

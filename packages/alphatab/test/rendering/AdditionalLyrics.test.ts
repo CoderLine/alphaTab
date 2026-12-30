@@ -1,0 +1,146 @@
+import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
+import type { Score } from '@coderline/alphatab/model/Score';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import { Settings } from '@coderline/alphatab/Settings';
+import { describe, expect, it } from 'vitest';
+
+describe('AdditionalLyricsTests', () => {
+    function song(): Score {
+        return ScoreLoader.loadAlphaTex(`
+            \\track "Bass" \\staff {score} :2 C3 D3
+            \\track "Drums" \\staff {score} \\instrument percussion \\lyrics "RH+RF LH"
+            :4 (42 36) 38 :2 42
+            \\track "Voice" \\staff {score} \\lyrics "One and Two end"
+            C4.8 D4.8 E4.4 r.4 G4.4
+        `);
+    }
+
+    function createRenderer(settings: Settings): ScoreRenderer {
+        settings.core.engine = 'svg';
+        settings.core.enableLazyLoading = false;
+        const renderer = new ScoreRenderer(settings);
+        renderer.width = 900;
+        renderer.error.on(e => {
+            throw e;
+        });
+        return renderer;
+    }
+
+    function render(score: Score, tracks: number[], settings: Settings): string {
+        const renderer = createRenderer(settings);
+        let svg = '';
+        renderer.partialRenderFinished.on(e => {
+            svg += e.renderResult as string;
+        });
+        renderer.renderScore(score, tracks);
+        renderer.destroy();
+        return svg;
+    }
+
+    it('keeps the own lyrics independent and shows the chosen singer once', () => {
+        const score = song();
+        const settings = new Settings();
+        expect(settings.notation.additionalLyricsTrackIndex).toBe(-1);
+        for (const index of [-1, -2, 0, 1, 3]) {
+            settings.notation.additionalLyricsTrackIndex = index;
+            const svg = render(score, [1], settings);
+            expect(svg.includes('>One<')).toBe(false);
+            expect(svg.includes('>RH RF<')).toBe(true);
+        }
+        settings.notation.additionalLyricsTrackIndex = 2;
+        for (const tracks of [[1], [0], [1, 0], [0, 1], [1, 2], [2], [2, 0, 1]]) {
+            const svg = render(score, tracks, settings);
+            const first = svg.indexOf('>One<');
+            expect(first).toBeGreaterThan(-1);
+            expect(svg.indexOf('>One<', first + 1)).toBe(-1);
+            expect(svg.includes('>RH RF<')).toBe(tracks.includes(1));
+        }
+        settings.notation.elements.set(NotationElement.EffectLyrics, false);
+        const lead = render(score, [1], settings);
+        expect(lead.includes('>One<')).toBe(true);
+        expect(lead.includes('>RH RF<')).toBe(false);
+        expect(render(score, [1, 2], settings).includes('>One<')).toBe(false);
+        settings.notation.elements.set(NotationElement.EffectAdditionalLyrics, false);
+        expect(render(score, [1], settings).includes('>One<')).toBe(false);
+        settings.notation.elements.clear();
+        score.stylesheet.lyricsPlacement = LyricsPlacement.Hidden;
+        expect(render(score, [1], settings).includes('>One<')).toBe(false);
+    });
+
+    it('interpolates between anchors and from the last beat to the barline', () => {
+        const score = song();
+        const settings = new Settings();
+        settings.notation.additionalLyricsTrackIndex = 2;
+        const renderer = createRenderer(settings);
+        renderer.renderScore(score, [1]);
+        const bar = renderer.layout!.systems[0].allStaves[0].barRenderers[0];
+        const voice = score.tracks[2].staves[0].bars[0].voices[0];
+        const glyphs = bar.bottomEffects.getBand(voice, 'EffectAdditionalLyrics')!.glyphs;
+        const beats = bar.bar.voices[0].beats;
+        const first = bar.getBeatX(beats[0], BeatXPosition.OnTime);
+        const second = bar.getBeatX(beats[1], BeatXPosition.OnTime);
+        const last = bar.getBeatX(beats[2], BeatXPosition.OnTime);
+        expect(glyphs.length).toBe(4);
+        expect(glyphs[0].x).toBeCloseTo(first, 4);
+        expect(glyphs[2].x).toBeCloseTo(second, 4);
+        expect(glyphs[1].x).toBeCloseTo((first + second) / 2, 4);
+        expect(glyphs[3].x).toBeCloseTo((last + bar.beatGlyphsStart + bar.voiceContainer.width) / 2, 4);
+        renderer.destroy();
+    });
+
+    it('uses the first staff with text and keeps equal beat distances on resize', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Guitar" \\staff {score} :4 C4 C4 C4 C4
+            \\track "Choir" \\staff {score} C4.1
+            \\staff {score} \\lyrics "One extraordinary word" :8 C5 D5 E5 r :2 G5
+            \\staff {score} \\lyrics "Other" C4.1
+        `);
+        const settings = new Settings();
+        settings.notation.additionalLyricsTrackIndex = 1;
+        const renderer = createRenderer(settings);
+        renderer.renderScore(score, [0]);
+        const staff = score.tracks[1].staves[1];
+        expect(renderer.layout!.additionalLyricsStaff === staff).toBe(true);
+        const rows = renderer.layout!.lyricsRows.get(staff)!;
+        for (const width of [600, 1050, 1200]) {
+            renderer.width = width;
+            renderer.resizeRender();
+            expect(renderer.layout!.lyricsRows.get(staff) === rows).toBe(true);
+            const bar = renderer.layout!.systems[0].allStaves[0].barRenderers[0];
+            const beats = bar.bar.voices[0].beats;
+            const x = beats.map(b => bar.getBeatX(b, BeatXPosition.OnTime));
+            expect(x[1] - x[0]).toBeCloseTo(x[2] - x[1], 4);
+            expect(x[1] - x[0]).toBeCloseTo(x[3] - x[2], 4);
+            const voice = staff.bars[0].voices[0];
+            const glyphs = bar.bottomEffects.getBand(voice, 'EffectAdditionalLyrics')!.glyphs;
+            expect(glyphs[1].x).toBeCloseTo((x[0] + x[1]) / 2, 4);
+            // A system narrower than a single bar squeezes even the minimum spacing.
+            if (width >= 1050) {
+                expect(glyphs[1].getBoundingBoxLeft()).toBeGreaterThan(glyphs[0].getBoundingBoxRight());
+            }
+        }
+        renderer.destroy();
+    });
+
+    it('joins simultaneous syllables only for display and preserves their connectors', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Backing" \\staff {score} C3.1
+            \\track "Lead" \\staff {score} \\lyrics "Mon-day with me love_ me once"
+            :8 D4{gr} C4.4 D4{gr} C4.4 D4{gr} C4.4 D4{gr} C4.4
+        `);
+        const settings = new Settings();
+        settings.notation.additionalLyricsTrackIndex = 1;
+        const svg = render(score, [0], settings);
+        for (const syllable of ['Mon-day', 'with me', 'love me', 'once']) {
+            expect(svg.includes(`>${syllable}<`)).toBe(true);
+        }
+        const copy = ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score));
+        expect(copy.tracks[0].staves[0].lyrics).toBeNull();
+        expect(copy.tracks[1].staves[0].lyrics![0].getSyllable(0)).toBe('Mon');
+        expect(copy.tracks[1].staves[0].lyrics![0].getSyllable(1)).toBe('day');
+    });
+});

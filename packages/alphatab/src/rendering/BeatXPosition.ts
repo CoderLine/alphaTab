@@ -27,5 +27,7 @@ export enum BeatXPosition {
      * Get the end-beat position which is located at the end of the beat. This position is almost
      * equal to the pre-notes position of the next beat.
      */
-    EndBeat = 5
+    EndBeat = 5,
+    /** The rhythmic anchor, independent of notehead width. */
+    OnTime = 6
 }

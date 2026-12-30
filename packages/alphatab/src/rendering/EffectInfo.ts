@@ -1,10 +1,12 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { EffectBand } from '@coderline/alphatab/rendering/EffectBand';
 import type { EffectBarGlyphSizing } from '@coderline/alphatab/rendering/EffectBarGlyphSizing';
 import type { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGlyph';
 import type { OverlayRodPolicy } from '@coderline/alphatab/rendering/OverlayRodPolicy';
+import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 
 /**
  * Lower = placed first = closer to staff. Gould (Behind Bars p.118, 184, 484).
@@ -48,6 +50,9 @@ export interface EffectInfo {
      * @returns true if this effect bar should only be created once for the first track, otherwise false.
      */
     readonly hideOnMultiTrack: boolean;
+
+    /** For effects following another staff. Returning null disables the effect on this staff. */
+    sourceStaff?: (staff: RenderStaff) => Staff | null;
 
     /**
      * Checks whether the given beat has the appropriate effect set and

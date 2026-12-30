@@ -100,7 +100,10 @@ export class MultiVoiceContainerGlyph extends Glyph {
         return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].isContainerOf(beat);
     }
 
+    private _force: number = 0;
+
     private _scaleToForce(force: number): void {
+        this._force = force;
         const layoutingInfo = this.renderer.layoutingInfo;
         this.width = layoutingInfo.calculateVoiceWidth(force);
 
@@ -342,9 +345,18 @@ export class MultiVoiceContainerGlyph extends Glyph {
         requestedPosition: BeatXPosition = BeatXPosition.PreNotes,
         useSharedSizes: boolean = false
     ): number {
+        if (beat.voice.bar !== this.renderer.bar && beat.voice.bar.index === this.renderer.bar.index) {
+            const info = this.renderer.layoutingInfo;
+            return info.overlayX(beat.absoluteDisplayStart, info.buildOnTimePositions(this._force), this.width);
+        }
         const container = this.getBeatContainer(beat);
         if (container) {
-            return container.x + container.getBeatX(requestedPosition, useSharedSizes);
+            return (
+                container.x +
+                (requestedPosition === BeatXPosition.OnTime
+                    ? container.onTimeX
+                    : container.getBeatX(requestedPosition, useSharedSizes))
+            );
         }
         return 0;
     }

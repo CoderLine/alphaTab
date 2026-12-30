@@ -12,6 +12,36 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { TestPlatform } from 'test/TestPlatform';
 
 describe('LyricsTests', () => {
+    it('counts only syllables with text after each edit', () => {
+        const verse = new Lyrics();
+        expect(verse.textSyllableCount).toBe(0);
+        verse.text = 'One_ _ two  three';
+        expect(verse.syllableCount).toBe(5);
+        expect(verse.textSyllableCount).toBe(3);
+        verse.setSyllable(2, 'other');
+        expect(verse.textSyllableCount).toBe(3);
+        verse.setSyllable(0, '');
+        expect(verse.textSyllableCount).toBe(2);
+        verse.setSyllable(7, 'last');
+        expect(verse.textSyllableCount).toBe(3);
+        verse.insertSyllables(2, 3);
+        expect(verse.textSyllableCount).toBe(3);
+        verse.removeSyllables(3, 5);
+        expect(verse.textSyllableCount).toBe(1);
+        verse.finish(true);
+        expect(verse.textSyllableCount).toBe(1);
+        verse.text = '';
+        expect(verse.textSyllableCount).toBe(0);
+        const staff = ScoreLoader.loadAlphaTex(':4 C4 D4 E4 F4').tracks[0].staves[0];
+        const beats = staff.bars[0].voices[0].beats;
+        verse.setSyllableAt(beats[0], 'first');
+        expect(verse.textSyllableCount).toBe(1);
+        verse.setChunkAt(beats[1], 'next-');
+        expect(verse.textSyllableCount).toBe(2);
+        verse.setChunkAt(beats[0], '_');
+        expect(verse.textSyllableCount).toBe(1);
+    });
+
     async function loadLyricsTemplateFile(): Promise<Score> {
         const path: string = 'test-data/lyrics/template.gpx';
         const data = await TestPlatform.loadFile(path);

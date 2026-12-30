@@ -97,7 +97,10 @@ export class RenderStaff implements IStaffDisplayContext {
                 (!effect.hideOnMultiTrack || this.trackIndex === 0)
             ) {
                 // fallback order: the declaration index in the staff's infos
-                active.push(new ActiveEffectBand(effect, infos[i].order ?? i));
+                const source = effect.sourceStaff ? effect.sourceStaff(this) : null;
+                if (!effect.sourceStaff || source !== null) {
+                    active.push(new ActiveEffectBand(effect, infos[i].order ?? i, source));
+                }
             }
         }
         shared.set(key, active);
@@ -273,10 +276,29 @@ export class RenderStaff implements IStaffDisplayContext {
         renderer.reLayout();
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (renderer.bar.isEmpty || renderer.bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
+    }
+
+    private _isEmptyBar(renderer: BarRendererBase): boolean {
+        if (!renderer.bar.isEmpty && !renderer.bar.isRestOnly) {
+            return false;
+        }
+        if (this.system.layout.additionalLyricsStaff !== null) {
+            for (const band of renderer.topEffects.bands) {
+                if (band.voice.bar !== renderer.bar) {
+                    return false;
+                }
+            }
+            for (const band of renderer.bottomEffects.bands) {
+                if (band.voice.bar !== renderer.bar) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private _updateVisibility() {
@@ -327,7 +349,7 @@ export class RenderStaff implements IStaffDisplayContext {
 
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (bar.isEmpty || bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
@@ -344,7 +366,7 @@ export class RenderStaff implements IStaffDisplayContext {
             r.afterStaffBarReverted();
         }
 
-        if (lastBar.bar.isEmpty || lastBar.bar.isRestOnly) {
+        if (this._isEmptyBar(lastBar)) {
             this._emptyBarCount--;
         }
         this._updateVisibility();

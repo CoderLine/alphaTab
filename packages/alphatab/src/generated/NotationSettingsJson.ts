@@ -212,4 +212,14 @@ export interface NotationSettingsJson {
      * they rise further only where notes or other elements are in the way.
      */
     slurHeight?: number;
+    /**
+     * The zero-based index of another track whose lyrics to show on the first displayed part.
+     * @since 1.11.0
+     * @category Notation
+     * @defaultValue `-1`
+     * @remarks
+     * Use -1 to turn this off. A displayed track, a missing track or one without lyrics adds nothing.
+     * Choose the index again when loading a new score. The setting stays in effect until you change it.
+     */
+    additionalLyricsTrackIndex?: number;
 }

@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
@@ -8,6 +9,7 @@ import { EffectBandPlacementCategory, type EffectInfo } from '@coderline/alphata
 import type { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGlyph';
 import { LyricsGlyph } from '@coderline/alphatab/rendering/glyphs/LyricsGlyph';
 import { OverlayRodPolicy } from '@coderline/alphatab/rendering/OverlayRodPolicy';
+import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 
 /**
  * Creates the lyrics effect for one side of the staff: a glyph on every beat with a syllable of a verse or inside
@@ -15,11 +17,25 @@ import { OverlayRodPolicy } from '@coderline/alphatab/rendering/OverlayRodPolicy
  * `lyricsPlacement` of the score stylesheet.
  * @internal
  */
-function createLyricsEffectInfo(placement: LyricsPlacement): EffectInfo {
+function createLyricsEffectInfo(placement: LyricsPlacement, additional: boolean = false): EffectInfo {
+    const element = additional ? NotationElement.EffectAdditionalLyrics : NotationElement.EffectLyrics;
+    const id = additional ? 'EffectAdditionalLyrics' : 'EffectLyrics';
     return {
-        effectId: placement === LyricsPlacement.Above ? 'EffectLyricsAbove' : 'EffectLyrics',
-        notationElement: NotationElement.EffectLyrics,
-        hideOnMultiTrack: false,
+        effectId: placement === LyricsPlacement.Above ? `${id}Above` : id,
+        notationElement: element,
+        hideOnMultiTrack: additional,
+        sourceStaff: additional
+            ? (staff: RenderStaff) => {
+                  if (
+                      staff.modelStaff.index !== 0 ||
+                      !staff.isCascadePrimary ||
+                      staff.modelStaff.track.score.stylesheet.lyricsPlacement !== placement
+                  ) {
+                      return null;
+                  }
+                  return staff.system.layout.additionalLyricsStaff;
+              }
+            : undefined,
         sizingMode: EffectBarGlyphSizing.SingleOnBeat,
         placementCategory: EffectBandPlacementCategory.HorizontalRow,
         overlayRodPolicy: OverlayRodPolicy.BoundingBox,
@@ -32,17 +48,28 @@ function createLyricsEffectInfo(placement: LyricsPlacement): EffectInfo {
             ) {
                 return false;
             }
-            for (const verse of staff.lyrics) {
-                const index = verse.getSyllableIndex(beat);
-                // an empty syllable occupies nothing, unless a hyphen or melisma line passes it
-                if (index >= 0 && (verse.getSyllable(index).length > 0 || verse.getRunStart(index) >= 0)) {
-                    return true;
+            if (additional) {
+                const previous = beat.previousBeat;
+                if (
+                    previous &&
+                    previous.voice === beat.voice &&
+                    previous.isSingable &&
+                    previous.displayStart === beat.displayStart
+                ) {
+                    return false;
                 }
+                return ModelUtils.hasLyricsAtBeat(beat, renderer.scoreRenderer.layout!.additionalVerses!);
             }
-            return false;
+            return ModelUtils.hasLyricsAtBeat(beat);
         },
         createNewGlyph: (renderer: BarRendererBase, beat: Beat): EffectGlyph => {
-            return new LyricsGlyph(0, 0, beat, renderer.resources.elementFonts.get(NotationElement.EffectLyrics)!);
+            return new LyricsGlyph(
+                0,
+                0,
+                beat,
+                renderer.resources.elementFonts.get(element)!,
+                additional ? renderer.scoreRenderer.layout!.additionalVerses! : beat.voice.bar.staff.lyrics!
+            );
         },
         canExpand: (_from: Beat, _to: Beat): boolean => true,
         onAlignGlyphs: (band: EffectBand): void => {
@@ -68,3 +95,8 @@ export const lyricsAboveEffectInfo: EffectInfo = createLyricsEffectInfo(LyricsPl
  * @internal
  */
 export const lyricsBelowEffectInfo: EffectInfo = createLyricsEffectInfo(LyricsPlacement.Below);
+
+/** @internal */
+export const additionalLyricsAboveEffectInfo = createLyricsEffectInfo(LyricsPlacement.Above, true);
+/** @internal */
+export const additionalLyricsBelowEffectInfo = createLyricsEffectInfo(LyricsPlacement.Below, true);

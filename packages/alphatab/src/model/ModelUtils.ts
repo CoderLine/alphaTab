@@ -8,13 +8,16 @@ import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
+import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { HeaderFooterStyle, type Score, ScoreStyle, type ScoreSubElement } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Voice } from '@coderline/alphatab/model/Voice';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -487,6 +490,61 @@ export class ModelUtils {
         return true;
     }
 
+    /** The first staff with lyrics on the chosen track, if it is outside the displayed selection. */
+    public static additionalLyricsStaff(tracks: Track[] | null, settings: Settings): Staff | null {
+        const index = settings.notation.additionalLyricsTrackIndex;
+        if (index < 0 || !tracks || tracks.length === 0) {
+            return null;
+        }
+        const score = tracks[0].score;
+        if (
+            index >= score.tracks.length ||
+            !Number.isInteger(index) ||
+            !settings.notation.isNotationElementVisible(NotationElement.EffectAdditionalLyrics) ||
+            score.stylesheet.lyricsPlacement === LyricsPlacement.Hidden
+        ) {
+            return null;
+        }
+        const track = score.tracks[index];
+        if (!tracks.includes(track)) {
+            for (const staff of track.staves) {
+                if (staff.lyrics) {
+                    for (const verse of staff.lyrics) {
+                        if (verse.textSyllableCount > 0) {
+                            return staff;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Includes empty syllables inside a hyphen or melisma. */
+    public static hasLyricsAtBeat(beat: Beat, verses: Lyrics[] | null = null): boolean {
+        verses = verses ?? beat.voice.bar.staff.lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                const index = verse.getSyllableIndex(beat);
+                if (index >= 0 && (verse.getSyllable(index).length > 0 || verse.getRunStart(index) >= 0)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static hasLyricsInBar(bar: Bar): boolean {
+        for (const voice of bar.voices) {
+            for (const beat of voice.beats) {
+                if (ModelUtils.hasLyricsAtBeat(beat)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Groups the bars of the given range into multi-bar rests, if the stylesheet enables them for the tracks.
      * @param splitAtLineBreaks Whether a group ends before a forced line break of the tracks
@@ -498,7 +556,8 @@ export class ModelUtils {
         tracks: Track[] | null,
         startIndex: number,
         endIndexInclusive: number,
-        splitAtLineBreaks: boolean
+        splitAtLineBreaks: boolean,
+        lyricsStaff: Staff | null = null
     ): Map<number, number[]> | null {
         if (!tracks) {
             return null;
@@ -535,6 +594,9 @@ export class ModelUtils {
 
                 // check if masterbar breaks multibar rests, it must be fully empty with no annotations
                 if (
+                    (lyricsStaff !== null &&
+                        currentIndex < lyricsStaff.bars.length &&
+                        ModelUtils.hasLyricsInBar(lyricsStaff.bars[currentIndex])) ||
                     masterBar.alternateEndings ||
                     (masterBar.isRepeatStart && masterBar.index !== currentGroupStartIndex) ||
                     masterBar.isFreeTime ||
