@@ -740,8 +740,8 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         const spring = springs[last];
         if (previous && previous.timePosition >= spring.timePosition) {
             const gap = previous.rightExtent + padding - this.postBeatSize;
-            const remaining = inverse + (1 - fraction) / spring.springConstant;
-            if (remaining > 0 && (fraction > 0 || inverse > 0 || gap > spring.postSpringWidth)) {
+            const remaining = (1 - fraction) / spring.springConstant;
+            if (remaining > 0 && (fraction > 0 || gap > spring.postSpringWidth)) {
                 this._updateMinStretchForce(gap / remaining);
             }
         }

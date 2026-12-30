@@ -11,6 +11,6 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 #### render: Follow the lyrics of another track
 https://github.com/CoderLine/alphaTab/pull/3173
 
-Choose a singer in **Settings → Lyrics** to follow their words while reading another part. Keep your own words alongside them or show just the singer. Bars with words stay visible while you count rests.
+Set `notation.additionalLyricsTrackIndex` to the index of the singer's track, and the displayed part shows their words too. Readers keep their own words alongside them or see just the singer. Bars with words stay visible while they count rests. The setting is off by default.
 
-In an app, set `notation.additionalLyricsTrackIndex` to the singer's track index. It defaults to off. See [Following another singer](../features/render/coverage-lyrics#additional-lyrics) for a demo and a recipe using `Lyrics.textSyllableCount`.
+See [Following another singer](../features/render/coverage-lyrics#additional-lyrics) for a demo and a recipe using `Lyrics.textSyllableCount`. In the [playground](/playground) you find the option under **Settings → Lyrics**.

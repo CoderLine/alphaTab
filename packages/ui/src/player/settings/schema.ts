@@ -250,14 +250,6 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
     const { model: m } = module;
     const NotationElement = module.NotationElement as unknown as EnumObject;
     const defaultFonts = module.RenderingResources.defaultFonts;
-    const notationToggle = (name: string, value: number, label = humanize(name.replace(/^Effect/, ''))): SettingsEntry => ({
-        id: `notation.elements.${name}`,
-        label,
-        control: { type: 'toggle' },
-        effect: 'render',
-        read: (s) => s.notation.isNotationElementVisible(value),
-        write: (s, v) => { s.notation.elements.set(value, v as boolean); },
-    });
 
     return [
         {
@@ -308,7 +300,17 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             title: 'Lyrics',
             entries: [
                 plain('notation.additionalLyricsTrackIndex', 'Additional lyrics', { type: 'lyricsTrack' }, 'render', 'Follow a singer while their track is hidden.'),
-                { ...notationToggle('EffectLyrics', module.NotationElement.EffectLyrics, 'Show own lyrics'), description: 'Turn off to show the additional lyrics instead.' },
+                {
+                    id: 'lyrics.replaceOwn',
+                    label: 'Replace own lyrics',
+                    description: 'Show only the additional lyrics while the track of the singer is hidden.',
+                    control: { type: 'toggle' },
+                    effect: 'render',
+                    read: (s) => !s.notation.isNotationElementVisible(module.NotationElement.EffectLyrics),
+                    write: (s, v) => {
+                        s.notation.elements.set(module.NotationElement.EffectLyrics, !(v as boolean));
+                    },
+                },
             ],
         },
         {
@@ -317,7 +319,16 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             description: 'Show or hide individual parts of the notation.',
             entries: Object.entries(NotationElement)
                 .filter(([name, v]) => typeof v === 'number' && name !== 'EffectLyrics')
-                .map(([name, value]) => notationToggle(name, value as number)),
+                .map(([name, value]): SettingsEntry => ({
+                    id: `notation.elements.${name}`,
+                    label: humanize(name.replace(/^Effect/, '')),
+                    control: { type: 'toggle' },
+                    effect: 'render',
+                    read: (s) => s.notation.isNotationElementVisible(value as number),
+                    write: (s, v) => {
+                        s.notation.elements.set(value as number, v as boolean);
+                    },
+                })),
         },
         {
             id: 'colors',

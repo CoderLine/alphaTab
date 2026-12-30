@@ -58,7 +58,7 @@ describe('additional lyrics settings', () => {
         const isOwnVisible = () => api.settings.notation.isNotationElementVisible(alphaTab.NotationElement.EffectLyrics);
         await render();
 
-        await set('notation.elements.EffectLyrics', false);
+        await set('lyrics.replaceOwn', true);
         expect(isOwnVisible()).toBe(true);
 
         await set('notation.additionalLyricsTrackIndex', 1);
@@ -72,7 +72,26 @@ describe('additional lyrics settings', () => {
         await render();
         expect(isOwnVisible()).toBe(false);
 
-        await act(async () => api.scoreLoaded.trigger(new alphaTab.model.Score()));
+        const load = (...names: string[]) =>
+            act(async () => {
+                const score = new alphaTab.model.Score();
+                for (const name of names) {
+                    const track = new alphaTab.model.Track();
+                    track.name = name;
+                    score.addTrack(track);
+                }
+                api.scoreLoaded.trigger(score);
+            });
+        await load('Guitar', 'Singer');
+        expect(isOwnVisible()).toBe(true);
+
+        // an edited version of the same piece keeps the singer, another piece does not
+        await set('notation.additionalLyricsTrackIndex', 1);
+        await load('Guitar', 'Singer');
+        expect(api.settings.notation.additionalLyricsTrackIndex).toBe(1);
+        expect(isOwnVisible()).toBe(false);
+        await load('Piano', 'Singer');
+        expect(api.settings.notation.additionalLyricsTrackIndex).toBe(-1);
         expect(isOwnVisible()).toBe(true);
     });
 });

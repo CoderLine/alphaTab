@@ -47,11 +47,12 @@ export class AdditionalLyricsContainerGlyph extends EffectGlyph {
                 glyph.renderer = this.renderer;
                 glyph.band = this.band;
                 glyph.doLayout();
+                // also without syllables in this bar, the rows are the same in all bars
+                bottom = glyph.rows!.bottoms[rank - 1];
                 if (glyph.height > 0) {
                     this.syllables.push(glyph);
                     this.width += glyph.width;
                     this.height = Math.max(this.height, y + glyph.height);
-                    bottom = glyph.rows!.bottoms[rank - 1];
                 }
             }
             y += bottom + this.renderer.settings.display.effectBandPaddingBottom;

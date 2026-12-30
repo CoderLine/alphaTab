@@ -1,5 +1,6 @@
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -157,6 +158,46 @@ describe('AdditionalLyricsTests', () => {
         const glyphs = bar.bottomEffects.getBand(bar.bar.voices[0], 'EffectLyrics')!.glyphs;
         expect(glyphs.length).toBe(4);
         expect(glyphs[3].getBoundingBoxLeft()).toBeGreaterThan(glyphs[2].getBoundingBoxRight());
+        renderer.destroy();
+    });
+
+    it('keeps the partials of the horizontal layout small', () => {
+        const bars = 30;
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Bass" \\staff {score} ${'C3.1 | '.repeat(bars)}
+            \\track "Voice" \\staff {score} \\lyrics "${'word '.repeat(bars)}" ${'C4.1 | '.repeat(bars)}
+        `);
+        const settings = new Settings();
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        settings.notation.additionalLyricsTrackIndex = 1;
+        const renderer = createRenderer(settings);
+        let partials = 0;
+        renderer.partialRenderFinished.on(_ => {
+            partials++;
+        });
+        renderer.renderScore(score, [0]);
+        expect(partials).toBeGreaterThanOrEqual(bars / settings.display.barCountPerPartial);
+        renderer.destroy();
+    });
+
+    it('keeps the rows of a voice while another voice rests', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Bass" \\staff {score} C3.1 | C3.1
+            \\track "Voice" \\staff {score} \\lyrics "one two" \\lyrics "low er sing on" {voice 1}
+            \\voice C5.2 D5.2 | r.1
+            \\voice C4.2 D4.2 | C4.2 D4.2
+        `);
+        const settings = new Settings();
+        settings.notation.additionalLyricsTrackIndex = 1;
+        const renderer = createRenderer(settings);
+        renderer.renderScore(score, [0]);
+        const bars = renderer.layout!.systems[0].allStaves[0].barRenderers;
+        const both = additionalSyllables(bars[0]);
+        const second = additionalSyllables(bars[1]);
+        expect(both.length).toBe(4);
+        expect(both[2].y).toBeGreaterThan(both[0].y);
+        expect(second.length).toBe(2);
+        expect(second[0].y).toBe(both[2].y);
         renderer.destroy();
     });
 

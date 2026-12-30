@@ -92,7 +92,8 @@ function createAdditionalLyricsEffectInfo(placement: LyricsPlacement): EffectInf
                 renderer.scoreRenderer.layout!.additionalLyricsBar(renderer.staff!, renderer.bar.index)!,
                 renderer.resources.elementFonts.get(NotationElement.EffectAdditionalLyrics)!
             ),
-        canExpand: (_from: Beat, _to: Beat): boolean => true,
+        // only hyphens and lines across the bar line link the bars, see LyricsGlyph
+        canExpand: (_from: Beat, _to: Beat): boolean => false,
         onAlignGlyphs: (band: EffectBand): void => {
             for (const g of band.glyphs) {
                 (g as AdditionalLyricsContainerGlyph).alignSyllables();

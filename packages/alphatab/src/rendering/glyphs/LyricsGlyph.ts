@@ -30,7 +30,7 @@ export class LyricsGlyph extends EffectGlyph {
     private _heldRight: number = -Number.POSITIVE_INFINITY;
 
     // the offset from x to the left edge of the notehead
-    private _heldOffset: number = 0;
+    protected heldOffset: number = 0;
 
     public font: Font;
 
@@ -58,7 +58,7 @@ export class LyricsGlyph extends EffectGlyph {
         this._centredRight = -Number.POSITIVE_INFINITY;
         this._heldLeft = Number.POSITIVE_INFINITY;
         this._heldRight = -Number.POSITIVE_INFINITY;
-        this._heldOffset = 0;
+        this.heldOffset = 0;
         const beat = this.beat!;
         const firstSungInBar = beat.lyricsOrdinal === beat.voice.beats[0].lyricsOrdinal;
         let height = 0;
@@ -103,7 +103,7 @@ export class LyricsGlyph extends EffectGlyph {
      */
     public alignHeldSyllables(): void {
         if (this._heldLeft !== Number.POSITIVE_INFINITY) {
-            this._heldOffset = this.beatX(this.renderer, this.beat!, BeatXPosition.OnNotes) - this.x;
+            this.heldOffset = this.beatX(this.renderer, this.beat!, BeatXPosition.OnNotes) - this.x;
         }
     }
 
@@ -119,11 +119,11 @@ export class LyricsGlyph extends EffectGlyph {
 
     // the extent of the syllables relative to x
     private _left(): number {
-        return Math.min(this._centredLeft, this._heldOffset + this._heldLeft);
+        return Math.min(this._centredLeft, this.heldOffset + this._heldLeft);
     }
 
     private _right(): number {
-        return Math.max(this._centredRight, this._heldOffset + this._heldRight);
+        return Math.max(this._centredRight, this.heldOffset + this._heldRight);
     }
 
     /**
@@ -171,7 +171,7 @@ export class LyricsGlyph extends EffectGlyph {
     ): void {
         if (LyricsRows.isElided(syllable)) {
             const scoreRenderer = this.renderer.scoreRenderer;
-            const left = held ? this._heldOffset : -this.syllableWidth(verse, index, this.beat!) / 2;
+            const left = held ? this.heldOffset : -this.syllableWidth(verse, index, this.beat!) / 2;
             const measureCanvas = this._measureCanvas();
             LyricsRows.fillElided(
                 syllable,
@@ -184,7 +184,7 @@ export class LyricsGlyph extends EffectGlyph {
             );
         } else {
             canvas.textAlign = held ? TextAlign.Left : TextAlign.Center;
-            canvas.fillText(syllable, x + (held ? this._heldOffset : 0), baseline);
+            canvas.fillText(syllable, x + (held ? this.heldOffset : 0), baseline);
         }
     }
 
@@ -235,7 +235,7 @@ export class LyricsGlyph extends EffectGlyph {
         let start: number;
         if (syllable.length > 0) {
             const width = this.syllableWidth(verse, index, beat);
-            start = this.x + (isExtender ? this._heldOffset + width : width / 2) + pad;
+            start = this.x + (isExtender ? this.heldOffset + width : width / 2) + pad;
         } else if (continues) {
             start = renderer.beatGlyphsStart;
         } else {

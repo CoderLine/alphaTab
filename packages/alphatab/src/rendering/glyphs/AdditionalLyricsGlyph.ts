@@ -2,8 +2,9 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
-import type { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import { LyricsGlyph } from '@coderline/alphatab/rendering/glyphs/LyricsGlyph';
 
 /**
@@ -14,8 +15,20 @@ import { LyricsGlyph } from '@coderline/alphatab/rendering/glyphs/LyricsGlyph';
  * @internal
  */
 export class AdditionalLyricsGlyph extends LyricsGlyph {
-    protected override beatX(renderer: BarRendererBase, beat: Beat, _position: BeatXPosition): number {
-        return this.anchorX(renderer, beat);
+    public override doLayout(): void {
+        super.doLayout();
+        // does not depend on the notes, so the spacing rods can already consider it
+        this.heldOffset = -this._halfNotehead(this.renderer);
+    }
+
+    /** There is no notehead: held syllables and their lines start and end where a quarter note would. */
+    protected override beatX(renderer: BarRendererBase, beat: Beat, position: BeatXPosition): number {
+        const halfNotehead = this._halfNotehead(renderer);
+        return this.anchorX(renderer, beat) + (position === BeatXPosition.PostNotes ? halfNotehead : -halfNotehead);
+    }
+
+    private _halfNotehead(renderer: BarRendererBase): number {
+        return renderer.smuflMetrics.glyphWidths.get(MusicFontSymbol.NoteheadBlack)! / 2;
     }
 
     protected override anchorX(renderer: BarRendererBase, beat: Beat): number {

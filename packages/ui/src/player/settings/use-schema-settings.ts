@@ -3,13 +3,13 @@ import type { Settings } from '@coderline/alphatab';
 import { useAlphaTabApi } from '@coderline/alphatab-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUiEnvironment } from '../../environment';
-import type { PlayerViewSettings } from '../../state/store';
+import { type PlayerViewSettings, sameTrackLayout } from '../../state/store';
 import { usePlayerControls, usePlayerSelector } from '../PlayerProvider';
 import { usePersistedState } from '../use-persisted-state';
 import { buildQuickEntries, buildSchema, type SchemaEntry, type SchemaGroup, type SettingsEntry, type SettingValue } from './schema';
 
 const SINGER = 'notation.additionalLyricsTrackIndex';
-const OWN_LYRICS = 'notation.elements.EffectLyrics';
+const REPLACE_OWN = 'lyrics.replaceOwn';
 const RENDER_DEBOUNCE_MS = 120;
 
 type Overrides = Record<string, SettingValue>;
@@ -72,19 +72,19 @@ export function useSchemaSettings({
     const onReloadRef = useRef(onReload);
     onReloadRef.current = onReload;
 
-    // A track index belongs to one score. Keep it across theme changes but never save it for the next file.
+    // A track index belongs to one piece. Keep it across theme changes and edits but never save it for another file.
     const [singer, setSinger] = useState(-1);
     const [savedOverrides, setOverrides] = usePersistedState<Overrides>(overridesKey, {});
     const overrides = useMemo(() => singer === -1 ? savedOverrides : { ...savedOverrides, [SINGER]: singer }, [savedOverrides, singer]);
     const overridesRef = useRef(overrides);
     overridesRef.current = overrides;
 
-    // Turned off, the own lyrics are only hidden while the additional lyrics take their place.
+    // The own lyrics are only hidden while the additional lyrics take their place.
     const isReplaced = singer >= 0 && !renderedTracks.some((t) => t.index === singer);
     const isReplacedRef = useRef(isReplaced);
     isReplacedRef.current = isReplaced;
     useEffect(() => {
-        if (!store || !api || overrides[OWN_LYRICS] !== false) { return; }
+        if (!store || !api || overrides[REPLACE_OWN] !== true) { return; }
         const { notation } = api.settings;
         const element = module.NotationElement.EffectLyrics;
         if (notation.isNotationElementVisible(element) === isReplaced) {
@@ -93,13 +93,19 @@ export function useSchemaSettings({
         }
     }, [store, api, module, isReplaced, overrides]);
 
-    useEffect(() => api?.scoreLoaded.on(() => {
-        if (SINGER in overridesRef.current) {
-            api.settings.notation.additionalLyricsTrackIndex = -1;
-            api.updateSettings();
-        }
-        setSinger(-1);
-    }), [api]);
+    useEffect(() => {
+        let loaded = api?.score ?? null;
+        return api?.scoreLoaded.on((score) => {
+            const isSamePiece = sameTrackLayout(loaded, score);
+            loaded = score;
+            if (isSamePiece) { return; }
+            if (SINGER in overridesRef.current) {
+                api.settings.notation.additionalLyricsTrackIndex = -1;
+                api.updateSettings();
+            }
+            setSinger(-1);
+        });
+    }, [api]);
 
     const defaults = useMemo(() => {
         const result: Overrides = {};
@@ -124,7 +130,7 @@ export function useSchemaSettings({
                 const entry = entries.get(id);
                 if (entry && entry.effect !== 'stylesheet' && entry.effect !== 'export') { entry.write(settings, value, module); }
             }
-            if (overridesRef.current[OWN_LYRICS] === false) {
+            if (overridesRef.current[REPLACE_OWN] === true) {
                 settings.notation.elements.set(module.NotationElement.EffectLyrics, !isReplacedRef.current);
             }
         });
