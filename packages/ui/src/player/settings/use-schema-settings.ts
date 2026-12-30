@@ -9,6 +9,7 @@ import { usePersistedState } from '../use-persisted-state';
 import { buildQuickEntries, buildSchema, type SchemaEntry, type SchemaGroup, type SettingsEntry, type SettingValue } from './schema';
 
 const SINGER = 'notation.additionalLyricsTrackIndex';
+const OWN_LYRICS = 'notation.elements.EffectLyrics';
 const RENDER_DEBOUNCE_MS = 120;
 
 type Overrides = Record<string, SettingValue>;
@@ -60,6 +61,7 @@ export function useSchemaSettings({
     const score = usePlayerSelector((s) => s.currentScore);
     const scoreRevision = usePlayerSelector((s) => s.scoreRevision);
     const view = usePlayerSelector((s) => s.view);
+    const renderedTracks = usePlayerSelector((s) => s.renderedTracks);
 
     const groups = useMemo(() => buildSchema(module), [module]);
     const quick = useMemo(() => buildQuickEntries(module), [module]);
@@ -76,6 +78,20 @@ export function useSchemaSettings({
     const overrides = useMemo(() => singer === -1 ? savedOverrides : { ...savedOverrides, [SINGER]: singer }, [savedOverrides, singer]);
     const overridesRef = useRef(overrides);
     overridesRef.current = overrides;
+
+    // Turned off, the own lyrics are only hidden while the additional lyrics take their place.
+    const isReplaced = singer >= 0 && !renderedTracks.some((t) => t.index === singer);
+    const isReplacedRef = useRef(isReplaced);
+    isReplacedRef.current = isReplaced;
+    useEffect(() => {
+        if (!store || !api || overrides[OWN_LYRICS] !== false) { return; }
+        const { notation } = api.settings;
+        const element = module.NotationElement.EffectLyrics;
+        if (notation.isNotationElementVisible(element) === isReplaced) {
+            notation.elements.set(element, !isReplaced);
+            store.updateSettings();
+        }
+    }, [store, api, module, isReplaced, overrides]);
 
     useEffect(() => api?.scoreLoaded.on(() => {
         if (SINGER in overridesRef.current) {
@@ -107,6 +123,9 @@ export function useSchemaSettings({
             for (const [id, value] of Object.entries(overridesRef.current)) {
                 const entry = entries.get(id);
                 if (entry && entry.effect !== 'stylesheet' && entry.effect !== 'export') { entry.write(settings, value, module); }
+            }
+            if (overridesRef.current[OWN_LYRICS] === false) {
+                settings.notation.elements.set(module.NotationElement.EffectLyrics, !isReplacedRef.current);
             }
         });
     }, [store, module, entries]);

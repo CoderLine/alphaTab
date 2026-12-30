@@ -140,7 +140,7 @@ api.updateSettings(settings => {
 });
 ```
 
-The first staff with lyrics on the singer's track supplies the words. They appear once per system on the first displayed part, with its own verses closest to the staff. Both follow [lyrics placement](#placement). Use `EffectAdditionalLyrics` for independent visibility and font, and `display.resources.additionalLyricsColor` for the color. The default is black. A color on a singer's beat takes precedence.
+The first staff of the singer's track supplies the words. They appear once per system on the first displayed part, with its own verses closest to the staff. Both follow [lyrics placement](#placement). Use `EffectAdditionalLyrics` for independent visibility and font, and `display.resources.additionalLyricsColor` for the color. The default is black. A color on a singer's beat takes precedence.
 
 Each syllable follows the singer's time, even between notes or during a rest. A bar can grow wider to fit the words. A grace note and its main note share one position, so their words join with a hyphen or space. The original syllables stay on the singer's track when you export.
 
@@ -155,9 +155,9 @@ This example offers an automatic choice, a specific track or no additional lyric
 let leadChoice = 'auto';  // 'auto', 'off' or the index of a track
 let replaceOwn = false;   // show the lead singer instead of the own lyrics
 
+// alphaTab shows the lyrics of the first staff
 function countSyllables(track) {
-  return track.staves
-    .flatMap(staff => staff.lyrics ?? [])
+  return (track.staves[0].lyrics ?? [])
     .reduce((sum, verse) => sum + verse.textSyllableCount, 0);
 }
 

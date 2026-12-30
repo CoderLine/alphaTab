@@ -1,5 +1,4 @@
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
-import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { type ICanvas, MeasuredText, TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import type { BowPlacement } from '@coderline/alphatab/rendering/bows/BowPlacement';
@@ -43,74 +42,11 @@ export class LyricsRows {
     }
 
     /**
-     * Grace notes share the musical time of the main beat. For another part keep just one text at that
-     * time and the last connector to the next beat. Copy a verse only if it needs joining. Empty slots
-     * preserve the original ordinals, including across bars and system breaks.
-     */
-    public static joinGraceNotes(staff: Staff): Lyrics[] {
-        const verses: Lyrics[] = [];
-        for (const original of staff.lyrics!) {
-            let verse = original;
-            for (let b = Math.max(0, original.startBar); b < staff.bars.length; b++) {
-                const bar = staff.bars[b];
-                if (original.voice < 0 || original.voice >= bar.voices.length) {
-                    continue;
-                }
-                let first = -1;
-                let time = -1;
-                for (const beat of bar.voices[original.voice].beats) {
-                    if (!beat.isSingable) {
-                        continue;
-                    }
-                    const index = original.getSyllableIndex(beat);
-                    if (index < 0 || index >= original.syllableCount) {
-                        continue;
-                    }
-                    if (first < 0 || time !== beat.displayStart) {
-                        first = index;
-                        time = beat.displayStart;
-                        continue;
-                    }
-                    const text = original.getSyllable(index);
-                    if (text.length === 0) {
-                        continue;
-                    }
-                    if (verse === original) {
-                        verse = new Lyrics();
-                        verse.staff = staff;
-                        verse.voice = original.voice;
-                        verse.startBar = original.startBar;
-                        for (let i = 0; i < original.syllableCount; i++) {
-                            verse.setSyllable(i, original.getSyllable(i), original.getConnector(i));
-                        }
-                    }
-                    const prefix = verse.getSyllable(first);
-                    const separator = verse.getConnector(first) === LyricsConnector.Hyphen ? '-' : ' ';
-                    verse.setSyllable(
-                        first,
-                        prefix.length > 0 ? prefix + separator + text : text,
-                        original.getConnector(index)
-                    );
-                    verse.setSyllable(index, '');
-                }
-            }
-            verses.push(verse);
-        }
-        return verses;
-    }
-
-    /**
      * Measures the verses of the staff, which has lyrics, with the current font of the canvas. A row is as tall as
      * its tallest sung syllable above and below the baseline, at least as tall as "Hg". The n-th verses of all
      * voices share the n-th row.
      */
-    public static measure(
-        staff: Staff,
-        verses: Lyrics[],
-        canvas: ICanvas,
-        measures: TextMeasures,
-        lineSpacing: number
-    ): LyricsRows {
+    public static measure(staff: Staff, canvas: ICanvas, measures: TextMeasures, lineSpacing: number): LyricsRows {
         const rows = new LyricsRows();
         rows.hyphenWidth = measures.measure(canvas, '-').width;
 
@@ -121,7 +57,7 @@ export class LyricsRows {
         const normalAscent = normal.ascent;
         const normalDescent = normal.descent;
         const nextRanks: number[] = [];
-        for (const verse of verses) {
+        for (const verse of staff.lyrics!) {
             const voice = verse.voice;
             if (voice < 0) {
                 continue;

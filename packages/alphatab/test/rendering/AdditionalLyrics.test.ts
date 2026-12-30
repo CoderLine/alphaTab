@@ -1,9 +1,12 @@
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import type { Beat } from '@coderline/alphatab/model/Beat';
 import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
-import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
+import type { AdditionalLyricsContainerGlyph } from '@coderline/alphatab/rendering/glyphs/AdditionalLyricsContainerGlyph';
+import type { LyricsGlyph } from '@coderline/alphatab/rendering/glyphs/LyricsGlyph';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +31,16 @@ describe('AdditionalLyricsTests', () => {
             throw e;
         });
         return renderer;
+    }
+
+    function additionalSyllables(bar: BarRendererBase): LyricsGlyph[] {
+        const band = bar.bottomEffects.getBand(bar.bar.voices[0], 'EffectAdditionalLyrics')!;
+        return (band.glyphs[0] as AdditionalLyricsContainerGlyph).syllables;
+    }
+
+    function onTimeX(bar: BarRendererBase, beat: Beat): number {
+        const container = bar.getBeatContainer(beat)!;
+        return bar.beatGlyphsStart + container.x + container.onTimeX;
     }
 
     function render(score: Score, tracks: number[], settings: Settings): string {
@@ -78,12 +91,11 @@ describe('AdditionalLyricsTests', () => {
         const renderer = createRenderer(settings);
         renderer.renderScore(score, [1]);
         const bar = renderer.layout!.systems[0].allStaves[0].barRenderers[0];
-        const voice = score.tracks[2].staves[0].bars[0].voices[0];
-        const glyphs = bar.bottomEffects.getBand(voice, 'EffectAdditionalLyrics')!.glyphs;
+        const glyphs = additionalSyllables(bar);
         const beats = bar.bar.voices[0].beats;
-        const first = bar.getBeatX(beats[0], BeatXPosition.OnTime);
-        const second = bar.getBeatX(beats[1], BeatXPosition.OnTime);
-        const last = bar.getBeatX(beats[2], BeatXPosition.OnTime);
+        const first = onTimeX(bar, beats[0]);
+        const second = onTimeX(bar, beats[1]);
+        const last = onTimeX(bar, beats[2]);
         expect(glyphs.length).toBe(4);
         expect(glyphs[0].x).toBeCloseTo(first, 4);
         expect(glyphs[2].x).toBeCloseTo(second, 4);
@@ -92,18 +104,17 @@ describe('AdditionalLyricsTests', () => {
         renderer.destroy();
     });
 
-    it('uses the first staff with text and keeps equal beat distances on resize', () => {
+    it('uses the first staff and keeps equal beat distances on resize', () => {
         const score = ScoreLoader.loadAlphaTex(`
             \\track "Guitar" \\staff {score} :4 C4 C4 C4 C4
-            \\track "Choir" \\staff {score} C4.1
-            \\staff {score} \\lyrics "One extraordinary word" :8 C5 D5 E5 r :2 G5
+            \\track "Choir" \\staff {score} \\lyrics "One extraordinary word" :8 C5 D5 E5 r :2 G5
             \\staff {score} \\lyrics "Other" C4.1
         `);
         const settings = new Settings();
         settings.notation.additionalLyricsTrackIndex = 1;
         const renderer = createRenderer(settings);
         renderer.renderScore(score, [0]);
-        const staff = score.tracks[1].staves[1];
+        const staff = score.tracks[1].staves[0];
         expect(renderer.layout!.additionalLyricsStaff === staff).toBe(true);
         const rows = renderer.layout!.lyricsRows.get(staff)!;
         for (const width of [600, 1050, 1200]) {
@@ -112,17 +123,40 @@ describe('AdditionalLyricsTests', () => {
             expect(renderer.layout!.lyricsRows.get(staff) === rows).toBe(true);
             const bar = renderer.layout!.systems[0].allStaves[0].barRenderers[0];
             const beats = bar.bar.voices[0].beats;
-            const x = beats.map(b => bar.getBeatX(b, BeatXPosition.OnTime));
+            const x = beats.map(b => onTimeX(bar, b));
             expect(x[1] - x[0]).toBeCloseTo(x[2] - x[1], 4);
             expect(x[1] - x[0]).toBeCloseTo(x[3] - x[2], 4);
-            const voice = staff.bars[0].voices[0];
-            const glyphs = bar.bottomEffects.getBand(voice, 'EffectAdditionalLyrics')!.glyphs;
+            const glyphs = additionalSyllables(bar);
             expect(glyphs[1].x).toBeCloseTo((x[0] + x[1]) / 2, 4);
             // A system narrower than a single bar squeezes even the minimum spacing.
             if (width >= 1050) {
                 expect(glyphs[1].getBoundingBoxLeft()).toBeGreaterThan(glyphs[0].getBoundingBoxRight());
             }
         }
+        renderer.destroy();
+    });
+
+    it('adds nothing if only another staff of the track has lyrics', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Guitar" \\staff {score} C4.1
+            \\track "Piano" \\staff {score} C4.1 \\staff {score} \\lyrics "Word" C4.1
+        `);
+        const settings = new Settings();
+        settings.notation.additionalLyricsTrackIndex = 1;
+        expect(render(score, [0], settings).includes('>Word<')).toBe(false);
+    });
+
+    it('reserves room for own lyrics on a grace note ending the bar', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Voice" \\staff {score} \\lyrics "one two wonderful splendid next"
+            C4.4 D4.4 r.4 E4.4 F4.8{gr} | G4.4 r.4 r.2
+        `);
+        const renderer = createRenderer(new Settings());
+        renderer.renderScore(score, [0]);
+        const bar = renderer.layout!.systems[0].allStaves[0].barRenderers[0];
+        const glyphs = bar.bottomEffects.getBand(bar.bar.voices[0], 'EffectLyrics')!.glyphs;
+        expect(glyphs.length).toBe(4);
+        expect(glyphs[3].getBoundingBoxLeft()).toBeGreaterThan(glyphs[2].getBoundingBoxRight());
         renderer.destroy();
     });
 

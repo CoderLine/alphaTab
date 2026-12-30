@@ -682,23 +682,30 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         this._totalMinWidth = totalMinWidth;
     }
 
-    /** End tick for interpolation between the final displayed beat and the barline. */
-    public overlayBarEnd: number = 0;
-    private _betweenBeats: Map<number, number> | null = null;
+    /** The time at which the bar ends. */
+    public barEnd: number = 0;
 
-    /** Reuse the fractions found during spacing, including when the layout is resized. */
-    public overlayX(time: number, positions: number[], width: number): number {
-        const exact = this.springs.get(time);
-        if (exact !== undefined) {
-            return positions[exact.index];
+    /**
+     * The x position of a time in the voices laid out with the given width: the position of the beats at this time,
+     * otherwise interpolated between the beats around it or between the last beat and the bar line.
+     */
+    public timeToX(time: number, width: number): number {
+        const positions = this.buildOnTimePositions(this.spaceToForce(width));
+        let index = this._timeSortedSprings.length - 1;
+        while (index > 0 && this._timeSortedSprings[index].timePosition > time) {
+            index--;
         }
-        const position = this._betweenBeats?.get(time) ?? 0;
-        const left = Math.floor(position);
-        if (left >= positions.length) {
-            return width;
-        }
-        const right = left + 1 < positions.length ? positions[left + 1] : width;
-        return positions[left] + (right - positions[left]) * (position - left);
+        const x = positions[index];
+        const next = index + 1 < positions.length ? positions[index + 1] : width;
+        return x + (next - x) * this._springFraction(index, time);
+    }
+
+    /** The part of the time between a spring and the next one, or the bar line, that has passed at the given time. */
+    private _springFraction(index: number, time: number): number {
+        const springs = this._timeSortedSprings;
+        const start = springs[index].timePosition;
+        const end = index + 1 < springs.length ? springs[index + 1].timePosition : this.barEnd;
+        return time > start && end > start ? Math.min(1, (time - start) / (end - start)) : 0;
     }
 
     /**
@@ -719,20 +726,9 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 fraction = 0;
                 i++;
             }
-            const start = springs[i].timePosition;
-            if (time > start) {
-                const end = i < last ? springs[i + 1].timePosition : this.overlayBarEnd;
-                const part = end > start ? Math.min(1, (time - start) / (end - start)) : 0;
-                inverse += (part - fraction) / springs[i].springConstant;
-                fraction = part;
-                if (!this._betweenBeats) {
-                    this._betweenBeats = new Map<number, number>();
-                }
-                this._betweenBeats.set(time, i + part);
-            }
-            if (rod.leftExtent === 0 && rod.rightExtent === 0) {
-                continue;
-            }
+            const part = this._springFraction(i, time);
+            inverse += (part - fraction) / springs[i].springConstant;
+            fraction = part;
             if (previous && inverse > 0) {
                 this._updateMinStretchForce((previous.rightExtent + rod.leftExtent + padding) / inverse);
             }

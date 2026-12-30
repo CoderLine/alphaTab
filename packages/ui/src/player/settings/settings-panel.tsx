@@ -239,7 +239,7 @@ const LyricsTrackSelect: React.FC<{ label: string; value: number; onChange: (ind
     const score = usePlayerSelector((s) => s.currentScore);
     const options = [{ label: 'Off', value: -1 }];
     for (const track of score?.tracks ?? []) {
-        if (track.staves.some((staff) => staff.lyrics?.some((verse) => verse.textSyllableCount > 0))) {
+        if (track.staves[0].lyrics?.some((verse) => verse.textSyllableCount > 0)) {
             options.push({ label: `${track.index + 1}. ${track.name}`, value: track.index });
         }
     }

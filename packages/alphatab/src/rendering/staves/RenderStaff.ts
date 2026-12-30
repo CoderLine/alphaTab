@@ -97,10 +97,7 @@ export class RenderStaff implements IStaffDisplayContext {
                 (!effect.hideOnMultiTrack || this.trackIndex === 0)
             ) {
                 // fallback order: the declaration index in the staff's infos
-                const source = effect.sourceStaff ? effect.sourceStaff(this) : null;
-                if (!effect.sourceStaff || source !== null) {
-                    active.push(new ActiveEffectBand(effect, infos[i].order ?? i, source));
-                }
+                active.push(new ActiveEffectBand(effect, infos[i].order ?? i));
             }
         }
         shared.set(key, active);
@@ -283,22 +280,10 @@ export class RenderStaff implements IStaffDisplayContext {
     }
 
     private _isEmptyBar(renderer: BarRendererBase): boolean {
-        if (!renderer.bar.isEmpty && !renderer.bar.isRestOnly) {
-            return false;
-        }
-        if (this.system.layout.additionalLyricsStaff !== null) {
-            for (const band of renderer.topEffects.bands) {
-                if (band.voice.bar !== renderer.bar) {
-                    return false;
-                }
-            }
-            for (const band of renderer.bottomEffects.bands) {
-                if (band.voice.bar !== renderer.bar) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return (
+            (renderer.bar.isEmpty || renderer.bar.isRestOnly) &&
+            this.system.layout.additionalLyricsBar(this, renderer.bar.index) === null
+        );
     }
 
     private _updateVisibility() {

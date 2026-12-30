@@ -5,7 +5,6 @@ import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Duration } from '@coderline/alphatab/model/Duration';
-import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { TuningDisplayMode } from '@coderline/alphatab/model/RenderStylesheet';
 import { type Score, ScoreStyle, ScoreSubElement } from '@coderline/alphatab/model/Score';
@@ -14,7 +13,6 @@ import { type Track, TrackSubElement } from '@coderline/alphatab/model/Track';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import { type ICanvas, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Profiler } from '@coderline/alphatab/profiling/Profiler';
-import { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { type EffectBandInfo, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
@@ -38,6 +36,7 @@ import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import type { BeamingRuleLookup } from '@coderline/alphatab/rendering/utils/BeamingRuleLookup';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
+import type { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 
@@ -252,8 +251,25 @@ export abstract class ScoreLayout {
      */
     public tabBendLabelHeight: number = -1;
 
+    /** The staff providing the additional lyrics, see {@link ModelUtils.additionalLyricsStaff}. */
     public additionalLyricsStaff: Staff | null = null;
-    public additionalVerses: Lyrics[] | null = null;
+
+    /**
+     * The bar whose lyrics are shown in addition on the given staff: once per system, on the first displayed part.
+     */
+    public additionalLyricsBar(staff: RenderStaff, barIndex: number): Bar | null {
+        const lyricsStaff = this.additionalLyricsStaff;
+        if (
+            lyricsStaff === null ||
+            staff.trackIndex !== 0 ||
+            staff.modelStaff.index !== 0 ||
+            !staff.isCascadePrimary ||
+            lyricsStaff.bars[barIndex].isRestOnly
+        ) {
+            return null;
+        }
+        return lyricsStaff.bars[barIndex];
+    }
 
     /**
      * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
@@ -304,9 +320,6 @@ export abstract class ScoreLayout {
         this.firstBarIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.renderer.settings);
         this.lastBarIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.renderer.settings, this.firstBarIndex);
         this.additionalLyricsStaff = ModelUtils.additionalLyricsStaff(this.renderer.tracks, this.renderer.settings);
-        this.additionalVerses = this.additionalLyricsStaff
-            ? LyricsRows.joinGraceNotes(this.additionalLyricsStaff)
-            : null;
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,

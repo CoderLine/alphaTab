@@ -685,6 +685,8 @@ export class BarRendererBase {
 
     private _registerOverlayRods(): void {
         const info: BarLayoutingInfo = this.layoutingInfo;
+        const masterBar = this.bar.masterBar;
+        info.barEnd = masterBar.start + masterBar.calculateDuration();
         // all staves of a master bar share the layouting info; bands of different staves never share a row.
         // A row is one side of one staff of the system, a band key one notation element in a row.
         const staff = this.staff!;
@@ -707,24 +709,18 @@ export class BarRendererBase {
                 continue;
             }
             const bandKey = band.info.notationElement * rowCount + row;
-            const projected = band.voice.bar !== this.bar;
-            if (projected) {
-                const masterBar = this.bar.masterBar;
-                info.overlayBarEnd = masterBar.start + masterBar.calculateDuration();
-            }
             const glyphs = band.glyphs;
             for (let j = 0; j < glyphs.length; j++) {
                 const glyph = glyphs[j];
                 if (!glyph.beat || glyph.width <= 0) {
-                    // A continuation has no ink, but the line ending here still needs an anchor.
-                    if (projected && glyph.beat) {
-                        info.addOverlayRod(bandKey, glyph.beat.absoluteDisplayStart, 0, 0);
-                    }
                     continue;
                 }
                 const w = glyph.width;
                 const t = glyph.beat.absoluteDisplayStart;
                 switch (policy) {
+                    case OverlayRodPolicy.Glyph:
+                        glyph.registerOverlayRods(info, bandKey);
+                        break;
                     case OverlayRodPolicy.Left:
                         info.addOverlayRod(bandKey, t, 0, w);
                         break;

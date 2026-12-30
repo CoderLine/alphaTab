@@ -308,7 +308,7 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             title: 'Lyrics',
             entries: [
                 plain('notation.additionalLyricsTrackIndex', 'Additional lyrics', { type: 'lyricsTrack' }, 'render', 'Follow a singer while their track is hidden.'),
-                notationToggle('EffectLyrics', module.NotationElement.EffectLyrics, 'Show own lyrics'),
+                { ...notationToggle('EffectLyrics', module.NotationElement.EffectLyrics, 'Show own lyrics'), description: 'Turn off to show the additional lyrics instead.' },
             ],
         },
         {

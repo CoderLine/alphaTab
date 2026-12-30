@@ -1,7 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
-import type { Staff } from '@coderline/alphatab/model/Staff';
 import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
-import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import { EffectBand, type EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
@@ -21,11 +19,7 @@ export class ActiveEffectBand {
     public readonly order: number;
     public readonly shouldCreateGlyph: (renderer: BarRendererBase, beat: Beat) => boolean;
 
-    /** When set, take the beats of this staff at the same bar index as the renderer. */
-    public readonly sourceStaff: Staff | null;
-
-    public constructor(effect: EffectInfo, order: number, sourceStaff: Staff | null = null) {
-        this.sourceStaff = sourceStaff;
+    public constructor(effect: EffectInfo, order: number) {
         this.effect = effect;
         this.order = order;
         this.shouldCreateGlyph = effect.shouldCreateGlyph;
@@ -113,34 +107,22 @@ export class EffectBandContainer {
     public createVoiceGlyphs(voice: Voice, barStartOnly: boolean) {
         const renderer = this._renderer;
         const infos = this.infos;
+        const beats = voice.beats;
         for (let i = 0, n = infos.length; i < n; i++) {
             const info = infos[i];
             if (barStartOnly && info.effect.sizingMode !== EffectBarGlyphSizing.SingleStartBar) {
                 continue;
             }
-            const source = info.sourceStaff;
-            if (source === null) {
-                this._createVoiceBand(voice, info);
-            } else if (voice.index === 0 && renderer.bar.index < source.bars.length) {
-                // Walk the source voices once, regardless of how many voices the displayed bar has.
-                const bar = source.bars[renderer.bar.index];
-                for (const index of bar.filledVoices) {
-                    this._createVoiceBand(bar.voices[index], info);
+            // bands are created on the first beat with a glyph
+            let band: EffectBand | undefined = undefined;
+            for (let j = 0, m = beats.length; j < m; j++) {
+                const b = beats[j];
+                if (band !== undefined) {
+                    band.createGlyph(b);
+                } else if (info.shouldCreateGlyph(renderer, b)) {
+                    band = this._createBand(voice, info);
+                    band.addBeatGlyph(b);
                 }
-            }
-        }
-    }
-
-    private _createVoiceBand(voice: Voice, info: ActiveEffectBand): void {
-        const beats = voice.beats;
-        let band: EffectBand | undefined = undefined;
-        for (let j = 0, m = beats.length; j < m; j++) {
-            const b = beats[j];
-            if (band !== undefined) {
-                band.createGlyph(b);
-            } else if (info.shouldCreateGlyph(this._renderer, b)) {
-                band = this._createBand(voice, info);
-                band.addBeatGlyph(b);
             }
         }
     }
@@ -161,18 +143,9 @@ export class EffectBandContainer {
         this.height = 0;
     }
 
-    private _applyColor(canvas: ICanvas, band: EffectBand): void {
-        // The band applies any explicit beat style on top of this base colour.
-        if (band.info.notationElement === NotationElement.EffectAdditionalLyrics) {
-            canvas.color = canvas.settings.display.resources.additionalLyricsColor;
-        } else {
-            ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, band.voice, true);
-        }
-    }
-
     public paint(cx: number, cy: number, canvas: ICanvas) {
         for (const effectBand of this._bands) {
-            this._applyColor(canvas, effectBand);
+            ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, effectBand.voice, true);
             if (!effectBand.isEmpty) {
                 effectBand.paint(cx, cy, canvas);
             }
@@ -188,7 +161,7 @@ export class EffectBandContainer {
         const range = this._overhangRange;
         for (const effectBand of this._bands) {
             if (effectBand.computeLocalXRange(range) && effectBand.x + range.xStart < 0) {
-                this._applyColor(canvas, effectBand);
+                ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, effectBand.voice, true);
                 effectBand.paint(cx, cy, canvas);
             }
         }
