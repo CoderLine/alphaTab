@@ -7,7 +7,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { AdditionalLyricsContainerGlyph } from '@coderline/alphatab/rendering/glyphs/AdditionalLyricsContainerGlyph';
-import type { LyricsGlyph } from '@coderline/alphatab/rendering/glyphs/LyricsGlyph';
+import type { AdditionalLyricsGlyph } from '@coderline/alphatab/rendering/glyphs/AdditionalLyricsGlyph';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ describe('AdditionalLyricsTests', () => {
         return renderer;
     }
 
-    function additionalSyllables(bar: BarRendererBase): LyricsGlyph[] {
+    function additionalSyllables(bar: BarRendererBase): AdditionalLyricsGlyph[] {
         const band = bar.bottomEffects.getBand(bar.bar.voices[0], 'EffectAdditionalLyrics')!;
         return (band.glyphs[0] as AdditionalLyricsContainerGlyph).syllables;
     }
