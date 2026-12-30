@@ -218,7 +218,8 @@ export interface NotationSettingsJson {
      * @category Notation
      * @defaultValue `-1`
      * @remarks
-     * Use -1 to turn this off. A displayed track, a missing track or one without lyrics adds nothing.
+     * Use -1 to turn this off. The lyrics of the first staff are shown. A displayed track, a missing track or one
+     * without lyrics adds nothing.
      * Choose the index again when loading a new score. The setting stays in effect until you change it.
      */
     additionalLyricsTrackIndex?: number;
