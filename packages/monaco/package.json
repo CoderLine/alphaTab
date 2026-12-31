@@ -41,7 +41,7 @@
         "vscode-textmate": "^9.4.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
+        "@biomejs/biome": "^2.6.12",
         "@types/node": "^26.6.12",
         "jsdom": "^31.3.0",
         "monaco-editor": "^0.58.0",
