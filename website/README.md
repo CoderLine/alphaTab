@@ -30,7 +30,7 @@ Inside `website/`, `npm run typecheck`, `npm run lint` and `npm test` check the 
 
 [`~publish_website.yml`](../.github/workflows/~publish_website.yml) builds and deploys the site: the nightly `Publish` workflow deploys the `next` channel (<https://next.alphatab.net>), the `Release` workflow the `stable` channel (<https://alphatab.net>).
 
-Every deploy uploads a complete release with rclone (SFTP) into its own folder. Uploading [`deployment/.htaccess`](./deployment/.htaccess) with the name of that release then switches the site in one atomic step. The newest 3 releases are kept; assets are deleted 90 days after their last upload, so browser tabs that are still open keep working. To go back to an older release, put its folder name into the `.htaccess` on the server.
+Every deploy uploads a complete release via SFTP into its own folder. Uploading [`deployment/.htaccess`](./deployment/.htaccess) with the name of that release then switches the site in one atomic step. A cron job on the server keeps the newest 3 releases. Assets missing in the current release are served from the previous one, so browser tabs that are still open keep working. To go back to an older release, put its folder name into the `.htaccess` on the server.
 
 The job uses the GitHub environment `website-next` or `website-stable` with the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PASSWORD` and `DEPLOY_KNOWN_HOSTS`.
 

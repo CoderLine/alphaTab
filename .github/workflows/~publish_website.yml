@@ -193,42 +193,38 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: website, path: site }
-      # apt has 1.60, atomic uploads need 1.63
-      - name: Install rclone
-        run: |
-          /home/linuxbrew/.linuxbrew/bin/brew install rclone
-          echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - run: sudo apt-get update && sudo apt-get install -y lftp
+      # ProFTPD fails to list folders with version 6 of the protocol, the default of lftp
       - name: Deploy
         run: |
           set -euo pipefail
-          echo "$DEPLOY_KNOWN_HOSTS" > "$RCLONE_SFTP_KNOWN_HOSTS_FILE"
-          RCLONE_SFTP_PASS=$(rclone obscure - <<< "$DEPLOY_PASSWORD")
-          export RCLONE_SFTP_PASS
-          root=":sftp:$CHANNEL"
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          remote() { sshpass -e sftp -oBatchMode=no -oStrictHostKeyChecking=yes -b - "$DEPLOY_USER@$DEPLOY_HOST"; }
+
           release=$(date -u +%Y%m%d%H%M%S)
+          echo "-get $CHANNEL/.htaccess $RUNNER_TEMP/previous" | remote
+          previous=$(grep -oE 'releases/[0-9]+' "$RUNNER_TEMP/previous" | head -1 | cut -d/ -f2 || true)
 
-          rclone copy site/assets "$root/assets"
-          rclone copy site "$root/releases/$release" --exclude '/assets/**'
+          lftp -u "$DEPLOY_USER" --env-password "sftp://$DEPLOY_HOST" -e "
+            set cmd:fail-exit yes;
+            set sftp:auto-confirm no;
+            set sftp:protocol-version 3;
+            set net:max-retries 2;
+            mkdir -p -f $CHANNEL/releases;
+            mirror -R --no-perms --parallel=8 site $CHANNEL/releases/$release;
+            bye"
 
-          # switch to the new release
-          sed "s/@RELEASE@/$release/g" website/deployment/.htaccess > "$RUNNER_TEMP/.htaccess"
-          rclone copyto "$RUNNER_TEMP/.htaccess" "$root/.htaccess"
-
-          # clean up, open browser tabs still load old assets
-          rclone lsf --dirs-only "$root/releases" | sort | head -n -3 | while read -r old; do
-            rclone purge "$root/releases/$old"
-          done
-          rclone delete "$root/assets" --min-age 90d
+          # switch to the new release, the rename is atomic
+          sed "s/@RELEASE@/$release/g; s/@PREVIOUS@/$previous/g" website/deployment/.htaccess > "$RUNNER_TEMP/current"
+          remote <<EOF
+          put $RUNNER_TEMP/current $CHANNEL/.htaccess.new
+          rename $CHANNEL/.htaccess.new $CHANNEL/.htaccess
+          EOF
         env:
           CHANNEL: ${{ inputs.channel }}
-          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          RCLONE_SFTP_HOST: ${{ secrets.DEPLOY_HOST }}
-          RCLONE_SFTP_USER: ${{ secrets.DEPLOY_USER }}
-          RCLONE_SFTP_KNOWN_HOSTS_FILE: ${{ runner.temp }}/known_hosts
-          RCLONE_SFTP_SHELL_TYPE: none
-          RCLONE_TRANSFERS: 12
-          RCLONE_CHECKERS: 8
-          # the age of an asset is the time of its last upload
-          RCLONE_IGNORE_TIMES: true
-          RCLONE_SFTP_SET_MODTIME: false
+          LFTP_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+          SSHPASS: ${{ secrets.DEPLOY_PASSWORD }}

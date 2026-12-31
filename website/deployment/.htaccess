@@ -1,5 +1,4 @@
 # ~publish_website.yml fills in @RELEASE@ and uploads this file to switch the site to that release.
-# releases/<release>/ has the site without its assets, assets/ the content-hashed assets of all releases.
 
 ErrorDocument 404 /releases/@RELEASE@/404.html
 
@@ -16,11 +15,16 @@ RewriteRule "^" "https://%1%{REQUEST_URI}" [R=301,L]
 RewriteCond %{HTTPS} !=on
 RewriteRule "^" "https://%{HTTP_HOST}%{REQUEST_URI}" [R=301,L]
 
-RewriteRule "^(assets|releases|\.well-known)/" - [L]
+RewriteRule "^(releases|\.well-known)/" - [L]
 
 # <path> serves <path>/index.html without a redirect to <path>/
 RewriteCond %{DOCUMENT_ROOT}/releases/@RELEASE@/$1/index.html -f
 RewriteRule "^(.*?)/?$" "/releases/@RELEASE@/$1/index.html" [L]
+
+# open browser tabs still load assets of the previous release
+RewriteCond %{DOCUMENT_ROOT}/releases/@RELEASE@/$0 !-f
+RewriteCond %{DOCUMENT_ROOT}/releases/@PREVIOUS@/$0 -f
+RewriteRule "^assets/.+" "/releases/@PREVIOUS@/$0" [L]
 
 RewriteRule "^(.*)$" "/releases/@RELEASE@/$1" [L]
 
@@ -29,11 +33,11 @@ Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 
 Header set Cache-Control "no-cache"
-<If "%{REQUEST_URI} =~ m#^/assets/#">
+<If "%{REQUEST_URI} =~ m#/assets/#">
   Header set Cache-Control "public, max-age=31536000, immutable"
 </If>
 
-# loaded from other origins by the tutorials
+# other websites may load this file
 <If "%{REQUEST_URI} =~ m#/iron-waltz\.gp$#">
   Header always set Access-Control-Allow-Origin "*"
 </If>
