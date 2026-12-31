@@ -68,7 +68,7 @@ internal class ChainSource
                 {
                     return alphaTab.core.ecmaScript.Promise.resolve()
                 }
-                into.push(v!!)
+                into.add(v!!)
                 return alphaTab.ChainSource.drain(v!!, into)
             }
             )

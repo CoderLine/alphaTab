@@ -10,7 +10,8 @@ import type { IrPass } from './IrPass';
  *    `isVirtual`,
  *  - propagates `hasVirtualMembersOrSubClasses = true` up the
  *    inheritance chain for every class that contains a virtual member
- *    or is itself subclassed elsewhere.
+ *    or is itself subclassed elsewhere by a class emitted for the
+ *    target.
  *
  * The pass uses a visited set keyed by TS symbol to avoid infinite
  * recursion through cyclic AST references (e.g. baseClass back-edges
@@ -22,7 +23,8 @@ export class RewriteVisibilitiesPass implements IrPass {
     public run(_files: readonly cs.SourceFile[], context: EmitterContextBase): void {
         const visited = new Map<string, boolean>();
         for (const csType of context.symbols.iterateRegisteredTypes()) {
-            if (this._markVirtual(csType, visited, context)) {
+            // a class written by hand can derive too: its base has the tag `@open`
+            if (!csType.skipEmit && this._markVirtual(csType, visited, context)) {
                 csType.hasVirtualMembersOrSubClasses = true;
             }
         }

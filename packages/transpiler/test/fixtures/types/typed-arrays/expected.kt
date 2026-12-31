@@ -59,7 +59,7 @@ public class TypedArrays
     /**
      */
     public fun byteAt(i: Double): Double{
-        return this.bytes[(i).toInt()]
+        return this.bytes[alphaTab.core.Positions.index(i)]
     }
     
     /**

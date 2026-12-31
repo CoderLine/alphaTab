@@ -1,12 +1,13 @@
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { hasTag, JsDocTag } from '../jsDocTags';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind } from '../numeric/NumericKind';
 import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import { createLazyTypeRef } from '../TransformerHelpers';
-import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import { AlphaTabCore, NativeArrayType, TsBuiltin } from '../typeRegistry';
 import * as ts from '../typescript';
 import {
     buildNumberFromString,
@@ -18,8 +19,11 @@ import {
     toInvariantString
 } from './ExprHelpers';
 import { visitTypedArrayRead } from './Operators';
+import { warnBoxedResult } from './UnboxedResults';
 
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
+    warnBoxedResult(state, expression);
+    _warnSortWithoutComparison(state, expression);
     if (isBind(state, expression)) {
         return state.visitExpression(parent, (expression.expression as ts.PropertyAccessExpression).expression);
     }
@@ -89,6 +93,15 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
         }
     }
 
+    if (ts.isPropertyAccessExpression(expression.expression)) {
+        const creation =
+            _visitNativeArrayCreation(state, parent, expression, expression.expression) ??
+            _visitConstructorCall(state, parent, expression, expression.expression);
+        if (creation) {
+            return creation;
+        }
+    }
+
     const callExpression = csf.invocation(parent, {} as cs.Expression, [], expression);
     callExpression.nullSafe = !!expression.questionDotToken;
 
@@ -142,7 +155,93 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
         }
     }
 
+    _useMethodWithoutResult(state, callExpression, expression);
     return makeTruthy(state, callExpression);
+}
+
+/** `list.splice(...);`: calls the `spliceWithoutResult` of the shared runtime, if the method has such a variant. */
+function _useMethodWithoutResult(
+    state: AstTransformer,
+    call: cs.InvocationExpression,
+    expression: ts.CallExpression
+): void {
+    const access = call.expression;
+    if (!ts.isExpressionStatement(expression.parent) || !cs.isMemberAccessExpression(access) || !access.tsSymbol) {
+        return;
+    }
+    const owner = state.context.types.getParentOfSymbol(access.tsSymbol)?.name;
+    const name = `${access.tsSymbol.name}WithoutResult`;
+    if (owner && state.context.getRuntimeMember(owner, name)) {
+        access.member = state.context.toMethodNameCase(name);
+        access.runtimeClass = owner;
+        access.tsSymbol = undefined;
+    }
+}
+
+function isNativeArraysMethod(method: ts.Expression, name: string): boolean {
+    return (
+        ts.isPropertyAccessExpression(method) &&
+        ts.isIdentifier(method.expression) &&
+        method.expression.text === NativeArrayType.factory &&
+        method.name.text === name
+    );
+}
+
+/** `NativeArrays.has(array, index)` */
+export function isRangeCheck(call: ts.CallExpression): boolean {
+    return isNativeArraysMethod(call.expression, 'has');
+}
+
+/** `NativeArrays.create<int16>(n)`: `new short[n]`, `ShortArray(n)`. */
+function _visitNativeArrayCreation(
+    state: AstTransformer,
+    parent: cs.Node,
+    expression: ts.CallExpression,
+    method: ts.PropertyAccessExpression
+): cs.Expression | undefined {
+    if (!isNativeArraysMethod(method, 'create')) {
+        return undefined;
+    }
+    if (!expression.typeArguments) {
+        state.context.addTsNodeDiagnostics(
+            expression,
+            `${NativeArrayType.factory}.create needs the type of the elements: create<int32>(...)`,
+            ts.DiagnosticCategory.Error
+        );
+        return csf.todoExpression(parent, expression);
+    }
+    const creation: cs.ArrayCreationExpression = {
+        nodeType: cs.SyntaxKind.ArrayCreationExpression,
+        parent,
+        tsNode: expression
+    };
+    const type: cs.ArrayTypeNode = {
+        nodeType: cs.SyntaxKind.ArrayTypeNode,
+        parent: creation,
+        isNative: true,
+        elementType: createLazyTypeRef(state.context, creation, expression.typeArguments[0])
+    };
+    creation.type = type;
+    creation.sizeExpression = state.visitExpression(creation, expression.arguments[0])!;
+    return creation;
+}
+
+/** A call of a static method `@constructs`: `Point.of(1)` is `new Point(1)`. */
+function _visitConstructorCall(
+    state: AstTransformer,
+    parent: cs.Node,
+    expression: ts.CallExpression,
+    method: ts.PropertyAccessExpression
+): cs.Expression | undefined {
+    const types = state.context.types;
+    const declaration = types.getValueDeclaration(types.getSymbolAtLocation(method));
+    if (!declaration || !ts.isMethodDeclaration(declaration) || !hasTag(declaration, JsDocTag.constructs)) {
+        return undefined;
+    }
+    const creation = csf.newExpression(parent, createLazyTypeRef(state.context, null, expression), [], expression);
+    creation.type.parent = creation;
+    creation.arguments = expression.arguments.map(a => state.visitExpression(creation, a)!);
+    return creation;
 }
 
 /**
@@ -401,6 +500,9 @@ export function visitPropertyAccessExpression(
         } else if (memberAccess.tsSymbol.flags & ts.SymbolFlags.EnumMember) {
             memberAccess.member = expression.name.text;
         }
+        memberAccess.member =
+            state.context.getTargetName(state.context.types.getValueDeclaration(memberAccess.tsSymbol)) ??
+            memberAccess.member;
     }
 
     if (
@@ -428,7 +530,8 @@ export function visitPropertyAccessExpression(
         }
         if (parentSymbol) {
             const renamed = getSymbolName(state, parentSymbol, memberAccess.tsSymbol!);
-            if (renamed) {
+            const isSharedPush = renamed === 'Add' && !isSinglePush(expression);
+            if (renamed && !isSharedPush) {
                 memberAccess.member = renamed;
             }
 
@@ -552,6 +655,8 @@ export function visitElementAccessExpression(
         return memberAccess;
     }
 
+    _checkMissingIndex(state, expression);
+
     if (_isTypedArrayIntRead(state, expression)) {
         return visitTypedArrayRead(state, parent, expression);
     }
@@ -583,16 +688,24 @@ export function visitElementAccessExpression(
     if (type) {
         type = state.context.types.getNonNullableType(type);
     }
+    const typeSymbol = type && state.context.types.getSymbolOfType(type);
     const isArrayAccessor =
         (!isArrayTupleAccessor && !symbol) ||
-        (type &&
-            state.context.types.getSymbolOfType(type) &&
-            !!state.context.types
-                .getMembersOfSymbol(state.context.types.getSymbolOfType(type))
-                ?.has(ts.escapeLeadingUnderscores('slice')));
+        (typeSymbol &&
+            (typeSymbol.name === NativeArrayType.name ||
+                !!state.context.types.getMembersOfSymbol(typeSymbol)?.has(ts.escapeLeadingUnderscores('slice'))));
 
     const forceCast = false;
-    if (isArrayAccessor) {
+    if (type && isArrayAccessor && _canHaveFraction(state, type, expression.argumentExpression)) {
+        const position = csf.invocation(elementAccess, null!, [argumentExpression], expression.argumentExpression);
+        position.expression = makeMemberAccess(
+            state,
+            position,
+            state.context.makeTypeName(AlphaTabCore.positions),
+            state.context.toMethodNameCase('index')
+        );
+        elementAccess.argumentExpression = position;
+    } else if (isArrayAccessor) {
         elementAccess.argumentExpression = NumericConversion.toArrayIndex(
             state,
             parent,
@@ -641,6 +754,9 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
     identifier.text = expression.text;
 
     if (identifier.tsSymbol) {
+        if (identifier.tsSymbol === state.constructedLocal) {
+            return csf.thisLiteral(parent, expression);
+        }
         if (identifier.tsSymbol) {
             if (state.context.isMethodSymbol(identifier.tsSymbol)) {
                 identifier.text = state.context.toMethodNameCase(identifier.text);
@@ -721,10 +837,11 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
             switch (symbol.name) {
                 case 'length':
                     return 'Count';
-                case 'reverse':
-                    return 'Reversed';
                 case 'push':
                     return 'Add';
+                case 'indexOf':
+                    // `IList<T>.IndexOf` finds `NaN` and compares objects with `Equals`
+                    return 'IndexOfItem';
             }
             break;
         case 'String':
@@ -737,6 +854,9 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
                     return 'TrimStart';
                 case 'substring':
                     return 'SubstringIndex';
+                case 'split':
+                    // `string.Split` gives an array
+                    return 'SplitBy';
             }
             break;
         case 'Number':
@@ -747,6 +867,18 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
             break;
     }
     return null;
+}
+
+/** `list.push(x);`, which adds one element without an array for the arguments and without a result. */
+export function isSinglePush(callee: ts.PropertyAccessExpression): boolean {
+    const call = callee.parent;
+    return (
+        callee.name.text === 'push' &&
+        ts.isCallExpression(call) &&
+        ts.isExpressionStatement(call.parent) &&
+        call.arguments.length === 1 &&
+        !ts.isSpreadElement(call.arguments[0])
+    );
 }
 
 export function convertPropertyToInvocation(
@@ -770,6 +902,94 @@ export function convertPropertyToInvocation(
 }
 
 /**
+ * Reports `list[i] ?? x`, `list[i]?.y` and `list[i] === undefined` on arrays and typed arrays whose
+ * elements are never `null` or `undefined`: they ask for an element that does not exist, which is
+ * `undefined` in JavaScript and an exception in C# and Kotlin.
+ */
+function _checkMissingIndex(state: AstTransformer, expression: ts.ElementAccessExpression): void {
+    const { types, numericKinds } = state.context;
+    if (!_asksForMissing(expression)) {
+        return;
+    }
+    const list = types.getNonNullableType(types.getTypeAtLocation(expression.expression));
+    const element = types.getTypeAtLocation(expression);
+    if (
+        (types.isArrayType(list) || numericKinds.typedArrayElementKind(expression.expression) !== NumericKind.None) &&
+        types.getNonNullableType(element) === element &&
+        (element.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.TypeParameter)) === 0
+    ) {
+        state.context.addTsNodeDiagnostics(
+            expression,
+            'Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first',
+            ts.DiagnosticCategory.Error
+        );
+    }
+}
+
+/**
+ * Whether `index` of a list or typed array of the shared runtime may be no whole number. No element has such an
+ * index, so `Positions.index` checks it instead of a cast.
+ */
+function _canHaveFraction(state: AstTransformer, type: ts.Type, index: ts.Expression): boolean {
+    return (
+        (type.flags & ts.TypeFlags.StringLike) === 0 &&
+        state.context.types.getSymbolOfType(type)?.name !== NativeArrayType.name &&
+        state.context.numericKinds.operandKind(index) === NumericKind.Double &&
+        !state.context.numericKinds.isEnumValue(index) &&
+        !NumericKindAnalysis.isIntegerLiteral(index)
+    );
+}
+
+/** Whether the parent of `expression` handles `null` or `undefined`. */
+function _asksForMissing(expression: ts.Expression): boolean {
+    let node: ts.Node = expression;
+    while (ts.isParenthesizedExpression(node.parent) || ts.isAsExpression(node.parent)) {
+        node = node.parent;
+    }
+    const parent = node.parent;
+    if (ts.isBinaryExpression(parent)) {
+        const other = parent.left === node ? parent.right : parent.left;
+        switch (parent.operatorToken.kind) {
+            case ts.SyntaxKind.QuestionQuestionToken:
+            case ts.SyntaxKind.QuestionQuestionEqualsToken:
+                return parent.left === node;
+            case ts.SyntaxKind.EqualsEqualsToken:
+            case ts.SyntaxKind.EqualsEqualsEqualsToken:
+            case ts.SyntaxKind.ExclamationEqualsToken:
+            case ts.SyntaxKind.ExclamationEqualsEqualsToken:
+                return (
+                    other.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(other) && other.text === 'undefined')
+                );
+            default:
+                return false;
+        }
+    }
+    return (
+        (ts.isPropertyAccessExpression(parent) ||
+            ts.isElementAccessExpression(parent) ||
+            ts.isCallExpression(parent)) &&
+        parent.expression === node &&
+        !!parent.questionDotToken
+    );
+}
+
+function _warnSortWithoutComparison(state: AstTransformer, expression: ts.CallExpression): void {
+    const method = expression.expression;
+    if (expression.arguments.length > 0 || !ts.isPropertyAccessExpression(method) || method.name.text !== 'sort') {
+        return;
+    }
+    const { types } = state.context;
+    const owner = types.getParentOfSymbol(types.getSymbolAtLocation(method))?.name;
+    if (owner && state.context.getRuntimeMember(owner, 'sort')) {
+        state.context.addWarning(
+            expression,
+            'sort-without-comparison',
+            '`sort` without a comparison orders a list by text, also numbers: 10 comes before 9, and a typed array by value. Write `sort((a, b) => a - b)` for numbers or `sort((a, b) => a.localeCompare(b))` for texts'
+        );
+    }
+}
+
+/**
  * A typed-array read with a family-integer index (§9.7), emitted as `GetAt(k)`: not an assignment
  * or increment target (stores go through `SetAt` or keep the indexer) and not optional (`a?.[k]`).
  */
@@ -782,10 +1002,7 @@ function _isTypedArrayIntRead(state: AstTransformer, expression: ts.ElementAcces
     ) {
         return false;
     }
-    let node: ts.Node = expression;
-    while (ts.isParenthesizedExpression(node.parent)) {
-        node = node.parent;
-    }
+    const node = NumericKindAnalysis.outermostParenthesized(expression);
     const parent = node.parent;
     if (
         ts.isBinaryExpression(parent) &&
@@ -794,11 +1011,8 @@ function _isTypedArrayIntRead(state: AstTransformer, expression: ts.ElementAcces
     ) {
         return false;
     }
-    if (
+    return !(
         (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
         (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
-    ) {
-        return false;
-    }
-    return true;
+    );
 }

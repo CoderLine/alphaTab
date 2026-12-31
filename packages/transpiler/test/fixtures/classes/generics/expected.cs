@@ -70,8 +70,9 @@ namespace AlphaTab
                 return null;
             }
             T best = this.Items[(int)(0)];
-            foreach (T item in this.Items)
+            for (var (__items0, __index0) = (this.Items, 0); __index0 < __items0.Count; __index0++)
             {
+                T item = __items0[__index0];
                 if (item.Score < best.Score)
                 {
                     best = item;

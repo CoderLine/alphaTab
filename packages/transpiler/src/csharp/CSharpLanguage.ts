@@ -145,6 +145,11 @@ export const CSharpLanguage: LanguageDescriptor = {
             return null;
         });
 
+        registry.register(ts.SyntaxKind.IndexSignature, (t, p, n) => {
+            Decls.visitIndexSignature(t, p as any, n as ts.IndexSignatureDeclaration);
+            return null;
+        });
+
         // ── Top-level declarations ────────────────────────────────────────────
         registry.register(ts.SyntaxKind.ClassDeclaration, (t, _p, n) => {
             Decls.visitClassDeclaration(

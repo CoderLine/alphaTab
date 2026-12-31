@@ -66,7 +66,7 @@ public class OptionalCallChain
     /**
      */
     public fun maybeLookup(items: alphaTab.collections.DoubleList?, i: Double): Double{
-        return items?.get((i).toInt()) ?: -1.0
+        return items?.get(alphaTab.core.Positions.index(i)) ?: -1.0
     }
     
     public constructor()

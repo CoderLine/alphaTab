@@ -116,16 +116,21 @@ public class EventTools
     /**
      */
     public fun shift(events: alphaTab.collections.List<alphaTab.TimedEvent>, delta: Double): Unit{
-        for (e in events)
-        {
-            e.ticks += delta
+        if (true) {
+            val __items = events
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val e = __items.getAt(__index++)
+                e.ticks += delta
+            }
         }
     }
     
     /**
      */
     public fun lastTick(events: alphaTab.collections.List<alphaTab.TimedEvent>): Double{
-        return if(events.length > 0)  events[(events.length - (1.0).toDouble()).toInt()].ticks else 0.0
+        return if(events.length > 0)  events[alphaTab.core.Positions.index(events.length - (1.0).toDouble())].ticks else 0.0
     }
     
     /**

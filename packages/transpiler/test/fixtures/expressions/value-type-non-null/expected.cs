@@ -34,8 +34,9 @@ namespace AlphaTab
         public AlphaTab.Mode ReadNarrowed(System.Collections.Generic.IList<bool> on)
         {
             AlphaTab.Mode? mode = null;
-            foreach (bool v in on)
+            for (var (__items0, __index0) = (on, 0); __index0 < __items0.Count; __index0++)
             {
+                bool v = __items0[__index0];
                 if (v)
                 {
                     mode = AlphaTab.Mode.On;

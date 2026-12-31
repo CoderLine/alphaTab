@@ -13,9 +13,12 @@ import {
     type Snapshot
 } from 'typescript/sync';
 
+import { ClassExpansion } from '../src/ClassExpansion';
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
 import type { TranspilerDiagnostic } from '../src/Diagnostics';
 import kotlinCreateEmit from '../src/kotlin/KotlinEmitter';
+import { ProjectLayout } from '../src/ProjectLayout';
+import { muteWarnings } from '../src/Warnings';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
@@ -23,8 +26,8 @@ export type Target = 'csharp' | 'kotlin';
 
 const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 
-/** The global numeric type aliases, part of every fixture program as they are of every transpiled program. */
-const NUMERIC_TYPES_FILE = path.resolve(__dirname, '..', 'types', 'numeric.d.ts');
+/** The global numeric type aliases and `NativeArray`, part of every fixture program as they are of every transpiled program. */
+const TYPES_FILES = ['numeric.d.ts', 'native.d.ts'].map(f => path.resolve(__dirname, '..', 'types', f));
 
 /** Discover fixture directories: each subdir of test/fixtures with an input.ts. */
 export function discoverFixtures(): { name: string; dir: string }[] {
@@ -112,6 +115,8 @@ export interface FixtureRunResult {
 export class FixturePrograms {
     private readonly _snapshot: Snapshot;
     private readonly _programs = new Map<string, Program>();
+    /** The classes tagged `@expand` of all fixtures. */
+    public readonly expansion: ClassExpansion;
 
     public constructor(api: API, dirs: readonly string[]) {
         const createPrograms = dirs.map(dir => {
@@ -123,9 +128,10 @@ export class FixturePrograms {
             // emitted file's relative path. Point it at a virtual tsconfig inside the
             // fixture dir so `path.relative(dir, input.ts)` resolves to `input.ts`.
             compilerOptions.configFilePath = path.join(dir, 'tsconfig.json');
-            return { rootFiles: [...collectFixtureSources(dir), NUMERIC_TYPES_FILE], compilerOptions };
+            return { rootFiles: [...collectFixtureSources(dir), ...TYPES_FILES], compilerOptions };
         });
-        this._snapshot = api.createSnapshot({ createPrograms });
+        this.expansion = ClassExpansion.expand(api, [...new Set(createPrograms.flatMap(p => p.rootFiles))]);
+        this._snapshot = api.createSnapshot({ createPrograms, fileSystem: this.expansion.fileSystem });
         const programs = this._snapshot.operation.createdPrograms ?? [];
         for (let i = 0; i < programs.length; i++) {
             this._programs.set(dirs[i], programs[i]);
@@ -147,10 +153,11 @@ export class FixturePrograms {
 }
 
 /**
- * Runs the chosen emitter on a fixture program into a temp directory, and returns the resulting
+ * Runs the chosen emitter on the program of the fixture in `dir` into a temp directory, and returns the resulting
  * file map alongside any diagnostics. Caller is responsible for cleaning up `tempRoot`.
  */
-export function runFixture(api: API, program: Program, target: Target): FixtureRunResult {
+export function runFixture(api: API, programs: FixturePrograms, dir: string, target: Target): FixtureRunResult {
+    const program = programs.get(dir);
     const tsDiagnostics: TranspilerDiagnostic[] = [
         ...program.getSyntacticDiagnostics(),
         ...program.getProgramDiagnostics(),
@@ -161,13 +168,26 @@ export function runFixture(api: API, program: Program, target: Target): FixtureR
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `alphatab-fixture-${target}-`));
     const srcOut = path.join(tempRoot, 'main');
     const testOut = path.join(tempRoot, 'test');
+    const { expansion } = programs;
     const emitDiagnostics: TranspilerDiagnostic[] = [];
 
     const factory = target === 'csharp' ? csharpCreateEmit : kotlinCreateEmit;
-    factory(srcOut, testOut)(program, emitDiagnostics, undefined, api);
+    factory(srcOut, testOut)(program, emitDiagnostics, fixtureLayout(dir), api);
 
     const files = readAllFiles(tempRoot);
-    return { tempRoot, tsDiagnostics, emitDiagnostics, files };
+    return {
+        tempRoot,
+        tsDiagnostics: expansion.toOriginal(tsDiagnostics),
+        emitDiagnostics: muteWarnings(api, collectFixtureSources(dir), expansion.toOriginal(emitDiagnostics)),
+        files
+    };
+}
+
+/** A fixture with `core/Positions.ts` stands for the shared runtime. */
+function fixtureLayout(dir: string): ProjectLayout {
+    const isRuntime = fs.existsSync(path.join(dir, 'core', 'Positions.ts'));
+    const tsconfig = path.join(dir, 'tsconfig.json');
+    return new ProjectLayout(dir, isRuntime ? [{ dir, projectPath: '', tsconfig, isRuntime }] : []);
 }
 
 function collectFixtureSources(dir: string): string[] {

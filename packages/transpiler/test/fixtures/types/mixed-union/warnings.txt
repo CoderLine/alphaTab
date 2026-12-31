@@ -1,0 +1,6 @@
+input.ts:14:19: Union type covering multiple types detected, fallback to object [mixed-union]
+input.ts:15:18: Union type covering multiple types detected, fallback to object [mixed-union]
+input.ts:17:26: Union type covering multiple types detected, fallback to object [mixed-union]
+input.ts:17:44: Union type covering multiple types detected, fallback to object [mixed-union]
+input.ts:18:22: Union type covering multiple types detected, fallback to object [mixed-union]
+input.ts:19:40: Union type covering multiple types detected, fallback to object [mixed-union]

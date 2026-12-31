@@ -51,8 +51,9 @@ namespace AlphaTab
         {
             System.Func<int, int> square = (int x) => x * x;
             int sum = 0;
-            foreach (int c in this.Counts)
+            for (var (__items0, __index0) = (this.Counts, 0); __index0 < __items0.Count; __index0++)
             {
+                int c = __items0[__index0];
                 sum += square(c);
             }
             return sum;

@@ -50,13 +50,13 @@ public class Collections
     /**
      */
     public fun get(items: alphaTab.collections.DoubleList, index: Double): Double{
-        return items[(index).toInt()]
+        return items[alphaTab.core.Positions.index(index)]
     }
     
     /**
      */
     public fun set(items: alphaTab.collections.DoubleList, index: Double, value: Double): Unit{
-        items[(index).toInt()] = value
+        items[alphaTab.core.Positions.index(index)] = value
     }
     
     public fun makeMap(): alphaTab.collections.ObjectDoubleMap<String>{

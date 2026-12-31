@@ -126,6 +126,7 @@ export default abstract class AstPrinterBase {
     protected abstract writeMethodDeclaration(d: cs.MethodDeclaration): void;
     protected abstract writeFieldDeclarat1on(d: cs.FieldDeclaration): void;
     protected abstract writePropertyDeclaration(d: cs.PropertyDeclaration): void;
+    protected abstract writeIndexerDeclaration(d: cs.IndexerDeclaration): void;
     protected abstract writeConstructorDeclaration(d: cs.ConstructorDeclaration): void;
 
     protected writeMember(member: cs.Node) {
@@ -139,6 +140,9 @@ export default abstract class AstPrinterBase {
                 break;
             case cs.SyntaxKind.PropertyDeclaration:
                 this.writePropertyDeclaration(member as cs.PropertyDeclaration);
+                break;
+            case cs.SyntaxKind.IndexerDeclaration:
+                this.writeIndexerDeclaration(member as cs.IndexerDeclaration);
                 break;
             case cs.SyntaxKind.ConstructorDeclaration:
                 this.writeConstructorDeclaration(member as cs.ConstructorDeclaration);

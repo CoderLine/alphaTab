@@ -6,6 +6,7 @@ import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode, shouldSkip } from '../TransformerHelpers';
 import * as ts from '../typescript';
 import { visitFunctionDeclaration } from './Functions';
+import { hasResult } from './Members';
 
 export function visitStatement(state: AstTransformer, parent: cs.Node, s: ts.Statement): cs.Statement | null {
     if (shouldSkip(s, true, state.context.targetTag)) {
@@ -371,7 +372,20 @@ function visitForOfStatement(state: AstTransformer, parent: cs.Node, s: ts.ForOf
         return null;
     }
 
+    forEachStatement.indexedLength = getIndexedLength(state, s.expression);
     return forEachStatement;
+}
+
+/** The member with the length, if `items` is a list or a typed array, which can change while a loop runs over it. */
+function getIndexedLength(state: AstTransformer, items: ts.Expression): cs.ForEachStatement['indexedLength'] {
+    const types = state.context.types;
+    if (state.context.numericKinds.typedArrayElementKind(items) !== NumericKind.None) {
+        return 'intLength';
+    }
+    // a rest parameter is an array of the language itself
+    const declaration = types.getValueDeclaration(types.getSymbolAtLocation(items));
+    const isRest = declaration && ts.isParameterDeclaration(declaration) && declaration.dotDotDotToken;
+    return !isRest && types.isArrayType(types.getTypeAtLocation(items)) ? 'count' : undefined;
 }
 
 function visitForInStatement(state: AstTransformer, s: ts.ForInStatement): null {
@@ -418,6 +432,20 @@ export function visitReturnStatement(
         parent,
         tsNode: s
     };
+
+    let owner: ts.Node = s.parent;
+    while (!ts.isFunctionLike(owner)) {
+        owner = owner.parent;
+    }
+    if (s.expression && !hasResult(owner)) {
+        if (s.parent.parent !== owner) {
+            return returnStatement;
+        }
+        // the last statement: only a call has an effect
+        return ts.isCallExpression(s.expression)
+            ? csf.expressionStatement(parent, state.visitExpression(parent, s.expression)!, s)
+            : null;
+    }
 
     if (s.expression) {
         returnStatement.expression = state.visitExpression(returnStatement, s.expression)!;

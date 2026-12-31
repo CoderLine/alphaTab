@@ -67,11 +67,16 @@ public class ValueNonNull
      */
     public fun readNarrowed(on: alphaTab.collections.BooleanList): alphaTab.Mode{
         var mode: alphaTab.Mode? = null
-        for (v in on)
-        {
-            if (v)
+        if (true) {
+            val __items = on
+            var __index = 0
+            while (__index < __items.count)
             {
-                mode = alphaTab.Mode.On
+                val v = __items.getAt(__index++)
+                if (v)
+                {
+                    mode = alphaTab.Mode.On
+                }
             }
         }
         if (((mode as alphaTab.Mode?)) == null)

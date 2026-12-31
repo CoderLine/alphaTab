@@ -1,5 +1,6 @@
 import AstPrinterBase from '../AstPrinterBase';
 import * as cs from '../ir/Ir';
+import { AlphaTabCore } from '../typeRegistry';
 import * as ts from '../typescript';
 import type CSharpEmitterContext from './CSharpEmitterContext';
 
@@ -192,6 +193,9 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeParameter(p: cs.ParameterDeclaration) {
+        if (p.isReceiver) {
+            this.write('this ');
+        }
         if (p.params) {
             this.write('params ');
         }
@@ -412,6 +416,9 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         this.writeParameterDocumentation(d);
 
         this.writeAttributes(d);
+        if (d.isInline) {
+            this.writeLine(CSharpAstPrinter._inlineAttribute);
+        }
         this.writeVisibility(d.visibility);
 
         if (d.isStatic) {
@@ -439,6 +446,7 @@ export default class CSharpAstPrinter extends AstPrinterBase {
 
         this.writeBody(d.body);
         this.writeLine();
+        this._writeOverloadsForDefaults(d);
 
         if (this._isGetEnumerator(d)) {
             this.write('System.Collections.Generic.IEnumerator<');
@@ -453,6 +461,43 @@ export default class CSharpAstPrinter extends AstPrinterBase {
             this.beginBlock();
             this.writeLine('return GetEnumerator();');
             this.endBlock();
+        }
+    }
+
+    /**
+     * Compiled apps name the parameters they pass, so every public method and constructor of the shared runtime has an
+     * overload per parameter with a default value.
+     */
+    private _writeOverloadsForDefaults(d: cs.MethodDeclaration | cs.ConstructorDeclaration): void {
+        const owner = d.parent as cs.ClassDeclaration;
+        const file = this._sourceFile.tsNode as ts.SourceFile | undefined;
+        if (
+            d.visibility !== cs.Visibility.Public ||
+            owner.visibility !== cs.Visibility.Public ||
+            !file ||
+            !this._context.layout.isRuntime(file.fileName)
+        ) {
+            return;
+        }
+        for (let count = d.parameters.length - 1; count >= 0 && d.parameters[count].initializer; count--) {
+            const passed = d.parameters.slice(0, count).map(p => ({ ...p, initializer: undefined }));
+            this.writeVisibility(d.visibility);
+            if (cs.isMethodDeclaration(d)) {
+                this.writeType(d.returnType);
+                this.write(` ${d.name}`);
+            } else {
+                this.write(owner.name);
+            }
+            this.writeParameters(passed);
+            this.write(cs.isMethodDeclaration(d) ? ` => ${d.name}(` : ' : this(');
+            this.writeCommaSeparated(d.parameters, p => {
+                if (d.parameters.indexOf(p) < count) {
+                    this.writeIdentifier(p.name);
+                } else {
+                    this.writeExpression(p.initializer!);
+                }
+            });
+            this.writeLine(cs.isMethodDeclaration(d) ? ');' : ') { }');
         }
     }
 
@@ -493,6 +538,31 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         }
     }
 
+    private static readonly _inlineAttribute =
+        '[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]';
+
+    protected writeIndexerDeclaration(d: cs.IndexerDeclaration) {
+        this._writeIndexer(
+            d,
+            'double',
+            `${this._context.makeTypeName(AlphaTabCore.positions)}.Index(index)`,
+            d.visibility
+        );
+        this._writeIndexer(d, 'int', 'index', cs.Visibility.Internal);
+    }
+
+    private _writeIndexer(d: cs.IndexerDeclaration, indexType: string, index: string, visibility: cs.Visibility) {
+        this.writeVisibility(visibility);
+        this.writeType(d.type);
+        this.writeLine(` this[${indexType} index]`);
+        this.beginBlock();
+        this.writeLine(CSharpAstPrinter._inlineAttribute);
+        this.writeLine(`get => GetAt(${index});`);
+        this.writeLine(CSharpAstPrinter._inlineAttribute);
+        this.writeLine(`set => SetAt(${index}, ${d.converter ? `${d.converter}(value)` : 'value'});`);
+        this.endBlock();
+    }
+
     protected writeConstructorDeclaration(d: cs.ConstructorDeclaration) {
         this.writeDocumentation(d);
         this.writeAttributes(d);
@@ -506,13 +576,14 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         if (d.baseConstructorArguments) {
             this.writeLine();
             this._indent++;
-            this.write(': base (');
+            this.write(d.chainsToThis ? ': this (' : ': base (');
             this.writeCommaSeparated(d.baseConstructorArguments, e => this.writeExpression(e));
             this.write(')');
             this._indent--;
         }
 
         this.writeBody(d.body);
+        this._writeOverloadsForDefaults(d);
     }
 
     /**
@@ -764,7 +835,7 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     private _writeArrayType(type: cs.ArrayTypeNode, forNew: boolean, asNativeArray: boolean): void {
-        if (asNativeArray) {
+        if (asNativeArray || type.isNative) {
             this.writeType(type.elementType);
             this.write('[]');
             return;
@@ -970,7 +1041,13 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeArrayCreationExpression(expr: cs.ArrayCreationExpression) {
-        if (expr.type) {
+        if (expr.type && cs.isArrayTypeNode(expr.type) && expr.type.isNative) {
+            this.write('new ');
+            this.writeType(expr.type.elementType);
+            this.write('[');
+            this.writeExpression(expr.sizeExpression!);
+            this.write(']');
+        } else if (expr.type) {
             this.write('new ');
             this.writeType(expr.type, true);
             if (expr.values) {
@@ -1128,12 +1205,36 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         this._indent--;
     }
 
+    /** Nested loops need different names in C#. */
+    private _indexedLoops: number = 0;
+
     protected writeForEachStatement(s: cs.ForEachStatement) {
-        this.write('foreach (');
+        const items = `__items${this._indexedLoops}`;
+        const index = `__index${this._indexedLoops}`;
+        const length = s.indexedLength && this._context.toPropertyNameCase(s.indexedLength);
+        if (length) {
+            this.write(`for (var (${items}, ${index}) = (`);
+            this.writeExpression(s.expression);
+            this.writeLine(`, 0); ${index} < ${items}.${length}; ${index}++)`);
+            this._indexedLoops++;
+            this.beginBlock();
+        } else {
+            this.write('foreach (');
+        }
         if (cs.isVariableDeclarationList(s.initializer)) {
             this.writeVariableDeclarationList(s.initializer);
         } else {
             this.writeExpression(s.initializer as cs.Expression);
+        }
+        if (length) {
+            this.write(` = ${items}[${index}]`);
+            this.writeSemicolon();
+            for (const statement of cs.isBlock(s.statement) ? s.statement.statements : [s.statement]) {
+                this.writeStatement(statement);
+            }
+            this.endBlock();
+            this._indexedLoops--;
+            return;
         }
         this.write(' in ');
         this.writeExpression(s.expression);

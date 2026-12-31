@@ -74,13 +74,21 @@ internal class FamilyCollectionInference
         totals.set("a", 1)
         var byKey: alphaTab.collections.IntShortMap = alphaTab.collections.IntShortMap()
         var sum: Int = totals.get("a") ?: 0
-        for (k in byKey.keys())
-        {
-            sum += k
+        if (true) {
+            val __items = byKey.cursor()
+            while (__items.moveNext())
+            {
+                val k = __items.key
+                sum += k
+            }
         }
-        for (v in byKey.values())
-        {
-            sum += v.toInt()
+        if (true) {
+            val __items = byKey.cursor()
+            while (__items.moveNext())
+            {
+                val v = __items.value
+                sum += v.toInt()
+            }
         }
         return sum
     }

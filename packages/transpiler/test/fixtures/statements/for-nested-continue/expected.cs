@@ -32,8 +32,9 @@ namespace AlphaTab
             double sum = 0;
             for (int i = 0;i < outer.Count;i++)
             {
-                foreach (double v in inner)
+                for (var (__items0, __index0) = (inner, 0); __index0 < __items0.Count; __index0++)
                 {
+                    double v = __items0[__index0];
                     if (v < 0)
                     {
                         continue;
@@ -54,11 +55,11 @@ namespace AlphaTab
                 while (j < outer.Count)
                 {
                     j++;
-                    if (outer[(int)(j - (double)(1))] == target)
+                    if (outer[AlphaTab.Core.Positions.Index(j - (double)(1))] == target)
                     {
                         continue;
                     }
-                    sum += outer[(int)(j - (double)(1))];
+                    sum += outer[AlphaTab.Core.Positions.Index(j - (double)(1))];
                 }
             }
             return sum;
@@ -74,11 +75,11 @@ namespace AlphaTab
                 do
                 {
                     j++;
-                    if (outer[(int)(j - (double)(1))] < 0)
+                    if (outer[AlphaTab.Core.Positions.Index(j - (double)(1))] < 0)
                     {
                         continue;
                     }
-                    sum += outer[(int)(j - (double)(1))];
+                    sum += outer[AlphaTab.Core.Positions.Index(j - (double)(1))];
                 }
                 while (j < outer.Count);
             }
@@ -126,8 +127,9 @@ namespace AlphaTab
         {
             for (int i = 0;i < outer.Count;i++)
             {
-                foreach (double v in outer)
+                for (var (__items0, __index0) = (outer, 0); __index0 < __items0.Count; __index0++)
                 {
+                    double v = __items0[__index0];
                     if (v == target)
                     {
                         break;

@@ -75,9 +75,14 @@ public class Lazy
         @kotlin.jvm.JvmStatic
         private fun sum(values: alphaTab.collections.DoubleList): Double{
             var total: Double = 0.0
-            for (v in values)
-            {
-                total += v
+            if (true) {
+                val __items = values
+                var __index = 0
+                while (__index < __items.count)
+                {
+                    val v = __items.getAt(__index++)
+                    total += v
+                }
             }
             return total
         }

@@ -54,8 +54,7 @@ public class MessageLoad: Message
     public override var cmd: String = "msg.load"
     
     
-    public var buffer: alphaTab.core.ecmaScript.ArrayBuffer = alphaTab.core.ecmaScript.ArrayBuffer(0)
-    
+    public lateinit var buffer: alphaTab.core.ecmaScript.ArrayBuffer
     
     public var id: Double = 0.0
     

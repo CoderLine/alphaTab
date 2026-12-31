@@ -69,13 +69,18 @@ public class ForNestedContinue
             var i: Int = 0
             
             while(i < outer.length){
-                for (v in `inner`)
-                {
-                    if (v < 0)
+                if (true) {
+                    val __items = `inner`
+                    var __index = 0
+                    while (__index < __items.count)
                     {
-                        continue
+                        val v = __items.getAt(__index++)
+                        if (v < 0)
+                        {
+                            continue
+                        }
+                        sum += outer[i] + v
                     }
-                    sum += outer[i] + v
                 }
                 i++
             }
@@ -95,11 +100,11 @@ public class ForNestedContinue
                 while (j < outer.length)
                 {
                     j++
-                    if (outer[(j - (1.0).toDouble()).toInt()] == target)
+                    if (outer[alphaTab.core.Positions.index(j - (1.0).toDouble())] == target)
                     {
                         continue
                     }
-                    sum += outer[(j - (1.0).toDouble()).toInt()]
+                    sum += outer[alphaTab.core.Positions.index(j - (1.0).toDouble())]
                 }
                 i++
             }
@@ -119,11 +124,11 @@ public class ForNestedContinue
                 do
                 {
                     j++
-                    if (outer[(j - (1.0).toDouble()).toInt()] < 0)
+                    if (outer[alphaTab.core.Positions.index(j - (1.0).toDouble())] < 0)
                     {
                         continue
                     }
-                    sum += outer[(j - (1.0).toDouble()).toInt()]
+                    sum += outer[alphaTab.core.Positions.index(j - (1.0).toDouble())]
                 }
                 while (j < outer.length)
                 i++
@@ -192,11 +197,16 @@ public class ForNestedContinue
             var i: Int = 0
             
             while(i < outer.length){
-                for (v in outer)
-                {
-                    if (v == target)
+                if (true) {
+                    val __items = outer
+                    var __index = 0
+                    while (__index < __items.count)
                     {
-                        break
+                        val v = __items.getAt(__index++)
+                        if (v == target)
+                        {
+                            break
+                        }
                     }
                 }
                 i++

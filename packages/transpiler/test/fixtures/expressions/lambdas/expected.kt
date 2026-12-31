@@ -78,9 +78,14 @@ public class Lambdas
         var result: alphaTab.collections.DoubleList = alphaTab.collections.DoubleList(
         )
         
-        for (item in items)
-        {
-            result.push(fn(item))
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val item = __items.getAt(__index++)
+                result.add(fn(item))
+            }
         }
         return result
     }

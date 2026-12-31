@@ -89,7 +89,7 @@ public class ShapeLog
     
     
     public fun last(): alphaTab.ShapeCommand?{
-        return if(this.items.length > 0)  this.items[(this.items.length - (1.0).toDouble()).toInt()] else null
+        return if(this.items.length > 0)  this.items[alphaTab.core.Positions.index(this.items.length - (1.0).toDouble())] else null
     }
     
     public fun firstSized(): alphaTab.ShapeCommand?{

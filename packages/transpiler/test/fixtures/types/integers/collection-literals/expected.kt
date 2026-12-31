@@ -69,7 +69,7 @@ internal class FamilyCollectionLiterals
     public fun sized(n: Int): alphaTab.collections.IntList{
         var values: alphaTab.collections.IntList = alphaTab.collections.IntList((n.toDouble()).toInt())
         var single: alphaTab.collections.IntList = alphaTab.collections.IntList(*intArrayOf(n))
-        values.push(single[(0).toInt()])
+        values.add(single[(0).toInt()])
         return values
     }
     

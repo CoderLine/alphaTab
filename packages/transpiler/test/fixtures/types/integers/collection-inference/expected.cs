@@ -24,8 +24,8 @@ namespace AlphaTab
         {
             System.Collections.Generic.IList<int> created = new AlphaTab.Collections.List<int>((int)(n));
             System.Collections.Generic.IList<int> copy = created.Slice();
-            System.Collections.Generic.IList<int> doubled = copy.Map<int, int>((int x) => x * 2);
-            System.Collections.Generic.IList<int> large = doubled.Filter((int x) => x > 1);
+            System.Collections.Generic.IList<int> doubled = copy.Map<int, int>((int x, double __unused1, System.Collections.Generic.IList<int> __unused2) => x * 2);
+            System.Collections.Generic.IList<int> large = doubled.Filter((int x, double __unused1, System.Collections.Generic.IList<int> __unused2) => x > 1);
             System.Collections.Generic.IList<int> field = this.Counts;
             int first = created[(int)(0)];
             return first + copy[(int)(0)] + doubled[(int)(0)] + large[(int)(0)] + field[(int)(0)];
@@ -54,7 +54,7 @@ namespace AlphaTab
         {
             System.Collections.Generic.IList<double> plain = new AlphaTab.Collections.List<double>((int)(n));
             System.Collections.Generic.IList<double> copy = plain.Slice();
-            System.Collections.Generic.IList<double> mapped = copy.Map((double x) => x * (double)(2));
+            System.Collections.Generic.IList<double> mapped = copy.Map((double x, double __unused1, System.Collections.Generic.IList<double> __unused2) => x * (double)(2));
             return mapped[(int)(0)];
         }
         

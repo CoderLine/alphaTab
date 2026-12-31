@@ -22,13 +22,13 @@ namespace AlphaTab
         
         public double Get(System.Collections.Generic.IList<double> items, double index)
         {
-            return items[(int)(index)];
+            return items[AlphaTab.Core.Positions.Index(index)];
         }
         
         
         public void Set(System.Collections.Generic.IList<double> items, double index, double value)
         {
-            items[(int)(index)] = value;
+            items.SetAt(AlphaTab.Core.Positions.Index(index), value);
         }
         
         

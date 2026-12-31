@@ -1,0 +1,5 @@
+input.ts:10:19: @constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`
+input.ts:15:19: @constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`
+input.ts:22:19: @constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`
+input.ts:29:12: @constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`
+input.ts:34:19: @constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`

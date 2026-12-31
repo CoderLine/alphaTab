@@ -48,9 +48,14 @@ public class TupleThreeItems
      */
     public fun sum(items: alphaTab.collections.List<alphaTab.core.IArrayTuple3<Double, Double, alphaTab.collections.DoubleList>>): Double{
         var total: Double = 0.0
-        for ((a, b, c) in items)
-        {
-            total += a + b + c.length
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val (a, b, c) = __items.getAt(__index++)
+                total += a + b + c.length
+            }
         }
         return total
     }

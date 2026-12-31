@@ -61,8 +61,8 @@ internal class FamilyIntArguments
     /**
      */
     public fun lengths(values: alphaTab.collections.DoubleList, text: String, ints: alphaTab.collections.IntList): Int{
-        var n: Int = values.length.toInt()
-        return this.take(values.length.toInt()) + this.take(text.length) + this.take(ints.length.toInt()) + n
+        var n: Int = values.count
+        return this.take(values.count) + this.take(text.length) + this.take(ints.count) + n
     }
     
     public fun constants(): Int{

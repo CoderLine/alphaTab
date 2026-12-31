@@ -154,8 +154,9 @@ namespace AlphaTab
     {
         public void Shift(System.Collections.Generic.IList<AlphaTab.TimedEvent> events, double delta)
         {
-            foreach (AlphaTab.TimedEvent e in events)
+            for (var (__items0, __index0) = (events, 0); __index0 < __items0.Count; __index0++)
             {
+                AlphaTab.TimedEvent e = __items0[__index0];
                 e.Ticks += delta;
             }
         }
@@ -163,25 +164,25 @@ namespace AlphaTab
         
         public double LastTick(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            return events.Count > 0 ? events[(int)(events.Count - (double)(1))].Ticks : 0;
+            return events.Count > 0 ? events[AlphaTab.Core.Positions.Index(events.Count - (double)(1))].Ticks : 0;
         }
         
         
         public System.Collections.Generic.IList<AlphaTab.TimedEventTempo> Tempos(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            return events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventTempo>((AlphaTab.TimedEvent e) => e.Type == "tempo");
+            return events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventTempo>((AlphaTab.TimedEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.TimedEvent> __unused2) => e.Type == "tempo");
         }
         
         
         public System.Collections.Generic.IList<AlphaTab.TimedEventNote> Notes(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            return events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventNote>((AlphaTab.TimedEvent e) => e.Type == "note");
+            return events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventNote>((AlphaTab.TimedEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.TimedEvent> __unused2) => e.Type == "note");
         }
         
         
         public System.Collections.Generic.IList<AlphaTab.TimedEvent> Late(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            return events.Filter((AlphaTab.TimedEvent e) => e.Ticks > 10);
+            return events.Filter((AlphaTab.TimedEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.TimedEvent> __unused2) => e.Ticks > 10);
         }
         
         
@@ -191,14 +192,14 @@ namespace AlphaTab
     {
         public System.Collections.Generic.IList<AlphaTab.TimedEvent> TemposAsEvents(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            System.Collections.Generic.IList<AlphaTab.TimedEvent> all = events.Filter((AlphaTab.TimedEvent e) => e.Type == "tempo");
+            System.Collections.Generic.IList<AlphaTab.TimedEvent> all = events.Filter((AlphaTab.TimedEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.TimedEvent> __unused2) => e.Type == "tempo");
             return all;
         }
         
         
         public double FirstTempoBpm(System.Collections.Generic.IList<AlphaTab.TimedEvent> events)
         {
-            System.Collections.Generic.IList<AlphaTab.TimedEventTempo> tempos = events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventTempo>((AlphaTab.TimedEvent e) => e.Type == "tempo");
+            System.Collections.Generic.IList<AlphaTab.TimedEventTempo> tempos = events.Filter<AlphaTab.TimedEvent, AlphaTab.TimedEventTempo>((AlphaTab.TimedEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.TimedEvent> __unused2) => e.Type == "tempo");
             return tempos.Count > 0 ? tempos[(int)(0)].Bpm : 0;
         }
         

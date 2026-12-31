@@ -1,1 +1,1 @@
-input.ts:5:5: Unsupported class element: IndexSignature
+input.ts:5:5: An index signature needs the methods getAt(index: int32) and setAt(index: int32, value) in its class

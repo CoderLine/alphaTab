@@ -312,6 +312,10 @@ describe('TablEditImporterTest', () => {
         return m.directions ? Array.from(m.directions) : [];
     }
 
+    function sorted(directions: Direction[]): Direction[] {
+        return directions.slice().sort((a, b) => (a as number) - (b as number));
+    }
+
     function toTex(score: Score): string {
         return new AlphaTexExporter().exportToString(score);
     }
@@ -2244,7 +2248,7 @@ describe('TablEditImporterTest', () => {
         it('markers-line-breaks', async () => {
             const score = await load('markers-layout');
             // line breaks after bars 2, 4 (with page break) and 6 (with double bar); the one in the last bar has no effect
-            expect(Array.from(score.tracks[0].lineBreaks!).sort()).toEqual([2, 4, 6]);
+            expect(Array.from(score.tracks[0].lineBreaks!).sort((a, b) => a - b)).toEqual([2, 4, 6]);
             expect(score.masterBars.map(m => m.isDoubleBar)).toEqual([
                 false,
                 false,
@@ -2262,7 +2266,7 @@ describe('TablEditImporterTest', () => {
             const score = await load('markers-layout-mpl');
             // as markers-layout plus a line break with 2 measures per line in bar 7; bars 8 and 9 then form the
             // last line, so the break of bar 7 is the only one the setting adds here
-            expect(Array.from(score.tracks[0].lineBreaks!).sort()).toEqual([2, 4, 6, 7]);
+            expect(Array.from(score.tracks[0].lineBreaks!).sort((a, b) => a - b)).toEqual([2, 4, 6, 7]);
             expect(score.masterBars.map(m => m.isDoubleBar)).toEqual([
                 false,
                 false,
@@ -2554,7 +2558,7 @@ describe('TablEditImporterTest', () => {
             // line break at 2.0 with truncate, time signature, indent 2 and spacing; one with justify, which TablEdit
             // stores on the last 64th of its bar (3.63)
             const score = await load('line-breaks');
-            expect(Array.from(score.tracks[0].lineBreaks!).sort()).toEqual([2, 3]);
+            expect(Array.from(score.tracks[0].lineBreaks!).sort((a, b) => a - b)).toEqual([2, 3]);
             expect(score.masterBars.map(m => m.timeSignatureNumerator)).toEqual([4, 4, 4, 4]);
             expect(score.masterBars.every(m => !m.isDoubleBar)).toBe(true);
             for (let bar = 0; bar < 4; bar++) {
@@ -3372,7 +3376,7 @@ describe('TablEditImporterTest', () => {
                     expect(m.isRepeatStart, label).toBe((s.repeatStart ?? []).includes(m.index));
                     expect(m.repeatCount, label).toBe(repeatCount.get(m.index) ?? 0);
                     expect(m.alternateEndings, label).toBe(endings.get(m.index) ?? 0);
-                    expect(directionsOf(m).sort(), label).toEqual((directions.get(m.index) ?? []).slice().sort());
+                    expect(sorted(directionsOf(m)), label).toEqual(sorted(directions.get(m.index) ?? []));
                 }
             }
         });

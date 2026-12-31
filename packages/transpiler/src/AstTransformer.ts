@@ -35,6 +35,8 @@ export default class AstTransformer {
     readonly attributeNames: AttributeNames;
 
     currentClassElement: ts.ClassElement | null = null;
+    /** The variable of a `@constructs` method that holds the new object, printed as `this`. */
+    constructedLocal: ts.Symbol | undefined;
     readonly declarationOrAssignmentTypeStack: ts.Type[] = [];
 
     /** Optional post-processor for type parameter declarations, set by language descriptors. */

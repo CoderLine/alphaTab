@@ -86,13 +86,13 @@ namespace AlphaTab
         
         public AlphaTab.ShapeCommand? Last()
         {
-            return this.Items.Count > 0 ? this.Items[(int)(this.Items.Count - (double)(1))] : null;
+            return this.Items.Count > 0 ? this.Items[AlphaTab.Core.Positions.Index(this.Items.Count - (double)(1))] : null;
         }
         
         
         public AlphaTab.ShapeCommand? FirstSized()
         {
-            return this.Items.Find((AlphaTab.ShapeCommand c) => c.Kind != "shape.point");
+            return this.Items.Find((AlphaTab.ShapeCommand c, double __unused1, System.Collections.Generic.IList<AlphaTab.ShapeCommand> __unused2) => c.Kind != "shape.point");
         }
         
         
@@ -192,7 +192,7 @@ namespace AlphaTab
         
         public AlphaTab.NoteEvent? FirstAbove(double key)
         {
-            return this.Events.Find((AlphaTab.NoteEvent e) => e.Key > key);
+            return this.Events.Find((AlphaTab.NoteEvent e, double __unused1, System.Collections.Generic.IList<AlphaTab.NoteEvent> __unused2) => e.Key > key);
         }
         
         

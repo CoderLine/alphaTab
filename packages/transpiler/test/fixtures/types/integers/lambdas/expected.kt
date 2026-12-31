@@ -68,7 +68,7 @@ internal class FamilyLambdas
             return x.toDouble() / 2.0
         }
         )
-        var count: Int = ratios.length.toInt()
+        var count: Int = ratios.count
         return doubled[(0).toInt()] + total + count + ((plain[(0).toInt()]).toLong().toInt() or 0)
     }
     

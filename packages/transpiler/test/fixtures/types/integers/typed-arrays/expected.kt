@@ -105,8 +105,8 @@ internal class FamilyTypedArrays
     /**
      */
     public fun doubleIndex(`data`: alphaTab.core.ecmaScript.Float32Array, d: Double): Double{
-        `data`[(d).toInt()] = 1.0
-        return `data`[(d).toInt()] + `data`.length
+        `data`[alphaTab.core.Positions.index(d)] = 1.0
+        return `data`[alphaTab.core.Positions.index(d)] + `data`.length
     }
     
     public constructor()

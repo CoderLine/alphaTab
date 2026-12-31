@@ -18,7 +18,8 @@ export const JsDocTag = {
     public: 'public',
     /**
      * Forces internal visibility, unless a type also has `@public`. `@internal web` strips the declaration from the
-     * web typings only: in C# and Kotlin, `@public` of a type and the modifier of a member decide.
+     * web typings only: in C# and Kotlin, `@public` of a type and the modifier of a member decide. `@internal csharp`
+     * and `@internal kotlin` apply to one language.
      */
     internal: 'internal',
     /** Marks an interface to be promoted to a record class. */
@@ -31,6 +32,24 @@ export const JsDocTag = {
     async: 'async',
     /** Kotlin: emit field as `lateinit var`. */
     lateinit: 'lateinit',
+    /** The members of the generic class are copied into every class derived from it (see `ClassExpansion`). */
+    expand: 'expand',
+    /** The name of a member in one language: `@targetName kotlin map`. */
+    targetName: 'targetName',
+    /** Kotlin: classes written by hand derive from the class. */
+    open: 'open',
+    /** Kotlin: only apps compiled against an earlier version find the member. */
+    hidden: 'hidden',
+    /** The internal member stays without a call in the printed sources (see `UnusedMembersPass`). */
+    used: 'used',
+    /** `@result web`: the method returns nothing in C# and Kotlin. */
+    result: 'result',
+    /** C#: the instance methods are extension methods on `IList<T>`, which takes the place of the class. */
+    extensionMethods: 'extensionMethods',
+    /** The body of the method is put into its callers: `AggressiveInlining` in C#, `inline` in Kotlin. */
+    inline: 'inline',
+    /** The static method is emitted as a constructor. */
+    constructs: 'constructs',
     /** Marks members that delegate to a per-target implementation. */
     delegated: 'delegated'
 } as const;
