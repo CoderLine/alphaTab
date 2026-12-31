@@ -19,7 +19,7 @@ alphaskia = "4.1.157"
 mavenPublish = "0.37.0"
 klaxon = "5.6"
 animalsniffer = "2.0.1"
-gummybears = "0.16.0"
+gummybears = "0.17.0"
 
 
 [libraries]
