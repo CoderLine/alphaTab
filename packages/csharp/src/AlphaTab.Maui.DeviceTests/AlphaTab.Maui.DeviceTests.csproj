@@ -33,6 +33,7 @@
     <ItemGroup>
         <MauiIcon Include="Resources\AppIcon\appicon.svg" />
         <MauiAsset Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" LogicalName="canon.gp5" />
+        <MauiAsset Include="..\..\..\alphatab\test-data\audio\syncpoints-testfile.gp" LogicalName="backing-track.gp" />
         <MauiAsset Include="..\..\..\alphasynth\test-data\core\sonivox.sf2" LogicalName="sonivox.sf2" />
     </ItemGroup>
 
