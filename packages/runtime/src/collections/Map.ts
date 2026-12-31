@@ -70,10 +70,7 @@ export class MapCapacities {
 }
 
 /**
- * The entries of a {@link Map} in the order their keys were added, with a hash table. Kotlin uses these members. In C#
- * and Python members with the same names are written by hand for their own dictionary.
- * @target web
- * @target kotlin
+ * The entries of a {@link Map} in the order their keys were added, with a hash table.
  * @expand
  * @public
  */
@@ -90,7 +87,7 @@ export abstract class MapStorage<K, V> {
     private _used: int32 = 0;
     private _count: int32 = 0;
 
-    /** @internal */
+    /** @internal kotlin */
     public get count(): int32 {
         return this._count;
     }
@@ -258,8 +255,6 @@ export abstract class MapStorage<K, V> {
 
 /**
  * A position in the entries of a {@link Map}, before the first one at the start.
- * @target web
- * @target kotlin
  * @expand
  * @internal
  */
@@ -291,7 +286,7 @@ export class MapEntries<K, V> {
 }
 
 /**
- * An entry as a loop over a {@link Map} gets it in C# and Kotlin. In JavaScript it is `[key, value]`.
+ * An entry as a loop over a {@link Map} gets it in C# and Kotlin. In JavaScript it is `[key, value]`. C# has a struct.
  * @target web
  * @target kotlin
  * @expand
@@ -344,8 +339,8 @@ export interface IMap {
  * `Map` as ECMA-262 (24.1) defines it. The map can change while a loop runs over it: the loop skips removed entries
  * and visits new ones.
  *
- * In C# the class still derives from `Dictionary`, whose `Keys`, `Values` and iterator have other types. There the
- * members of JavaScript belong to the interface `IMap`.
+ * In C# `Keys`, `Values` and the iterator are those of `IDictionary`. There the members of JavaScript belong to the
+ * interface `IMap`.
  * @partial
  * @open
  * @expand
@@ -356,10 +351,6 @@ export class Map<K, V> extends MapStorage<K, V> implements IMap, Iterable<MapEnt
     /** Where the next removal is recorded for running loops; `null` if no loop ever ran. */
     private _removals: MapRemoval<K> | null = null;
 
-    /**
-     * @target web
-     * @target kotlin
-     */
     public constructor() {
         super();
     }
@@ -418,10 +409,6 @@ export class Map<K, V> extends MapStorage<K, V> implements IMap, Iterable<MapEnt
         return this.removeKey(key);
     }
 
-    /**
-     * @targetName csharp RemoveEntries
-     * @internal csharp
-     */
     public clear(): void {
         if (this._removals !== null) {
             this._recordRemoval(this._allKeys());
@@ -465,11 +452,6 @@ export class Map<K, V> extends MapStorage<K, V> implements IMap, Iterable<MapEnt
         }
     }
 
-    /**
-     * @targetName csharp TupleItems
-     * @internal csharp
-     * @used
-     */
     public *entries(): Iterable<[K, V]> {
         const cursor = this.cursor();
         while (cursor.moveNext()) {

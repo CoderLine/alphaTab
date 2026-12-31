@@ -67,7 +67,7 @@ namespace AlphaTab
         {
             if (this.Items.Count == 0)
             {
-                return null;
+                return default;
             }
             T best = this.Items[(int)(0)];
             for (var (__items0, __index0) = (this.Items, 0); __index0 < __items0.Count; __index0++)

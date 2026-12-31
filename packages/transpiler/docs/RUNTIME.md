@@ -63,7 +63,7 @@ A call without a use of its result takes the method `<name>WithoutResult`, if th
 | `NativeArrays.create<float32>(n)` | `new float[n]` | `FloatArray(n)` |
 | `array.length`, `array[i]` | `Length`, `[i]` | `size`, `[i]` |
 
-`NativeArrays` is a `@partial` class of the runtime; the transpiler knows its method `create`, which needs the written element type. In Kotlin, `create<T>(0)` is one shared array, and `has(array, index)` becomes the comparison itself.
+`NativeArrays` is a `@partial` class of the runtime; the transpiler knows its method `create`, which needs the written element type. `create<T>(0)` is one shared array. In Kotlin, `has(array, index)` becomes the comparison itself.
 
 ## Constructors: `@constructs`
 
@@ -116,7 +116,6 @@ The classes behave as [ECMA-262](https://tc39.es/ecma262/) defines, also where i
 - There are no holes: every index below the length has an element. New ones are 0, `false` or `null`.
 - Writing `list[-1]` throws. In JavaScript it adds a property to the array.
 - The callbacks of `find`, `findIndex`, `findLast` and `findLastIndex` also visit elements they have removed meanwhile. They get `null` or `NaN` instead of `undefined`. A list of whole numbers or booleans has no such value and throws.
-- C#: `null` as the key of a map throws.
 
 The first three also hold when the classes run in JavaScript, as in the tests.
 

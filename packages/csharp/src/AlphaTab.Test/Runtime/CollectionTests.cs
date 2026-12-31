@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using AlphaTab.Collections;
+using AlphaTab.Model;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace AlphaTab.Runtime;
@@ -55,6 +56,107 @@ public class CollectionTests
         map.Clear();
         Assert.AreEqual(0.0, map.Size);
         Assert.IsNull(map.Get("a"));
+    }
+
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+    public void MapsWorkLikeADictionary()
+    {
+        var map = new Map<string, double> { { "a", 1 }, { "b", 2 }, { "c", 3 } };
+        Assert.AreEqual(3, map.Count);
+        Assert.IsTrue(map.TryGetValue("a", out var value));
+        Assert.AreEqual(1.0, value);
+        Assert.IsFalse(map.TryGetValue("x", out _));
+        Assert.ThrowsExactly<KeyNotFoundException>(() => map["x"]);
+        Assert.AreEqual(7.0, map.GetValueOrDefault("x", 7));
+        Assert.IsTrue(map.TryAdd("d", 4));
+        Assert.IsFalse(map.TryAdd("d", 5));
+        Assert.IsTrue(map.ContainsKey("d"));
+        Assert.IsTrue(map.ContainsValue(4));
+        Assert.IsFalse(map.ContainsValue(5));
+        Assert.IsTrue(map.Remove("b", out value));
+        Assert.AreEqual(2.0, value);
+
+        map["b"] = 5;
+        var texts = new System.Collections.Generic.List<string>();
+        foreach (KeyValuePair<string, double> entry in map)
+        {
+            texts.Add($"{entry.Key}={entry.Value}");
+        }
+
+        foreach (var (key, number) in map)
+        {
+            texts.Add($"{key}={number}");
+        }
+
+        Assert.AreEqual("a=1,c=3,d=4,b=5,a=1,c=3,d=4,b=5", string.Join(",", texts));
+        Assert.AreEqual(4, map.Keys.Count);
+        Assert.AreEqual("a,c,d,b", string.Join(",", map.OrderBy((KeyValuePair<string, double> e) => e.Value).Select(e => e.Key)));
+
+        var copy = new Dictionary<string, double>(map);
+        Assert.AreEqual(13.0, copy.Values.Sum());
+        ICollection<KeyValuePair<string, double>> entries = map;
+        Assert.IsFalse(entries.Remove(new KeyValuePair<string, double>("a", 2)));
+        Assert.IsTrue(entries.Remove(new KeyValuePair<string, double>("a", 1)));
+        Assert.AreEqual(3, entries.ToArray().Length);
+        foreach (var key in map.Keys)
+        {
+            map.Remove(key);
+        }
+
+        Assert.AreEqual(0, map.Count);
+    }
+
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+    public void MapsAcceptNullAsKey()
+    {
+        var texts = new Map<string?, string> { ["a"] = "1", [null] = "2", ["b"] = "3" };
+        Assert.AreEqual("2", texts[null]);
+        Assert.IsTrue(texts.Remove(null!));
+        Assert.IsFalse(texts.ContainsKey(null!));
+        texts.Add(null, "4");
+        Assert.AreEqual("a,b,-", string.Join(",", texts.Keys.Select(k => k ?? "-")));
+
+        var numbers = new Map<double?, string> { [null] = "none", [1] = "one" };
+        Assert.AreEqual("none", numbers.Get(null));
+        Assert.AreEqual("one", numbers.Get(1));
+
+        var objects = new Map<object?, double>();
+        for (var i = 0; i < 20; i++)
+        {
+            objects[i == 0 ? null : new Key(i)] = i;
+        }
+
+        Assert.AreEqual(0.0, objects[null]);
+        Assert.AreEqual(20, objects.Count);
+    }
+
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+    public void MapsKeepTheOrderInLargeMaps()
+    {
+        var map = new Map<double, double>();
+        var expected = new System.Collections.Generic.List<double>();
+        for (var i = 0; i < 2000; i++)
+        {
+            var key = i * 7 % 50 * 480.0;
+            Assert.AreEqual(expected.Remove(key), map.Remove(key));
+            map.Add(key, i);
+            expected.Add(key);
+        }
+
+        CollectionAssert.AreEqual(expected, map.Keys.ToArray());
+        Assert.AreEqual(1999.0, map[expected[^1]]);
+    }
+
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+    public void MapsOfAppsAreReadAsJson()
+    {
+        var settings = JsonConverter.JsObjectToSettings(new Map<string, object?>
+        {
+            ["display"] = new Map<string, object?> { ["scale"] = 1.5 },
+            ["notation"] = new ValueTypeMap<string, double> { ["rhythmHeight"] = 20 }
+        });
+        Assert.AreEqual(1.5, settings.Display.Scale);
+        Assert.AreEqual(20.0, settings.Notation.RhythmHeight);
     }
 
     [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]

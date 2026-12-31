@@ -1,22 +1,4 @@
-import { Map, MapCursor } from 'src/collections/Map';
-
-/**
- * The items of a {@link Set} as the keys of a map. In Kotlin this is another name of the map itself. In C#, whose maps
- * have no key `null`, the keys are structs around the items.
- * @target web
- * @internal
- */
-export class SetItems<T> extends Map<T, boolean> {
-    public override cursor(): SetCursor<T> {
-        return new SetCursor<T>(this);
-    }
-}
-
-/**
- * @target web
- * @internal
- */
-export class SetCursor<T> extends MapCursor<T, boolean> {}
+import { Map } from 'src/collections/Map';
 
 /**
  * `Set` as ECMA-262 (24.2) defines it. It can change while a loop runs over it, see {@link Map}.
@@ -24,7 +6,7 @@ export class SetCursor<T> extends MapCursor<T, boolean> {}
  * @public
  */
 export class Set<T> implements Iterable<T> {
-    private readonly _items: SetItems<T> = new SetItems<T>();
+    private readonly _items: Map<T, boolean> = new Map<T, boolean>();
 
     public constructor() {}
 

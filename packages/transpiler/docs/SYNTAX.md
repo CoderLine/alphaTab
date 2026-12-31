@@ -127,7 +127,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | Optional chaining call (`a?.()`) | ✅ yes | |
 | Non-null assertion (`a!`) | ✅ yes | Stripped at IR level; no runtime effect |
 | `as` cast / `<Type>` type assertion | ✅ yes | Emitted as cast expression |
-| `undefined as unknown as T` | ✅ yes | The default value of `T`: `default(T)` in C#; 0, `false` or `null` in Kotlin. `undefined as T` works too, but not in an `@expand` class, where TypeScript refuses `undefined as number` |
+| `undefined as unknown as T` | ✅ yes | The default value of `T`: `default(T)` in C#; 0, `false` or `null` in Kotlin. `undefined as T` works too, but not in an `@expand` class, where TypeScript refuses `undefined as number`. `return undefined;` is enough in C# if the method returns `T \| undefined` |
 | Element / index access (`a[i]`) | ✅ yes | Array/TypedArray indices cast to `int` |
 | Asking for an element that does not exist (`a[i] ?? x`, `a[i] ??= x`, `a[i]?.y`, `a[i] === undefined`) | ❌ no | An error, because reading such an index throws in C# and Kotlin. Supported if the elements themselves can be `null`. Workaround: compare the index with the length first |
 | Dynamic tuple index access (`tuple[expr]`) | ⚠️ partial | Numeric literal index → member access; non-literal index → error |
@@ -274,7 +274,7 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | TypeScript type | Status | Supported API |
 |----------------|--------|---------------|
 | `Array<T>` / `T[]` | ✅ yes | All members of ES2021, written in `packages/runtime`, except `flat`. Reading an index that does not exist is an error; there are no holes. `sort` needs a comparison, see [warnings](#warnings). Static `Array.from()`, `Array.isArray()` |
-| `Map<K, V>` | ✅ yes | All members. Objects as keys are compared by identity. In C#, the key `null` is an error, and `forEach` is missing on the public interfaces |
+| `Map<K, V>` | ✅ yes | All members. `null` can be a key, objects are compared by identity. In C#, `forEach` is missing on the public interfaces |
 | `Set<T>` | ✅ yes | All members, with `null` as an item too. Objects are compared by identity |
 | `Promise<T>` / `async`/`await` | ✅ yes | Full `async`/`await` mapping; `Promise.resolve()`, `Promise.race()` |
 | `PromiseLike<T>` | ⚠️ partial | Filtered out of union types; not usable as a standalone return type |

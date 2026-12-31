@@ -111,7 +111,19 @@ export const CSharpLanguage: LanguageDescriptor = {
         registry.register(ts.SyntaxKind.ForInStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.BreakStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.ContinueStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
-        registry.register(ts.SyntaxKind.ReturnStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
+        registry.register(ts.SyntaxKind.ReturnStatement, (t, p, n) => {
+            const statement = Stmts.visitStatement(t, p, n as ts.Statement);
+            const value = statement && cs.isReturnStatement(statement) && statement.expression;
+            if (value && cs.isNullLiteral(value)) {
+                const result = ts.findAncestor(n, ts.isFunctionLike)?.type;
+                const types = result && ts.isUnionTypeNode(result) ? result.types : [];
+                if (types.some(r => t.context.types.isTypeParameter(t.context.types.getTypeFromTypeNode(r)))) {
+                    // a type parameter can be a number, which has no `null`
+                    (value as cs.Node).nodeType = cs.SyntaxKind.DefaultExpression;
+                }
+            }
+            return statement;
+        });
         registry.register(ts.SyntaxKind.WithStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.SwitchStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.LabeledStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));

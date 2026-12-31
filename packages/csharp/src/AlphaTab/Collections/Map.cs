@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -8,7 +10,9 @@ public interface IMap
 {
     double Size { get; }
     void Clear();
+    internal IEnumerable<ArrayTuple<object?, object?>> ObjectEntries();
 }
+
 public interface IMap<TKey, TValue> : IMap, IEnumerable<MapEntry<TKey, TValue>>
 {
     IEnumerable<TKey> Keys();
@@ -21,14 +25,11 @@ public interface IMap<TKey, TValue> : IMap, IEnumerable<MapEntry<TKey, TValue>>
     void Delete(TKey key);
 }
 
-public partial class Map<K, V> : Dictionary<K, V>, IMap<K, V>, IDictionary<K, V>
+/// <summary>
+/// The members of a .NET dictionary, for apps.
+/// </summary>
+public partial class Map<K, V> : IMap<K, V>, IDictionary<K, V>, IReadOnlyDictionary<K, V>
 {
-    private bool _hasGaps;
-
-    public Map() : base(KeyComparer<K>.Instance)
-    {
-    }
-
     public Map(IEnumerable<MapEntry<K, V>> entries) : this()
     {
         foreach (var entry in entries)
@@ -45,193 +46,109 @@ public partial class Map<K, V> : Dictionary<K, V>, IMap<K, V>, IDictionary<K, V>
     {
     }
 
-    public bool Has(K key)
+    public V this[K key]
     {
-        return ContainsKey(key);
-    }
-
-    public V? Get(K key)
-    {
-        TryGetValue(key, out var value);
-        return value;
-    }
-
-    IEnumerable<K> IMap<K, V>.Keys() => KeyItems();
-    IEnumerable<V> IMap<K, V>.Values() => ValueItems();
-    IEnumerable<ArrayTuple<K, V>> IMap<K, V>.Entries() => TupleItems();
-    IEnumerator<MapEntry<K, V>> IEnumerable<MapEntry<K, V>>.GetEnumerator() => EntryItems();
-
-    // The members of Dictionary that change the map, by the rules of the map.
-
-    public new void Clear()
-    {
-        RemoveEntries();
-    }
-
-    public new V this[K key]
-    {
-        get => base[key];
+        get => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException($"The key '{key}' does not exist.");
         set => Set(key, value);
     }
 
-    public new void Add(K key, V value)
+    /// <summary>
+    /// A copy of the keys.
+    /// </summary>
+    public ICollection<K> Keys => KeyItems().ToArray();
+
+    /// <summary>
+    /// A copy of the values.
+    /// </summary>
+    public ICollection<V> Values => ValueItems().ToArray();
+
+    public bool ContainsKey(K key) => Has(key);
+    public bool ContainsValue(V value) => ValueItems().Contains(value);
+
+    public bool TryGetValue(K key, out V value)
+    {
+        var index = _find(MapKeys.Normalize(key));
+        value = index < 0 ? default! : ValueAt(index);
+        return index >= 0;
+    }
+
+    public void Add(K key, V value)
     {
         if (!TryAdd(key, value))
         {
-            throw new System.ArgumentException($"An item with the same key has already been added. Key: {key}");
+            throw new ArgumentException($"The key '{key}' already exists.");
         }
     }
 
-#if NETSTANDARD2_0
-    internal bool TryAdd(K key, V value)
-#else
-    public new bool TryAdd(K key, V value)
-#endif
+    public bool TryAdd(K key, V value)
     {
-        if (Has(key))
+        var isNew = !Has(key);
+        if (isNew)
         {
-            return false;
+            Set(key, value);
         }
 
-        Set(key, value);
-        return true;
+        return isNew;
     }
 
-    public new bool Remove(K key)
+    public bool Remove(K key)
     {
-        var isRemoved = Has(key);
+        var count = Count;
         Delete(key);
-        return isRemoved;
+        return Count != count;
     }
 
-#if !NETSTANDARD2_0
-    public new bool Remove(K key, out V value)
-    {
-        value = Get(key)!;
-        return Remove(key);
-    }
-#endif
+    public bool Remove(K key, out V value) => TryGetValue(key, out value) && Remove(key);
 
-    // The storage of the shared Map: the entries of the dictionary in the order their keys were added. A dictionary has
-    // no key null, so that key stays an error, unlike in JavaScript.
-
-    /// <summary>
-    /// A new key goes to the end. <see cref="Dictionary{TKey,TValue}"/> would give it the place of a removed one, so
-    /// the first new key after a removal copies all entries.
-    /// </summary>
-    internal void Put(K key, V value)
+    public IEnumerator<KeyValuePair<K, V>> GetEnumerator()
     {
-        if (_hasGaps && !ContainsKey(key))
+        var cursor = Cursor();
+        while (cursor.MoveNext())
         {
-            CloseGaps();
+            yield return new KeyValuePair<K, V>(cursor.Key, cursor.Value);
         }
-
-        base[Normalize(key)] = value;
     }
 
-    internal bool RemoveKey(K key)
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    IEnumerator<MapEntry<K, V>> IEnumerable<MapEntry<K, V>>.GetEnumerator() => EntryItems();
+    IEnumerable<K> IMap<K, V>.Keys() => KeyItems();
+    IEnumerable<V> IMap<K, V>.Values() => ValueItems();
+    IEnumerable<ArrayTuple<object?, object?>> IMap.ObjectEntries() =>
+        this.Select((KeyValuePair<K, V> e) => new ArrayTuple<object?, object?>(e.Key, e.Value));
+    IEnumerable<K> IReadOnlyDictionary<K, V>.Keys => KeyItems();
+    IEnumerable<V> IReadOnlyDictionary<K, V>.Values => ValueItems();
+
+    bool ICollection<KeyValuePair<K, V>>.IsReadOnly => false;
+    void ICollection<KeyValuePair<K, V>>.Add(KeyValuePair<K, V> item) => Add(item.Key, item.Value);
+    bool ICollection<KeyValuePair<K, V>>.Remove(KeyValuePair<K, V> item) => Enumerable.Contains(this, item) && Remove(item.Key);
+    bool ICollection<KeyValuePair<K, V>>.Contains(KeyValuePair<K, V> item) =>
+        TryGetValue(item.Key, out var value) && EqualityComparer<V>.Default.Equals(value, item.Value);
+
+    void ICollection<KeyValuePair<K, V>>.CopyTo(KeyValuePair<K, V>[] array, int arrayIndex)
     {
-        _hasGaps = true;
-        return base.Remove(key);
+        foreach (var entry in this)
+        {
+            array[arrayIndex++] = entry;
+        }
     }
+}
 
-    private void RemoveAll()
-    {
-        base.Clear();
-        _hasGaps = false;
-    }
-
-    /// <summary>
-    /// <c>-0</c> is stored as 0.
-    /// </summary>
+internal partial class MapKeys
+{
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static K Normalize(K key)
+    public static K Normalize<K>(K key)
     {
         return typeof(K) == typeof(double) ? (K)(object)((double)(object)key! + 0.0) : key;
     }
 
-    private void CloseGaps()
-    {
-        var entries = new KeyValuePair<K, V>[Count];
-        ((ICollection<KeyValuePair<K, V>>)this).CopyTo(entries, 0);
-        RemoveAll();
-        foreach (var entry in entries)
-        {
-            base.Add(entry.Key, entry.Value);
-        }
-    }
-}
-
-/// <summary>
-/// Keys that are objects are equal if they are the same object, whatever their <c>Equals</c> says.
-/// </summary>
-internal sealed class KeyComparer<K> : IEqualityComparer<K>
-{
     /// <summary>
-    /// <c>null</c> for texts and value types: their own equality is the right one, and the dictionary is faster with it.
+    /// The <c>GetHashCode</c> of an object of an app can change with its content, which must not hide the key.
     /// </summary>
-    public static readonly IEqualityComparer<K>? Instance =
-        typeof(K).IsValueType || typeof(K) == typeof(string) ? null : new KeyComparer<K>();
-
-    public bool Equals(K? a, K? b)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int Hash<K>(K key)
     {
-        return Items.IsSame(a, b);
+        return 0x7fffffff & (typeof(K).IsValueType || key is string or ValueType or Delegate
+            ? key!.GetHashCode()
+            : RuntimeHelpers.GetHashCode(key));
     }
-
-    public int GetHashCode(K key)
-    {
-        return HashOf(key);
-    }
-
-    public static int HashOf(K key)
-    {
-        return key is string or System.ValueType or System.Delegate
-            ? key.GetHashCode()
-            : RuntimeHelpers.GetHashCode(key);
-    }
-}
-
-/// <summary>
-/// A position in the entries of a <see cref="Map{K,V}"/>, before the first one at the start.
-/// </summary>
-internal struct MapEntries<K, V>
-{
-#if NETSTANDARD2_0
-    // on .NET Framework an iterator ends with an error when a value is overwritten
-    private readonly Dictionary<K, V> _storage;
-    private readonly K[] _keys;
-    private int _index;
-
-    public MapEntries(Dictionary<K, V> storage)
-    {
-        _storage = storage;
-        _keys = new K[storage.Count];
-        storage.Keys.CopyTo(_keys, 0);
-        _index = -1;
-    }
-
-    public K Key => _keys[_index];
-    public V Value => _storage[Key];
-
-    public bool MoveNext()
-    {
-        _index++;
-        return _index < _keys.Length;
-    }
-#else
-    private Dictionary<K, V>.Enumerator _entries;
-
-    public MapEntries(Dictionary<K, V> storage)
-    {
-        _entries = storage.GetEnumerator();
-    }
-
-    public K Key => _entries.Current.Key;
-    public V Value => _entries.Current.Value;
-
-    public bool MoveNext()
-    {
-        return _entries.MoveNext();
-    }
-#endif
 }

@@ -18,7 +18,7 @@ You export a chord with two barres, one at fret 9 and one at fret 10. The barre 
 #### .NET and Android: lists, maps and typed arrays behave as on the web
 https://github.com/CoderLine/alphaTab/pull/3225
 
-The collections in the API of alphaTab, for example `score.tracks` or the bytes of an export, follow the same rules in C#, Kotlin and JavaScript. Your code compiles without changes, also libraries built for 1.10 keep working. A few results in rare cases are different, see the [upgrade notes](#upgrade-net-android).
+The collections in the API of alphaTab, for example `score.tracks` or the bytes of an export, follow the same rules in C#, Kotlin and JavaScript. Compile your app and all libraries that use alphaTab again. Most code needs no change. The [upgrade notes](#upgrade-net-android) list the rare cases that do, and those with different results.
 
 ### Upgrade Notes
 
@@ -29,6 +29,8 @@ The collections in the API of alphaTab, for example `score.tracks` or the bytes 
 * You use an index with a fraction, such as `samples[position / 2]`: `samples[1.5]` is an error. In 1.10 it was the element at 1. Round the index yourself: `samples[Math.Floor(position / 2)]`.
 * You remove a key from a map of alphaTab and add it again, for example in `beat.style.colors`: it is the last one when you loop over the map. In 1.10 it could get its old place. Sort the keys if you need an order of your own.
 * Kotlin: `pop()` on an empty list of objects returns `null`, `shift()` returns `null` for objects and `NaN` for `Double`. In 1.10 they threw an exception. Check `list.length` if you relied on it.
+* C#: `Map` and `ValueTypeMap` do not derive from `Dictionary` any more. `Add`, `TryGetValue`, `Remove`, `Keys`, `foreach` and the other usual members work as before. `Dictionary<string, string> texts = map;` does not compile any more, and a cast such as `(Dictionary<string, object>)JsonConverter.SettingsToJsObject(settings)` fails when it runs. Use `IDictionary<string, string>` as the type, or create a copy with `new Dictionary<string, string>(map)`.
+* C#: `Keys` and `Values` of a `Map` are copies. In 1.10 they showed later changes of the map. Read the property again after a change.
 * You use your own objects as keys of a `Map` or as elements of a `Set` of alphaTab: they are compared by identity, as in JavaScript. In 1.10 it was by `Equals` in C# and `equals` in Kotlin: with a `record Key(int Id)` or a `data class Key(val id: Int)`, the map found the value of another `Key(1)`. Keep the object you stored, or use its text or number as the key. Texts, numbers, enums and the structs of C# are still compared by value.
 * Kotlin: `indexOf` and `includes` of a list compare your own objects by identity too. In C#, `IndexOf` and `Contains` belong to .NET and still use `Equals`.
 * Kotlin: `sort()` without a comparison orders numbers by their text, as in JavaScript: 10 comes before 9. In 1.10 it was by value. Write the comparison: `list.sort { a, b -> a - b }`.

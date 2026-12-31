@@ -83,6 +83,11 @@ internal class NativeArrayUser<T>
         this._spare!![(0).toInt()] = (200u).toByte()
     }
     
+    public fun release(): Unit{
+        this._items = (alphaTab.core.EmptyArrays.Any as Array<T>)
+        this._floats = alphaTab.core.EmptyArrays.Float
+    }
+    
     public fun kinds(): Double{
         var ints: IntArray = IntArray(1)
         var shorts: ShortArray = ShortArray(2)

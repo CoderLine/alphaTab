@@ -47,6 +47,11 @@ export class NativeArrayUser<T> {
         this._spare[0] = 200;
     }
 
+    public release(): void {
+        this._items = NativeArrays.create<T>(0);
+        this._floats = NativeArrays.create<float32>(0);
+    }
+
     public kinds(): number {
         const ints: NativeArray<int32> = NativeArrays.create<int32>(1);
         const shorts = NativeArrays.create<int16>(2);

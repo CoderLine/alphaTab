@@ -83,8 +83,6 @@ export class ExtensionMethodsPass implements IrPass {
             } else if (cs.isInvocationExpression(node)) {
                 // the element type is one more type argument now, and the compiler finds them all
                 node.typeArguments = undefined;
-            } else if (cs.isReturnStatement(node) && node.expression && cs.isNullLiteral(node.expression)) {
-                (node.expression as cs.Node).nodeType = cs.SyntaxKind.DefaultExpression;
             }
         });
         const self = csf.parameterDeclaration(method, 'self', false, false, {

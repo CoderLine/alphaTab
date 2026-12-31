@@ -21,7 +21,7 @@ namespace AlphaTab
         {
             if (this._key != key)
             {
-                return null;
+                return default;
             }
             return this._value!;
         }
@@ -34,7 +34,7 @@ namespace AlphaTab
         {
             if (!isKnown)
             {
-                return null;
+                return default;
             }
             return this._value!;
         }

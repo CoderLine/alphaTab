@@ -853,7 +853,7 @@ export default class CSharpAstPrinter extends AstPrinterBase {
 
     private _writeMapType(type: cs.MapTypeNode, forNew: boolean): void {
         if (!type.keyType && !type.valueType) {
-            this.write('System.Collections.IDictionary');
+            this.write('AlphaTab.Collections.IMap');
             return;
         }
         // Recompute valueIsValueType at print time — at construction time the
@@ -1041,7 +1041,11 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeArrayCreationExpression(expr: cs.ArrayCreationExpression) {
-        if (expr.type && cs.isArrayTypeNode(expr.type) && expr.type.isNative) {
+        if (expr.type && cs.isArrayTypeNode(expr.type) && expr.type.isNative && cs.isEmptyCreation(expr)) {
+            this.write('System.Array.Empty<');
+            this.writeType(expr.type.elementType);
+            this.write('>()');
+        } else if (expr.type && cs.isArrayTypeNode(expr.type) && expr.type.isNative) {
             this.write('new ');
             this.writeType(expr.type.elementType);
             this.write('[');

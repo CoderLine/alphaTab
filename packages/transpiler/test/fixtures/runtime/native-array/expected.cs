@@ -54,6 +54,13 @@ namespace AlphaTab
         }
         
         
+        public void Release()
+        {
+            this._items = System.Array.Empty<T>();
+            this._floats = System.Array.Empty<float>();
+        }
+        
+        
         public double Kinds()
         {
             int[] ints = new int[1];
