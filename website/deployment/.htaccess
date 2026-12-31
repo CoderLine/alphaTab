@@ -10,6 +10,9 @@ ErrorDocument 404 /releases/@RELEASE@/404.html
 DirectorySlash Off
 RewriteEngine On
 
+RewriteCond %{HTTP_HOST} "^www\.(.+)$" [NC]
+RewriteRule "^" "https://%1%{REQUEST_URI}" [R=301,L]
+
 RewriteCond %{HTTPS} !=on
 RewriteRule "^" "https://%{HTTP_HOST}%{REQUEST_URI}" [R=301,L]
 
@@ -31,6 +34,6 @@ Header set Cache-Control "no-cache"
 </If>
 
 # loaded from other origins by the tutorials
-<FilesMatch "^iron-waltz\.gp$">
-  Header set Access-Control-Allow-Origin "*"
-</FilesMatch>
+<If "%{REQUEST_URI} =~ m#/iron-waltz\.gp$#">
+  Header always set Access-Control-Allow-Origin "*"
+</If>
