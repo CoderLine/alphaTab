@@ -71,6 +71,10 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // A language with a decimal comma: no text the library writes or reads may depend on it.
+    systemProperty("user.language", "de")
+    systemProperty("user.country", "DE")
+
     // Test classes share static state, so parallelism is only by process: each fork runs its
     // classes sequentially. Locally a single fork keeps memory use low.
     if (providers.environmentVariable("CI").orNull == "true") {

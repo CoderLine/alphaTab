@@ -6,4 +6,9 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.11.0
 
-There weren't any changes to alphaTab 1.11 until now. 
+### File Formats
+
+#### fix: exports on Android devices with a decimal comma
+https://github.com/CoderLine/alphaTab/pull/3226
+
+You export a song to alphaTex, Guitar Pro or SVG on a device set to German, French or another language that writes `92,5`. The file has numbers with a point, so it loads again with the right values. This also applies to other Kotlin apps.
