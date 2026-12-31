@@ -151,7 +151,10 @@ jobs:
       signing_key: ${{ secrets.SONATYPE_SIGNING_KEY }}
 
   python:
-    if: inputs.python
+    needs: changes
+    if: >-
+      inputs.python
+      && contains(fromJSON(needs.changes.outputs.affected), 'packages/python')
     uses: ./.github/workflows/~python.yml
 
   # not a reusable workflow: PyPI accepts no trusted publishing from those
