@@ -799,6 +799,15 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
             break;
         case 'String':
             switch (symbol.name) {
+                // the .NET methods without a StringComparison compare by the current culture
+                case 'indexOf':
+                    return 'IndexOfOrdinal';
+                case 'lastIndexOf':
+                    return 'LastIndexOfOrdinal';
+                case 'startsWith':
+                    return 'StartsWithOrdinal';
+                case 'endsWith':
+                    return 'EndsWithOrdinal';
                 case 'includes':
                     return 'Contains';
                 case 'trimRight':

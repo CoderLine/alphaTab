@@ -528,9 +528,24 @@ namespace AlphaTab.Core
             return s[i];
         }
 
-        public static int IndexOf(this string haystack, string needle, double startPosition)
+        public static int IndexOfOrdinal(this string haystack, string needle, double startPosition = 0)
         {
             return haystack.IndexOf(needle, (int)startPosition, StringComparison.Ordinal);
+        }
+
+        public static int LastIndexOfOrdinal(this string haystack, string needle)
+        {
+            return haystack.LastIndexOf(needle, StringComparison.Ordinal);
+        }
+
+        public static bool StartsWithOrdinal(this string s, string prefix)
+        {
+            return s.StartsWith(prefix, StringComparison.Ordinal);
+        }
+
+        public static bool EndsWithOrdinal(this string s, string suffix)
+        {
+            return s.EndsWith(suffix, StringComparison.Ordinal);
         }
     }
 }

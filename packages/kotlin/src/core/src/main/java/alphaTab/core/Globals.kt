@@ -14,6 +14,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import java.nio.charset.Charset
 import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.suspendCoroutine
@@ -81,7 +83,7 @@ internal fun Double.toInvariantString(base: Double): String {
 var invariantDoubleFormat = DecimalFormat().apply {
     this.minimumFractionDigits = 0
     this.maximumFractionDigits = Int.MAX_VALUE
-    this.decimalFormatSymbols.decimalSeparator = '.'
+    this.decimalFormatSymbols = DecimalFormatSymbols(Locale.ROOT)
     this.isGroupingUsed = false
 }
 

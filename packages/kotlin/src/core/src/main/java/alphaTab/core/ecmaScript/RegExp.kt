@@ -38,7 +38,7 @@ internal class RegExp {
     }
 
     public fun exec(s: String): Boolean {
-        return _regex.matcher(s).matches()
+        return _regex.matcher(s).find()
     }
 
     public fun test(s: String): Boolean {
