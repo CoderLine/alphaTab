@@ -14,7 +14,6 @@ import org.junit.Test
  * What apps do with the lists and maps of the API where it differs from JavaScript. The rules of JavaScript are tested
  * by the tests of the shared runtime.
  */
-@OptIn(ExperimentalUnsignedTypes::class)
 class PublicCollectionsTest {
     @Test
     fun listsOfNumbers() {
@@ -41,23 +40,6 @@ class PublicCollectionsTest {
     }
 
     @Test
-    fun listsOfOtherPrimitives() {
-        val ints = IntList(3)
-        ints[2] = 7
-        assertEquals("0,0,7", ints.join(","))
-        val halves = ints.map(fun(v: Int): Double { return v / 2.0 })
-        assertEquals(3.5, halves[2], 0.0)
-        val bytes = UByteList()
-        bytes.push(250u)
-        bytes.push(255u, 1u)
-        assertEquals(1.0, bytes.indexOf(255u), 0.0)
-        assertEquals("250,255,1", bytes.join(","))
-        assertArrayEquals(byteArrayOf(-6, -1, 1), bytes.spread().asByteArray())
-        assertEquals(1.toUByte(), bytes.pop())
-        assertEquals("0.10000000149011612", FloatList(0.1f).join(","))
-    }
-
-    @Test
     fun listsOfObjects() {
         val list = List("a", "bb")
         list.push("ccc")
@@ -66,7 +48,7 @@ class PublicCollectionsTest {
         assertEquals("ccc", removed)
         val lengths: DoubleList = list.map(fun(v: String): Double { return v.length.toDouble() })
         assertEquals("0,1,2", lengths.join(","))
-        val whole: IntList = list.map(fun(v: String): Int { return v.length })
+        val whole: List<Int> = list.map(fun(v: String): Int { return v.length })
         assertEquals(2, whole[2])
         assertEquals("a", list.splice(1.0, 1.0, listOf("x", "y")).join(","))
         assertEquals(listOf("", "x", "y", "bb"), list.toList())

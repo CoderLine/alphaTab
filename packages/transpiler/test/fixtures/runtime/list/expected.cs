@@ -123,21 +123,36 @@ namespace AlphaTab
         
     }
     
-    public class Bytes
+    public class Bytes: System.Collections.Generic.IEnumerable<byte>
     {
         public AlphaTab.Bytes Slice(double begin = 0, double end = 9)
         {
             return begin < end ? this : new AlphaTab.Bytes();
         }
         
-        public AlphaTab.Bytes Slice(double begin) => Slice(begin, 9);
-        public AlphaTab.Bytes Slice() => Slice(0, 9);
         
         public System.Collections.Generic.IEnumerable<double> KeyItems()
         {
             yield return 1;
         }
         
+        
+        /// <summary>
+        /// Kotlin has no iterator of its own for unsigned numbers.
+        /// </summary>
+        public System.Collections.Generic.IEnumerator<byte> GetEnumerator()
+        {
+            yield return 2;
+        }
+        
+        System.Collections.Generic.IEnumerator<byte> System.Collections.Generic.IEnumerable<byte>.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() 
+        {
+            return GetEnumerator();
+        }
         
     }
     

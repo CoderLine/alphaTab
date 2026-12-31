@@ -50,7 +50,7 @@ export class MapKeys {
  */
 export class MapCapacities {
     /** Primes, because typical keys are multiples of a number (ticks) or follow each other (indexes). */
-    private static readonly _primes: int32[] = [
+    private static readonly _primes: number[] = [
         17, 37, 79, 163, 331, 673, 1361, 2729, 5471, 10949, 21911, 43853, 87719, 175447, 350899, 701819, 1403641,
         2807303
     ];
@@ -62,7 +62,7 @@ export class MapCapacities {
         }
         for (const prime of MapCapacities._primes) {
             if (prime > capacity) {
-                return prime;
+                return prime | 0;
             }
         }
         return capacity * 2 + 1;
@@ -290,7 +290,6 @@ export class MapEntries<K, V> {
  * @target web
  * @target kotlin
  * @expand
- * @open
  * @public
  */
 export class MapEntry<K, V> {
@@ -308,11 +307,6 @@ export class MapEntry<K, V> {
 
     public get value(): V {
         return this._value;
-    }
-
-    /** @constructs */
-    public static empty<K, V>(): MapEntry<K, V> {
-        return new MapEntry<K, V>(undefined as unknown as K, undefined as unknown as V);
     }
 
     public component1(): K {
@@ -625,7 +619,6 @@ export class DoubleDoubleMapEntries extends MapEntries<number, number> {}
 export class DoubleDoubleMapCursor extends MapCursor<number, number> {}
 
 /** @target kotlin
- * @open
  * @public */
 export class DoubleDoubleMapEntry extends MapEntry<number, number> {}
 
@@ -642,7 +635,6 @@ export class DoubleBooleanMapEntries extends MapEntries<number, boolean> {}
 export class DoubleBooleanMapCursor extends MapCursor<number, boolean> {}
 
 /** @target kotlin
- * @open
  * @public */
 export class DoubleBooleanMapEntry extends MapEntry<number, boolean> {}
 
@@ -659,7 +651,6 @@ export class DoubleObjectMapEntries<V> extends MapEntries<number, V> {}
 export class DoubleObjectMapCursor<V> extends MapCursor<number, V> {}
 
 /** @target kotlin
- * @open
  * @public */
 export class DoubleObjectMapEntry<V> extends MapEntry<number, V> {}
 
@@ -676,7 +667,6 @@ export class ObjectDoubleMapEntries<K> extends MapEntries<K, number> {}
 export class ObjectDoubleMapCursor<K> extends MapCursor<K, number> {}
 
 /** @target kotlin
- * @open
  * @public */
 export class ObjectDoubleMapEntry<K> extends MapEntry<K, number> {}
 
@@ -693,7 +683,6 @@ export class ObjectBooleanMapEntries<K> extends MapEntries<K, boolean> {}
 export class ObjectBooleanMapCursor<K> extends MapCursor<K, boolean> {}
 
 /** @target kotlin
- * @open
  * @public */
 export class ObjectBooleanMapEntry<K> extends MapEntry<K, boolean> {}
 

@@ -83,10 +83,9 @@ The public API of 1.x has signatures JavaScript does not have. These tags keep b
 
 | Tag | Effect |
 |---|---|
-| `@targetName kotlin map` | The member has this name in one language. A second name is the one of the compiled method in a generic class: `@targetName kotlin map mapToInt` |
+| `@targetName kotlin map` | The member has this name in one language |
 | `@internal csharp`, `@internal kotlin` | Internal in one language only |
 | `@result web` | The method returns nothing in C# and Kotlin. A use of the result does not compile there |
-| `@hidden` | Kotlin: only apps compiled against an earlier version find the method |
 | `@open` | Kotlin: classes written by hand derive from the class |
 | `@extensionMethods` | C#: the methods of the class extend `IList<T>`, which takes the place of the class. A method that returns `T \| undefined` exists twice, for objects and for values (`double?`) |
 
@@ -102,7 +101,7 @@ A method whose callback gets the collection as its last parameter, `(item, index
 
 ## Defaults
 
-Public methods with default values have an overload per omitted parameter, for compiled apps.
+A public method with default values is `@JvmOverloads` in Kotlin, so that Java can omit the parameters too. A method with a variable number of arguments is not: `list.splice(1.0)` works in Kotlin only.
 
 ## Unsigned arrays in public members: `UnsignedArray<T>`
 
@@ -115,7 +114,7 @@ The classes behave as [ECMA-262](https://tc39.es/ecma262/) defines, also where i
 - Reading an index that does not exist throws, in lists and typed arrays.
 - There are no holes: every index below the length has an element. New ones are 0, `false` or `null`.
 - Writing `list[-1]` throws. In JavaScript it adds a property to the array.
-- The callbacks of `find`, `findIndex`, `findLast` and `findLastIndex` also visit elements they have removed meanwhile. They get `null` or `NaN` instead of `undefined`. A list of whole numbers or booleans has no such value and throws.
+- The callbacks of `find`, `findIndex`, `findLast` and `findLastIndex` also visit elements they have removed meanwhile. They get `null` or `NaN` instead of `undefined`. A list of booleans has no such value and throws.
 
 The first three also hold when the classes run in JavaScript, as in the tests.
 

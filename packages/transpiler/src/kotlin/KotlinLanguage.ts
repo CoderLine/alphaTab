@@ -11,7 +11,7 @@ import { hasTag, JsDocTag } from '../jsDocTags';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind, primitiveTypeOfKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
-import { getFamilyMapTypes, getNarrowingFilterTypes, isRangeCheck, isSinglePush } from '../transforms/Calls';
+import { getNarrowingFilterTypes, isRangeCheck, isSinglePush } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
 import { visitUnboxedResult } from '../transforms/UnboxedResults';
 import { NativeArrayType, TsBuiltin } from '../typeRegistry';
@@ -167,9 +167,6 @@ export const KotlinLanguage: LanguageDescriptor = {
                 if (narrowing) {
                     // List.filter<TCast> casts the matches to the narrowed type
                     invocation.typeArguments = [createLazyTypeRef(t.context, invocation, node, narrowing.narrowed)];
-                } else if (getFamilyMapTypes(t, node)) {
-                    // the specialised `map` overloads select the result list by the callback's return type
-                    invocation.typeArguments = undefined;
                 }
             }
             return invocation;

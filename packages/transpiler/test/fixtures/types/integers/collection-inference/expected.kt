@@ -41,8 +41,8 @@ import alphaTab.core.*
 
 /**
  * Unannotated locals initialized with a family collection take its written element type: `new`
- * with type arguments, `slice`/`filter` of a family list, `map` with a written callback return type,
- * and a `for…of` over the keys and values of a family map.
+ * with type arguments, `slice`/`filter` of a family list, and a `for…of` over the keys and values of a
+ * family map.
  */
 internal class FamilyCollectionInference
 {
@@ -56,17 +56,13 @@ internal class FamilyCollectionInference
     public fun lists(n: Int): Int{
         var created: alphaTab.collections.IntList = alphaTab.collections.IntList((n.toDouble()).toInt())
         var copy: alphaTab.collections.IntList = created.slice()
-        var doubled: alphaTab.collections.IntList = copy.map(fun(x: Int): Int{
-            return x * 2
-        }
-        )
-        var large: alphaTab.collections.IntList = doubled.filter(fun(x: Int): Boolean{
+        var large: alphaTab.collections.IntList = copy.filter(fun(x: Int): Boolean{
             return x > 1
         }
         )
         var field: alphaTab.collections.IntList = this.counts
         var first: Int = created[(0).toInt()]
-        return first + copy[(0).toInt()] + doubled[(0).toInt()] + large[(0).toInt()] + field[(0).toInt()]
+        return first + copy[(0).toInt()] + large[(0).toInt()] + field[(0).toInt()]
     }
     
     public fun maps(): Int{

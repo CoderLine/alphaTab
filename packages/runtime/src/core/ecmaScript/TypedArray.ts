@@ -973,16 +973,6 @@ export class Uint8Array extends TypedArray<uint8> {
     }
 
     /**
-     * The accessors of 1.10 are inlined in apps and read the bytes themselves.
-     * @target kotlin
-     * @targetName kotlin getIntByteOffset
-     * @hidden
-     */
-    public intByteOffset(): int32 {
-        return this._start;
-    }
-
-    /**
      * Kotlin has {@link bytes}.
      * @target web
      * @internal
@@ -1125,7 +1115,7 @@ export class Uint8ClampedArray extends TypedArray<uint8> {
 
 /**
  * @partial
- * @public
+ * @internal
  */
 export class Int16Array extends TypedArray<int16> {
     public static readonly BYTES_PER_ELEMENT: number = 2;
@@ -1227,48 +1217,10 @@ export class Uint16Array extends TypedArray<uint16> {
 
 /**
  * @partial
- * @open
- * @public
+ * @internal
  */
 export class Int32Array extends TypedArray<int32> {
     public static readonly BYTES_PER_ELEMENT: number = 4;
-
-    /**
-     * @target kotlin
-     * @targetName kotlin set
-     */
-    public setInt(index: int32, value: int32): void {
-        this.setAt(index, value);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin fill
-     */
-    public fillInt(value: int32): Int32Array {
-        return this.fill(value) as Int32Array;
-    }
-
-    /** @target kotlin */
-    public static invoke(buffer: UnsignedArray<uint8>): Int32Array {
-        return Int32Array.onBytes(buffer);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin invoke
-     */
-    public static invokeFrom(buffer: UnsignedArray<uint8>, byteOffset: number): Int32Array {
-        return Int32Array.onBytesFrom(buffer, byteOffset);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin invoke
-     */
-    public static invokeWithin(buffer: UnsignedArray<uint8>, byteOffset: number, length: number): Int32Array {
-        return Int32Array.onBytesWithin(buffer, byteOffset, length);
-    }
 
     /**
      * @inline
@@ -1367,7 +1319,6 @@ export class Uint32Array extends TypedArray<uint32> {
 
 /**
  * @partial
- * @open
  * @public
  */
 export class Float32Array extends TypedArray<float32> {
@@ -1440,32 +1391,10 @@ export class Float32Array extends TypedArray<float32> {
 
 /**
  * @partial
- * @open
- * @public
+ * @internal
  */
 export class Float64Array extends TypedArray<number> {
     public static readonly BYTES_PER_ELEMENT: number = 8;
-
-    /** @target kotlin */
-    public static invoke(buffer: UnsignedArray<uint8>): Float64Array {
-        return Float64Array.onBytes(buffer);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin invoke
-     */
-    public static invokeFrom(buffer: UnsignedArray<uint8>, byteOffset: number): Float64Array {
-        return Float64Array.onBytesFrom(buffer, byteOffset);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin invoke
-     */
-    public static invokeWithin(buffer: UnsignedArray<uint8>, byteOffset: number, length: number): Float64Array {
-        return Float64Array.onBytesWithin(buffer, byteOffset, length);
-    }
 
     /**
      * @inline

@@ -675,24 +675,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
     // The public members of Kotlin's lists that differ from JavaScript.
 
     /**
-     * Adds an element at the end.
-     * @target kotlin
-     * @targetName kotlin push
-     */
-    public pushOne(item: T): void {
-        this.add(item);
-    }
-
-    /**
-     * Inserts an element at the start.
-     * @target kotlin
-     * @targetName kotlin unshift
-     */
-    public unshiftOne(item: T): void {
-        this.insert(0, item);
-    }
-
-    /**
      * Removes the last element. An empty list gives `NaN` for floating point numbers and `null` for objects. For all
      * other types it is an error.
      * @target kotlin
@@ -713,16 +695,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
     }
 
     /**
-     * Removes all elements from `start` on.
-     * @returns the removed elements.
-     * @target kotlin
-     * @targetName kotlin splice
-     */
-    public spliceToEnd(start: number): List<T> {
-        return this.splice(start, 2147483647);
-    }
-
-    /**
      * Replaces elements by those of an iterable.
      * @returns the removed elements.
      * @target kotlin
@@ -736,24 +708,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
             i++;
         }
         return removed;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin splice
-     * @hidden
-     */
-    public spliceOfCompiledApps(start: number, deleteCount: number): void {
-        this.spliceWithoutResult(start, deleteCount);
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin splice
-     * @hidden
-     */
-    public spliceItemsOfCompiledApps(start: number, deleteCount: number, ...newElements: T[]): void {
-        this.spliceWithoutResult(start, deleteCount, ...newElements);
     }
 
     /**
@@ -795,91 +749,7 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
 
     /**
      * @target kotlin
-     * @targetName kotlin map mapToInt
-     */
-    public mapToInt(convert: (item: T) => int32): List<int32> {
-        const mapped = new List<int32>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToShort
-     */
-    public mapToShort(convert: (item: T) => int16): List<int16> {
-        const mapped = new List<int16>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToByte
-     */
-    public mapToByte(convert: (item: T) => int8): List<int8> {
-        const mapped = new List<int8>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToUByte
-     */
-    public mapToUByte(convert: (item: T) => uint8): List<uint8> {
-        const mapped = new List<uint8>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToUShort
-     */
-    public mapToUShort(convert: (item: T) => uint16): List<uint16> {
-        const mapped = new List<uint16>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToUInt
-     */
-    public mapToUInt(convert: (item: T) => uint32): List<uint32> {
-        const mapped = new List<uint32>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToFloat
-     */
-    public mapToFloat(convert: (item: T) => float32): List<float32> {
-        const mapped = new List<float32>();
-        for (let i: int32 = 0; i < this.count; i++) {
-            mapped.add(convert(this.getAt(i)));
-        }
-        return mapped;
-    }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToBoolean
+     * @targetName kotlin map
      * @internal
      */
     public mapToBoolean(convert: (item: T) => boolean): List<boolean> {
@@ -940,73 +810,10 @@ export class DoubleList extends List<number> {
 }
 
 /** @target kotlin
- * @public */
-export class IntList extends List<int32> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): NativeArray<int32> {
-        return this.toNative();
-    }
-}
-
-/** @target kotlin
  * @internal */
 export class BooleanList extends List<boolean> {
     /** The elements for a call with any number of arguments: `f(*list.spread())`. */
     public spread(): NativeArray<boolean> {
         return this.toNative();
-    }
-}
-
-/** @target kotlin
- * @public */
-export class ByteList extends List<int8> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): NativeArray<int8> {
-        return this.toNative();
-    }
-}
-
-/** @target kotlin
- * @public */
-export class ShortList extends List<int16> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): NativeArray<int16> {
-        return this.toNative();
-    }
-}
-
-/** @target kotlin
- * @public */
-export class FloatList extends List<float32> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): NativeArray<float32> {
-        return this.toNative();
-    }
-}
-
-/** @target kotlin
- * @public */
-export class UByteList extends List<uint8> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): UnsignedArray<uint8> {
-        return NativeArrays.toUnsigned<uint8>(this.toNative());
-    }
-}
-
-/** @target kotlin
- * @public */
-export class UShortList extends List<uint16> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): UnsignedArray<uint16> {
-        return NativeArrays.toUnsigned<uint16>(this.toNative());
-    }
-}
-
-/** @target kotlin
- * @public */
-export class UIntList extends List<uint32> {
-    /** The elements for a call with any number of arguments: `f(*list.spread())`. */
-    public spread(): UnsignedArray<uint32> {
-        return NativeArrays.toUnsigned<uint32>(this.toNative());
     }
 }

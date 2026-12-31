@@ -158,7 +158,7 @@ public class TypedArrayTests
     [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
     public void CreatedFromSequences()
     {
-        Assert.AreEqual("1,2", new Int16Array(new System.Collections.Generic.List<int> { 1, 2 }).Join());
+        Assert.AreEqual("1,2", new Float32Array(new System.Collections.Generic.List<int> { 1, 2 }).Join());
         Assert.AreEqual("1,2", new Int16Array(new[] { 1.5, 2 }).Join());
         Assert.AreEqual("0.5", Float32Array.From(new[] { 0.5 }).Join());
         Uint8Array converted = new byte[] { 1, 255 };

@@ -102,10 +102,9 @@ The class of the runtime for a type of JavaScript (`Array` → `List`) comes fro
 
 ## What exists only for 1.x
 
-The public API of 1.x has members JavaScript does not have, and compiled apps call them. With 2.0 these can go:
+The public API of 1.x has members JavaScript does not have, and the code of apps calls them. With 2.0 these can go:
 
-- the tags `@targetName`, `@internal csharp`, `@internal kotlin`, `@result`, `@hidden`, `@open` and `@extensionMethods`, and the members of the runtime that have them only for that,
-- the overloads for omitted parameters,
+- the tags `@targetName`, `@internal csharp`, `@internal kotlin`, `@result`, `@open` and `@extensionMethods`, and the members of the runtime that have them only for that,
 - `UnsignedArray<T>`: Kotlin's `UByteArray` in public members,
 - the rule that an unused `pop()` calls the public `pop()` in Kotlin.
 

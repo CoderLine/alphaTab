@@ -18,7 +18,6 @@ namespace AlphaTab.Core
             return this;
         }
         
-        public AlphaTab.Core.List<T> Sort() => Sort(null);
         
     }
     
@@ -29,7 +28,6 @@ namespace AlphaTab.Core
             return this;
         }
         
-        public AlphaTab.Core.Float32Array Sort() => Sort(null);
         
     }
     

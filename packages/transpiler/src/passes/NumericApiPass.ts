@@ -12,7 +12,7 @@ import type { IrPass } from './IrPass';
  * valid C#/Kotlin, but its `.d.ts` declaration names a type app developers do not have. Every
  * declaration that is emitted as public or protected, in a public type of a non-internal source
  * root, must therefore use `number`. Internal source roots (alphaSynth), test files and the shared
- * runtime are exempt: lists of whole numbers and the elements of typed arrays are public in C# and Kotlin.
+ * runtime are exempt: the elements of typed arrays are public in C# and Kotlin.
  * Runs after `RewriteVisibilitiesPass`, on the emitted visibilities.
  */
 export class NumericApiPass implements IrPass {

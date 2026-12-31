@@ -1,7 +1,6 @@
 import AstPrinterBase from '../AstPrinterBase';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
-import { hasTag, JsDocTag } from '../jsDocTags';
 import { AlphaTabCore } from '../typeRegistry';
 import * as ts from '../typescript';
 import { KotlinCollectionNames, unsignedStorageTypes } from './KotlinCollectionNames';
@@ -613,13 +612,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (!this._isRuntime || !d.tsNode || d.visibility !== cs.Visibility.Public) {
             return;
         }
-        if (hasTag(d.tsNode, JsDocTag.hidden)) {
-            this.writeLine('@kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)');
-        }
-        const jvmName = this._context.getTargetName(d.tsNode, 1);
-        if (jvmName && (d.parent as cs.ClassDeclaration).typeParameters) {
-            this.writeLine(`@kotlin.jvm.JvmName("${jvmName}")`);
-        }
         if (!d.isOverride && d.parameters.some(p => p.initializer) && !d.parameters.some(p => p.params)) {
             this.writeLine('@kotlin.jvm.JvmOverloads');
         }
@@ -629,8 +621,11 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         return cs.isTypeReference(type) && type.reference === this._context.makeIterableType();
     }
 
+    /** The elements that have an iterable without an object per element, see `Iterables.kt`. */
+    private static readonly _unboxedIterables: ReadonlySet<string> = new Set(['Double', 'Boolean']);
+
     /**
-     * The type for iterators and iterables of primitive values without an object per element: `DoubleIterator`,
+     * The type for iterators and iterables of primitive values without an object per element: `FloatIterator`,
      * `IDoubleIterable`; undefined for other elements.
      */
     private _unboxedSequence(type: cs.TypeNode): string | undefined {
@@ -640,9 +635,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             return undefined;
         }
         if (this._isIterable(type)) {
-            return `alphaTab.collections.I${name}Iterable`;
+            return KotlinAstPrinter._unboxedIterables.has(name) ? `alphaTab.collections.I${name}Iterable` : undefined;
         }
-        return `${name.startsWith('U') ? 'alphaTab' : 'kotlin'}.collections.${name}Iterator`;
+        return name.startsWith('U') ? undefined : `kotlin.collections.${name}Iterator`;
     }
 
     protected override writeThisLiteral(expr: cs.ThisLiteral): void {
@@ -1387,16 +1382,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (expr.type) {
             if (expr.values) {
                 this.writeType(expr.type, true);
-                const singleElementArrayOf = this._getSingleIntegerElementArrayOf(expr);
-                if (singleElementArrayOf) {
-                    // `IntList(5)` or `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
-                    this.write(`(*${singleElementArrayOf.name}`);
-                    if (singleElementArrayOf.elementType) {
-                        this.write('<');
-                        this.writeType(singleElementArrayOf.elementType);
-                        this.write('>');
-                    }
-                    this.write('(');
+                const singleElementType = this._getSingleIntegerElementType(expr);
+                if (singleElementType) {
+                    // `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
+                    this.write('(*arrayOf<');
+                    this.writeType(singleElementType);
+                    this.write('>(');
                     this.writeExpression(expr.values[0]);
                     this.write('))');
                     return;
@@ -1469,13 +1460,10 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     /**
-     * The `intArrayOf`-style function for a one-element literal of an `IntList`, `ShortList` or
-     * `ByteList`, and `arrayOf<T>` for one of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose
-     * single integer argument would otherwise select the size constructor.
+     * The element type of a one-element literal of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose single
+     * integer argument would select the size constructor.
      */
-    private _getSingleIntegerElementArrayOf(
-        expr: cs.ArrayCreationExpression
-    ): { name: string; elementType?: cs.TypeNode } | null {
+    private _getSingleIntegerElementType(expr: cs.ArrayCreationExpression): cs.TypeNode | null {
         if (expr.values?.length !== 1) {
             return null;
         }
@@ -1487,20 +1475,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             return null;
         }
         const elementType = arrayType.elementType;
-        switch (this._getContainerTypeName(elementType)) {
-            case 'Int':
-                return { name: 'intArrayOf' };
-            case 'Short':
-                return { name: 'shortArrayOf' };
-            case 'Byte':
-                return { name: 'byteArrayOf' };
-        }
         if (cs.isPrimitiveTypeNode(elementType) && elementType.isNullable) {
             switch (elementType.type) {
                 case cs.PrimitiveType.Int:
                 case cs.PrimitiveType.Short:
                 case cs.PrimitiveType.SByte:
-                    return { name: 'arrayOf', elementType };
+                    return elementType;
             }
         }
         return null;

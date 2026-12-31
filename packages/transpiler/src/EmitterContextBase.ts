@@ -1139,15 +1139,12 @@ export default class EmitterContextBase {
         });
     }
 
-    /**
-     * The name `@targetName` gives a member in this language, or undefined. `@targetName kotlin map mapToInt` has a
-     * second name, the one of the compiled method in a generic class.
-     */
-    public getTargetName(declaration: ts.Node | undefined, index: number = 0): string | undefined {
+    /** The name `@targetName` gives a member in this language, or undefined. */
+    public getTargetName(declaration: ts.Node | undefined): string | undefined {
         const tag =
             declaration &&
             findTagWithComment(declaration, JsDocTag.targetName, c => c?.startsWith(this.targetTag) === true);
-        return tag && getTagComment(tag)!.split(' ')[index + 1];
+        return tag && getTagComment(tag)!.split(' ')[1];
     }
 
     private _runtimeClasses: ReadonlyMap<string, ts.ClassDeclaration> | undefined;

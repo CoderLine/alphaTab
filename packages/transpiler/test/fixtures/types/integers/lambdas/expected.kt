@@ -48,18 +48,14 @@ internal class FamilyLambdas
     /**
      */
     public fun run(xs: alphaTab.collections.IntList): Int{
-        var doubled: alphaTab.collections.IntList = xs.map(fun(x: Int): Int{
-            return x * 2
-        }
-        )
         var total: Int = xs.reduce(fun(acc: Int, x: Int): Int{
             return acc + x
         }
         , 0)
-        var ratios: alphaTab.collections.FloatList = xs.map(fun(x: Int): Float{
-            return alphaTab.core.ecmaScript.Math.fround(x.toDouble() / 4.0).toFloat()
+        var half: ((arg1: Int) -> Float) = fun(x: Int): Float{
+            return alphaTab.core.ecmaScript.Math.fround(x.toDouble() / 2.0).toFloat()
         }
-        )
+        
         xs.sort(fun(a: Int, b: Int): Double{
             return (a - b).toDouble()
         }
@@ -68,8 +64,7 @@ internal class FamilyLambdas
             return x.toDouble() / 2.0
         }
         )
-        var count: Int = ratios.count
-        return doubled[(0).toInt()] + total + count + ((plain[(0).toInt()]).toLong().toInt() or 0)
+        return total + (((half(3)).toLong()).toInt() or 0) + ((plain[(0).toInt()]).toLong().toInt() or 0)
     }
     
     public constructor()

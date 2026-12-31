@@ -85,16 +85,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
         return mapped;
     }
 
-    /**
-     * @target kotlin
-     * @targetName kotlin map mapToInt
-     */
-    public mapToInt(convert: (item: T) => int32): List<int32> {
-        const mapped = new List<int32>();
-        mapped.add(convert(this.getAt(0)));
-        return mapped;
-    }
-
     public slice(start: number = 0, end: number = 9): List<T> {
         const part = new List<T>();
         part.add(this.getAt(Positions.index(start + end)));
@@ -122,15 +112,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
     private static _any(values: List<boolean>): boolean {
         return values.count > 0;
     }
-
-    /**
-     * @target kotlin
-     * @targetName kotlin splice
-     * @hidden
-     */
-    public spliceWithoutResult(start: number): void {
-        this.slice(start);
-    }
 }
 
 /** @target kotlin
@@ -138,17 +119,7 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
 export class DoubleList extends List<number> {}
 /** @target kotlin
  * @public */
-export class IntList extends List<int32> {}
-/** @target kotlin
- * @public */
 export class BooleanList extends List<boolean> {}
-/** @target kotlin
- * @public */
-export class UByteList extends List<uint8> {
-    public spread(): UnsignedArray<uint8> {
-        return NativeArrays.toUnsigned<uint8>(this.toNative());
-    }
-}
 
 /**
  * Keeps the internal members it calls.
@@ -163,7 +134,7 @@ export class ListUser {
 }
 
 /** @public */
-export class Bytes {
+export class Bytes implements Iterable<uint8> {
     public slice(begin: number = 0, end: number = 9): Bytes {
         return begin < end ? this : new Bytes();
     }
@@ -171,6 +142,11 @@ export class Bytes {
     /** @targetName csharp KeyItems */
     public *keys(): Iterable<number> {
         yield 1;
+    }
+
+    /** Kotlin has no iterator of its own for unsigned numbers. */
+    public *[Symbol.iterator](): Iterator<uint8> {
+        yield 2;
     }
 }
 
@@ -180,10 +156,5 @@ class NativeArrays {
     /** @target web */
     public static create<T>(count: int32): NativeArray<T> {
         return new Array<T>(count) as unknown as NativeArray<T>;
-    }
-    /** @target web
-     * @partial */
-    public static toUnsigned<T>(array: NativeArray<T>): UnsignedArray<T> {
-        return array;
     }
 }

@@ -38,8 +38,6 @@ export const JsDocTag = {
     targetName: 'targetName',
     /** Kotlin: classes written by hand derive from the class. */
     open: 'open',
-    /** Kotlin: only apps compiled against an earlier version find the member. */
-    hidden: 'hidden',
     /** The internal member stays without a call in the printed sources (see `UnusedMembersPass`). */
     used: 'used',
     /** `@result web`: the method returns nothing in C# and Kotlin. */

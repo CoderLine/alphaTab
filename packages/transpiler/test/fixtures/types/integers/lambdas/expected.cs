@@ -18,13 +18,11 @@ namespace AlphaTab
     {
         public int Run(System.Collections.Generic.IList<int> xs)
         {
-            System.Collections.Generic.IList<int> doubled = xs.Map<int, int>((int x, double __unused1, System.Collections.Generic.IList<int> __unused2) => x * 2);
             int total = xs.Reduce((int acc, int x, double __unused2, System.Collections.Generic.IList<int> __unused3) => acc + x, 0);
-            System.Collections.Generic.IList<float> ratios = xs.Map<int, float>((int x, double __unused1, System.Collections.Generic.IList<int> __unused2) => (float)AlphaTab.Core.EcmaScript.Math.Fround((double)x / 4));
+            System.Func<int, float> half = (int x) => (float)AlphaTab.Core.EcmaScript.Math.Fround((double)x / 2);
             xs.Sort((int a, int b) => (a - b));
             System.Collections.Generic.IList<double> plain = xs.Map((int x, double __unused1, System.Collections.Generic.IList<int> __unused2) => (double)x / 2);
-            int count = ratios.Count;
-            return doubled[(int)(0)] + total + count + (unchecked((int)(long)(plain[(int)(0)])) | 0);
+            return total + (unchecked((int)((long)(half(3)))) | 0) + (unchecked((int)(long)(plain[(int)(0)])) | 0);
         }
         
         

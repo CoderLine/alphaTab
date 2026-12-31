@@ -8,7 +8,7 @@ export const unsignedStorageTypes: ReadonlyMap<PrimitiveType, PrimitiveType> = n
 ]);
 
 /**
- * Names of the specialised Kotlin collections and array tuples (`alphaTab.collections.IntList`,
+ * Names of the specialised Kotlin collections and array tuples (`alphaTab.collections.DoubleList`,
  * `alphaTab.core.IDoubleObjectArrayTuple`, …) for primitive element, key and value types.
  *
  * The Kotlin printer builds the emitted class names from these tables. The collections are in `packages/runtime`, the

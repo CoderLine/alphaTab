@@ -124,15 +124,6 @@ public open class List<T>: kotlin.collections.Iterable<T>
     
     /**
      */
-    @kotlin.jvm.JvmName("mapToInt")
-    public fun map(convert: ((arg1: T) -> Int)): alphaTab.IntList{
-        var mapped: alphaTab.IntList = alphaTab.IntList()
-        mapped.add(convert(this.getAt(0)))
-        return mapped
-    }
-    
-    /**
-     */
     @kotlin.jvm.JvmOverloads
     public fun slice(start: Double = 0.0, end: Double = 9.0): alphaTab.List<T>{
         var part: alphaTab.List<T> = alphaTab.List<T>()
@@ -161,13 +152,6 @@ public open class List<T>: kotlin.collections.Iterable<T>
      * Code written by hand calls it.
      */
     internal fun byHand(): Unit{
-    }
-    
-    /**
-     */
-    @kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)
-    public fun splice(start: Double): Unit{
-        this.slice(start)
     }
     
     companion object{
@@ -277,14 +261,6 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     
     /**
      */
-    public fun map(convert: ((arg1: Double) -> Int)): alphaTab.IntList{
-        var mapped: alphaTab.IntList = alphaTab.IntList()
-        mapped.add(convert(this.getAt(0)))
-        return mapped
-    }
-    
-    /**
-     */
     @kotlin.jvm.JvmOverloads
     public fun slice(start: Double = 0.0, end: Double = 9.0): alphaTab.DoubleList{
         var part: alphaTab.DoubleList = alphaTab.DoubleList()
@@ -313,165 +289,6 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
      * Code written by hand calls it.
      */
     internal fun byHand(): Unit{
-    }
-    
-    /**
-     */
-    @kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)
-    public fun splice(start: Double): Unit{
-        this.slice(start)
-    }
-    
-    companion object{
-        /**
-         */
-        @kotlin.jvm.JvmStatic
-        private fun _any(values: alphaTab.BooleanList): Boolean{
-            return values.count > 0
-        }
-        
-    }
-}
-
-public class IntList: alphaTab.collections.IIntIterable
-{
-    @kotlin.jvm.JvmField
-    internal var _items: IntArray = IntArray(4)
-    
-    internal val count: Int
-    get(){
-        return this._items.size
-    }
-    
-    /**
-     */
-    internal fun getAt(index: Int): Int{
-        return this._items[index]
-    }
-    
-    /**
-     */
-    internal fun add(value: Int): Unit{
-        this._items[(0).toInt()] = value
-    }
-    
-    public constructor()
-    public override fun iterator(): kotlin.collections.IntIterator = iterator{
-        if (true) {
-            var i: Int = 0
-            
-            while(i < this@IntList.count){
-                yield(this@IntList.getAt(i))
-                i++
-            }
-        }
-    }
-    .unboxed()
-    
-    /**
-     * A missing element: `T?` needs two methods in C#.
-     */
-    internal fun popOrNull(): Int?{
-        if (this.count == 0)
-        {
-            return null
-        }
-        return this.getAt(0)
-    }
-    
-    /**
-     * [IntList.popOrNull][alphaTab.IntList.popOrNull], but a `RangeError` if there is no value.
-     */
-    internal fun popOrThrow(): Int{
-        if (this.count == 0)
-        {
-            throw alphaTab.core.ecmaScript.RangeError("There is no value")
-        }
-        return this.getAt(0)
-    }
-    
-    public fun pop(): Int{
-        return this.popOrThrow()
-    }
-    
-    /**
-     */
-    public fun push(vararg items: Int): Unit{
-        for (item in items)
-        {
-            this.add(item)
-        }
-    }
-    
-    /**
-     */
-    internal inline fun <R>map(convert: ((arg1: Int, arg2: Double, arg3: alphaTab.IntList) -> R)): alphaTab.List<R>{
-        var mapped: alphaTab.List<R> = alphaTab.List<R>()
-        if (true) {
-            var i: Int = 0
-            
-            while(i < this.count){
-                mapped.add(convert(this.getAt(i), i.toDouble(), this))
-                i++
-            }
-        }
-        return mapped
-    }
-    
-    /**
-     */
-    public fun <R>map(convert: ((arg1: Int) -> R)): alphaTab.List<R>{
-        return this.map(fun(a0: Int, a1: Double, a2: alphaTab.IntList): R{
-            return convert(a0)
-        }
-        )
-    }
-    
-    /**
-     */
-    public fun map(convert: ((arg1: Int) -> Int)): alphaTab.IntList{
-        var mapped: alphaTab.IntList = alphaTab.IntList()
-        mapped.add(convert(this.getAt(0)))
-        return mapped
-    }
-    
-    /**
-     */
-    @kotlin.jvm.JvmOverloads
-    public fun slice(start: Double = 0.0, end: Double = 9.0): alphaTab.IntList{
-        var part: alphaTab.IntList = alphaTab.IntList()
-        part.add(this.getAt(alphaTab.core.Positions.index(start + end)))
-        return part
-    }
-    
-    /**
-     * The callback is passed on, so the method cannot be `inline`.
-     */
-    internal fun some(test: ((arg1: Int, arg2: Double, arg3: alphaTab.IntList) -> Boolean)): Boolean{
-        return alphaTab.IntList._any(this.map(test))
-    }
-    
-    /**
-     * The callback is passed on, so the method cannot be `inline`.
-     */
-    public fun some(test: ((arg1: Int) -> Boolean)): Boolean{
-        return this.some(fun(a0: Int, a1: Double, a2: alphaTab.IntList): Boolean{
-            return test(a0)
-        }
-        )
-    }
-    
-    /**
-     * Code written by hand calls it.
-     */
-    internal fun byHand(): Unit{
-    }
-    
-    /**
-     */
-    @kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)
-    public fun splice(start: Double): Unit{
-        this.slice(start)
     }
     
     companion object{
@@ -570,14 +387,6 @@ public class BooleanList: alphaTab.collections.IBooleanIterable
     
     /**
      */
-    public fun map(convert: ((arg1: Boolean) -> Int)): alphaTab.IntList{
-        var mapped: alphaTab.IntList = alphaTab.IntList()
-        mapped.add(convert(this.getAt(0)))
-        return mapped
-    }
-    
-    /**
-     */
     @kotlin.jvm.JvmOverloads
     public fun slice(start: Double = 0.0, end: Double = 9.0): alphaTab.BooleanList{
         var part: alphaTab.BooleanList = alphaTab.BooleanList()
@@ -606,173 +415,6 @@ public class BooleanList: alphaTab.collections.IBooleanIterable
      * Code written by hand calls it.
      */
     internal fun byHand(): Unit{
-    }
-    
-    /**
-     */
-    @kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)
-    public fun splice(start: Double): Unit{
-        this.slice(start)
-    }
-    
-    companion object{
-        /**
-         */
-        @kotlin.jvm.JvmStatic
-        private fun _any(values: alphaTab.BooleanList): Boolean{
-            return values.count > 0
-        }
-        
-    }
-}
-
-public class UByteList: alphaTab.collections.IUByteIterable
-{
-    @kotlin.jvm.JvmField
-    internal var _items: ByteArray = ByteArray(4)
-    
-    internal val count: Int
-    get(){
-        return this._items.size
-    }
-    
-    /**
-     */
-    internal fun getAt(index: Int): UByte{
-        return (this._items[index]).toUByte()
-    }
-    
-    /**
-     */
-    internal fun add(value: UByte): Unit{
-        this._items[(0).toInt()] = (value).toByte()
-    }
-    
-    internal fun toNative(): ByteArray{
-        return this._items
-    }
-    
-    public constructor()
-    public override fun iterator(): alphaTab.collections.UByteIterator = iterator{
-        if (true) {
-            var i: Int = 0
-            
-            while(i < this@UByteList.count){
-                yield(this@UByteList.getAt(i))
-                i++
-            }
-        }
-    }
-    .unboxed()
-    
-    /**
-     * A missing element: `T?` needs two methods in C#.
-     */
-    internal fun popOrNull(): UByte?{
-        if (this.count == 0)
-        {
-            return null
-        }
-        return this.getAt(0)
-    }
-    
-    /**
-     * [UByteList.popOrNull][alphaTab.UByteList.popOrNull], but a `RangeError` if there is no value.
-     */
-    internal fun popOrThrow(): UByte{
-        if (this.count == 0)
-        {
-            throw alphaTab.core.ecmaScript.RangeError("There is no value")
-        }
-        return this.getAt(0)
-    }
-    
-    public fun pop(): UByte{
-        return this.popOrThrow()
-    }
-    
-    /**
-     */
-    public fun push(vararg items: UByte): Unit{
-        for (item in items)
-        {
-            this.add(item)
-        }
-    }
-    
-    /**
-     */
-    internal inline fun <R>map(convert: ((arg1: UByte, arg2: Double, arg3: alphaTab.UByteList) -> R)): alphaTab.List<R>{
-        var mapped: alphaTab.List<R> = alphaTab.List<R>()
-        if (true) {
-            var i: Int = 0
-            
-            while(i < this.count){
-                mapped.add(convert(this.getAt(i), i.toDouble(), this))
-                i++
-            }
-        }
-        return mapped
-    }
-    
-    /**
-     */
-    public fun <R>map(convert: ((arg1: UByte) -> R)): alphaTab.List<R>{
-        return this.map(fun(a0: UByte, a1: Double, a2: alphaTab.UByteList): R{
-            return convert(a0)
-        }
-        )
-    }
-    
-    /**
-     */
-    public fun map(convert: ((arg1: UByte) -> Int)): alphaTab.IntList{
-        var mapped: alphaTab.IntList = alphaTab.IntList()
-        mapped.add(convert(this.getAt(0)))
-        return mapped
-    }
-    
-    /**
-     */
-    @kotlin.jvm.JvmOverloads
-    public fun slice(start: Double = 0.0, end: Double = 9.0): alphaTab.UByteList{
-        var part: alphaTab.UByteList = alphaTab.UByteList()
-        part.add(this.getAt(alphaTab.core.Positions.index(start + end)))
-        return part
-    }
-    
-    /**
-     * The callback is passed on, so the method cannot be `inline`.
-     */
-    internal fun some(test: ((arg1: UByte, arg2: Double, arg3: alphaTab.UByteList) -> Boolean)): Boolean{
-        return alphaTab.UByteList._any(this.map(test))
-    }
-    
-    /**
-     * The callback is passed on, so the method cannot be `inline`.
-     */
-    public fun some(test: ((arg1: UByte) -> Boolean)): Boolean{
-        return this.some(fun(a0: UByte, a1: Double, a2: alphaTab.UByteList): Boolean{
-            return test(a0)
-        }
-        )
-    }
-    
-    /**
-     * Code written by hand calls it.
-     */
-    internal fun byHand(): Unit{
-    }
-    
-    /**
-     */
-    @kotlin.Deprecated("For compiled apps", level = kotlin.DeprecationLevel.HIDDEN)
-    public fun splice(start: Double): Unit{
-        this.slice(start)
-    }
-    
-    public fun spread(): UByteArray{
-        return alphaTab.NativeArraysPartials.toUnsigned<UByte>(this.toNative())
     }
     
     companion object{
@@ -808,7 +450,7 @@ public class ListUser
     public constructor()
 }
 
-public class Bytes
+public class Bytes: kotlin.collections.Iterable<UByte>
 {
     /**
      */
@@ -821,6 +463,13 @@ public class Bytes
         yield(1.0)
     }
     }.unboxed()
+    
+    /**
+     * Kotlin has no iterator of its own for unsigned numbers.
+     */
+    public override fun iterator(): kotlin.collections.Iterator<UByte> = iterator{
+        yield(2u)
+    }
     
     public constructor()
 }

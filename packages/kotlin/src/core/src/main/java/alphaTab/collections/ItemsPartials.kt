@@ -20,22 +20,8 @@ internal object ItemsPartials {
 
     inline fun isEqual(a: Double, b: Double): Boolean = a == b
     inline fun isSame(a: Double, b: Double): Boolean = a == b || (a.isNaN() && b.isNaN())
-    inline fun isEqual(a: Float, b: Float): Boolean = a == b
-    inline fun isSame(a: Float, b: Float): Boolean = a == b || (a.isNaN() && b.isNaN())
-    inline fun isEqual(a: Int, b: Int): Boolean = a == b
-    inline fun isSame(a: Int, b: Int): Boolean = a == b
-    inline fun isEqual(a: Short, b: Short): Boolean = a == b
-    inline fun isSame(a: Short, b: Short): Boolean = a == b
-    inline fun isEqual(a: Byte, b: Byte): Boolean = a == b
-    inline fun isSame(a: Byte, b: Byte): Boolean = a == b
     inline fun isEqual(a: Boolean, b: Boolean): Boolean = a == b
     inline fun isSame(a: Boolean, b: Boolean): Boolean = a == b
-    inline fun isEqual(a: UByte, b: UByte): Boolean = a == b
-    inline fun isSame(a: UByte, b: UByte): Boolean = a == b
-    inline fun isEqual(a: UShort, b: UShort): Boolean = a == b
-    inline fun isSame(a: UShort, b: UShort): Boolean = a == b
-    inline fun isEqual(a: UInt, b: UInt): Boolean = a == b
-    inline fun isSame(a: UInt, b: UInt): Boolean = a == b
 
     inline fun hasUndefined(): Boolean = false
 
@@ -80,34 +66,10 @@ internal object ItemsPartials {
         override fun nextShort() = item(_index++)
     }
 
-    inline fun iterate(crossinline count: () -> Int, crossinline item: (Int) -> Byte): ByteIterator = object : ByteIterator() {
-        private var _index = 0
-        override fun hasNext() = _index < count()
-        override fun nextByte() = item(_index++)
-    }
-
     inline fun iterate(crossinline count: () -> Int, crossinline item: (Int) -> Boolean): BooleanIterator = object : BooleanIterator() {
         private var _index = 0
         override fun hasNext() = _index < count()
         override fun nextBoolean() = item(_index++)
-    }
-
-    inline fun iterate(crossinline count: () -> Int, crossinline item: (Int) -> UByte): UByteIterator = object : UByteIterator() {
-        private var _index = 0
-        override fun hasNext() = _index < count()
-        override fun nextUByte() = item(_index++)
-    }
-
-    inline fun iterate(crossinline count: () -> Int, crossinline item: (Int) -> UShort): UShortIterator = object : UShortIterator() {
-        private var _index = 0
-        override fun hasNext() = _index < count()
-        override fun nextUShort() = item(_index++)
-    }
-
-    inline fun iterate(crossinline count: () -> Int, crossinline item: (Int) -> UInt): UIntIterator = object : UIntIterator() {
-        private var _index = 0
-        override fun hasNext() = _index < count()
-        override fun nextUInt() = item(_index++)
     }
 }
 

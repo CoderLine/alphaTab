@@ -32,7 +32,6 @@ internal object NativeArraysPartials {
     fun <T> fill(target: FloatArray, value: Float, from: Int, to: Int) = target.fill(value, from, to)
     fun <T> fill(target: IntArray, value: Int, from: Int, to: Int) = target.fill(value, from, to)
     fun <T> fill(target: ShortArray, value: Short, from: Int, to: Int) = target.fill(value, from, to)
-    fun <T> fill(target: ByteArray, value: Byte, from: Int, to: Int) = target.fill(value, from, to)
     fun <T> fill(target: BooleanArray, value: Boolean, from: Int, to: Int) = target.fill(value, from, to)
     fun <T> fill(target: Array<T>, value: T, from: Int, to: Int) = target.fill(value, from, to)
     fun <T> fill(target: ByteArray, value: UByte, from: Int, to: Int) = target.fill(value.toByte(), from, to)
@@ -47,7 +46,5 @@ internal object NativeArraysPartials {
     fun <T> missing(array: Any): T = throw RangeError("The element no longer exists")
 
     fun <T> toUnsigned(array: ByteArray): UByteArray = array.asUByteArray()
-    fun <T> toUnsigned(array: ShortArray): UShortArray = array.asUShortArray()
-    fun <T> toUnsigned(array: IntArray): UIntArray = array.asUIntArray()
     fun <T> ofUnsigned(array: UByteArray): ByteArray = array.asByteArray()
 }

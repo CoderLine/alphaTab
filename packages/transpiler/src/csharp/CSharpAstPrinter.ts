@@ -446,7 +446,6 @@ export default class CSharpAstPrinter extends AstPrinterBase {
 
         this.writeBody(d.body);
         this.writeLine();
-        this._writeOverloadsForDefaults(d);
 
         if (this._isGetEnumerator(d)) {
             this.write('System.Collections.Generic.IEnumerator<');
@@ -461,43 +460,6 @@ export default class CSharpAstPrinter extends AstPrinterBase {
             this.beginBlock();
             this.writeLine('return GetEnumerator();');
             this.endBlock();
-        }
-    }
-
-    /**
-     * Compiled apps name the parameters they pass, so every public method and constructor of the shared runtime has an
-     * overload per parameter with a default value.
-     */
-    private _writeOverloadsForDefaults(d: cs.MethodDeclaration | cs.ConstructorDeclaration): void {
-        const owner = d.parent as cs.ClassDeclaration;
-        const file = this._sourceFile.tsNode as ts.SourceFile | undefined;
-        if (
-            d.visibility !== cs.Visibility.Public ||
-            owner.visibility !== cs.Visibility.Public ||
-            !file ||
-            !this._context.layout.isRuntime(file.fileName)
-        ) {
-            return;
-        }
-        for (let count = d.parameters.length - 1; count >= 0 && d.parameters[count].initializer; count--) {
-            const passed = d.parameters.slice(0, count).map(p => ({ ...p, initializer: undefined }));
-            this.writeVisibility(d.visibility);
-            if (cs.isMethodDeclaration(d)) {
-                this.writeType(d.returnType);
-                this.write(` ${d.name}`);
-            } else {
-                this.write(owner.name);
-            }
-            this.writeParameters(passed);
-            this.write(cs.isMethodDeclaration(d) ? ` => ${d.name}(` : ' : this(');
-            this.writeCommaSeparated(d.parameters, p => {
-                if (d.parameters.indexOf(p) < count) {
-                    this.writeIdentifier(p.name);
-                } else {
-                    this.writeExpression(p.initializer!);
-                }
-            });
-            this.writeLine(cs.isMethodDeclaration(d) ? ');' : ') { }');
         }
     }
 
@@ -583,7 +545,6 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         }
 
         this.writeBody(d.body);
-        this._writeOverloadsForDefaults(d);
     }
 
     /**

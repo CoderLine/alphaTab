@@ -74,7 +74,7 @@ class TypedArrayRuntimeTest {
         assertEquals(-1.0, a[4], 0.0)
         val f = Float64Array(4.0)
         f.fill(2.0, 1.0, 3.0)
-        assertEquals(listOf(0.0, 2.0, 2.0, 0.0), f.data.toList())
+        assertEquals(listOf(0.0, 2.0, 2.0, 0.0), f.map { it })
         val u = Uint8Array(4.0)
         u.fill(7.0, 2.0)
         assertEquals(7.0, u[3], 0.0)
@@ -86,7 +86,7 @@ class TypedArrayRuntimeTest {
         val a = Float64Array(4.0)
         a.set(Float64Array(doubleArrayOf(1.0, 2.0)))
         a.set(Float64Array(doubleArrayOf(3.0, 4.0)), 2.0)
-        assertEquals(listOf(1.0, 2.0, 3.0, 4.0), a.data.toList())
+        assertEquals(listOf(1.0, 2.0, 3.0, 4.0), a.map { it })
         assertThrows(RangeError::class.java) { a.set(Float64Array(3.0), 2.0) }
     }
 

@@ -28,15 +28,10 @@ public partial class Uint8Array : IEnumerable<double>
     }
 }
 
-public partial class Int16Array
+internal partial class Int16Array
 {
     public Int16Array(IEnumerable<int> values) : this(values.Select(v => (double)v))
     {
-    }
-
-    public static Int16Array From(IEnumerable<int> values)
-    {
-        return new Int16Array(values);
     }
 
     /// <summary>
@@ -44,18 +39,13 @@ public partial class Int16Array
     /// </summary>
     internal ArraySegment<short> Data => _elements() is { Length: > 0 } elements
         ? new ArraySegment<short>(elements, _start, IntLength)
-        : new ArraySegment<short>(Slice()._own);
+        : new ArraySegment<short>(this.ToArray());
 }
 
-public partial class Int32Array
+internal partial class Int32Array
 {
     public Int32Array(IEnumerable<int> values) : this(values.Select(v => (double)v))
     {
-    }
-
-    public static Int32Array From(IEnumerable<int> values)
-    {
-        return new Int32Array(values);
     }
 }
 
@@ -76,16 +66,4 @@ public partial class Float32Array
     internal ArraySegment<float> Data => _elements() is { Length: > 0 } elements
         ? new ArraySegment<float>(elements, _start, IntLength)
         : new ArraySegment<float>(Slice()._own);
-}
-
-public partial class Float64Array
-{
-    public Float64Array(IEnumerable<int> values) : this(values.Select(v => (double)v))
-    {
-    }
-
-    public static Float64Array From(IEnumerable<int> values)
-    {
-        return new Float64Array(values);
-    }
 }

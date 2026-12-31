@@ -40,35 +40,30 @@ package alphaTab
 import alphaTab.core.*
 
 /**
- * One-element literals of `int32`, `int16` and `int8` lists, whose single integer argument would
- * select the size constructor of the Kotlin list, next to a list created with a length.
+ * One-element literals of lists of nullable whole numbers, whose single argument would select the size constructor of
+ * the Kotlin list, next to a list created with a length.
  */
 internal class FamilyCollectionLiterals
 {
-    public var ints: alphaTab.collections.IntList = alphaTab.collections.IntList(*intArrayOf(5))
+    public var ints: alphaTab.collections.List<Int?> = alphaTab.collections.List<Int?>(*arrayOf<Int?>(5))
     
     
-    public var shorts: alphaTab.collections.ShortList = alphaTab.collections.ShortList(*shortArrayOf(-3))
+    public var shorts: alphaTab.collections.List<Short?> = alphaTab.collections.List<Short?>(*arrayOf<Short?>(-3))
     
     
-    public var bytes: alphaTab.collections.ByteList = alphaTab.collections.ByteList(*byteArrayOf(7))
+    public var bytes: alphaTab.collections.List<Byte?> = alphaTab.collections.List<Byte?>(*arrayOf<Byte?>(7))
     
     
-    public var unsigned: alphaTab.collections.UByteList = alphaTab.collections.UByteList(
-        200u)
-    
-    
-    
-    public var pair: alphaTab.collections.IntList = alphaTab.collections.IntList(
+    public var pair: alphaTab.collections.List<Int?> = alphaTab.collections.List<Int?>(
         1, 2)
     
     
     
     /**
      */
-    public fun sized(n: Int): alphaTab.collections.IntList{
-        var values: alphaTab.collections.IntList = alphaTab.collections.IntList((n.toDouble()).toInt())
-        var single: alphaTab.collections.IntList = alphaTab.collections.IntList(*intArrayOf(n))
+    public fun sized(n: Int): alphaTab.collections.List<Int?>{
+        var values: alphaTab.collections.List<Int?> = alphaTab.collections.List<Int?>((n.toDouble()).toInt())
+        var single: alphaTab.collections.List<Int?> = alphaTab.collections.List<Int?>(*arrayOf<Int?>(n))
         values.add(single[(0).toInt()])
         return values
     }

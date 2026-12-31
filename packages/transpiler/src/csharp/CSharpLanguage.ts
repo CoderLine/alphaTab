@@ -4,7 +4,7 @@ import type EmitterContextBase from '../EmitterContextBase';
 import type { HandlerRegistry } from '../HandlerRegistry';
 import * as cs from '../ir/Ir';
 import { createLazyTypeRef } from '../TransformerHelpers';
-import { getFamilyMapTypes, getNarrowingFilterTypes, getPromiseRejectResultType } from '../transforms/Calls';
+import { getNarrowingFilterTypes, getPromiseRejectResultType } from '../transforms/Calls';
 import * as Decls from '../transforms/Declarations';
 import * as Exprs from '../transforms/Expressions';
 import * as Stmts from '../transforms/Statements';
@@ -76,12 +76,6 @@ export const CSharpLanguage: LanguageDescriptor = {
                     createLazyTypeRef(t.context, invocation, call, narrowing.source),
                     createLazyTypeRef(t.context, invocation, call, narrowing.narrowed)
                 ];
-            }
-            const familyMap = invocation && cs.isInvocationExpression(invocation) && getFamilyMapTypes(t, call);
-            if (familyMap) {
-                familyMap.source.parent = invocation;
-                familyMap.result.parent = invocation;
-                (invocation as cs.InvocationExpression).typeArguments = [familyMap.source, familyMap.result];
             }
             return invocation;
         });
