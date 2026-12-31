@@ -131,6 +131,7 @@ class BoundsLookupVisibilityChecker implements IBeatVisibilityChecker {
  * This class represents the public API of alphaTab and provides all logic to display
  * a music sheet.
  * @param <TSettings> The UI object holding the settings.
+ * @open
  * @public
  */
 export class AlphaTabApiBase<TSettings> {

@@ -32,7 +32,7 @@ internal class EnvironmentPartials {
         internal inline fun quoteJsonString(string: String) = Json.quoteJsonString(string)
 
         @Suppress("NOTHING_TO_INLINE")
-        internal inline fun sortDescending(list: DoubleList) = list.sortDescending()
+        internal inline fun sortDescending(list: DoubleList) = list.sort { a, b -> b - a }
 
         internal inline fun <reified T> getGlobalWorkerScope(): IAlphaTabWorkerGlobalScope<T> {
             @Suppress("UNCHECKED_CAST")

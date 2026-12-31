@@ -444,7 +444,7 @@ export class AlphaTex1MetaDataReader implements IAlphaTexMetaDataReader {
 
     private static _generateSignature(signature: AlphaTexSignatureDefinition, isAmbiguous: boolean) {
         const suffix = isAmbiguous ? ' ~' : '';
-        return `(${signature.parameters.map(AlphaTex1MetaDataReader._generateSignatureParameter).join(', ')})${suffix}`;
+        return `(${signature.parameters.map((p, i) => AlphaTex1MetaDataReader._generateSignatureParameter(p, i)).join(', ')})${suffix}`;
     }
 
     private static _generateSignatureParameter(parameter: AlphaTexParameterDefinition, index: number) {

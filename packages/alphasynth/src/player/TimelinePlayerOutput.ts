@@ -789,8 +789,8 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     }
 
     private _removeRendererBank(bankId: number): void {
-        const rendererId = this._rendererBankIds.get(bankId);
-        if (rendererId !== undefined) {
+        const rendererId = this._rendererBankIds.get(bankId) ?? -1;
+        if (rendererId >= 0) {
             this._rendererBankIds.delete(bankId);
             this._renderer?.sendMessage({ cmd: 'alphasynth.removeBank', bankId: rendererId }, []);
         } else if (this._pendingBankIds.indexOf(bankId) >= 0) {

@@ -1,6 +1,6 @@
 package alphaTab.platform.skia
 
-import alphaTab.collections.toArray
+import alphaTab.core.spread
 
 internal class AlphaSkiaTextStyle : AutoCloseable {
 
@@ -17,7 +17,7 @@ internal class AlphaSkiaTextStyle : AutoCloseable {
     constructor(familyNames: alphaTab.collections.List<String>, weight: Double, isItalic: Boolean)
         : this(
         alphaTab.alphaSkia.AlphaSkiaTextStyle(
-            familyNames.toArray(),
+            familyNames.spread(),
             weight.toInt(),
             isItalic
         )

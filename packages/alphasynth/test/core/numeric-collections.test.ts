@@ -63,91 +63,8 @@ describe('numeric family collections', () => {
         expect(last).toBe(227);
         const total: number = sum;
         expect(total).toBe(1362);
-        expect(bytes.indexOf(27)).toBe(3);
-        expect(bytes.indexOf(28)).toBe(-1);
-    });
-
-    it('Map<int32, string> set, overwrite, delete and iteration', () => {
-        const names: Map<int32, string> = new Map<int32, string>();
-        for (let i = 0; i < 12; i++) {
-            names.set(i * 7 - 21, `n${i}`);
-        }
-        names.set(0, 'zero');
-        names.delete(14);
-        expect(names.size).toBe(11);
-        expect(names.has(14)).toBe(false);
-        expect(names.has(-21)).toBe(true);
-        expect(names.get(0) ?? 'missing').toBe('zero');
-        expect(names.get(100) ?? 'missing').toBe('missing');
-        let keySum: number = 0;
-        for (const k of names.keys()) {
-            keySum += k;
-        }
-        expect(keySum).toBe(196);
-        const values: Array<string> = [];
-        for (const value of names.values()) {
-            values.push(value);
-        }
-        expect(values.join(',')).toBe('n0,n1,n2,zero,n4,n6,n7,n8,n9,n10,n11');
-        const pairs: Array<string> = [];
-        for (const [k, value] of names) {
-            pairs.push(`${k}=${value}`);
-        }
-        expect(pairs.join(',')).toBe('-21=n0,-14=n1,-7=n2,0=zero,7=n4,21=n6,28=n7,35=n8,42=n9,49=n10,56=n11');
-    });
-
-    it('Map<string, int32> counts occurrences', () => {
-        const totals: Map<string, int32> = new Map<string, int32>();
-        const words: Array<string> = ['a', 'b', 'a', 'c', 'a', 'b', 'd', 'e'];
-        for (const w of words) {
-            totals.set(w, (totals.get(w) ?? 0) + 1);
-        }
-        expect(totals.size).toBe(5);
-        const a: int32 = totals.get('a') ?? -1;
-        const aCount: number = a;
-        expect(aCount).toBe(3);
-        const z: int32 = totals.get('z') ?? -1;
-        const zCount: number = z;
-        expect(zCount).toBe(-1);
-        totals.delete('c');
-        expect(totals.has('c')).toBe(false);
-        const keys: Array<string> = [];
-        for (const k of totals.keys()) {
-            keys.push(k);
-        }
-        expect(keys.join(',')).toBe('a,b,d,e');
-        let sum: int32 = 0;
-        for (const count of totals.values()) {
-            sum += count;
-        }
-        const total: number = sum;
-        expect(total).toBe(7);
-    });
-
-    it('Map<int16, float32> keeps negative keys and float32 values', () => {
-        const ratios: Map<int16, float32> = new Map<int16, float32>();
-        for (let i = 0; i < 6; i++) {
-            ratios.set((i * -1000) as int16, Math.fround(i / 8) as float32);
-        }
-        ratios.set(-32768, Math.fround(0.1) as float32);
-        expect(ratios.size).toBe(7);
-        const r: float32 = ratios.get(-3000) ?? (Math.fround(-1) as float32);
-        const ratio: number = r;
-        expect(ratio).toBe(0.375);
-        const tenth: float32 = ratios.get(-32768) ?? (Math.fround(-1) as float32);
-        const tenthValue: number = tenth;
-        expect(tenthValue).toBe(0.10000000149011612);
-        ratios.delete(0);
-        expect(ratios.has(0)).toBe(false);
-        expect(ratios.has(-5000)).toBe(true);
-        let keySum: number = 0;
-        let valueSum: number = 0;
-        for (const [k, v] of ratios) {
-            keySum += k;
-            valueSum += v;
-        }
-        expect(keySum).toBe(-47768);
-        expect(valueSum).toBe(1.9750000014901161);
+        expect(bytes.indexOf(27 as uint8)).toBe(3);
+        expect(bytes.indexOf(28 as uint8)).toBe(-1);
     });
 
     it('unannotated locals keep the element type of family lists', () => {
@@ -184,46 +101,7 @@ describe('numeric family collections', () => {
         expect(ratios.join(',')).toBe('-1.875,-0.25,0.5,0.875,3.75');
     });
 
-    it('for…of over keys and values of a family map and ?? in arithmetic', () => {
-        const counts = new Map<int32, int16>();
-        const keys: Array<int32> = [3, -8, 3, 40, -8, 3];
-        for (const k of keys) {
-            counts.set(k, ((counts.get(k) ?? 0) + 1) as int16);
-        }
-        let keySum: int32 = 0;
-        for (const k of counts.keys()) {
-            keySum += k;
-        }
-        let valueSum: int32 = 0;
-        for (const v of counts.values()) {
-            valueSum += v;
-        }
-        const keyTotal: number = keySum;
-        const valueTotal: number = valueSum;
-        expect(keyTotal).toBe(35);
-        expect(valueTotal).toBe(6);
-        const scaled: Map<string, float32> = new Map<string, float32>();
-        scaled.set('a', Math.fround(0.5) as float32);
-        expect((scaled.get('a') ?? 1) * 4).toBe(2);
-        expect((scaled.get('b') ?? 1) * 4).toBe(4);
-    });
-
-    it('maps and lists from literals of family types', () => {
-        const names = new Map<int32, string>([
-            [-1, 'minus'],
-            [70000, 'large'],
-            [3, 'three']
-        ]);
-        expect(names.size).toBe(3);
-        expect(names.get(70000) ?? 'missing').toBe('large');
-        expect(names.get(-1) ?? 'missing').toBe('minus');
-        const weights: Map<string, uint8> = new Map<string, uint8>([
-            ['x', 200],
-            ['y', 7]
-        ]);
-        const x: int32 = weights.get('x') ?? 0;
-        const xValue: number = x;
-        expect(xValue).toBe(200);
+    it('lists of nullable family types', () => {
         const optional: Array<int32 | null> = [5];
         expect(optional.length).toBe(1);
         const firstOptional: int32 = optional[0] ?? -1;

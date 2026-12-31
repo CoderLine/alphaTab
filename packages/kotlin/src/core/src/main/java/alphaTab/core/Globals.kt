@@ -3,12 +3,8 @@
 
 package alphaTab.core
 
-import alphaTab.collections.ArrayListWithRemoveRange
 import alphaTab.collections.List
-import alphaTab.collections.MapEntry
-import alphaTab.core.ecmaScript.ArrayBuffer
 import alphaTab.core.ecmaScript.RegExp
-import alphaTab.core.ecmaScript.Set
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -16,34 +12,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.charset.Charset
 import java.text.DecimalFormat
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.truncate
-
-internal inline fun UByteArray.decodeToFloatArray(): FloatArray {
-    val fb = ByteBuffer.wrap(this.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
-    val fa = FloatArray(fb.limit())
-    fb.get(fa)
-    return fa
-}
-
-internal inline fun UByteArray.decodeToDoubleArray(): DoubleArray {
-    val db = ByteBuffer.wrap(this.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asDoubleBuffer();
-    val da = DoubleArray(db.limit())
-    db.get(da)
-    return da
-}
-
-internal inline fun <T : Comparable<T>> List<T>.sort(): List<T> {
-    return this.sort { a, b ->
-        a.compareTo(b).toDouble()
-    }
-}
 
 internal inline fun String.substr(startIndex: Double, length: Double): String {
     return this.substring(startIndex.toInt(), (startIndex + length).toInt())
@@ -53,8 +27,21 @@ internal inline fun String.substr(startIndex: Double): String {
     return this.substring(startIndex.toInt())
 }
 
-internal inline fun String.splitBy(separator: String): List<String> {
-    return List(this.split(separator))
+internal fun String.splitBy(separator: String): List<String> {
+    if (separator.isEmpty()) {
+        return alphaTab.core.ecmaScript.Array.from(this.split(separator))
+    }
+    val parts = List<String>()
+    var start = 0
+    while (true) {
+        val end = this.indexOf(separator, start)
+        if (end < 0) {
+            parts.add(this.substring(start))
+            return parts
+        }
+        parts.add(this.substring(start, end))
+        start = end + separator.length
+    }
 }
 
 internal fun String.splitBy(pattern: RegExp): List<String> {
@@ -142,7 +129,7 @@ internal inline fun String.charCodeAt(index: Double): Double {
 }
 
 internal inline fun String.split(delimiter: String): List<String> {
-    return List(this.split(delimiters = arrayOf(delimiter), ignoreCase = false, limit = 0))
+    return alphaTab.core.ecmaScript.Array.from(this.split(delimiters = arrayOf(delimiter), ignoreCase = false, limit = 0))
 }
 
 internal inline fun String.substring(startIndex: Double, endIndex: Double): String {
@@ -241,6 +228,18 @@ internal inline fun String.toDoubleOrNaN(): Double {
  * (`"3.5"` gives 3, `"-0.5"` gives -0). Unlike ECMAScript, text with trailing characters is NaN.
  */
 internal fun String.toIntOrNaN(radix: Double): Double {
+    // the usual text, a few digits, is read without an object
+    if (radix != 16.0 && this.length in 1..9) {
+        var number = 0
+        var i = 0
+        while (i < this.length && this[i] in '0'..'9') {
+            number = number * 10 + (this[i] - '0')
+            i++
+        }
+        if (i == this.length) {
+            return number.toDouble()
+        }
+    }
     return when (radix) {
         0.0, 10.0 -> truncate(this.toDoubleOrNaN())
         16.0 -> this.trim().toULongOrNull(16)?.toDouble() ?: Double.NaN
@@ -359,9 +358,6 @@ internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) ->
     return this
 }
 
-internal val ArrayBuffer.byteLength: Double
-    get() = this.size.toDouble()
-
 internal fun String.repeat(count: Double): String {
     return this.repeat(count.toInt())
 }
@@ -374,38 +370,25 @@ internal val Throwable.stack: String
     get() = this.stackTraceToString()
 
 internal inline fun <reified T> List<T>.spread(): Array<T> {
-    return _data.toTypedArray();
+    return Array(count) { getAt(it) }
 }
 
-internal inline fun <reified T> List<T?>.filterNotNull(): List<T> {
-    return List(_data.filterNotNullTo(ArrayListWithRemoveRange()))
-}
-
-internal inline fun <reified TKey, reified TValue, reified TResult> List<MapEntry<TKey, TValue>>.map(
-    func: (v: ArrayTuple<TKey, TValue>) -> TResult
-): List<TResult> {
-    return List(
-        _data.map { func(ArrayTuple(it.key, it.value)) }.toCollection(
-            ArrayListWithRemoveRange()
-        )
-    )
-}
-
-internal inline fun Set<Double>.spread(): DoubleArray {
-    val empty = DoubleArray(this.size.toInt())
-    for ((i, v) in this.withIndex()) {
-        empty[i] = v
+internal fun <T> List<T?>.filterNotNull(): List<T> {
+    val result = List<T>()
+    for (item in this) {
+        if (item != null) {
+            result.add(item)
+        }
     }
-    return empty
+    return result
 }
 
-internal inline fun <reified T> Set<T>.spread(): kotlin.Array<T> {
-    val empty = arrayOfNulls<T>(this.size.toInt())
-    for ((i, v) in this.withIndex()) {
-        empty[i] = v
-    }
-    @Suppress("UNCHECKED_CAST")
-    return empty as kotlin.Array<T>
+internal inline fun Iterable<Double>.spread(): DoubleArray {
+    return this.toList().toDoubleArray()
+}
+
+internal inline fun <reified T> Iterable<T>.spread(): kotlin.Array<T> {
+    return this.toList().toTypedArray()
 }
 
 internal class IteratorIterable<T>(private val iterator: Iterator<T>) : Iterable<T> {
@@ -420,24 +403,6 @@ internal inline fun Iterator<Double>.spread(): DoubleArray {
 
 internal inline fun <reified T> Iterator<T>.spread(): kotlin.Array<T> {
     return IteratorIterable(this).toList().toTypedArray()
-}
-
-internal inline fun <reified T> List<T>.concat(other: Iterable<T>): List<T> {
-    val copy = this.slice()
-    copy.push(other)
-    return copy
-}
-
-internal fun ArrayBuffer.slice(begin: Double): ArrayBuffer {
-    return this.slice(begin, this.size.toDouble())
-}
-
-/** Copies the byte range [begin, end); negative indices count from the end like `ArrayBuffer.prototype.slice`. */
-internal fun ArrayBuffer.slice(begin: Double, end: Double): ArrayBuffer {
-    val size = this.size
-    val s = (if (begin < 0) maxOf(size + begin.toInt(), 0) else minOf(begin.toInt(), size))
-    val e = (if (end < 0) maxOf(size + end.toInt(), 0) else minOf(end.toInt(), size))
-    return if (e > s) this.copyOfRange(s, e) else ArrayBuffer(0)
 }
 
 internal inline fun Throwable.cause(): Throwable? {

@@ -18,11 +18,11 @@ internal class Object
             : throw new ArgumentException($"Type {type} is not an enum");
     }
 
-    public static IEnumerable<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(
+    public static IList<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(
         Record<TKey, TValue> type)
     {
         return type.Select((MapEntry<TKey, TValue> e) =>
-            new ArrayTuple<TKey, TValue>(e.Key, e.Value));
+            new ArrayTuple<TKey, TValue>(e.Key, e.Value)).ToArray();
     }
 
     private static readonly

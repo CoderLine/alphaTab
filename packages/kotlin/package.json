@@ -13,6 +13,7 @@
     },
     "devDependencies": {
         "@coderline/alphatab": "*",
+        "@coderline/alphatab-runtime": "*",
         "@coderline/alphatab-transpiler": "*"
     }
 }

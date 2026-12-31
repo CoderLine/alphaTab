@@ -91,9 +91,8 @@ These apply to `src/core/`, `src/player/` and their tests under `test/core/` and
   object types in lambda parameters are rejected.
 - Allowed types: Array<T>, Float32Array, Float64Array, Int16Array, Int32Array, Uint8Array,
   Uint32Array, DataView, Map<K,V>, Set<T>.
-  - alphaTab's C#/Kotlin runtimes may lack some of these members (`Float64Array`, `DataView`
-    getters beyond `getFloat32`/`getInt16`, typed-array `fill`/`set`/offset constructors); such gaps
-    are closed in the runtimes (`packages/csharp`, `packages/kotlin`), not worked around here.
+  - These classes come from `packages/runtime` in C# and Kotlin. A missing or wrong member is fixed
+    there (see `packages/transpiler/docs/RUNTIME.md`), not worked around here.
   - Default parameter values must be compile-time constants (`= 0`, `= null`); use `x?: T` and
     default in the body otherwise. Identifiers that are C# keywords (e.g. a field named `event`)
     break the emitted code.

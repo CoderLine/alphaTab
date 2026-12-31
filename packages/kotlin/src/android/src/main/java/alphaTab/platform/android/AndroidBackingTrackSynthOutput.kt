@@ -149,9 +149,9 @@ class AndroidBackingTrackSynthOutput(
             ?: return List()
 
         return List(
-            audioService.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
+            *audioService.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
                 it.isSink
-            }.map { AndroidOutputDevice(it) }
+            }.map { AndroidOutputDevice(it) }.toTypedArray()
         )
     }
 

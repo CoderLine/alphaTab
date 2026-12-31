@@ -1,20 +1,18 @@
+import path from 'node:path';
+import url from 'node:url';
 import createEmit from '@coderline/alphatab-transpiler/src/kotlin/KotlinEmitter';
 import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
-import { coreSourceSets, generateCollections } from './generateCollections';
 
-// The transpiler exits the process when it is done; the collections are generated from its output.
+const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
+
 transpiler(
     [
         {
             name: 'Kotlin',
-            emit: createEmit(coreSourceSets.mainGenerated, coreSourceSets.testGenerated)
-        },
-        {
-            name: 'Kotlin collections',
-            emit: () => {
-                const count = generateCollections();
-                console.log(`[Kotlin collections] Generated ${count.main} main and ${count.test} test files`);
-            }
+            emit: createEmit(
+                path.resolve(__dirname, '../src/core/src/main-generated/java'),
+                path.resolve(__dirname, '../src/core/src/test-generated/java')
+            )
         }
     ],
     true

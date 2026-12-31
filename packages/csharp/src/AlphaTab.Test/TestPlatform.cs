@@ -216,7 +216,7 @@ static partial class TestPlatform
         return Task.CompletedTask;
     }
 
-    public static T[] EnumValues<T>(Type type) where T : struct, Enum
+    public static IList<T> EnumValues<T>(Type type) where T : struct, Enum
     {
         return Enum.GetValues<T>();
     }

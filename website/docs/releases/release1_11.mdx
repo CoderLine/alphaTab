@@ -12,3 +12,25 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 https://github.com/CoderLine/alphaTab/pull/3225
 
 You export a chord with two barres, one at fret 9 and one at fret 10. The barre at the lower fret gets the index finger. On the web, frets from 10 on were counted before fret 9, so the fingers were swapped.
+
+### Platforms
+
+#### .NET and Android: lists, maps and typed arrays behave as on the web
+https://github.com/CoderLine/alphaTab/pull/3225
+
+The collections in the API of alphaTab, for example `score.tracks` or the bytes of an export, follow the same rules in C#, Kotlin and JavaScript. Your code compiles without changes, also libraries built for 1.10 keep working. A few results in rare cases are different, see the [upgrade notes](#upgrade-net-android).
+
+### Upgrade Notes
+
+#### .NET and Android {#upgrade-net-android}
+
+* You read behind the end of a typed array or, in Kotlin, of a list, for example `samples[samples.Length]` in C# or `score.tracks[99]` in Kotlin: the exception is a `RangeError`. In 1.10 it was an `IndexOutOfRangeException` or `IndexOutOfBoundsException`. Change the type if you catch it, or compare the index with the length first.
+* You write behind the end of a typed array: nothing happens, as in JavaScript. In 1.10 it was an exception.
+* You use an index with a fraction, such as `samples[position / 2]`: `samples[1.5]` is an error. In 1.10 it was the element at 1. Round the index yourself: `samples[Math.Floor(position / 2)]`.
+* You remove a key from a map of alphaTab and add it again, for example in `beat.style.colors`: it is the last one when you loop over the map. In 1.10 it could get its old place. Sort the keys if you need an order of your own.
+* Kotlin: `pop()` on an empty list of objects returns `null`, `shift()` returns `null` for objects and `NaN` for `Double`. In 1.10 they threw an exception. Check `list.length` if you relied on it.
+* You use your own objects as keys of a `Map` or as elements of a `Set` of alphaTab: they are compared by identity, as in JavaScript. In 1.10 it was by `Equals` in C# and `equals` in Kotlin: with a `record Key(int Id)` or a `data class Key(val id: Int)`, the map found the value of another `Key(1)`. Keep the object you stored, or use its text or number as the key. Texts, numbers, enums and the structs of C# are still compared by value.
+* Kotlin: `indexOf` and `includes` of a list compare your own objects by identity too. In C#, `IndexOf` and `Contains` belong to .NET and still use `Equals`.
+* Kotlin: `sort()` without a comparison orders numbers by their text, as in JavaScript: 10 comes before 9. In 1.10 it was by value. Write the comparison: `list.sort { a, b -> a - b }`.
+* Kotlin: `list[list.length.toInt()] = item` adds the item to the end. In 1.10 it was an exception.
+* Kotlin: `MapBase`, `HashHelpers`, the interfaces and classes ending in `EntryInternal` and the companion objects of `DoubleList` and the like are gone from `alphaTab.collections`. They were public by mistake. Use `Map`, `DoubleObjectMap` and their relatives directly.
