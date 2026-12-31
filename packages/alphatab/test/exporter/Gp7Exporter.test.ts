@@ -332,6 +332,23 @@ describe('Gp7ExporterTest', () => {
         expect(scoreNode.findChildElement('MultiVoice')!.innerText).toBe('1>');
     });
 
+    it('barre-fingers-by-fret', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\chord {firstfret 9 barre (9 10)} ("X" 9 9 9 10 10 9)
+            3.3 { ch "X" }
+        `);
+
+        const gpif = new XmlDocument();
+        gpif.parse(GpImporterTestHelper.extractGpif(exportGp7(score)));
+        const fingering = gpif.getElementsByTagName('Fingering', true)[0];
+        const positions = fingering
+            .getElementsByTagName('Position')
+            .map(p => `${p.getAttribute('fret')}:${p.getAttribute('finger')}`);
+
+        // the lower fret gets the index finger
+        expect(positions.join(' ')).toBe('1:Index 1:Index 1:Index 1:Index 2:Middle 2:Middle');
+    });
+
     it('beat-timer-as-integer', () => {
         const score = ScoreLoader.loadAlphaTex(`
             C4.4 { timer } C4.4 { timer }

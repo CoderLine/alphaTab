@@ -6,4 +6,9 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.11.0
 
-There weren't any changes to alphaTab 1.11 until now. 
+### File Formats
+
+#### fix: fingers of barre chords in the Guitar Pro export
+https://github.com/CoderLine/alphaTab/pull/3225
+
+You export a chord with two barres, one at fret 9 and one at fret 10. The barre at the lower fret gets the index finger. On the web, frets from 10 on were counted before fret 9, so the fingers were swapped.
