@@ -30,13 +30,20 @@ class assert {
 internal object ExpectValues {
     fun normalize(value: Any?): Any? = when (value) {
         is IAlphaTabEnum -> value.value.toDouble()
-        is Double -> if (value == 0.0) 0.0 else value
         is Number -> value.toDouble()
         is UByte -> value.toDouble()
         is UShort -> value.toDouble()
         is UInt -> value.toDouble()
         is ULong -> value.toDouble()
         else -> value
+    }
+
+    fun isTruthy(value: Any?): Boolean = when (val v = normalize(value)) {
+        null -> false
+        is Boolean -> v
+        is String -> v.isNotEmpty()
+        is Double -> v != 0.0 && !v.isNaN()
+        else -> true
     }
 
     private fun asSequence(value: Any?): kotlin.collections.List<Any?>? = when (value) {
@@ -72,23 +79,7 @@ class NotExpector<T>(private val actual: T, private val message: String? = null)
     }
 
     fun ok() {
-        when (actual) {
-            is Int -> {
-                Assert.assertEquals(message, 0, actual)
-            }
-
-            is Double -> {
-                Assert.assertEquals(message, 0.0, actual, 0.0)
-            }
-
-            is String -> {
-                Assert.assertEquals(message, "", actual)
-            }
-
-            else -> {
-                Assert.assertNull(message, actual)
-            }
-        }
+        Assert.assertFalse(message ?: "Expected $actual to be falsy", ExpectValues.isTruthy(actual))
     }
 
     fun toBe(expected: Any?) {
@@ -96,7 +87,9 @@ class NotExpector<T>(private val actual: T, private val message: String? = null)
     }
 
     fun toEqual(expected: Any?, message: String? = null) {
-        equal(expected, message)
+        Assert.assertThrows(message ?: this.message, AssertionError::class.java) {
+            ExpectValues.assertDeepEqual(expected, actual, null, "value")
+        }
     }
 
     fun toBeTruthy() {
@@ -104,12 +97,7 @@ class NotExpector<T>(private val actual: T, private val message: String? = null)
     }
 
     fun toBeFalsy() {
-        when (actual) {
-            null -> Assert.fail(message ?: "Expected non-falsy value")
-            is Boolean -> Assert.assertTrue(message, actual)
-            is String -> Assert.assertFalse(message, actual.isEmpty())
-            is Number -> Assert.assertNotEquals(message, 0.0, actual.toDouble(), 0.0)
-        }
+        Assert.assertTrue(message ?: "Expected $actual to be truthy", ExpectValues.isTruthy(actual))
     }
 
     fun toContain(value: Any) {
@@ -307,20 +295,7 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
     }
 
     fun ok() {
-        Assert.assertNotNull(actual)
-        when (actual) {
-            is Int -> {
-                Assert.assertNotEquals(message, 0, actual)
-            }
-
-            is Double -> {
-                Assert.assertNotEquals(message, 0.0, actual)
-            }
-
-            is String -> {
-                Assert.assertNotEquals(message, "", actual)
-            }
-        }
+        Assert.assertTrue(message ?: "Expected $actual to be truthy", ExpectValues.isTruthy(actual))
     }
 
     fun toBe(expected: Any?) {
@@ -336,13 +311,7 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
     }
 
     fun toBeFalsy() {
-        when (actual) {
-            null -> return
-            is Boolean -> Assert.assertFalse(message, actual)
-            is String -> Assert.assertTrue(message, actual.isEmpty())
-            is Number -> Assert.assertEquals(message, 0.0, actual.toDouble(), 0.0)
-            else -> Assert.fail(message ?: "Expected a falsy value")
-        }
+        Assert.assertFalse(message ?: "Expected $actual to be falsy", ExpectValues.isTruthy(actual))
     }
 
     fun toBeCloseTo(expected: Double, decimals: Double = 2.0) {

@@ -23,6 +23,7 @@ internal sealed class AndroidBackingTrackSynthOutput : IBackingTrackSynthOutput,
     private readonly MediaPlayer _player;
     private readonly Timer _timeUpdates;
     private double _masterVolume = 1.0;
+    private double _playbackRate = 1.0;
     private ISynthOutputDevice? _device;
 
     /// <param name="context">Lists the output devices.</param>
@@ -52,10 +53,23 @@ internal sealed class AndroidBackingTrackSynthOutput : IBackingTrackSynthOutput,
 
     public double BackingTrackDuration => _player.Duration;
 
+    // the media player has no speed before a file is loaded, and setting one starts it
     public double PlaybackRate
     {
-        get => _player.PlaybackParams!.Speed;
-        set => _player.PlaybackParams = _player.PlaybackParams!.SetSpeed((float)value)!;
+        get => _playbackRate;
+        set
+        {
+            _playbackRate = value;
+            if (_player.IsPlaying)
+            {
+                ApplyPlaybackRate();
+            }
+        }
+    }
+
+    private void ApplyPlaybackRate()
+    {
+        _player.PlaybackParams = _player.PlaybackParams!.SetSpeed((float)_playbackRate)!;
     }
 
     public void SeekTo(double time)
@@ -96,6 +110,7 @@ internal sealed class AndroidBackingTrackSynthOutput : IBackingTrackSynthOutput,
     public void Play()
     {
         _player.Start();
+        ApplyPlaybackRate();
         _timeUpdates.Change(0, TimeUpdateIntervalMs);
     }
 

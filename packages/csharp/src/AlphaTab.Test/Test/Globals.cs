@@ -88,16 +88,39 @@ internal static class ExpectValues
         return TryNumber(value, out var d) ? d : value;
     }
 
-    public static bool Compare(object? actual, double expected, out int result)
+    /// <summary>The number in <paramref name="value"/>; anything else fails the test.</summary>
+    public static double Number(object? value)
     {
-        if (TryNumber(actual, out var d))
+        if (!TryNumber(value, out var d))
         {
-            result = d.CompareTo(expected);
-            return true;
+            Assert.Fail($"Expected a number, got {value ?? "null"}");
         }
 
-        result = 0;
-        return false;
+        return d;
+    }
+
+    public static bool IsTruthy(object? value)
+    {
+        return Normalize(value) switch
+        {
+            null => false,
+            bool b => b,
+            string s => s.Length > 0,
+            double d => d != 0 && !double.IsNaN(d),
+            _ => true
+        };
+    }
+
+    /// <summary>Fails if the values differ; unlike in .NET, 0 and -0 do.</summary>
+    public static void AssertSame(object? expected, object? actual, string? message)
+    {
+        expected = Normalize(expected);
+        actual = Normalize(actual);
+        Assert.AreEqual(expected, actual, message);
+        if (expected is double e and 0 && actual is double a)
+        {
+            Assert.AreEqual(double.IsNegative(e), double.IsNegative(a), message ?? "0 and -0 differ");
+        }
     }
 
     public static void AssertDeepEqual(object? expected, object? actual, string? message, string path)
@@ -117,7 +140,7 @@ internal static class ExpectValues
 
         if (expected is string || actual is string || expected is double || actual is double)
         {
-            Assert.AreEqual(expected, actual, message ?? path);
+            AssertSame(expected, actual, message ?? path);
             return;
         }
 
@@ -199,14 +222,7 @@ internal class NotExpector<T>
 
     public void Ok()
     {
-        if (_actual is string s)
-        {
-            Assert.IsTrue(string.IsNullOrEmpty(s), _message);
-        }
-        else
-        {
-            Assert.AreEqual(default!, _actual, _message);
-        }
+        Assert.IsFalse(ExpectValues.IsTruthy(_actual), _message ?? $"Expected {_actual} to be falsy");
     }
 
     public void ToBe(object? expected)
@@ -216,7 +232,9 @@ internal class NotExpector<T>
 
     public void ToEqual(object? expected, string? message = null)
     {
-        Equal(expected, message);
+        Assert.ThrowsExactly<AssertFailedException>(
+            () => ExpectValues.AssertDeepEqual(expected, _actual, null, "value"),
+            message ?? _message ?? $"Expected {_actual} to differ");
     }
 
     public void ToBeCloseTo(double expected, int decimals = 2)
@@ -238,26 +256,7 @@ internal class NotExpector<T>
 
     public void ToBeFalsy()
     {
-        if (_actual is null)
-        {
-            Assert.Fail(_message ?? "Expected non-falsy value");
-            return;
-        }
-        if (_actual is bool b)
-        {
-            Assert.IsTrue(b, _message);
-            return;
-        }
-        if (_actual is string s)
-        {
-            Assert.IsFalse(string.IsNullOrEmpty(s), _message);
-            return;
-        }
-        if (_actual is IConvertible c)
-        {
-            Assert.AreNotEqual(0.0, c.ToDouble(System.Globalization.CultureInfo.InvariantCulture), _message);
-            return;
-        }
+        Assert.IsTrue(ExpectValues.IsTruthy(_actual), _message ?? $"Expected {_actual} to be truthy");
     }
 
     public void ToContain(object element)
@@ -290,34 +289,22 @@ internal class NotExpector<T>
 
     public void ToBeGreaterThan(double expected)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsFalse(c > 0, _message);
-        }
+        Assert.IsFalse(ExpectValues.Number(_actual) > expected, _message);
     }
 
     public void ToBeLessThan(double expected)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsFalse(c < 0, _message);
-        }
+        Assert.IsFalse(ExpectValues.Number(_actual) < expected, _message);
     }
 
     public void ToBeGreaterThanOrEqual(double expected)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsFalse(c >= 0, _message);
-        }
+        Assert.IsFalse(ExpectValues.Number(_actual) >= expected, _message);
     }
 
     public void ToBeLessThanOrEqual(double expected)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsFalse(c <= 0, _message);
-        }
+        Assert.IsFalse(ExpectValues.Number(_actual) <= expected, _message);
     }
 
     public void ToBeNull()
@@ -377,25 +364,19 @@ internal class Expector<T>
 
     public void Equal(object? expected, string? message = null)
     {
-        Assert.AreEqual(ExpectValues.Normalize(expected), ExpectValues.Normalize(_actual), message ?? _message);
+        ExpectValues.AssertSame(expected, _actual, message ?? _message);
     }
 
     public void LessThan(double expected)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsTrue(c < 0, _message ?? $"Expected {_actual} < {expected}");
-        }
+        Assert.IsTrue(ExpectValues.Number(_actual) < expected, _message ?? $"Expected {_actual} < {expected}");
     }
 
     public void GreaterThan(double expected, string? message = null)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsTrue(c > 0,
-                _message ?? message ??
-                $"Expected {_actual} to be greater than {expected}");
-        }
+        Assert.IsTrue(ExpectValues.Number(_actual) > expected,
+            _message ?? message ??
+            $"Expected {_actual} to be greater than {expected}");
     }
 
     public void CloseTo(double expected, double delta, string? message = null)
@@ -413,7 +394,7 @@ internal class Expector<T>
 
     public void ToBe(object expected)
     {
-        Assert.AreEqual(ExpectValues.Normalize(expected), ExpectValues.Normalize(_actual), _message);
+        Equal(expected);
     }
 
     public void ToBeTruthy()
@@ -423,26 +404,7 @@ internal class Expector<T>
 
     public void ToBeFalsy()
     {
-        if (_actual is null)
-        {
-            return;
-        }
-        if (_actual is bool b)
-        {
-            Assert.IsFalse(b, _message);
-            return;
-        }
-        if (_actual is string s)
-        {
-            Assert.IsTrue(string.IsNullOrEmpty(s), _message);
-            return;
-        }
-        if (_actual is IConvertible c)
-        {
-            Assert.AreEqual(0.0, c.ToDouble(System.Globalization.CultureInfo.InvariantCulture), _message);
-            return;
-        }
-        Assert.Fail(_message ?? "Expected a falsy value");
+        Assert.IsFalse(ExpectValues.IsTruthy(_actual), _message ?? $"Expected {_actual} to be falsy");
     }
 
     public void ToBeCloseTo(double expected, int decimals = 2)
@@ -468,29 +430,20 @@ internal class Expector<T>
 
     public void ToBeLessThan(double expected, string? message = null)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsTrue(c < 0,
-                _message ?? message ?? $"Expected {_actual} to be less than {expected}");
-        }
+        Assert.IsTrue(ExpectValues.Number(_actual) < expected,
+            _message ?? message ?? $"Expected {_actual} to be less than {expected}");
     }
 
     public void ToBeGreaterThanOrEqual(double expected, string? message = null)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsTrue(c >= 0,
-                _message ?? message ?? $"Expected {_actual} to be greater than or equal to {expected}");
-        }
+        Assert.IsTrue(ExpectValues.Number(_actual) >= expected,
+            _message ?? message ?? $"Expected {_actual} to be greater than or equal to {expected}");
     }
 
     public void ToBeLessThanOrEqual(double expected, string? message = null)
     {
-        if (ExpectValues.Compare(_actual, expected, out var c))
-        {
-            Assert.IsTrue(c <= 0,
-                _message ?? message ?? $"Expected {_actual} to be less than or equal to {expected}");
-        }
+        Assert.IsTrue(ExpectValues.Number(_actual) <= expected,
+            _message ?? message ?? $"Expected {_actual} to be less than or equal to {expected}");
     }
 
     public void ToBeInstanceOf(Type expected)
@@ -554,7 +507,7 @@ internal class Expector<T>
 
     public void Ok()
     {
-        Assert.AreNotEqual(default!, _actual, _message);
+        Assert.IsTrue(ExpectValues.IsTruthy(_actual), _message ?? $"Expected {_actual} to be truthy");
     }
 
     public void Length(int length)

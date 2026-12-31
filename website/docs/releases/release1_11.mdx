@@ -6,4 +6,21 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.11.0
 
-There weren't any changes to alphaTab 1.11 until now. 
+### File Formats
+
+#### fix: exports on Android devices with a decimal comma
+https://github.com/CoderLine/alphaTab/pull/3226
+
+You export a song to alphaTex, Guitar Pro or SVG on a device set to German, French or another language that writes `92,5`. The file has numbers with a point, so it loads again with the right values. This also applies to other Kotlin apps.
+
+#### fix: Guitar Pro and Capella files on .NET with Thai regional settings
+https://github.com/CoderLine/alphaTab/pull/3226
+
+Your .NET app runs on a computer with Thai regional settings. Guitar Pro and Capella files load there as everywhere else.
+
+### Player
+
+#### fix: songs with a backing track on Android
+https://github.com/CoderLine/alphaTab/pull/3226
+
+You open a Guitar Pro 8 file with an audio track in the Android view, in Compose or in the MAUI control, with the default settings. The song loads and plays with its audio. In 1.10 the app closed. A new playback speed set while the song is paused applies when you press play.
