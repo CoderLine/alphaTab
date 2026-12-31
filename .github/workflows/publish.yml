@@ -101,6 +101,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    secrets: inherit
     with:
       channel: next
       npm_tag: alpha
