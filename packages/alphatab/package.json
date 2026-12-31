@@ -92,7 +92,7 @@
         "test-accept-reference": "tsx scripts/accept-new-reference-files.ts"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
+        "@biomejs/biome": "^2.6.12",
         "@coderline/alphaskia": "^4.1.157",
         "@coderline/alphaskia-linux": "^4.1.157",
         "@coderline/alphaskia-windows": "^4.1.157",
@@ -103,7 +103,7 @@
         "opentype.js": "^2.0.0",
         "tsx": "^4.23.16",
         "typescript": "7.1.2",
-        "vite": "^8.4.5",
+        "vite": "^8.4.6",
         "vitest": "^5.1.2"
     },
     "files": [

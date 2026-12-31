@@ -58,7 +58,7 @@
         "node": ">=20.19.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
+        "@biomejs/biome": "^2.6.12",
         "@coderline/alphatab": "*",
         "@rspack/core": "^2.3.7",
         "@types/node": "^26.6.12",
