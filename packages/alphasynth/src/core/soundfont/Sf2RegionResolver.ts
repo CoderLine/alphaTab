@@ -67,38 +67,30 @@ class ZoneSet {
  */
 export class Sf2RegionResolver {
     /**
-     * 1 for the generator indices that are instrument-only and must never be applied
+     * Generator indices that are instrument-only and must never be applied
      * additively from preset zones (SF2 §8.5). Includes sample offsets, zone
      * matching operators (KeyRange, VelRange), and instrument-zone-only operators
      * (SampleID, SampleModes, ExclusiveClass, OverridingRootKey, Keynum, Velocity).
      */
-    private static readonly _presetRestricted: Uint8Array = Sf2RegionResolver._buildPresetRestricted();
-
-    private static _buildPresetRestricted(): Uint8Array {
-        const restricted = new Uint8Array(61);
-        for (const oper of [
-            0,
-            1,
-            2,
-            3,
-            4, // sample offsets
-            12, // EndAddrsCoarseOffset
-            41, // Instrument
-            43, // KeyRange
-            44, // VelRange
-            45, // StartloopAddrsCoarseOffset
-            46, // Keynum
-            47, // Velocity
-            50, // EndloopAddrsCoarseOffset
-            53, // SampleID
-            54, // SampleModes
-            57, // ExclusiveClass
-            58 // OverridingRootKey
-        ]) {
-            restricted[oper] = 1;
-        }
-        return restricted;
-    }
+    private static readonly _presetRestricted: Set<number> = new Set([
+        0,
+        1,
+        2,
+        3,
+        4, // sample offsets
+        12, // EndAddrsCoarseOffset
+        41, // Instrument
+        43, // KeyRange
+        44, // VelRange
+        45, // StartloopAddrsCoarseOffset
+        46, // Keynum
+        47, // Velocity
+        50, // EndloopAddrsCoarseOffset
+        53, // SampleID
+        54, // SampleModes
+        57, // ExclusiveClass
+        58 // OverridingRootKey
+    ]);
 
     private static _buildDefaultGenerators(): Float64Array {
         const gens = new Float64Array(61);
@@ -359,7 +351,7 @@ export class Sf2RegionResolver {
                             const gen = pGlobalZone.gens[g];
                             if (
                                 gen.oper < 61 &&
-                                Sf2RegionResolver._presetRestricted[gen.oper] === 0 &&
+                                !Sf2RegionResolver._presetRestricted.has(gen.oper) &&
                                 Sf2RegionResolver._findGenInZone(pZoneData.gens, gen.oper) === null
                             ) {
                                 gens[gen.oper] += gen.amount;
@@ -369,7 +361,7 @@ export class Sf2RegionResolver {
 
                     for (let g = 0; g < pZoneData.gens.length; g++) {
                         const gen = pZoneData.gens[g];
-                        if (gen.oper < 61 && Sf2RegionResolver._presetRestricted[gen.oper] === 0) {
+                        if (gen.oper < 61 && !Sf2RegionResolver._presetRestricted.has(gen.oper)) {
                             gens[gen.oper] += gen.amount;
                         }
                     }
