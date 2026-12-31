@@ -1,6 +1,5 @@
-# Builds the website against the published npm packages of the given dist-tag and deploys it through
-# deploy.alphatab.net (CoderLine/alphaTabSiteDeployHost, DeployContract 1). Only the private react/ui packages are
-# built from source.
+# Builds the website against the published npm packages of the given dist-tag and deploys it.
+# Only the private react/ui packages are built from source.
 on:
   workflow_call:
     inputs:
@@ -175,3 +174,61 @@ jobs:
           curl -sS --fail-with-body -X PUT -H "Authorization: Bearer $jwt" \
                -H "Content-Type: application/zip" -H "DeployContract: 1" \
                --data-binary @"$RUNNER_TEMP/site.zip" "https://deploy.alphatab.net/sites/$SITE/releases"
+
+  deploy_sftp:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: website-${{ inputs.channel }}
+    permissions:
+      contents: read
+    concurrency:
+      group: website-deploy-sftp-${{ inputs.channel }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: website/deployment
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: website, path: site }
+      # apt has 1.60, atomic uploads need 1.63
+      - name: Install rclone
+        run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install rclone
+          echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          echo "$DEPLOY_KNOWN_HOSTS" > "$RCLONE_SFTP_KNOWN_HOSTS_FILE"
+          RCLONE_SFTP_PASS=$(rclone obscure - <<< "$DEPLOY_PASSWORD")
+          export RCLONE_SFTP_PASS
+          root=":sftp:$CHANNEL"
+          release=$(date -u +%Y%m%d%H%M%S)
+
+          rclone copy site/assets "$root/assets"
+          rclone copy site "$root/releases/$release" --exclude '/assets/**'
+
+          # switch to the new release
+          sed "s/@RELEASE@/$release/g" website/deployment/.htaccess > "$RUNNER_TEMP/.htaccess"
+          rclone copyto "$RUNNER_TEMP/.htaccess" "$root/.htaccess"
+
+          # clean up, open browser tabs still load old assets
+          rclone lsf --dirs-only "$root/releases" | sort | head -n -3 | while read -r old; do
+            rclone purge "$root/releases/$old"
+          done
+          rclone delete "$root/assets" --min-age 90d
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          RCLONE_SFTP_HOST: ${{ secrets.DEPLOY_HOST }}
+          RCLONE_SFTP_USER: ${{ secrets.DEPLOY_USER }}
+          RCLONE_SFTP_KNOWN_HOSTS_FILE: ${{ runner.temp }}/known_hosts
+          RCLONE_SFTP_SHELL_TYPE: none
+          RCLONE_TRANSFERS: 12
+          RCLONE_CHECKERS: 8
+          # the age of an asset is the time of its last upload
+          RCLONE_IGNORE_TIMES: true
+          RCLONE_SFTP_SET_MODTIME: false
