@@ -201,6 +201,19 @@ describe('RuntimeMapTests', () => {
         expect(numbers.get(-0)!).toBe(0);
     });
 
+    it('zero-and-nan-in-a-set', () => {
+        const set = new Set<number>([-0, NaN, 0, NaN]);
+        expect(set.size).toBe(2);
+        expect(set.has(0)).toBe(true);
+        expect(set.has(-0)).toBe(true);
+        expect(set.has(NaN)).toBe(true);
+        for (const value of set) {
+            expect(Number.isNaN(value) || 1 / value > 0).toBe(true);
+        }
+        set.delete(-0);
+        expect(set.has(0)).toBe(false);
+    });
+
     it('created-with-entries', () => {
         const map = new Map<string, number>([
             ['a', 1],

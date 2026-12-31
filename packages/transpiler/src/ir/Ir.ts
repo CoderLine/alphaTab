@@ -223,6 +223,8 @@ export type InterfaceMember = MethodDeclaration | PropertyDeclaration;
 
 export interface MemberDeclaration extends NamedElement, DocumentedElement, Node {
     visibility: Visibility;
+    /** Kotlin: the internal member is used by code that is put into apps (`@PublishedApi`). */
+    isPublished?: boolean;
     isStatic: boolean;
 }
 
@@ -789,6 +791,9 @@ export function isNamespaceDeclaration(node: Node): node is NamespaceDeclaration
 }
 export function isClassDeclaration(node: Node): node is ClassDeclaration {
     return node.nodeType === SyntaxKind.ClassDeclaration;
+}
+export function isDelegateDeclaration(node: Node): node is DelegateDeclaration {
+    return node.nodeType === SyntaxKind.DelegateDeclaration;
 }
 export function isEnumDeclaration(node: Node): node is EnumDeclaration {
     return node.nodeType === SyntaxKind.EnumDeclaration;

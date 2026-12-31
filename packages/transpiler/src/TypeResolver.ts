@@ -76,6 +76,11 @@ export default class TypeResolver {
             return this.getTypeFromTsType(node, readonlyTarget);
         }
 
+        // An alias of a function type that this target does not have is written out.
+        if (this._ctx.isFunctionType(tsType) && this._isSkippedForTarget(this._types.getAliasSymbol(tsType))) {
+            return this.resolveFunctionTypeFromTsType(node, tsType);
+        }
+
         let csType: cs.TypeNode | null = this.resolveKnownTypeSymbol(node, tsType, typeArguments);
         if (csType) {
             return csType;
@@ -465,7 +470,7 @@ export default class TypeResolver {
                 // already accounted for in isNullable above
             } else if ((t.flags & ts.TypeFlags.Undefined) !== 0) {
                 // already accounted for in isNullable above
-            } else if (this._isSkippedForTarget(t)) {
+            } else if (this._isSkippedForTarget(this._types.getSymbolOfType(t))) {
                 // e.g. the `@target web` JSON declaration in `SettingsJson | Settings`
             } else if (actualType == null) {
                 actualType = t;
@@ -524,8 +529,8 @@ export default class TypeResolver {
     /**
      * Whether every declaration of the type is excluded from the current target via `@target`.
      */
-    private _isSkippedForTarget(tsType: ts.Type): boolean {
-        const declarations = this._types.getDeclarations(this._types.getSymbolOfType(tsType));
+    private _isSkippedForTarget(symbol: ts.Symbol | undefined): boolean {
+        const declarations = this._types.getDeclarations(symbol);
         return (
             declarations !== undefined &&
             declarations.length > 0 &&

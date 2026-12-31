@@ -97,7 +97,13 @@ A class that is written by hand in one language has `@target` tags for the other
 
 ## Callbacks
 
-A method whose callback gets the collection as its last parameter, `(item, index, list) => …`, has an overload for callbacks without index and collection. A function passed by name takes the item only; one with the index too needs a lambda: `list.map((x, i) => withIndex(x, i))`. In Kotlin the method itself is internal, and `inline` if it only calls the callback.
+A method whose callback gets the collection as its last parameter, `(item, index, list) => …`, has an overload for callbacks without index and collection. A function passed by name takes the item only; one with the index too needs a lambda: `list.map((x, i) => withIndex(x, i))`. In Kotlin the method itself is internal.
+
+A Kotlin function type takes and returns objects: `(Double) -> Boolean` creates one per call, unless the function that calls it is `inline`. So a method that only calls its callback is `inline` in Kotlin if a number goes in or out. This includes public ones such as `DoubleList.filter`. Their code is put into apps, which is why the internal members they use are `@PublishedApi`. A public method that uses private members, like those of the typed arrays, stays a call and creates the objects. A result whose type is a type parameter, as in `reduce`, is an object too.
+
+`sort` is too long to be put into its callers. Its comparison has a type of its own, the alias `Order<T>`. With `@target kotlin` and `@expand`, an alias of a function type becomes a `fun interface` in Kotlin, with `DoubleOrder` in place of `Order<number>`; `list.sort { a, b -> a - b }` stays as it is. C# has the plain function type.
+
+`BoxedNumbersTest.kt` counts the bytes these methods allocate. Add new methods with a callback there.
 
 ## Defaults
 

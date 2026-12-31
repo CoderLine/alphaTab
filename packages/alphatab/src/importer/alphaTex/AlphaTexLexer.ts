@@ -587,25 +587,9 @@ export class AlphaTexLexer {
         return ch >= 0x30 && ch <= 0x39 /* 0-9 */;
     }
 
-    private static _buildNonIdentifierChars() {
-        const c = new Set<number>();
-
-        for (const terminal of AlphaTexLexer._terminalTokens.keys()) {
-            c.add(terminal);
-        }
-
-        // dashes allowed in names
-        c.delete(0x2d /* - */);
-
-        // eof
-        c.add(AlphaTexLexer._eof);
-
-        return c;
-    }
-    private static readonly _nonIdentifierChars = AlphaTexLexer._buildNonIdentifierChars();
-
     private static _isIdentifierCharacter(ch: number): boolean {
-        return !AlphaTexLexer._nonIdentifierChars.has(ch);
+        // dashes allowed in names
+        return ch === 0x2d /* - */ || (ch !== AlphaTexLexer._eof && !AlphaTexLexer._terminalTokens.has(ch));
     }
 
     private static _isWhiteSpace(ch: number): boolean {

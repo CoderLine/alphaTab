@@ -9,7 +9,8 @@ import { walkIr } from './walkIr';
 /**
  * Kotlin boxes the primitive type arguments of a generic class. A generic class tagged `@expand` therefore
  * has a derived class per combination, `DoubleList extends List<number>`, which takes the place of
- * `List<number>` in the Kotlin output. The names follow `KotlinCollectionNames`.
+ * `List<number>` in the Kotlin output. The same holds for an alias of a function type. The names follow
+ * `KotlinCollectionNames`.
  *
  * A combination without a class is an error for every target, so that the sources stay the same.
  */
@@ -20,7 +21,7 @@ export class UnboxedClassesPass implements IrPass {
         const classes = new Map<string, cs.NamedTypeDeclaration>();
         const generic = new Set<string>();
         for (const type of context.symbols.iterateRegisteredTypes()) {
-            if (cs.isClassDeclaration(type)) {
+            if (cs.isClassDeclaration(type) || cs.isDelegateDeclaration(type)) {
                 classes.set(type.name, type);
                 if (type.typeParameters && type.tsNode && hasTag(type.tsNode, JsDocTag.expand)) {
                     generic.add(type.name);
@@ -66,8 +67,11 @@ export class UnboxedClassesPass implements IrPass {
     /** The generic class and the type arguments a type node names. `T[]` is the class `List`, the `Map` of the library `Map`. */
     private static _genericUse(node: cs.Node): { name: string; typeArguments: cs.TypeNode[] } | undefined {
         if (cs.isTypeReference(node)) {
-            return typeof node.reference !== 'string' && cs.isClassDeclaration(node.reference) && node.typeArguments
-                ? { name: node.reference.name, typeArguments: node.typeArguments }
+            const type = node.reference;
+            return typeof type !== 'string' &&
+                (cs.isClassDeclaration(type) || cs.isDelegateDeclaration(type)) &&
+                node.typeArguments
+                ? { name: type.name, typeArguments: node.typeArguments }
                 : undefined;
         }
         if (cs.isMapTypeNode(node)) {

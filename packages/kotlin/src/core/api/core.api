@@ -1433,14 +1433,20 @@ public final class alphaTab/collections/DoubleList : alphaTab/collections/IDoubl
 	public fun <init> ()V
 	public fun <init> (I)V
 	public fun <init> ([D)V
+	public final fun add (D)V
 	public final fun every (Lkotlin/jvm/functions/Function1;)Z
+	public final fun every (Lkotlin/jvm/functions/Function3;)Z
 	public final fun fill (D)LalphaTab/collections/DoubleList;
 	public final fun fill (DD)LalphaTab/collections/DoubleList;
 	public final fun fill (DDD)LalphaTab/collections/DoubleList;
 	public static synthetic fun fill$default (LalphaTab/collections/DoubleList;DDDILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
+	public final fun filter (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/DoubleList;
 	public final fun flatMap (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
+	public final fun flatMap (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun get (I)D
+	public final fun getAt (I)D
+	public final fun getCount ()I
 	public final fun getLength ()D
 	public final fun includes (D)Z
 	public final fun includes (DD)Z
@@ -1456,6 +1462,7 @@ public final class alphaTab/collections/DoubleList : alphaTab/collections/IDoubl
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun map (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
+	public final fun map (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun pop ()D
 	public final fun push ([D)V
 	public final fun reverse ()LalphaTab/collections/DoubleList;
@@ -1466,9 +1473,10 @@ public final class alphaTab/collections/DoubleList : alphaTab/collections/IDoubl
 	public final fun slice (DD)LalphaTab/collections/DoubleList;
 	public static synthetic fun slice$default (LalphaTab/collections/DoubleList;DDILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun some (Lkotlin/jvm/functions/Function1;)Z
+	public final fun some (Lkotlin/jvm/functions/Function3;)Z
 	public final fun sort ()LalphaTab/collections/DoubleList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/DoubleList;
-	public static synthetic fun sort$default (LalphaTab/collections/DoubleList;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)LalphaTab/collections/DoubleList;
+	public final fun sort (LalphaTab/collections/DoubleOrder;)LalphaTab/collections/DoubleList;
+	public static synthetic fun sort$default (LalphaTab/collections/DoubleList;LalphaTab/collections/DoubleOrder;ILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun splice (DDLjava/lang/Iterable;)LalphaTab/collections/DoubleList;
 	public final fun splice (DD[D)LalphaTab/collections/DoubleList;
 	public static synthetic fun splice$default (LalphaTab/collections/DoubleList;DD[DILjava/lang/Object;)LalphaTab/collections/DoubleList;
@@ -1501,6 +1509,10 @@ public final class alphaTab/collections/DoubleObjectMapEntry {
 	public final fun getValue ()Ljava/lang/Object;
 }
 
+public abstract interface class alphaTab/collections/DoubleOrder {
+	public abstract fun invoke (DD)D
+}
+
 public abstract interface class alphaTab/collections/IBooleanIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public synthetic fun iterator ()Ljava/util/Iterator;
 	public abstract fun iterator ()Lkotlin/collections/BooleanIterator;
@@ -1520,6 +1532,7 @@ public final class alphaTab/collections/List : java/lang/Iterable, kotlin/jvm/in
 	public fun <init> ()V
 	public fun <init> (I)V
 	public fun <init> ([Ljava/lang/Object;)V
+	public final fun add (Ljava/lang/Object;)V
 	public final fun every (Lkotlin/jvm/functions/Function1;)Z
 	public final fun fill (Ljava/lang/Object;)LalphaTab/collections/List;
 	public final fun fill (Ljava/lang/Object;D)LalphaTab/collections/List;
@@ -1528,6 +1541,8 @@ public final class alphaTab/collections/List : java/lang/Iterable, kotlin/jvm/in
 	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun flatMap (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun get (I)Ljava/lang/Object;
+	public final fun getAt (I)Ljava/lang/Object;
+	public final fun getCount ()I
 	public final fun getLength ()D
 	public final fun includes (Ljava/lang/Object;)Z
 	public final fun includes (Ljava/lang/Object;D)Z
@@ -1542,8 +1557,11 @@ public final class alphaTab/collections/List : java/lang/Iterable, kotlin/jvm/in
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun map (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
+	public final fun map (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun pop ()Ljava/lang/Object;
 	public final fun push ([Ljava/lang/Object;)V
+	public final fun reserve (I)V
+	public final fun resize (I)V
 	public final fun reverse ()LalphaTab/collections/List;
 	public final fun set (ILjava/lang/Object;)V
 	public final fun shift ()Ljava/lang/Object;
@@ -1553,8 +1571,8 @@ public final class alphaTab/collections/List : java/lang/Iterable, kotlin/jvm/in
 	public static synthetic fun slice$default (LalphaTab/collections/List;DDILjava/lang/Object;)LalphaTab/collections/List;
 	public final fun some (Lkotlin/jvm/functions/Function1;)Z
 	public final fun sort ()LalphaTab/collections/List;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
-	public static synthetic fun sort$default (LalphaTab/collections/List;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)LalphaTab/collections/List;
+	public final fun sort (LalphaTab/collections/Order;)LalphaTab/collections/List;
+	public static synthetic fun sort$default (LalphaTab/collections/List;LalphaTab/collections/Order;ILjava/lang/Object;)LalphaTab/collections/List;
 	public final fun splice (DDLjava/lang/Iterable;)LalphaTab/collections/List;
 	public final fun splice (DD[Ljava/lang/Object;)LalphaTab/collections/List;
 	public static synthetic fun splice$default (LalphaTab/collections/List;DD[Ljava/lang/Object;ILjava/lang/Object;)LalphaTab/collections/List;
@@ -1632,6 +1650,10 @@ public final class alphaTab/collections/ObjectDoubleMapEntry {
 	public final fun component2 ()D
 	public final fun getKey ()Ljava/lang/Object;
 	public final fun getValue ()D
+}
+
+public abstract interface class alphaTab/collections/Order {
+	public abstract fun invoke (Ljava/lang/Object;Ljava/lang/Object;)D
 }
 
 public final class alphaTab/collections/SimpleIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {

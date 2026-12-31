@@ -3,6 +3,26 @@ import { NativeArrays } from 'src/core/NativeArrays';
 import { Positions } from 'src/core/Positions';
 
 /**
+ * The order of two elements: below 0 if `a` comes first, above 0 if `b` does, 0 if they stay as they are.
+ * @target web
+ * @target kotlin
+ * @expand
+ * @public
+ */
+export type Order<T> = (a: T, b: T) => number;
+
+/**
+ * The order of two numbers: below 0 if `a` comes first, above 0 if `b` does, 0 if they stay as they are.
+ * @target kotlin
+ * @public
+ */
+export type DoubleOrder = (a: number, b: number) => number;
+
+/** @target kotlin
+ * @internal */
+export type BooleanOrder = (a: boolean, b: boolean) => number;
+
+/**
  * The elements of a {@link List} in a native array that grows. Kotlin uses these members. In C# and Python members
  * with the same names are written by hand for their own list class.
  *
@@ -412,7 +432,12 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
 
     /** @internal */
     public reduce<R>(combine: (result: R, item: T, index: number, list: List<T>) => R, initial: R): R {
-        return this._reduceUp<R>(combine, initial, 0);
+        let result: R = initial;
+        const count: int32 = this.count;
+        for (let i: int32 = 0; i < count && i < this.count; i++) {
+            result = combine(result, this.getAt(i), i, this);
+        }
+        return result;
     }
 
     /**
@@ -421,7 +446,12 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
      */
     public reduceFromFirst(combine: (result: T, item: T, index: number, list: List<T>) => T): T {
         this._checkNotEmpty();
-        return this._reduceUp<T>(combine, this.getAt(0), 1);
+        let result: T = this.getAt(0);
+        const count: int32 = this.count;
+        for (let i: int32 = 1; i < count && i < this.count; i++) {
+            result = combine(result, this.getAt(i), i, this);
+        }
+        return result;
     }
 
     /** @internal */
@@ -442,19 +472,6 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
         if (this.count === 0) {
             throw new TypeError('Reduce of empty array with no initial value');
         }
-    }
-
-    private _reduceUp<R>(
-        combine: (result: R, item: T, index: number, list: List<T>) => R,
-        initial: R,
-        start: int32
-    ): R {
-        let result: R = initial;
-        const count: int32 = this.count;
-        for (let i: int32 = start; i < count && i < this.count; i++) {
-            result = combine(result, this.getAt(i), i, this);
-        }
-        return result;
     }
 
     private _reduceDown<R>(
@@ -602,7 +619,7 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
      * Without a comparer the elements are sorted by their text, also numbers: 10 comes before 9. The order of equal
      * elements stays. If the comparer throws, the list stays as it was.
      */
-    public sort(compare: ((a: T, b: T) => number) | null = null): List<T> {
+    public sort(compare: Order<T> | null = null): List<T> {
         const count: int32 = this.count;
         const sorted = Items.hasUndefined() ? this.filter(item => (item as unknown) !== undefined) : this.slice();
         if (compare === null) {
@@ -618,7 +635,7 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
     }
 
     /** Sorts runs of 8 elements by insertion and merges them. */
-    private _mergeSort(compare: (a: T, b: T) => number): void {
+    private _mergeSort(compare: Order<T>): void {
         const count: int32 = this.count;
         for (let start: int32 = 0; start < count; start += 8) {
             this._insertionSort(start, Math.min(start + 8, count), compare);
@@ -645,7 +662,7 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
         }
     }
 
-    private _insertionSort(start: int32, end: int32, compare: (a: T, b: T) => number): void {
+    private _insertionSort(start: int32, end: int32, compare: Order<T>): void {
         for (let i: int32 = start + 1; i < end; i++) {
             const item: T = this.getAt(i);
             let j: int32 = i;
@@ -658,7 +675,13 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
     }
 
     /** Merges the sorted ranges `start` to `middle` and `middle` to `end` into the same place of `to`. */
-    private _merge(to: List<T>, start: int32, middle: int32, end: int32, compare: (a: T, b: T) => number): void {
+    private _merge(to: List<T>, start: int32, middle: int32, end: int32, compare: Order<T>): void {
+        if (middle >= end || !(compare(this.getAt(middle - 1), this.getAt(middle)) > 0)) {
+            for (let i: int32 = start; i < end; i++) {
+                to.setAt(i, this.getAt(i));
+            }
+            return;
+        }
         let left: int32 = start;
         let right: int32 = middle;
         for (let i: int32 = start; i < end; i++) {

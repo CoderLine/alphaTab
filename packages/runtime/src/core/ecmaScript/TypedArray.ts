@@ -1,4 +1,5 @@
 import { Items } from 'src/collections/Items';
+import type { Order } from 'src/collections/List';
 import { ArrayBuffer } from 'src/core/ecmaScript/ArrayBuffer';
 import { Memory } from 'src/core/ecmaScript/Memory';
 import { NativeArrays } from 'src/core/NativeArrays';
@@ -564,10 +565,14 @@ export abstract class TypedArray<E extends number> implements Iterable<E> {
      * Without a comparer the elements are sorted by value, `-0` before 0 and `NaN` at the end.
      * @internal
      */
-    public sort(compare: ((a: number, b: number) => number) | null = null): TypedArray<E> {
+    public sort(compare: Order<number> | null = null): TypedArray<E> {
         this.checkAttached();
         const sorted = this.toList();
-        sorted.sort(compare ?? ((a, b) => TypedArrays.compare(a, b)));
+        if (compare === null) {
+            sorted.sort((a, b) => TypedArrays.compare(a, b));
+        } else {
+            sorted.sort(compare);
+        }
         for (let i: int32 = 0; i < sorted.length; i++) {
             this.setAt(i, this.toElement(sorted[i]));
         }

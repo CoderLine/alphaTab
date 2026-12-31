@@ -1,6 +1,7 @@
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { KotlinCollectionNames } from '../kotlin/KotlinCollectionNames';
 import type * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 import { walkIr } from './walkIr';
@@ -11,21 +12,54 @@ import { walkIr } from './walkIr';
  * overload for a callback without index and collection, which calls the complete method. For all other callbacks
  * the missing parameters are written (`Functions.ts`).
  *
- * In Kotlin the complete method is internal, and `inline` if it only calls its callback: the index would be an object
- * for every element otherwise.
+ * In Kotlin the complete method is internal. Every method that only calls its callback is `inline` if the callback
+ * takes or returns a number, which would be an object for every element otherwise. The code of a public one is put into
+ * apps, so the internal members it uses are `@PublishedApi`. It stays a call if it uses private members.
  */
 export class CallbackOverloadsPass implements IrPass {
     public readonly name = 'callback-overloads';
 
     public run(files: readonly cs.SourceFile[], context: EmitterContextBase): void {
-        for (const file of files) {
-            if (!context.layout.isRuntime((file.tsNode as ts.SourceFile).fileName)) {
+        const owners = files
+            .filter(f => context.layout.isRuntime((f.tsNode as ts.SourceFile).fileName))
+            .flatMap(f => f.namespace.declarations)
+            .filter(cs.isClassDeclaration);
+        const isKotlin = context.targetTag === 'kotlin';
+        for (const owner of owners) {
+            this._addOverloads(owner, isKotlin);
+        }
+        if (isKotlin) {
+            this._publish(owners, context);
+        }
+    }
+
+    /** Marks the internal members that public inlined methods use, also through the methods inlined into them. */
+    private _publish(owners: readonly cs.ClassDeclaration[], context: EmitterContextBase): void {
+        const isPublic = (d: { visibility: cs.Visibility }) => d.visibility === cs.Visibility.Public;
+        // in reverse, because an overload follows the complete method and has its node
+        const members = new Map(owners.flatMap(o => o.members.map(m => [m.tsNode, m] as const)).reverse());
+        for (const method of owners.filter(isPublic).flatMap(o => o.members.filter(cs.isMethodDeclaration))) {
+            if (!method.isInline || !isPublic(method)) {
                 continue;
             }
-            for (const declaration of file.namespace.declarations) {
-                if (cs.isClassDeclaration(declaration)) {
-                    this._addOverloads(declaration, context.targetTag === 'kotlin');
+            const used = [method];
+            for (const { isInline, body } of used) {
+                const visit = (node: cs.Node) => {
+                    const symbol = cs.isMemberAccessExpression(node) ? node.tsSymbol : undefined;
+                    const member = members.get(context.types.getValueDeclaration(symbol)) as cs.MethodDeclaration;
+                    if (symbol && member && !isPublic(member) && !used.includes(member)) {
+                        used.push(member);
+                    }
+                };
+                if (isInline) {
+                    // references to a class do not lead into its members
+                    walkIr(body!, visit, new Set<cs.Node>(owners));
                 }
+            }
+            const hidden = used.slice(1);
+            method.isInline = hidden.every(m => m.visibility === cs.Visibility.Internal);
+            for (const member of method.isInline ? hidden : []) {
+                member.isPublished = true;
             }
         }
     }
@@ -39,15 +73,33 @@ export class CallbackOverloadsPass implements IrPass {
             }
             const callback = member.parameters.find(p => CallbackOverloadsPass._takesOwner(p, owner));
             if (!callback) {
+                const boxing = isKotlin && member.parameters.find(CallbackOverloadsPass._isBoxing);
+                member.isInline ||= !!boxing && CallbackOverloadsPass._isOnlyCalled(member, boxing);
                 continue;
             }
-            members.push(this._overload(member, callback));
+            const overload = this._overload(member, callback);
+            members.push(overload);
             if (isKotlin) {
                 member.isInline = CallbackOverloadsPass._isOnlyCalled(member, callback);
                 member.visibility = cs.Visibility.Internal;
+                overload.isInline = member.isInline && overload.parameters.some(CallbackOverloadsPass._isBoxing);
             }
         }
         owner.members = members;
+    }
+
+    /** Whether the parameter is a function that takes or returns a number. */
+    private static _isBoxing({ type }: cs.ParameterDeclaration): boolean {
+        return (
+            !!type &&
+            cs.isFunctionTypeNode(type) &&
+            [...type.parameterTypes, type.returnType].some(
+                t =>
+                    cs.isPrimitiveTypeNode(t) &&
+                    t.type !== cs.PrimitiveType.Bool &&
+                    KotlinCollectionNames.containerTypeNames.has(t.type)
+            )
+        );
     }
 
     /** Whether the parameter is a function whose last parameter is the collection. */

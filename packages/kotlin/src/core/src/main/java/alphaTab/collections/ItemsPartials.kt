@@ -33,6 +33,8 @@ internal object ItemsPartials {
         else -> item.toString()
     }
 
+    fun toText(item: Double): String = item.toInvariantString()
+
     fun joinTexts(texts: Array<String>, separator: String): String = texts.joinToString(separator)
 
     // inline: a function object would box every index and element
@@ -74,8 +76,13 @@ internal object ItemsPartials {
 }
 
 internal object MapKeysPartials {
+    private val zero: Any = 0.0
+
+    // for a generic key the comparison would create an object and tell -0 from 0
+    private fun isZero(key: Any?): Boolean = key is Double && key == 0.0
+
     @Suppress("UNCHECKED_CAST")
-    fun <K> normalize(key: K): K = if (key is Double) (key + 0.0) as K else key
+    fun <K> normalize(key: K): K = if (isZero(key)) zero as K else key
 
     /** The `hashCode` of an object of an app can change with its content, which must not hide the key. */
     fun hash(key: Any?): Int = when (key) {

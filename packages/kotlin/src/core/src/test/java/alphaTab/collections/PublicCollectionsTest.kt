@@ -117,5 +117,11 @@ class PublicCollectionsTest {
         }
         assertEquals("text 7", map.get(listOf("key", "7").joinToString("")))
         assertEquals("number 7", map.get(15.0 / 2))
+        map.set(-0.0, "zero")
+        map.set(0, "Int")
+        map.set(Double.NaN, "NaN")
+        assertEquals("zero", map.get(0.0))
+        assertEquals("Int", map.get(0))
+        assertEquals("NaN", map.get(Double.NaN))
     }
 }

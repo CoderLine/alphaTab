@@ -1,6 +1,21 @@
 import { Positions } from './core/Positions';
 
 /**
+ * A type of its own in Kotlin only, whose function types box numbers.
+ * @target web
+ * @target kotlin
+ * @expand
+ * @public
+ */
+export type Order<T> = (a: T, b: T) => number;
+/** @target kotlin
+ * @public */
+export type DoubleOrder = (a: number, b: number) => number;
+/** @target kotlin
+ * @internal */
+export type BooleanOrder = (a: boolean, b: boolean) => number;
+
+/**
  * The storage is written by hand in C#.
  * @target web
  * @target kotlin
@@ -96,6 +111,18 @@ export class List<T> extends ListStorage<T> implements Iterable<T> {
         return List._any(this.map(test));
     }
 
+    /** Uses a private member, so it stays a call in the code of apps. */
+    public every(check: (item: T, index: number, list: List<T>) => boolean): boolean {
+        return check(this.getAt(0), 0, this) && List._any(this.map(_ => true));
+    }
+
+    public sort(compare: Order<T> | null = null): List<T> {
+        if (compare === null) {
+            return this.sort((_a, _b) => 0);
+        }
+        return compare(this.getAt(0), this.getAt(1)) > 0 ? this : this.slice();
+    }
+
     /**
      * Nobody calls it, so it is left out.
      * @internal
@@ -128,6 +155,7 @@ export class BooleanList extends List<boolean> {}
 export class ListUser {
     public use(items: string[]): number {
         items.push(...items);
+        items.sort((a, b) => a.length - b.length);
         const last = items.slice().pop() ?? '';
         return items.some(i => i === last) ? items.map((_, i) => i).length : 0;
     }

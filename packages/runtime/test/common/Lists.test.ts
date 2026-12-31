@@ -235,6 +235,24 @@ describe('RuntimeListTests', () => {
         }
     });
 
+    it('sorts-blocks-in-order', () => {
+        const pairs: Pair[] = [];
+        const numbers: number[] = [];
+        for (let i = 0; i < 300; i++) {
+            const key = Math.floor((i % 100) / 3);
+            pairs.push(new Pair(key, i));
+            numbers.push(key);
+        }
+        pairs.sort((a, b) => a.key - b.key);
+        numbers.sort((a, b) => b - a);
+        for (let i = 1; i < 300; i++) {
+            const before = pairs[i - 1];
+            const after = pairs[i];
+            expect(before.key < after.key || (before.key === after.key && before.id < after.id)).toBe(true);
+            expect(numbers[i - 1] >= numbers[i]).toBe(true);
+        }
+    });
+
     it('sorts-by-text-without-comparer', () => {
         const list = [10, 9, 1, -2];
         // transpiler-ignore sort-without-comparison: the order without one is tested

@@ -91,6 +91,63 @@ describe('ListTests', () => {
         }
     });
 
+    it('sorts blocks that are in order', () => {
+        const random = new Random(3);
+        for (const lengths of [[64], [100, 100], [7, 8, 9], [40, 1, 0, 300], [5, 16, 16, 3]]) {
+            for (const step of [0, 1]) {
+                const items: { key: number; i: number }[] = [];
+                for (const length of lengths) {
+                    let key = random.whole(0, 20);
+                    for (let i = 0; i < length; i++) {
+                        items.push({ key, i: items.length });
+                        key += random.whole(0, 2) * step;
+                    }
+                }
+                let calls = 0;
+                const list = Lists.of(...items).sort((a, b) => {
+                    calls++;
+                    return a.key - b.key;
+                });
+                if (lengths.length === 1) {
+                    expect(calls).toBe(items.length - 1);
+                }
+                expect(plain(list)).toStrictEqual(items.sort((a, b) => a.key - b.key));
+            }
+        }
+    });
+
+    it('keeps all elements with an inconsistent comparer', () => {
+        const random = new Random(5);
+        for (const length of [9, 16, 100]) {
+            const items = Array.from({ length }, (_, i) => i);
+            const list = Lists.of(...items).sort(() => random.whole(-1, 2));
+            expect(plain(list.sort((a, b) => a - b))).toStrictEqual(items);
+        }
+    });
+
+    it('stays as it was if the comparer throws', () => {
+        const mixed = Array.from({ length: 40 }, (_, i) => (i * 7) % 40);
+        const blocks = Array.from({ length: 40 }, (_, i) => i % 20);
+        for (const items of [mixed, blocks]) {
+            let calls = 0;
+            const compareUntil = (last: number) => (a: number, b: number) => {
+                calls++;
+                if (calls > last) {
+                    throw new Error('stop');
+                }
+                return a - b;
+            };
+            Lists.of(...items).sort(compareUntil(Number.POSITIVE_INFINITY));
+            const all = calls;
+            for (let last = 0; last < all; last++) {
+                calls = 0;
+                const list = Lists.of(...items);
+                expect(() => list.sort(compareUntil(last))).toThrow('stop');
+                expect(plain(list)).toStrictEqual(items);
+            }
+        }
+    });
+
     it('takes NaN of a comparer as 0', () => {
         const random = new Random(4);
         for (const length of [7, 9, 20, 100]) {

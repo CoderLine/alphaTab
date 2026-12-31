@@ -532,6 +532,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
         this._writeRuntimeAnnotations(d);
+        if (d.isPublished) {
+            this.writeLine('@kotlin.PublishedApi');
+        }
         if (d.isTestMethod) {
             this.writeLine('@org.junit.Test');
         }
@@ -716,6 +719,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         const isPlainField = this._isPlainField(d);
         if (isPlainField) {
             this.writeLine('@kotlin.jvm.JvmField');
+        }
+        if (d.isPublished) {
+            this.writeLine('@kotlin.PublishedApi');
         }
         this.writeVisibility(isPlainField ? cs.Visibility.Internal : d.visibility);
 
@@ -2337,6 +2343,20 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
+        if (this._isRuntime) {
+            // the parameters and the result of a function type are objects
+            this.write(`fun interface ${d.name}`);
+            this.writeTypeParameters(d.typeParameters);
+            this.writeLine();
+            this.beginBlock();
+            this.write('public operator fun invoke');
+            this.writeParameters(d.parameters);
+            this.write(': ');
+            this.writeType(d.returnType);
+            this.writeLine();
+            this.endBlock();
+            return;
+        }
         this.write('typealias ');
         this.write(d.name);
         this.write(' = ');

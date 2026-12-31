@@ -92,6 +92,16 @@ namespace AlphaTab
         }
         
         
+        public static System.Collections.Generic.IList<T> Sort<T>(this System.Collections.Generic.IList<T> self, System.Func<T, T, double>? compare = null)
+        {
+            if (compare == null)
+            {
+                return self.Sort((T _a, T _b) => 0);
+            }
+            return compare!(self.GetAt(0), self.GetAt(1)) > 0 ? self : self.Slice();
+        }
+        
+        
         /// <summary>
         /// Code written by hand calls it.
         /// </summary>
@@ -116,6 +126,7 @@ namespace AlphaTab
         public double Use(System.Collections.Generic.IList<string> items)
         {
             items.Push(items);
+            items.Sort((string a, string b) => a.Length - b.Length);
             string last = items.Slice().Pop() ?? "";
             return items.Some((string i, double __unused1, System.Collections.Generic.IList<string> __unused2) => i == last) ? items.Map((string _, double i, System.Collections.Generic.IList<string> __unused2) => i).Count : 0;
         }

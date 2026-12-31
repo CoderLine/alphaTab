@@ -40,6 +40,24 @@
 package alphaTab
 import alphaTab.core.*
 
+/**
+ * A type of its own in Kotlin only, whose function types box numbers.
+ */
+public fun interface Order<T>
+{
+    public operator fun invoke(a: T, b: T): Double
+}
+
+public fun interface DoubleOrder
+{
+    public operator fun invoke(a: Double, b: Double): Double
+}
+
+internal fun interface BooleanOrder
+{
+    public operator fun invoke(a: Boolean, b: Boolean): Double
+}
+
 public open class List<T>: kotlin.collections.Iterable<T>
 {
     @kotlin.jvm.JvmField
@@ -58,6 +76,7 @@ public open class List<T>: kotlin.collections.Iterable<T>
     
     /**
      */
+    @kotlin.PublishedApi
     internal fun add(value: T): Unit{
         this._items[(0).toInt()] = value
     }
@@ -149,6 +168,40 @@ public open class List<T>: kotlin.collections.Iterable<T>
     }
     
     /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    internal inline fun every(check: ((arg1: T, arg2: Double, arg3: alphaTab.List<T>) -> Boolean)): Boolean{
+        return check(this.getAt(0), 0.0, this) && alphaTab.List._any(this.map(fun(_: T, __unused1: Double, __unused2: alphaTab.List<T>): Boolean{
+            return true
+        }
+        ))
+    }
+    
+    /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    public fun every(check: ((arg1: T) -> Boolean)): Boolean{
+        return this.every(fun(a0: T, a1: Double, a2: alphaTab.List<T>): Boolean{
+            return check(a0)
+        }
+        )
+    }
+    
+    /**
+     */
+    @kotlin.jvm.JvmOverloads
+    public fun sort(compare: alphaTab.Order<T>? = null): alphaTab.List<T>{
+        if (compare == null)
+        {
+            return this.sort(fun(_a: T, _b: T): Double{
+                return 0.0
+            }
+            )
+        }
+        return if(compare!!(this.getAt(0), this.getAt(1)) > 0)  this else this.slice()
+    }
+    
+    /**
      * Code written by hand calls it.
      */
     internal fun byHand(): Unit{
@@ -170,6 +223,7 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     @kotlin.jvm.JvmField
     internal var _items: DoubleArray = DoubleArray(4)
     
+    @kotlin.PublishedApi
     internal val count: Int
     get(){
         return this._items.size
@@ -177,6 +231,7 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     
     /**
      */
+    @kotlin.PublishedApi
     internal fun getAt(index: Int): Double{
         return this._items[index]
     }
@@ -237,6 +292,7 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     
     /**
      */
+    @kotlin.PublishedApi
     internal inline fun <R>map(convert: ((arg1: Double, arg2: Double, arg3: alphaTab.DoubleList) -> R)): alphaTab.List<R>{
         var mapped: alphaTab.List<R> = alphaTab.List<R>()
         if (true) {
@@ -252,7 +308,7 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     
     /**
      */
-    public fun <R>map(convert: ((arg1: Double) -> R)): alphaTab.List<R>{
+    public inline fun <R>map(convert: ((arg1: Double) -> R)): alphaTab.List<R>{
         return this.map(fun(a0: Double, a1: Double, a2: alphaTab.DoubleList): R{
             return convert(a0)
         }
@@ -283,6 +339,40 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
             return test(a0)
         }
         )
+    }
+    
+    /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    internal inline fun every(check: ((arg1: Double, arg2: Double, arg3: alphaTab.DoubleList) -> Boolean)): Boolean{
+        return check(this.getAt(0), 0.0, this) && alphaTab.DoubleList._any(this.map(fun(_: Double, __unused1: Double, __unused2: alphaTab.DoubleList): Boolean{
+            return true
+        }
+        ))
+    }
+    
+    /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    public fun every(check: ((arg1: Double) -> Boolean)): Boolean{
+        return this.every(fun(a0: Double, a1: Double, a2: alphaTab.DoubleList): Boolean{
+            return check(a0)
+        }
+        )
+    }
+    
+    /**
+     */
+    @kotlin.jvm.JvmOverloads
+    public fun sort(compare: alphaTab.DoubleOrder? = null): alphaTab.DoubleList{
+        if (compare == null)
+        {
+            return this.sort(fun(_a: Double, _b: Double): Double{
+                return 0.0
+            }
+            )
+        }
+        return if(compare!!(this.getAt(0), this.getAt(1)) > 0)  this else this.slice()
     }
     
     /**
@@ -412,6 +502,40 @@ public class BooleanList: alphaTab.collections.IBooleanIterable
     }
     
     /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    internal inline fun every(check: ((arg1: Boolean, arg2: Double, arg3: alphaTab.BooleanList) -> Boolean)): Boolean{
+        return check(this.getAt(0), 0.0, this) && alphaTab.BooleanList._any(this.map(fun(_: Boolean, __unused1: Double, __unused2: alphaTab.BooleanList): Boolean{
+            return true
+        }
+        ))
+    }
+    
+    /**
+     * Uses a private member, so it stays a call in the code of apps.
+     */
+    public fun every(check: ((arg1: Boolean) -> Boolean)): Boolean{
+        return this.every(fun(a0: Boolean, a1: Double, a2: alphaTab.BooleanList): Boolean{
+            return check(a0)
+        }
+        )
+    }
+    
+    /**
+     */
+    @kotlin.jvm.JvmOverloads
+    public fun sort(compare: alphaTab.BooleanOrder? = null): alphaTab.BooleanList{
+        if (compare == null)
+        {
+            return this.sort(fun(_a: Boolean, _b: Boolean): Double{
+                return 0.0
+            }
+            )
+        }
+        return if(compare!!(this.getAt(0), this.getAt(1)) > 0)  this else this.slice()
+    }
+    
+    /**
      * Code written by hand calls it.
      */
     internal fun byHand(): Unit{
@@ -437,6 +561,10 @@ public class ListUser
      */
     public fun use(items: alphaTab.collections.List<String>): Double{
         items.push(*items.spread())
+        items.sort(fun(a: String, b: String): Double{
+            return a.length.toDouble() - b.length.toDouble()
+        }
+        )
         var last: String = items.slice().popOrNull() ?: ""
         return if(items.some(fun(i: String): Boolean{
             return i == last
