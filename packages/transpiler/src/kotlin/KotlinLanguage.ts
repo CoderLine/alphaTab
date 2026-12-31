@@ -360,6 +360,8 @@ export const KotlinLanguage: LanguageDescriptor = {
                 } else if (method && /^(keys|values)$/.test(method.name.text) && isMap(method.expression)) {
                     loop.cursorMembers = [method.name.text === 'keys' ? 'key' : 'value'];
                     loop.expression = t.visitExpression(loop, method.expression)!;
+                } else if (_isIterableOfNumbers(t, node.expression)) {
+                    loop.expression = csf.invocation(loop, csf.memberAccess(null!, loop.expression, 'unboxed'), []);
                 }
             }
             return loop;
@@ -766,6 +768,16 @@ function _isCastFromEnumToNumber(t: AstTransformer, expression: ts.AsExpression)
 function _isCastToEnum(t: AstTransformer, expression: ts.AsExpression): boolean {
     const targetType = t.context.types.getTypeFromTypeNode(expression.type);
     return !!(targetType.flags & ts.TypeFlags.Enum || targetType.flags & ts.TypeFlags.EnumLiteral);
+}
+
+/** Whether `expression` has the type `Iterable<number>`, whose elements Kotlin reads as objects. */
+function _isIterableOfNumbers(t: AstTransformer, expression: ts.Expression): boolean {
+    const { types } = t.context;
+    const type = types.getNonNullableType(types.getTypeAtLocation(expression));
+    return (
+        types.getSymbolOfType(type)?.name === TsBuiltin.Iterable &&
+        types.getTypeArguments(type as ts.TypeReference)[0].flags === ts.TypeFlags.Number
+    );
 }
 
 /** Members of JavaScript's classes that have another name in Kotlin, where the public API of 1.x has its own type. */

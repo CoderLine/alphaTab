@@ -1523,7 +1523,7 @@ export class AlphaTabApiBase<TSettings> {
      * Kotlin
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
-     * val lookupResult = api.tickCache.findBeat(alphaTab.core.ecmaScript.Set(0, 1), 100);
+     * val lookupResult = api.tickCache.findBeat(alphaTab.core.ecmaScript.DoubleSet(0.0, 1.0), 100)
      * val currentBeat = lookupResult?.beat
      * if (currentBeat != null) {
      *     val beatStartMillis = api.tickCache.getBeatStartTime(currentBeat)

@@ -1856,6 +1856,20 @@ public final class alphaTab/core/ecmaScript/ArrayBuffer {
 	public static synthetic fun slice$default (LalphaTab/core/ecmaScript/ArrayBuffer;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/ArrayBuffer;
 }
 
+public final class alphaTab/core/ecmaScript/DoubleSet : alphaTab/collections/IDoubleIterable {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Iterable;)V
+	public fun <init> ([D)V
+	public final fun add (D)V
+	public final fun clear ()V
+	public final fun delete (D)V
+	public final fun forEach (Lkotlin/jvm/functions/Function1;)V
+	public final fun getSize ()D
+	public final fun has (D)Z
+	public synthetic fun iterator ()Ljava/util/Iterator;
+	public fun iterator ()Lkotlin/collections/DoubleIterator;
+}
+
 public final class alphaTab/core/ecmaScript/Float32Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public static final field Companion LalphaTab/core/ecmaScript/Float32Array$Companion;
 	public fun <init> (D)V
@@ -2974,7 +2988,7 @@ public final class alphaTab/midi/BeatTickLookup {
 	public final fun getStart ()D
 	public final fun getStartSyncTime ()D
 	public final fun getStartTime ()D
-	public final fun getVisibleBeatAtStart (LalphaTab/core/ecmaScript/Set;)LalphaTab/model/Beat;
+	public final fun getVisibleBeatAtStart (LalphaTab/core/ecmaScript/DoubleSet;)LalphaTab/model/Beat;
 	public final fun getVisibleBeatAtStartWithChecker (LalphaTab/midi/IBeatVisibilityChecker;)LalphaTab/model/Beat;
 	public final fun highlightBeat (LalphaTab/model/Beat;D)V
 	public final fun setEnd (D)V
@@ -3291,8 +3305,8 @@ public final class alphaTab/midi/MidiTickLookup {
 	public fun <init> ()V
 	public final fun addBeat (LalphaTab/model/Beat;DD)V
 	public final fun addMasterBar (LalphaTab/midi/MasterBarTickLookup;)V
-	public final fun findBeat (LalphaTab/core/ecmaScript/Set;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
-	public static synthetic fun findBeat$default (LalphaTab/midi/MidiTickLookup;LalphaTab/core/ecmaScript/Set;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
+	public final fun findBeat (LalphaTab/core/ecmaScript/DoubleSet;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
+	public static synthetic fun findBeat$default (LalphaTab/midi/MidiTickLookup;LalphaTab/core/ecmaScript/DoubleSet;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public final fun findBeatWithChecker (LalphaTab/midi/IBeatVisibilityChecker;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public static synthetic fun findBeatWithChecker$default (LalphaTab/midi/MidiTickLookup;LalphaTab/midi/IBeatVisibilityChecker;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public final fun getBeatStart (LalphaTab/model/Beat;)D
@@ -3607,7 +3621,7 @@ public final class alphaTab/model/Bar {
 	public final fun getClefOttava ()LalphaTab/model/Ottavia;
 	public final fun getDisplayScale ()D
 	public final fun getDisplayWidth ()D
-	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/Set;
+	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getHasChanges ()Z
 	public final fun getId ()D
 	public final fun getIndex ()D
@@ -5546,7 +5560,7 @@ public final class alphaTab/model/RenderStylesheet {
 	public final fun getOtherSystemsTrackNameOrientation ()LalphaTab/model/TrackNameOrientation;
 	public final fun getPerTrackChordDiagramsOnTop ()LalphaTab/collections/DoubleBooleanMap;
 	public final fun getPerTrackDisplayTuning ()LalphaTab/collections/DoubleBooleanMap;
-	public final fun getPerTrackMultiBarRest ()LalphaTab/core/ecmaScript/Set;
+	public final fun getPerTrackMultiBarRest ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getScoreConfig ()LalphaTab/model/ScoreStaffConfig;
 	public final fun getShowSingleStaffBrackets ()Z
 	public final fun getSingleTrackTrackNamePolicy ()LalphaTab/model/TrackNamePolicy;
@@ -5574,7 +5588,7 @@ public final class alphaTab/model/RenderStylesheet {
 	public final fun setOtherSystemsTrackNameOrientation (LalphaTab/model/TrackNameOrientation;)V
 	public final fun setPerTrackChordDiagramsOnTop (LalphaTab/collections/DoubleBooleanMap;)V
 	public final fun setPerTrackDisplayTuning (LalphaTab/collections/DoubleBooleanMap;)V
-	public final fun setPerTrackMultiBarRest (LalphaTab/core/ecmaScript/Set;)V
+	public final fun setPerTrackMultiBarRest (LalphaTab/core/ecmaScript/DoubleSet;)V
 	public final fun setScoreConfig (LalphaTab/model/ScoreStaffConfig;)V
 	public final fun setShowSingleStaffBrackets (Z)V
 	public final fun setSingleTrackTrackNamePolicy (LalphaTab/model/TrackNamePolicy;)V
@@ -5857,7 +5871,7 @@ public final class alphaTab/model/Staff {
 	public final fun getChords ()LalphaTab/collections/Map;
 	public static final fun getDefaultStandardNotationLineCount ()D
 	public final fun getDisplayTranspositionPitch ()D
-	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/Set;
+	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getIndex ()D
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getNumberedConfig ()LalphaTab/model/NumberedStaffConfig;
@@ -6057,7 +6071,7 @@ public final class alphaTab/model/Track {
 	public final fun getColor ()LalphaTab/model/Color;
 	public final fun getDefaultSystemsLayout ()D
 	public final fun getIndex ()D
-	public final fun getLineBreaks ()LalphaTab/core/ecmaScript/Set;
+	public final fun getLineBreaks ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getOrRegisterPercussionArticulation (LalphaTab/model/InstrumentArticulation;)D
 	public final fun getPercussionArticulations ()LalphaTab/collections/List;
@@ -6073,7 +6087,7 @@ public final class alphaTab/model/Track {
 	public final fun setColor (LalphaTab/model/Color;)V
 	public final fun setDefaultSystemsLayout (D)V
 	public final fun setIndex (D)V
-	public final fun setLineBreaks (LalphaTab/core/ecmaScript/Set;)V
+	public final fun setLineBreaks (LalphaTab/core/ecmaScript/DoubleSet;)V
 	public final fun setName (Ljava/lang/String;)V
 	public final fun setPercussionArticulations (LalphaTab/collections/List;)V
 	public final fun setPlaybackInfo (LalphaTab/model/PlaybackInformation;)V

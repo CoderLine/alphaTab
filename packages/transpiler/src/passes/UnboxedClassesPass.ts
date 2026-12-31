@@ -2,6 +2,7 @@ import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { KotlinCollectionNames } from '../kotlin/KotlinCollectionNames';
+import { TsBuiltin } from '../typeRegistry';
 import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 import { walkIr } from './walkIr';
@@ -56,6 +57,7 @@ export class UnboxedClassesPass implements IrPass {
                 }
             } else if (cs.isTypeReference(node) && context.targetTag === 'kotlin') {
                 node.reference = unboxed;
+                node.tsSymbol = undefined;
                 node.typeArguments = use.typeArguments.filter((_, i) => names[i] === undefined);
             }
         };
@@ -64,13 +66,18 @@ export class UnboxedClassesPass implements IrPass {
         }
     }
 
-    /** The generic class and the type arguments a type node names. `T[]` is the class `List`, the `Map` of the library `Map`. */
+    /**
+     * The generic class and the type arguments a type node names. `T[]` is the class `List`, the `Map` of the library
+     * `Map`. The `Set` of the library is only a name, `alphaTab.core.ecmaScript.Set`.
+     */
     private static _genericUse(node: cs.Node): { name: string; typeArguments: cs.TypeNode[] } | undefined {
         if (cs.isTypeReference(node)) {
             const type = node.reference;
-            return typeof type !== 'string' &&
-                (cs.isClassDeclaration(type) || cs.isDelegateDeclaration(type)) &&
-                node.typeArguments
+            if (typeof type === 'string') {
+                const isSet = type.endsWith(`.${TsBuiltin.Set}`) && node.typeArguments;
+                return isSet ? { name: TsBuiltin.Set, typeArguments: node.typeArguments! } : undefined;
+            }
+            return (cs.isClassDeclaration(type) || cs.isDelegateDeclaration(type)) && node.typeArguments
                 ? { name: type.name, typeArguments: node.typeArguments }
                 : undefined;
         }

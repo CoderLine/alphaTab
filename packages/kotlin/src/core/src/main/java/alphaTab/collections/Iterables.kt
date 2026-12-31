@@ -2,7 +2,7 @@ package alphaTab.collections
 
 // Iterables of the public API whose elements need no object. Kotlin has iterators for them, but no iterables.
 
-public interface IDoubleIterable : Iterable<Double> {
+public fun interface IDoubleIterable : Iterable<Double> {
     override fun iterator(): DoubleIterator
 }
 

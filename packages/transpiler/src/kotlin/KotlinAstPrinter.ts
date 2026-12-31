@@ -9,6 +9,8 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     private _forceInteger: boolean = false;
     private _returnRunTest: boolean[] = [];
     private _thisScope: string[] = [];
+    /** Whether the generator function being written is a `doubleIterator`, see `Unboxed.kt`. */
+    private _yieldsDouble = false;
     private _useScopes: number[] = [];
 
     protected override _context: EmitterContextBase;
@@ -580,8 +582,11 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
 
         const isIterable = d.isGeneratorFunction && this._isIterable(d.returnType);
+        const isDouble = !!sequence?.includes('Double');
         if (d.isGeneratorFunction) {
-            this.write(isIterable ? ' = Iterable { iterator' : ' = iterator');
+            this._yieldsDouble = isDouble;
+            this.write(isIterable ? ` = ${isDouble ? sequence : 'Iterable'} { ` : ' = ');
+            this.write(isDouble ? 'doubleIterator' : 'iterator');
             this._thisScope.push((d.parent as cs.NamedTypeDeclaration).name);
         }
 
@@ -589,7 +594,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (d.isGeneratorFunction) {
             this._thisScope.pop();
             if (isIterable || sequence) {
-                this.writeLine(`${isIterable ? '}' : ''}${sequence ? '.unboxed()' : ''}`);
+                this.writeLine(`${isIterable ? '}' : ''}${sequence && !isDouble ? '.unboxed()' : ''}`);
             }
         }
 
@@ -1135,9 +1140,13 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 let typeArguments = typeReference.typeArguments;
                 if (typeof targetType === 'string') {
                     if (forNew && targetType === this._context.makeIterableType() && typeArguments) {
-                        this.write('alphaTab.collections.SimpleIterable<');
-                        this.writeType(typeArguments[0]);
-                        this.write('>');
+                        if (this._getContainerTypeName(typeArguments[0]) === 'Double') {
+                            this.write('alphaTab.collections.DoubleList');
+                        } else {
+                            this.write('alphaTab.collections.SimpleIterable<');
+                            this.writeType(typeArguments[0]);
+                            this.write('>');
+                        }
                         typeArguments = undefined;
                     } else {
                         this.write(targetType);
@@ -2288,6 +2297,13 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     protected writeYieldExpression(expr: cs.YieldExpression) {
         if (expr.expression) {
+            if (this._yieldsDouble) {
+                this.write('it.value = ');
+                this.writeExpression(expr.expression);
+                this.writeLine();
+                this.write('yield(Unit)');
+                return;
+            }
             this.write('yield(');
             this.writeExpression(expr.expression);
             this.write(')');

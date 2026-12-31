@@ -26,6 +26,8 @@ A static method that creates the derived class declares `static of<E extends num
 
 A generic class `@expand` that is not abstract is emitted too. Kotlin boxes its primitive type arguments, so each combination in use needs a derived class, named by `KotlinCollectionNames`: `/** @target kotlin */ export class DoubleList extends List<number> {}`, `DoubleObjectMap<V> extends Map<number, V>`. Kotlin then uses `DoubleList` wherever `List<number>` is written. A combination without a class is an error for all targets. If the program contains such a class `List`, the same holds for `T[]`. A generic method stays boxed: `map<R>(…): List<R>` returns a `List<Double>`.
 
+`DoubleSet` takes the place of `Set<number>`. Loops over it use its iterator, the `DoubleIterator` of Kotlin. A generator function of numbers, `*[Symbol.iterator](): Iterator<number>` or `*keys(): Iterable<number>`, becomes one: it is printed as `doubleIterator { … }`, with `it.value = x` and `yield(Unit)` for `yield x`. A parameter `Iterable<number>` accepts every iterable in Kotlin. A loop over it reads the elements of our own classes without objects, those of a `listOf(1.0)` are objects already. `forEach { }` in Kotlin is always the function of its own library, which creates an object per number. Use `for`.
+
 ## Results that can be missing
 
 A Kotlin `Double` that can be missing is an object. So `@expand` gives every method with the result `T | undefined` two internal variants in the classes where `T` is a number, copied from its body:

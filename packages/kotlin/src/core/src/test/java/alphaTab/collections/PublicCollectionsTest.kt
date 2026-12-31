@@ -2,11 +2,13 @@ package alphaTab.collections
 
 import alphaTab.core.ArrayTuple
 import alphaTab.core.DoubleObjectArrayTuple
+import alphaTab.core.ecmaScript.DoubleSet
 import alphaTab.core.ecmaScript.Set
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,6 +83,37 @@ class PublicCollectionsTest {
             copy.delete(key)
         }
         assertEquals(0.0, copy.size, 0.0)
+    }
+
+    @Test
+    fun setsOfNumbers() {
+        val set = DoubleSet(listOf(3.0, 1.0, 3.0, -0.0))
+        assertEquals(3.0, set.size, 0.0)
+        assertTrue(set.has(0.0))
+        assertEquals(listOf(3.0, 1.0, 0.0), set.toList())
+        assertEquals(listOf(3.0, 1.0), DoubleSet(3.0, 1.0).toList())
+        assertEquals(listOf(4.0), DoubleSet(Set(listOf(4.0))).toList())
+        assertEquals(0.0, DoubleSet().size, 0.0)
+        assertEquals(0.0, DoubleSet(null).size, 0.0)
+
+        val seen = ArrayList<Double>()
+        for (value in set) {
+            seen.add(value)
+            set.delete(value)
+            if (value == 3.0) {
+                set.delete(1.0)
+                set.add(5.0)
+            }
+        }
+        assertEquals(listOf(3.0, 0.0, 5.0), seen)
+        set.add(7.0)
+        set.forEach { seen.add(it) }
+        assertEquals(7.0, seen.last(), 0.0)
+
+        val items = set.iterator()
+        assertEquals(7.0, items.next(), 0.0)
+        assertFalse(items.hasNext())
+        assertThrows(NoSuchElementException::class.java) { items.next() }
     }
 
     private data class Key(var id: Int)

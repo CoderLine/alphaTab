@@ -3,6 +3,7 @@ import { Map } from 'src/collections/Map';
 /**
  * `Set` as ECMA-262 (24.2) defines it. It can change while a loop runs over it, see {@link Map}.
  * @partial
+ * @expand
  * @public
  */
 export class Set<T> implements Iterable<T> {
@@ -77,5 +78,21 @@ export class Set<T> implements Iterable<T> {
         while (cursor.moveNext()) {
             yield cursor.key;
         }
+    }
+}
+
+/**
+ * Kotlin boxes the elements of a generic class. This class takes the place of `Set<number>` there.
+ * @target kotlin
+ * @public
+ */
+export class DoubleSet extends Set<number> {
+    /** @constructs */
+    public static withItems(...items: number[]): DoubleSet {
+        const set = new DoubleSet();
+        for (const item of items) {
+            set.add(item);
+        }
+        return set;
     }
 }

@@ -1,6 +1,6 @@
 package alphaTab.collections
 
-import alphaTab.core.ecmaScript.Set
+import alphaTab.core.ecmaScript.DoubleSet
 import com.sun.management.ThreadMXBean
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,11 +70,9 @@ class BoxedNumbersTest {
     fun keys() {
         val names = DoubleObjectMap<String>()
         val numbers = DoubleDoubleMap()
-        val set = Set<Double>()
         for (value in _numbers) {
             names.set(value, "")
             numbers.set(value, value)
-            set.add(value)
         }
         assertBytes("map to objects", 0) {
             for (value in _numbers) {
@@ -86,7 +84,36 @@ class BoxedNumbersTest {
                 numbers.set(value, numbers.getOrDefault(value, 0.0) + 1)
             }
         }
-        // a set has objects as elements, so the call creates one
-        assertBytes("set", 24) { _numbers.every { set.has(it) } }
+        assertBytes("keys of a map", 0) {
+            for (key in names.keys()) {
+                numbers.has(key)
+            }
+        }
+    }
+
+    @Test
+    fun sets() {
+        val set = DoubleSet(_numbers)
+        assertBytes("has", 0) { _numbers.every { set.has(it) } }
+        assertBytes("add", 0) {
+            for (value in _numbers) {
+                set.add(value)
+            }
+        }
+        assertBytes("delete", 0) {
+            for (value in _numbers) {
+                set.delete(value)
+            }
+        }
+        // the tables of a set that grows
+        assertBytes("constructor", 46) { DoubleSet(_numbers) }
+        val copy = DoubleSet(_numbers)
+        assertBytes("copy", 46) { DoubleSet(copy) }
+        var sum = 0.0
+        assertBytes("for", 0) {
+            for (value in copy) {
+                sum += value
+            }
+        }
     }
 }
