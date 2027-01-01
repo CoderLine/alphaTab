@@ -1,16 +1,13 @@
-// dist/alphaTab.webpack.d.ts, imported as '@coderline/alphatab-webpack', '@coderline/alphatab-webpack/alphaTab.webpack'
-export {
-    AlphaTabWebPackPlugin,
-} from "./AlphaTabWebPackPlugin";
-// dist/AlphaTabWebPackPlugin.d.ts, imported as '@coderline/alphatab-webpack/AlphaTabWebPackPlugin'
-import type { AlphaTabWebPackPluginOptions } from './AlphaTabWebPackPluginOptions';
-export declare class AlphaTabWebPackPlugin {
+// import from '@coderline/alphatab-webpack', '@coderline/alphatab-webpack/alphaTab.webpack'
+class AlphaTabWebPackPlugin {
     options: AlphaTabWebPackPluginOptions;
     constructor(options?: AlphaTabWebPackPluginOptions);
     apply(compiler: unknown): void;
 }
-// dist/AlphaTabWebPackPluginOptions.d.ts, imported as '@coderline/alphatab-webpack/AlphaTabWebPackPluginOptions'
-export interface AlphaTabWebPackPluginOptions {
+// import from '@coderline/alphatab-webpack/AlphaTabWebPackPlugin'
+AlphaTabWebPackPlugin = import('@coderline/alphatab-webpack').AlphaTabWebPackPlugin;
+// import from '@coderline/alphatab-webpack/AlphaTabWebPackPluginOptions'
+interface AlphaTabWebPackPluginOptions {
     alphaTabSourceDir?: string;
     assetOutputDir?: string | false;
     audioWorklets?: boolean;

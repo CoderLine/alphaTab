@@ -16,7 +16,6 @@ import {
 
 const pendingDir = 'api/pending/web';
 
-/** The API of a package: the declarations of each typings file users can import, below a comment with its name. */
 function packageApi(packageRoot: string): string {
     const pkg = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf-8')) as PackageJson;
     const distDir = path.join(packageRoot, 'dist');
@@ -30,23 +29,18 @@ function packageApi(packageRoot: string): string {
             importNames.set(file, names.add(path.posix.join(pkg.name, specifier)));
         }
     }
+    const entries = [...importNames].map(([file, names]) => ({
+        // the prepack script of alphatab copies the forwarding typings in `bundler` to `dist`
+        file: existsSync(file) ? file : path.join(packageRoot, 'bundler', path.basename(file)),
+        importNames: [...names]
+    }));
 
-    const lines: string[] = [];
     const api = new API({ cwd: packageRoot });
     try {
-        for (const [file, names] of importNames) {
-            // the prepack script of alphatab copies the forwarding typings in `bundler` to `dist`
-            const source = existsSync(file) ? file : path.join(packageRoot, 'bundler', path.basename(file));
-            const declarations = apiLines(api.createSourceFile(file, readFileSync(source, 'utf-8')).sourceFile);
-            if (declarations.length > 0) {
-                const name = path.relative(packageRoot, file).replaceAll('\\', '/');
-                lines.push(`// ${name}, imported as ${[...names].map(n => `'${n}'`).join(', ')}`, ...declarations);
-            }
-        }
+        return `${apiLines(api, packageRoot, entries).join('\n')}\n`;
     } finally {
         api.close();
     }
-    return `${lines.join('\n')}\n`;
 }
 
 process.chdir(path.resolve(import.meta.dirname, '..'));

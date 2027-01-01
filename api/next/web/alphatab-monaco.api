@@ -1,51 +1,44 @@
-// dist/alphaTab.monaco.d.ts, imported as '@coderline/alphatab-monaco', '@coderline/alphatab-monaco/dist/alphaTab.monaco'
-export * from './alphatex';
-export * from './textmate';
-// dist/alphatex.d.ts, imported as '@coderline/alphatab-monaco/alphatex', '@coderline/alphatab-monaco/dist/alphatex'
-import type { TextMateGrammarSupport } from "./types";
-export declare function registerAlphaTexGrammar(grammarSupport: TextMateGrammarSupport): Promise<void>;
-// dist/lsp.d.ts, imported as '@coderline/alphatab-monaco/lsp', '@coderline/alphatab-monaco/dist/lsp'
-import * as monaco from 'monaco-editor';
-import { type InitializeParams, type Logger } from 'vscode-languageserver-protocol';
-export interface BasicEditorLspIntegrationInfo {
+// import from '@coderline/alphatab-monaco', '@coderline/alphatab-monaco/dist/alphaTab.monaco'
+function addTextMateGrammarSupport(onigurumaWasm: ArrayBuffer): TextMateGrammarSupport;
+function registerAlphaTexGrammar(grammarSupport: TextMateGrammarSupport): Promise<void>;
+function registerGrammar(grammarSupport: TextMateGrammarSupport, languageId: string, loadGrammar: () => Promise<string>, loadLanguageConfiguration: () => Promise<monaco.languages.LanguageConfiguration>): Promise<void>;
+// import from '@coderline/alphatab-monaco/alphatex', '@coderline/alphatab-monaco/dist/alphatex'
+registerAlphaTexGrammar = import('@coderline/alphatab-monaco').registerAlphaTexGrammar;
+// import from '@coderline/alphatab-monaco/lsp', '@coderline/alphatab-monaco/dist/lsp'
+interface BasicEditorLspIntegrationInfo {
     languageId: string;
     logger?: Logger;
     clientInfo?: InitializeParams['clientInfo'];
     diagnosticsDelay?: number;
     completionRange?(model: monaco.editor.ITextModel, position: monaco.Position): monaco.IRange;
 }
-export declare function basicEditorLspIntegration(editor: monaco.editor.IStandaloneCodeEditor, languageServerWorker: Worker, info: BasicEditorLspIntegrationInfo): Promise<monaco.IDisposable>;
-// dist/lspMonacoMappings.d.ts, imported as '@coderline/alphatab-monaco/lspMonacoMappings', '@coderline/alphatab-monaco/dist/lspMonacoMappings'
-import * as monaco from 'monaco-editor';
-import { type CompletionItem, CompletionItemKind, CompletionItemTag, CompletionTriggerKind, type Diagnostic, type DiagnosticRelatedInformation, DiagnosticSeverity, type Hover, type Range, type SignatureHelp, SignatureHelpTriggerKind, type TextDocumentContentChangeEvent, type TextEdit } from 'vscode-languageserver-protocol';
-export type MonacoLocation = Pick<monaco.editor.IRelatedInformation, 'startColumn' | 'startLineNumber' | 'endColumn' | 'endLineNumber'>;
-export declare function lspToMonacoCompletionItem(value: CompletionItem, defaultRange: monaco.languages.CompletionItem['range']): monaco.languages.CompletionItem;
-export declare function lspToMonacoCompletionKind(kind: CompletionItemKind | undefined): monaco.languages.CompletionItemKind;
-export declare function lspToMonacoDiagnosticCode(diagnostic: Diagnostic): monaco.editor.IMarkerData['code'];
-export declare function lspToMonacoHover(response: Hover): monaco.languages.Hover;
-export declare function lspToMonacoMarker(diagnostic: Diagnostic): monaco.editor.IMarkerData;
-export declare function lspToMonacoRange(range: Range): monaco.Range;
-export declare function lspToMonacoRelatedInformation(value: DiagnosticRelatedInformation): monaco.editor.IRelatedInformation;
-export declare function lspToMonacoSeverity(severity: DiagnosticSeverity | undefined): monaco.MarkerSeverity;
-export declare function lspToMonacoSignatureHelp(response: SignatureHelp): monaco.languages.SignatureHelpResult;
-export declare function lspToMonacoTextEdit(value: TextEdit): monaco.editor.ISingleEditOperation;
-export declare function monacoToLspCompletionItem(value: monaco.languages.CompletionItem): CompletionItem;
-export declare function monacoToLspCompletionKind(kind: monaco.languages.CompletionItemKind): CompletionItemKind;
-export declare function monacoToLspCompletionTriggerKind(triggerKind: monaco.languages.CompletionTriggerKind): CompletionTriggerKind;
-export declare function monacoToLspContentChange(change: monaco.editor.IModelContentChange): TextDocumentContentChangeEvent;
-export declare function monacoToLspRange(range: monaco.IRange): Range;
-export declare function monacoToLspSignatureHelp(v: monaco.languages.SignatureHelp): SignatureHelp;
-export declare function monacoToLspSignatureHelpTriggerKind(triggerKind: monaco.languages.SignatureHelpTriggerKind): SignatureHelpTriggerKind;
-export declare function monacoToLspTag(value: monaco.languages.CompletionItemTag): CompletionItemTag;
-export declare function monacoToLspTextEdit(value: monaco.editor.ISingleEditOperation): TextEdit;
-// dist/textmate.d.ts, imported as '@coderline/alphatab-monaco/textmate', '@coderline/alphatab-monaco/dist/textmate'
-import * as monaco from 'monaco-editor';
-import type { TextMateGrammarSupport } from "./types";
-export declare function addTextMateGrammarSupport(onigurumaWasm: ArrayBuffer): TextMateGrammarSupport;
-export declare function registerGrammar(grammarSupport: TextMateGrammarSupport, languageId: string, loadGrammar: () => Promise<string>, loadLanguageConfiguration: () => Promise<monaco.languages.LanguageConfiguration>): Promise<void>;
-// dist/types.d.ts, imported as '@coderline/alphatab-monaco/types', '@coderline/alphatab-monaco/dist/types'
-import type { Registry } from 'vscode-textmate';
-export type TextMateGrammarSupport = {
+function basicEditorLspIntegration(editor: monaco.editor.IStandaloneCodeEditor, languageServerWorker: Worker, info: BasicEditorLspIntegrationInfo): Promise<monaco.IDisposable>;
+// import from '@coderline/alphatab-monaco/lspMonacoMappings', '@coderline/alphatab-monaco/dist/lspMonacoMappings'
+type MonacoLocation = Pick<monaco.editor.IRelatedInformation, 'startColumn' | 'startLineNumber' | 'endColumn' | 'endLineNumber'>;
+function lspToMonacoCompletionItem(value: CompletionItem, defaultRange: monaco.languages.CompletionItem['range']): monaco.languages.CompletionItem;
+function lspToMonacoCompletionKind(kind: CompletionItemKind | undefined): monaco.languages.CompletionItemKind;
+function lspToMonacoDiagnosticCode(diagnostic: Diagnostic): monaco.editor.IMarkerData['code'];
+function lspToMonacoHover(response: Hover): monaco.languages.Hover;
+function lspToMonacoMarker(diagnostic: Diagnostic): monaco.editor.IMarkerData;
+function lspToMonacoRange(range: Range): monaco.Range;
+function lspToMonacoRelatedInformation(value: DiagnosticRelatedInformation): monaco.editor.IRelatedInformation;
+function lspToMonacoSeverity(severity: DiagnosticSeverity | undefined): monaco.MarkerSeverity;
+function lspToMonacoSignatureHelp(response: SignatureHelp): monaco.languages.SignatureHelpResult;
+function lspToMonacoTextEdit(value: TextEdit): monaco.editor.ISingleEditOperation;
+function monacoToLspCompletionItem(value: monaco.languages.CompletionItem): CompletionItem;
+function monacoToLspCompletionKind(kind: monaco.languages.CompletionItemKind): CompletionItemKind;
+function monacoToLspCompletionTriggerKind(triggerKind: monaco.languages.CompletionTriggerKind): CompletionTriggerKind;
+function monacoToLspContentChange(change: monaco.editor.IModelContentChange): TextDocumentContentChangeEvent;
+function monacoToLspRange(range: monaco.IRange): Range;
+function monacoToLspSignatureHelp(v: monaco.languages.SignatureHelp): SignatureHelp;
+function monacoToLspSignatureHelpTriggerKind(triggerKind: monaco.languages.SignatureHelpTriggerKind): SignatureHelpTriggerKind;
+function monacoToLspTag(value: monaco.languages.CompletionItemTag): CompletionItemTag;
+function monacoToLspTextEdit(value: monaco.editor.ISingleEditOperation): TextEdit;
+// import from '@coderline/alphatab-monaco/textmate', '@coderline/alphatab-monaco/dist/textmate'
+addTextMateGrammarSupport = import('@coderline/alphatab-monaco').addTextMateGrammarSupport;
+registerGrammar = import('@coderline/alphatab-monaco').registerGrammar;
+// import from '@coderline/alphatab-monaco/types', '@coderline/alphatab-monaco/dist/types'
+type TextMateGrammarSupport = {
     registry: Registry;
     grammars: Record<string, () => Promise<string>>;
 };

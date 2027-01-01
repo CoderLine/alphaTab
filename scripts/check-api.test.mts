@@ -26,7 +26,7 @@ describe('describeDiff', () => {
         return describeDiff(diffFolders(path.join(dir, 'next'), path.join(dir, 'pending')));
     }
 
-    const beat = ['// index.d.ts', 'class Beat {', '    a: string;', '    b: string;', '    c: string;', '}'];
+    const beat = ["// import from 'lib'", 'class Beat {', '    a: string;', '    b: string;', '    c: string;', '}'];
 
     it('is empty without changes', () => {
         assert.equal(report({ lib: beat }, { lib: beat }), '');
@@ -34,7 +34,7 @@ describe('describeDiff', () => {
 
     it('shows changes and additions of each package with the types they belong to', () => {
         const changed = [
-            '// index.d.ts',
+            "// import from 'lib'",
             'class Beat {',
             '    a: number;',
             '    b: string;',
@@ -42,8 +42,7 @@ describe('describeDiff', () => {
             '    c: string;',
             '}',
             'namespace model {',
-            '    export {',
-            '        Beat,',
+            '    class Note {',
             '    }',
             '}'
         ];
@@ -54,7 +53,7 @@ describe('describeDiff', () => {
             'Removed or changed:',
             '',
             '```diff',
-            ' // index.d.ts',
+            " // import from 'lib'",
             ' class Beat {',
             '-    a: string;',
             '+    a: number;',
@@ -63,12 +62,11 @@ describe('describeDiff', () => {
             'Added:',
             '',
             '```diff',
-            ' // index.d.ts',
+            " // import from 'lib'",
             ' class Beat {',
             '+    b2: string;',
             '+namespace model {',
-            '+    export {',
-            '+        Beat,',
+            '+    class Note {',
             '+    }',
             '+}',
             '```',
