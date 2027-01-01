@@ -112,6 +112,9 @@ jobs:
       || contains(fromJSON(needs.changes.outputs.affected), 'packages/csharp')
       || contains(fromJSON(needs.changes.outputs.affected), 'packages/kotlin'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
@@ -134,33 +137,17 @@ jobs:
         with:
           name: api-files
           path: api/pending
-
-  # Shows the report of check_api in the Artifacts tab of the pull request (public preview of GitHub). A job of its own,
-  # so the write permission stays away from jobs running code of the pull request.
-  # The tokens for forks and Dependabot are read-only.
-  api_report:
-    name: Publish API Report
-    needs: check_api
-    if: >-
-      !cancelled() && needs.check_api.result != 'skipped'
-      && github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      # there is no report if every build failed
-      - id: download
-        uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          name: api-files
-      - if: steps.download.outcome == 'success'
+      # the Artifacts tab of the pull request is a public preview of GitHub; the tokens for forks and Dependabot are
+      # read-only
+      - if: >-
+          !cancelled() && steps.check.outcome != 'skipped'
+          && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.actor != 'dependabot[bot]'
         continue-on-error: true
         run: >-
           gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/artifacts/api-report"
-          --field body=@report.md --raw-field commit_oid="$COMMIT" --silent
+          --field body=@api/pending/report.md --raw-field commit_oid="$COMMIT" --silent
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
