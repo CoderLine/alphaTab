@@ -1,6 +1,8 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
     alias(libs.plugins.jetbrains.kotlin.android) apply false
@@ -65,6 +67,19 @@ loadSetting("ALPHATAB_ISSUES_URL", "alphatabIssuesUrl") { libIssuesUrl = it }
 subprojects {
     group = libGroup
     version = libVersion
+
+    tasks.withType<Test>().configureEach {
+        // what the tests print and why they fail; --info shows it too, but also the details of every build task
+        testLogging {
+            events(
+                TestLogEvent.FAILED,
+                TestLogEvent.SKIPPED,
+                TestLogEvent.STANDARD_OUT,
+                TestLogEvent.STANDARD_ERROR
+            )
+            exceptionFormat = TestExceptionFormat.FULL
+        }
+    }
 
     plugins.withId("com.vanniktech.maven.publish") {
         // Maven Central requires a Javadoc jar; IDEs show the KDoc of the sources jar, so it holds only a pointer

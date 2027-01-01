@@ -125,7 +125,10 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeLine('    "UNUSED_VALUE",');
         this.writeLine('    "UNREACHABLE_CODE",');
         this.writeLine('    "REDUNDANT_ELSE_IN_WHEN",');
-        this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER"');
+        this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER",');
+        this.writeLine('    "REDUNDANT_CALL_OF_CONVERSION_METHOD",');
+        this.writeLine('    "UNNECESSARY_LATEINIT",');
+        this.writeLine('    "NOTHING_TO_INLINE"');
         this.writeLine(')');
         this.writeLine('@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)');
         this.writeLine(`package ${sourceFile.namespace.namespace}`);
