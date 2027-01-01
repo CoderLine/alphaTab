@@ -1,0 +1,104 @@
+// import from '@coderline/alphatab-language-server'
+type AlphaTexExample = string | { options?: alphaTab.json.SettingsJson; tex: string; websiteMdx?: string; };
+interface MetadataTagDefinition extends WithSignatures {
+    tag: string;
+    properties?: Map<string, PropertyDefinition>;
+}
+interface ParameterDefinition extends WithDescription {
+    name: string;
+    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode;
+    type: alphaTab.importer.alphaTex.AlphaTexNodeType | alphaTab.importer.alphaTex.AlphaTexNodeType[];
+    allowAllStringTypes?: boolean;
+    defaultValue?: unknown;
+    valuesOnlyForCompletion?: true;
+    values?: ParameterValueDefinition[];
+    reservedIdentifiers?: string[];
+}
+interface ParameterValueDefinition extends WithDescription {
+    name: string;
+    snippet: string;
+    skip?: true;
+}
+interface PropertyDefinition extends WithSignatures {
+    property: string;
+}
+interface SignatureDefinition {
+    description?: string;
+    strict?: boolean;
+    parameters: ParameterDefinition[];
+}
+interface WithDescription {
+    longDescription?: string;
+    shortDescription: string;
+    deprecated?: string;
+    remarks?: string;
+}
+interface WithSignatures extends WithDescription {
+    signatures: SignatureDefinition[];
+    snippet: string;
+    examples: AlphaTexExample | AlphaTexExample[];
+    hidden?: true;
+}
+const documentation: { structuralMetaData: Map<string, MetadataTagDefinition>; scoreMetaData: Map<string, MetadataTagDefinition>; staffMetaData: Map<string, MetadataTagDefinition>; barMetaData: Map<string, MetadataTagDefinition>; durationChangeProperties: Map<string, PropertyDefinition>; beatProperties: Map<string, PropertyDefinition>; noteProperties: Map<string, PropertyDefinition>; };
+const languageConfiguration: any;
+function startNodeLanguageServer(): void;
+const textMateGrammar: any;
+// import from '@coderline/alphatab-language-server'
+type AlphaTexExample = string | { options?: alphaTab.json.SettingsJson; tex: string; websiteMdx?: string; };
+interface LanguageServerMessagePort {
+    postMessage(message: unknown): void;
+    addEventListener(type: 'error', listener: (event: Event) => void): void;
+    onmessage: ((event: MessageEvent) => unknown) | null;
+}
+interface MetadataTagDefinition extends WithSignatures {
+    tag: string;
+    properties?: Map<string, PropertyDefinition>;
+}
+interface ParameterDefinition extends WithDescription {
+    name: string;
+    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode;
+    type: alphaTab.importer.alphaTex.AlphaTexNodeType | alphaTab.importer.alphaTex.AlphaTexNodeType[];
+    allowAllStringTypes?: boolean;
+    defaultValue?: unknown;
+    valuesOnlyForCompletion?: true;
+    values?: ParameterValueDefinition[];
+    reservedIdentifiers?: string[];
+}
+interface ParameterValueDefinition extends WithDescription {
+    name: string;
+    snippet: string;
+    skip?: true;
+}
+interface PropertyDefinition extends WithSignatures {
+    property: string;
+}
+interface SignatureDefinition {
+    description?: string;
+    strict?: boolean;
+    parameters: ParameterDefinition[];
+}
+interface WithDescription {
+    longDescription?: string;
+    shortDescription: string;
+    deprecated?: string;
+    remarks?: string;
+}
+interface WithSignatures extends WithDescription {
+    signatures: SignatureDefinition[];
+    snippet: string;
+    examples: AlphaTexExample | AlphaTexExample[];
+    hidden?: true;
+}
+const documentation: { structuralMetaData: Map<string, MetadataTagDefinition>; scoreMetaData: Map<string, MetadataTagDefinition>; staffMetaData: Map<string, MetadataTagDefinition>; barMetaData: Map<string, MetadataTagDefinition>; durationChangeProperties: Map<string, PropertyDefinition>; beatProperties: Map<string, PropertyDefinition>; noteProperties: Map<string, PropertyDefinition>; };
+const languageConfiguration: any;
+function startWebWorkerLanguageServer(readerPort: LanguageServerMessagePort, writerPort: LanguageServerMessagePort): void;
+const textMateGrammar: any;
+// import from '@coderline/alphatab-language-server/server/browser'
+interface LanguageServerMessagePort {
+    postMessage(message: unknown): void;
+    addEventListener(type: 'error', listener: (event: Event) => void): void;
+    onmessage: ((event: MessageEvent) => unknown) | null;
+}
+function startWebWorkerLanguageServer(readerPort: LanguageServerMessagePort, writerPort: LanguageServerMessagePort): void;
+// import from '@coderline/alphatab-language-server/server/node'
+function startNodeLanguageServer(): void;

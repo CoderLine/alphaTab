@@ -102,6 +102,39 @@ This way you make your changes visible to us. Be sure to fill out the template.
 8. If everything goes well, we will approve the change and merge it into the product.
 9. Once we will release a new version, we will of course mention you als contributor of the particular bugfix or feature ;)
 
+### Changes of the public API
+
+The files in `api/next` list the public API of our packages for web, .NET and Kotlin: every type and member with its
+signature. A change of the public API is a change of these files, so every reviewer can see it.
+
+The CI check **Check API** fails if your code and the files differ. Its summary shows the differences for each platform.
+If you did not want to change the API, correct your code. Otherwise update the files and commit them with your change.
+
+The easiest way is to take the files of the CI run, so you do not have to build the other platforms. You need the
+[GitHub CLI](https://cli.github.com/). The summary of the check shows the command with the right number:
+
+```bash
+npm run accept-api -- --run <run id>
+```
+
+You can also create the files on your computer. Build the platform first, then list its API:
+
+| Platform | Build | List the API |
+|---|---|---|
+| Web | `npm run build-web && npm run build-language-server && npm run build-monaco` | `npm run generate-api-web` |
+| .NET | `npm run build-csharp` | `npm run generate-api-csharp` |
+| Kotlin (JDK 21 or newer) | `npm run build-kotlin` | `npm run generate-api-kotlin` |
+
+```bash
+npm run check-api   # shows the changes
+npm run accept-api  # updates api/next
+```
+
+Both commands only look at the packages you have built, the files of all others stay as they are.
+
+Never edit the files by hand. After a merge conflict in them, take either side and update them again. If you remove a
+whole package, delete its file.
+
 If you are new to contributing to Open Source Projects on GitHub you might read through some articles in the web. The principle is usually always very similar, projects just might have different rules to follow.
 
 <https://docs.github.com/en/get-started/quickstart/contributing-to-projects>

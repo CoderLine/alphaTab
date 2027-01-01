@@ -9,6 +9,7 @@ plugins {
     // longer applied. See https://issuetracker.google.com/438678642.
     alias(libs.plugins.android.library)
     alias(libs.plugins.mavenPublish)
+    alias(libs.plugins.metalava)
 }
 
 val javaVersion = JavaVersion.VERSION_17;

@@ -1,0 +1,95 @@
+namespace AlphaTab.Maui {
+    public sealed class AlphaTabApi : AlphaTab.AlphaTabApiBase<AlphaTab.Settings> {
+        public AlphaTabApi(AlphaTab.Settings settings) { }
+        public bool HandleAudioFocus { get; set; }
+    }
+    public class AlphaTabView : Microsoft.Maui.Controls.View, AlphaTab.Maui.IAlphaTabView, Microsoft.Maui.IElement, Microsoft.Maui.ITransform, Microsoft.Maui.IView {
+        public static readonly Microsoft.Maui.Controls.BindableProperty ApiProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty BarCursorFillColorProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty BeatCursorFillColorProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty HandleAudioFocusProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty PauseOnBackgroundProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty SelectionFillColorProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty SettingsProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty SourceProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty StateProperty;
+        public static readonly Microsoft.Maui.Controls.BindableProperty TrackSelectionProperty;
+        public AlphaTabView() { }
+        public AlphaTab.Maui.AlphaTabApi? Api { get; set; }
+        public Microsoft.Maui.Graphics.Color BarCursorFillColor { get; set; }
+        public Microsoft.Maui.Graphics.Color BeatCursorFillColor { get; set; }
+        public bool HandleAudioFocus { get; set; }
+        public bool PauseOnBackground { get; set; }
+        public Microsoft.Maui.Graphics.Color SelectionFillColor { get; set; }
+        public AlphaTab.Settings Settings { get; set; }
+        public AlphaTab.AlphaTabSource? Source { get; set; }
+        public AlphaTab.AlphaTabState? State { get; }
+        public AlphaTab.TrackSelection TrackSelection { get; set; }
+        protected override void OnHandlerChanged() { }
+        protected override void OnPropertyChanged(string? propertyName = null) { }
+    }
+    public class AlphaTabViewHandler : Microsoft.Maui.Handlers.ViewHandler<AlphaTab.Maui.IAlphaTabView, AlphaTab.Maui.Platforms.Android.AlphaTabAndroidView> {
+        public static Microsoft.Maui.CommandMapper<AlphaTab.Maui.IAlphaTabView, AlphaTab.Maui.AlphaTabViewHandler> CommandMapper;
+        public static Microsoft.Maui.IPropertyMapper<AlphaTab.Maui.IAlphaTabView, AlphaTab.Maui.AlphaTabViewHandler> Mapper;
+        public AlphaTabViewHandler() { }
+        public AlphaTabViewHandler(Microsoft.Maui.IPropertyMapper? mapper, Microsoft.Maui.CommandMapper? commandMapper = null) { }
+        protected override AlphaTab.Maui.Platforms.Android.AlphaTabAndroidView CreatePlatformView() { }
+        protected override void DisconnectHandler(AlphaTab.Maui.Platforms.Android.AlphaTabAndroidView platformView) { }
+        public static void MapApi(AlphaTab.Maui.AlphaTabViewHandler handler, AlphaTab.Maui.IAlphaTabView view) { }
+        public static void MapCursorColors(AlphaTab.Maui.AlphaTabViewHandler handler, AlphaTab.Maui.IAlphaTabView view) { }
+    }
+    public static class AppHostBuilderExtensions {
+        public static Microsoft.Maui.Hosting.MauiAppBuilder UseAlphaTab(this Microsoft.Maui.Hosting.MauiAppBuilder builder) { }
+    }
+    public interface IAlphaTabView : Microsoft.Maui.IElement, Microsoft.Maui.ITransform, Microsoft.Maui.IView {
+        AlphaTab.Maui.AlphaTabApi? Api { get; }
+        Microsoft.Maui.Graphics.Color BarCursorFillColor { get; }
+        Microsoft.Maui.Graphics.Color BeatCursorFillColor { get; }
+        Microsoft.Maui.Graphics.Color SelectionFillColor { get; }
+    }
+    public class Resource : _Microsoft.Android.Resource.Designer.Resource {
+        public Resource() { }
+    }
+}
+namespace AlphaTab.Maui.Platforms.Android {
+    public sealed class AlphaTabAndroidView : Android.Views.View, Android.Runtime.IJavaObject, AndroidX.Core.View.INestedScrollingChild, AndroidX.Core.View.INestedScrollingChild2, AndroidX.Core.View.INestedScrollingChild3, Java.Interop.IJavaPeerable, System.IDisposable {
+        public AlphaTabAndroidView(Android.Content.Context context) { }
+        public override bool HasNestedScrollingParent { get; }
+        public override bool NestedScrollingEnabled { get; set; }
+        protected override int ComputeHorizontalScrollExtent() { }
+        protected override int ComputeHorizontalScrollOffset() { }
+        protected override int ComputeHorizontalScrollRange() { }
+        public override void ComputeScroll() { }
+        protected override int ComputeVerticalScrollExtent() { }
+        protected override int ComputeVerticalScrollOffset() { }
+        protected override int ComputeVerticalScrollRange() { }
+        public override bool DispatchNestedFling(float velocityX, float velocityY, bool consumed) { }
+        public override bool DispatchNestedPreFling(float velocityX, float velocityY) { }
+        public override bool DispatchNestedPreScroll(int dx, int dy, int[]? consumed, int[]? offsetInWindow) { }
+        public bool DispatchNestedPreScroll(int dx, int dy, int[]? consumed, int[]? offsetInWindow, int type) { }
+        public override bool DispatchNestedScroll(int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int[]? offsetInWindow) { }
+        public bool DispatchNestedScroll(int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int[]? offsetInWindow, int type) { }
+        public void DispatchNestedScroll(int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int[]? offsetInWindow, int type, int[]? consumed) { }
+        public bool InvokeHasNestedScrollingParent(int type) { }
+        protected override void OnAttachedToWindow() { }
+        protected override void OnConfigurationChanged(Android.Content.Res.Configuration? newConfig) { }
+        protected override void OnDetachedFromWindow() { }
+        protected override void OnDraw(Android.Graphics.Canvas canvas) { }
+        protected override void OnScrollChanged(int l, int t, int oldl, int oldt) { }
+        protected override void OnSizeChanged(int w, int h, int oldw, int oldh) { }
+        public override bool OnTouchEvent(Android.Views.MotionEvent? e) { }
+        public override bool StartNestedScroll(Android.Views.ScrollAxis axes) { }
+        public bool StartNestedScroll(Android.Views.ScrollAxis axes, int type) { }
+        public override void StopNestedScroll() { }
+        public void StopNestedScroll(int type) { }
+    }
+}
+namespace AlphaTab.Synth {
+    public sealed class AudioTrackSynthDevice : AlphaTab.Synth.ISynthAudioDevice, System.IDisposable {
+        public void Dispose() { }
+        public System.Threading.Tasks.Task<System.Collections.Generic.IList<AlphaTab.Synth.ISynthOutputDevice>> EnumerateOutputDevices() { }
+        public System.Threading.Tasks.Task<AlphaTab.Synth.ISynthOutputDevice?> GetOutputDevice() { }
+        public System.Threading.Tasks.Task SetOutputDevice(AlphaTab.Synth.ISynthOutputDevice? device) { }
+        public static AlphaTab.Synth.ISynthAudioDevice Open(AlphaTab.Synth.SynthAudioSink sink, int sampleRate) { }
+    }
+}

@@ -76,6 +76,16 @@ jobs:
       # tasks after a failure
       - run: npm run build-test-kotlin
         id: build_test
+      # the public API of the packages for check_api in build.yml
+      - if: inputs.publish == 'none'
+        run: npm run generate-api-kotlin
+      - if: inputs.publish == 'none'
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-pending-kotlin
+          path: api/pending
+          if-no-files-found: error
+          retention-days: 1
       # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
       - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
         if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && inputs.version == ''

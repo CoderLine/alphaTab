@@ -1,0 +1,15 @@
+// import from '@coderline/alphatab-webpack', '@coderline/alphatab-webpack/alphaTab.webpack'
+class AlphaTabWebPackPlugin {
+    options: AlphaTabWebPackPluginOptions;
+    constructor(options?: AlphaTabWebPackPluginOptions);
+    apply(compiler: unknown): void;
+}
+// import from '@coderline/alphatab-webpack/AlphaTabWebPackPlugin'
+AlphaTabWebPackPlugin = import('@coderline/alphatab-webpack').AlphaTabWebPackPlugin;
+// import from '@coderline/alphatab-webpack/AlphaTabWebPackPluginOptions'
+interface AlphaTabWebPackPluginOptions {
+    alphaTabSourceDir?: string;
+    assetOutputDir?: string | false;
+    audioWorklets?: boolean;
+    webWorkers?: boolean;
+}

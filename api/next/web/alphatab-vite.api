@@ -1,0 +1,17 @@
+// import from '@coderline/alphatab-vite', '@coderline/alphatab-vite/alphaTab.vite'
+function alphaTab(options?: AlphaTabVitePluginOptions): Plugin[];
+// import from '@coderline/alphatab-vite/AlphaTabVitePluginOptions'
+interface AlphaTabVitePluginOptions {
+    alphaTabSourceDir?: string;
+    assetOutputDir?: string | false;
+    audioWorklets?: boolean;
+    webWorkers?: boolean;
+}
+// import from '@coderline/alphatab-vite/alphaTabVitePlugin'
+alphaTab = import('@coderline/alphatab-vite').alphaTab;
+// import from '@coderline/alphatab-vite/copyAssetsPlugin'
+function copyAssetsPlugin(options: AlphaTabVitePluginOptions): Plugin;
+// import from '@coderline/alphatab-vite/detectionGlobalPlugin'
+function detectionGlobalPlugin(): Plugin;
+// import from '@coderline/alphatab-vite/importMetaPlugin'
+function importMetaUrlPlugin(options: AlphaTabVitePluginOptions): Plugin;

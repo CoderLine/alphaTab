@@ -106,7 +106,7 @@ export function checkSpecifiers(
     return problems;
 }
 
-function collectFiles(dir: string, accept: (file: string) => boolean, files: string[] = []): string[] {
+export function collectFiles(dir: string, accept: (file: string) => boolean, files: string[] = []): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
@@ -120,7 +120,7 @@ function collectFiles(dir: string, accept: (file: string) => boolean, files: str
     return files;
 }
 
-function isDeclarationFile(file: string) {
+export function isDeclarationFile(file: string) {
     return /\.d\.[cm]?ts$/.test(file);
 }
 
@@ -151,7 +151,7 @@ export function exportedTypes(pkg: PackageJson): [subpath: string, types: string
 }
 
 /** The importable subpaths for an export entry; wildcard entries expand to the shipped files they match. */
-function expandExport(packageRoot: string, subpath: string, types: string, files: string[]): [string, string][] {
+export function expandExport(packageRoot: string, subpath: string, types: string, files: string[]): [string, string][] {
     const star = types.indexOf('*');
     if (star < 0) {
         return [[subpath, path.resolve(packageRoot, types)]];

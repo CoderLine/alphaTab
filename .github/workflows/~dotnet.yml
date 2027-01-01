@@ -62,6 +62,19 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab/AlphaTab.csproj -c Release
       # the package of the default SoundFont, a dependency of the UI packages; it has no tests of its own
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.SoundFont/AlphaTab.SoundFont.csproj -c Release
+      # the public API of the packages for check_api in build.yml; Linux builds the Windows package too, only without tests
+      - if: ${{ !inputs.pack }}
+        run: |
+          dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia/AlphaTab.Avalonia.csproj -c Release
+          dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows/AlphaTab.Windows.csproj -c Release
+          npm run generate-api -w packages/csharp -- AlphaTab AlphaTab.Avalonia AlphaTab.Windows
+      - if: ${{ !inputs.pack }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-pending-dotnet-core
+          path: api/pending
+          if-no-files-found: error
+          retention-days: 1
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release
       - id: test
         run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
@@ -173,6 +186,16 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
       # the device-test APK in Release (trimmed), as the emulator tests install it
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
+      # MSBuild reads the SDK directory from the environment too
+      - if: ${{ !inputs.pack }}
+        run: AndroidSdkDirectory="$ANDROID_HOME" npm run generate-api -w packages/csharp -- AlphaTab.Maui
+      - if: ${{ !inputs.pack }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-pending-dotnet-maui
+          path: api/pending
+          if-no-files-found: error
+          retention-days: 1
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
       - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
       - if: inputs.pack

@@ -1,0 +1,47 @@
+namespace AlphaTab.Avalonia {
+    public sealed class AlphaTabApi : AlphaTab.AlphaTabApiBase<AlphaTab.Settings> {
+        public AlphaTabApi(AlphaTab.Settings settings) { }
+        public AlphaTabApi(AlphaTab.Settings settings, System.Func<AlphaTab.Synth.SynthAudioSink, int, AlphaTab.Synth.ISynthAudioDevice?> openAudioDevice) { }
+    }
+    public class AlphaTabSurfacePresenter : Avalonia.Controls.Control, Avalonia.Rendering.ICustomHitTest {
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> BarCursorBrushProperty;
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> BeatCursorBrushProperty;
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> SelectionBrushProperty;
+        public AlphaTabSurfacePresenter() { }
+        public Avalonia.Media.IBrush? BarCursorBrush { get; set; }
+        public Avalonia.Media.IBrush? BeatCursorBrush { get; set; }
+        public Avalonia.Media.IBrush? SelectionBrush { get; set; }
+        protected override Avalonia.Size ArrangeOverride(Avalonia.Size finalSize) { }
+        public bool HitTest(Avalonia.Point point) { }
+        protected override Avalonia.Size MeasureOverride(Avalonia.Size availableSize) { }
+        protected override void OnPointerCaptureLost(Avalonia.Input.PointerCaptureLostEventArgs e) { }
+        protected override void OnPointerMoved(Avalonia.Input.PointerEventArgs e) { }
+        protected override void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e) { }
+        protected override void OnPointerReleased(Avalonia.Input.PointerReleasedEventArgs e) { }
+        protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change) { }
+    }
+    [Avalonia.Controls.Metadata.TemplatePart("PART_ScrollViewer", typeof(Avalonia.Controls.ScrollViewer))] [Avalonia.Controls.Metadata.TemplatePart("PART_Surface", typeof(AlphaTab.Avalonia.AlphaTabSurfacePresenter))] public class AlphaTabView : Avalonia.Controls.Primitives.TemplatedControl {
+        public static readonly Avalonia.DirectProperty<AlphaTab.Avalonia.AlphaTabView, AlphaTab.Avalonia.AlphaTabApi?> ApiProperty;
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> BarCursorBrushProperty;
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> BeatCursorBrushProperty;
+        public static readonly Avalonia.StyledProperty<Avalonia.Media.IBrush?> SelectionBrushProperty;
+        public static readonly Avalonia.DirectProperty<AlphaTab.Avalonia.AlphaTabView, AlphaTab.Settings> SettingsProperty;
+        public static readonly Avalonia.DirectProperty<AlphaTab.Avalonia.AlphaTabView, AlphaTab.AlphaTabSource?> SourceProperty;
+        public static readonly Avalonia.DirectProperty<AlphaTab.Avalonia.AlphaTabView, AlphaTab.AlphaTabState?> StateProperty;
+        public static readonly Avalonia.DirectProperty<AlphaTab.Avalonia.AlphaTabView, AlphaTab.TrackSelection> TrackSelectionProperty;
+        public AlphaTabView() { }
+        public AlphaTab.Avalonia.AlphaTabApi? Api { get; set; }
+        public Avalonia.Media.IBrush? BarCursorBrush { get; set; }
+        public Avalonia.Media.IBrush? BeatCursorBrush { get; set; }
+        public Avalonia.Media.IBrush? SelectionBrush { get; set; }
+        public AlphaTab.Settings Settings { get; set; }
+        public AlphaTab.AlphaTabSource? Source { get; set; }
+        public AlphaTab.AlphaTabState? State { get; }
+        public AlphaTab.TrackSelection TrackSelection { get; set; }
+        protected override void OnApplyTemplate(Avalonia.Controls.Primitives.TemplateAppliedEventArgs e) { }
+        protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e) { }
+        protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() { }
+        protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e) { }
+        protected override void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e) { }
+    }
+}

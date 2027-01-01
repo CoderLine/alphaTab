@@ -48,6 +48,12 @@
         "build-website": "npm run build --workspace=website",
         "dev-website": "npm run start --workspace=website",
 
+        "generate-api-web": "node ./scripts/generate-api-web.mts",
+        "generate-api-csharp": "npm run generate-api --workspace=packages/csharp",
+        "generate-api-kotlin": "npm run generate-api --workspace=packages/kotlin",
+        "check-api": "node ./scripts/check-api.mts",
+        "accept-api": "node ./scripts/check-api.mts --accept",
+
         "publish-packages": "node ./scripts/publish.mts",
 
         "readme-hero": "node ./scripts/readme-hero/generate.mts",

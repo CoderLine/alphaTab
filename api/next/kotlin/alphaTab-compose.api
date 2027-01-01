@@ -1,0 +1,42 @@
+package alphaTab.compose {
+  @androidx.compose.runtime.Immutable public final class AlphaTabColors {
+    method @KotlinOnly public copy(optional barCursor: androidx.compose.ui.graphics.Color, optional beatCursor: androidx.compose.ui.graphics.Color, optional selection: androidx.compose.ui.graphics.Color): alphaTab.compose.AlphaTabColors;
+    property public barCursor: androidx.compose.ui.graphics.Color;
+    property public beatCursor: androidx.compose.ui.graphics.Color;
+    property public selection: androidx.compose.ui.graphics.Color;
+  }
+  @androidx.compose.runtime.Stable public final class AlphaTabComposeState {
+    ctor public AlphaTabComposeState(api: alphaTab.AlphaTabApi);
+    method public pause(): void;
+    method public play(): void;
+    method public playPause(): void;
+    method public stop(): void;
+    method public updateSettings(block: kotlin.jvm.functions.Function1<? super alphaTab.Settings, kotlin.Unit>): void;
+    property public api: alphaTab.AlphaTabApi;
+    property public error: kotlinx.coroutines.flow.StateFlow<Throwable?>;
+    property public isReadyForPlayback: kotlinx.coroutines.flow.StateFlow<Boolean>;
+    property public isRendering: kotlinx.coroutines.flow.StateFlow<Boolean>;
+    property public playbackRange: kotlinx.coroutines.flow.StateFlow<alphaTab.synth.PlaybackRange?>;
+    property public playerState: kotlinx.coroutines.flow.StateFlow<alphaTab.synth.PlayerState>;
+    property public position: kotlinx.coroutines.flow.StateFlow<alphaTab.synth.PositionChangedEventArgs>;
+    property public score: kotlinx.coroutines.flow.StateFlow<alphaTab.model.Score?>;
+    property public tracks: kotlinx.coroutines.flow.StateFlow<java.util.List<alphaTab.model.Track>>;
+  }
+  public final class AlphaTabComposeStateKt {
+    method @KotlinOnly @androidx.compose.runtime.Composable public static rememberAlphaTabComposeState(optional key: String?, optional configureSettings: kotlin.jvm.functions.Function1<alphaTab.Settings, kotlin.Unit>): alphaTab.compose.AlphaTabComposeState;
+  }
+  public final class AlphaTabDefaults {
+    method @KotlinOnly public colors(optional barCursor: androidx.compose.ui.graphics.Color, optional beatCursor: androidx.compose.ui.graphics.Color, optional selection: androidx.compose.ui.graphics.Color): alphaTab.compose.AlphaTabColors;
+    property public BarCursorColor: androidx.compose.ui.graphics.Color;
+    property public BeatCursorColor: androidx.compose.ui.graphics.Color;
+    property public SelectionColor: androidx.compose.ui.graphics.Color;
+    field public static final INSTANCE: alphaTab.compose.AlphaTabDefaults;
+  }
+  public final class AlphaTabKt {
+    method @KotlinOnly @androidx.compose.runtime.Composable public static AlphaTab(state: alphaTab.compose.AlphaTabComposeState, optional modifier: androidx.compose.ui.Modifier, optional source: alphaTab.AlphaTabSource?, optional trackSelection: alphaTab.TrackSelection, optional colors: alphaTab.compose.AlphaTabColors, optional contentPadding: androidx.compose.foundation.layout.PaddingValues, optional pauseOnBackground: boolean): void;
+  }
+  public final class AlphaTabSaverKt {
+    method public static getSaver(_: alphaTab.AlphaTabSource.Companion): androidx.compose.runtime.saveable.Saver<alphaTab.AlphaTabSource?, Object>;
+    property public static alphaTab.AlphaTabSource.Companion.Saver: androidx.compose.runtime.saveable.Saver<alphaTab.AlphaTabSource?, Object>;
+  }
+}

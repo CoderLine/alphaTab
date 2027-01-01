@@ -1,0 +1,115 @@
+package alphaTab {
+  public final class AlphaTabApi extends alphaTab.AlphaTabApiBase<alphaTab.Settings> {
+    ctor public AlphaTabApi(context: android.content.Context, optional settings: alphaTab.Settings);
+    method public setHandleAudioFocus(_: boolean): void;
+    property public handleAudioFocus: boolean;
+  }
+  public final class AlphaTabSourcesKt {
+    method public static bytes(_: alphaTab.AlphaTabSource.Companion, data: byte[]): alphaTab.AlphaTabSource;
+    method public static indexes(_: alphaTab.TrackSelection.Companion, indexes: int...): alphaTab.TrackSelection;
+    method public static indexes(_: alphaTab.TrackSelection.Companion, indexes: Iterable<Integer>): alphaTab.TrackSelection;
+    method public static open(_: alphaTab.AlphaTabSource.Companion, open: kotlin.jvm.functions.Function0<? extends java.io.InputStream>): alphaTab.AlphaTabSource;
+    method public static tracks(_: alphaTab.TrackSelection.Companion, tracks: Iterable<alphaTab.model.Track>): alphaTab.TrackSelection;
+    method public static url(_: alphaTab.AlphaTabSource.Companion, uri: android.net.Uri): alphaTab.AlphaTabSource;
+  }
+  public final class AlphaTabView extends android.widget.RelativeLayout {
+    ctor public AlphaTabView(context: android.content.Context);
+    ctor public AlphaTabView(context: android.content.Context, attrs: android.util.AttributeSet?);
+    ctor public AlphaTabView(context: android.content.Context, attrs: android.util.AttributeSet?, defStyleAttr: int);
+    method public static createApi(context: android.content.Context): alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>;
+    method public static createApi(context: android.content.Context, optional settings: alphaTab.Settings): alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>;
+    method public renderTracks(): void;
+    method public setApi(_: alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>): void;
+    method public setBarCursorFillColor(_: int): void;
+    method public setBeatCursorFillColor(_: int): void;
+    method public setHandleAudioFocus(_: boolean): void;
+    method public setPauseOnBackground(_: boolean): void;
+    method public setSelectionFillColor(_: int): void;
+    method public setSettings(_: alphaTab.Settings): void;
+    method public setSettingsChanged(_: alphaTab.IEventEmitter): void;
+    method public setSource(_: alphaTab.AlphaTabSource?): void;
+    method public setTrackSelection(_: alphaTab.TrackSelection): void;
+    method public setTracks(_: Iterable<alphaTab.model.Track>?): void;
+    property public api: alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>;
+    property public barCursorFillColor: int;
+    property public beatCursorFillColor: int;
+    property public handleAudioFocus: boolean;
+    property public pauseOnBackground: boolean;
+    property public selectionFillColor: int;
+    property public settings: alphaTab.Settings;
+    property public settingsChanged: alphaTab.IEventEmitter;
+    property public source: alphaTab.AlphaTabSource?;
+    property public state: alphaTab.AlphaTabState;
+    property public trackSelection: alphaTab.TrackSelection;
+    property public tracks: Iterable<alphaTab.model.Track>?;
+    field public static final Companion: alphaTab.AlphaTabView.Companion;
+  }
+  public static final class AlphaTabView.Companion {
+    method public createApi(context: android.content.Context): alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>;
+    method public createApi(context: android.content.Context, optional settings: alphaTab.Settings): alphaTab.AlphaTabApiBase<alphaTab.AlphaTabView>;
+  }
+  public final class EventFlowsKt {
+    method public static asFlow(_: alphaTab.IEventEmitter): kotlinx.coroutines.flow.Flow<kotlin.Unit>;
+    method public static <T> asFlow(_: alphaTab.IEventEmitterOfT<T>): kotlinx.coroutines.flow.Flow<T>;
+  }
+}
+package alphaTab.platform.android {
+  public final class AndroidBackingTrackSynthOutput implements alphaTab.synth.IBackingTrackSynthOutput {
+    ctor public AndroidBackingTrackSynthOutput(context: android.content.Context, synthInvoke: kotlin.jvm.functions.Function1<? super kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.Unit>);
+    method public activate(): void;
+    method public addSamples(samples: alphaTab.core.ecmaScript.Float32Array): void;
+    method public destroy(): void;
+    method public suspend enumerateOutputDevices(_: kotlin.coroutines.Continuation<? super alphaTab.collections.List<alphaTab.synth.ISynthOutputDevice>>): Object?;
+    method public suspend getOutputDevice(_: kotlin.coroutines.Continuation<? super alphaTab.synth.ISynthOutputDevice?>): Object?;
+    method public loadBackingTrack(backingTrack: alphaTab.model.BackingTrack): void;
+    method public open(bufferTimeInMilliseconds: double): void;
+    method public pause(): void;
+    method public play(): void;
+    method public resetSamples(): void;
+    method public seekTo(time: double): void;
+    method public setMasterVolume(_: double): void;
+    method public suspend setOutputDevice(device: alphaTab.synth.ISynthOutputDevice?, _: kotlin.coroutines.Continuation<? super kotlin.Unit>): Object?;
+    method public setPlaybackRate(_: double): void;
+    property public backingTrackDuration: double;
+    property public masterVolume: double;
+    property public playbackRate: double;
+    property public ready: alphaTab.IEventEmitter;
+    property public sampleRate: double;
+    property public sampleRequest: alphaTab.IEventEmitter;
+    property public samplesPlayed: alphaTab.IEventEmitterOfT<Double>;
+    property public timeUpdate: alphaTab.IEventEmitterOfT<Double>;
+    field public static final Companion: alphaTab.platform.android.AndroidBackingTrackSynthOutput.Companion;
+  }
+  public static final class AndroidBackingTrackSynthOutput.Companion {
+  }
+  public final class AndroidCanvasKt {
+    method public static setMusicFont(_: android.graphics.Typeface): void;
+    property public static CustomTypeFaces: java.util.HashMap<String, android.graphics.Typeface>;
+    property public static HangingAsPercentOfAscent: int;
+    property public static MusicFont: android.graphics.Typeface;
+    property public static MusicFontSize: int;
+    field public static final HangingAsPercentOfAscent: int = 80; // 0x50
+    field public static MusicFont: android.graphics.Typeface;
+    field public static final MusicFontSize: int = 34; // 0x22
+  }
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP) public final class AndroidRenderImages implements alphaTab.platform.hosted.IRenderImageAdapter {
+    method public create(result: alphaTab.rendering.RenderFinishedEventArgs): alphaTab.platform.android.RenderedBitmap?;
+    method public discard(result: alphaTab.rendering.RenderFinishedEventArgs): void;
+    method public draw(canvas: android.graphics.Canvas, image: Object?, left: float, top: float, width: float, height: float, coordinateScale: float, isStale: boolean): void;
+    method public release(image: Object?): void;
+    field public static final INSTANCE: alphaTab.platform.android.AndroidRenderImages;
+  }
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP) public final class RenderedBitmap {
+    property public bitmap: android.graphics.Bitmap;
+    property public renderScale: float;
+  }
+}
+package alphaTab.synth {
+  public final class AudioTrackSynthDevice implements alphaTab.synth.ISynthAudioDevice {
+    ctor public AudioTrackSynthDevice(context: android.content.Context, sink: alphaTab.synth.SynthAudioSink, sampleRate: int);
+    method public close(): void;
+    method public suspend enumerateOutputDevices(_: kotlin.coroutines.Continuation<? super alphaTab.collections.List<alphaTab.synth.ISynthOutputDevice>>): Object?;
+    method public suspend getOutputDevice(_: kotlin.coroutines.Continuation<? super alphaTab.synth.ISynthOutputDevice?>): Object?;
+    method public suspend setOutputDevice(device: alphaTab.synth.ISynthOutputDevice?, _: kotlin.coroutines.Continuation<? super kotlin.Unit>): Object?;
+  }
+}

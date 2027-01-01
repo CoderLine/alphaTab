@@ -129,6 +129,35 @@ jobs:
           path: ${{ env.WEB_DIST_PATHS }}
           key: ${{ needs.build_web.outputs.dist_cache_key }}
 
+  # check_api in build.yml compares the files
+  list_api:
+    name: List API (Web)
+    needs: build_web
+    if: >-
+      (contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack'))
+      && !inputs.pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          workspaces: -w packages/tooling
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      - run: npm run generate-api-web
+      - uses: actions/upload-artifact@v7
+        with:
+          name: api-pending-web
+          path: api/pending
+          if-no-files-found: error
+          retention-days: 1
+
   # the test jobs test the sources through the tsconfig path aliases, the bundlers test the packages of build_web
   test_alphatab:
     name: Test Web (alphaTab)

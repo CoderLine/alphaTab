@@ -1,0 +1,3 @@
+api/next/web/*.api text eol=lf linguist-language=TypeScript
+api/next/dotnet/*.api text eol=lf linguist-language=C#
+api/next/kotlin/*.api text eol=lf linguist-language=Kotlin
