@@ -363,7 +363,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     private _currentType: cs.NamedTypeDeclaration | undefined = undefined;
     protected writeClassDeclaration(d: cs.ClassDeclaration) {
-        const outerType = this._currentType;
         this._currentType = d;
         this.writeDocumentation(d);
         this.writeAttributes(d);
@@ -378,7 +377,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.writeMember(m);
             }
             this.endBlock();
-            this._currentType = outerType;
+            this._currentType = undefined;
             return;
         }
 
@@ -513,7 +512,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
 
         this.endBlock();
-        this._currentType = outerType;
+        this._currentType = undefined;
     }
 
     protected writeAttribute(a: cs.Attribute): void {
@@ -1174,7 +1173,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                         if (this._getContainerTypeName(typeArguments[0]) === 'Double') {
                             this.write('alphaTab.collections.DoubleList');
                         } else {
-                            this.write('listOf<');
+                            this.write('alphaTab.collections.SimpleIterable<');
                             this.writeType(typeArguments[0]);
                             this.write('>');
                         }
@@ -1273,9 +1272,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.writeType(expr.type);
         }
 
-        if (!expr.isEnum) {
-            this.write('::class');
-        }
+        this.write('::class');
     }
 
     protected writePrefixUnaryExpression(expr: cs.PrefixUnaryExpression) {
@@ -2297,20 +2294,11 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     protected override writeIsExpression(expr: cs.IsExpression) {
-        const set = 'alphaTab.core.ecmaScript.Set';
-        const isSet = cs.isTypeReference(expr.type) && expr.type.reference === set;
-        const isGrouped = isSet || expr.parent?.nodeType === cs.SyntaxKind.CaseClause;
-        if (isGrouped) {
+        if (expr.parent?.nodeType === cs.SyntaxKind.CaseClause) {
             this.write('(');
         }
         super.writeIsExpression(expr);
-        if (isSet) {
-            // the set of numbers is a class of its own
-            this.write(' || ');
-            this.writeExpression(expr.expression);
-            this.write(' is alphaTab.core.ecmaScript.DoubleSet');
-        }
-        if (isGrouped) {
+        if (expr.parent?.nodeType === cs.SyntaxKind.CaseClause) {
             this.write(')');
         }
     }

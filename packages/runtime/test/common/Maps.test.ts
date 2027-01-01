@@ -259,7 +259,7 @@ describe('RuntimeMapTests', () => {
         expect(count).toBe(4);
         const names = new Set<string>(['b', 'a']);
         const sorted = Array.from(names);
-        sorted.sort((a, b) => a.charCodeAt(0) - b.charCodeAt(0));
+        sorted.sort((a, b) => a.localeCompare(b));
         expect(sorted.join('')).toBe('ab');
         expect(Array.from(names.values()).join('')).toBe('ba');
         expect(Array.from(names.keys()).join('')).toBe('ba');

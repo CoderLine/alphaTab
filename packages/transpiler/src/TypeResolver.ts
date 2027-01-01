@@ -99,7 +99,7 @@ export default class TypeResolver {
             if (typeNode.operator === ts.SyntaxKind.KeyOfKeyword) {
                 // `keyof typeof EnumType` is consumed by the special-case
                 // enum bracket-access path in CSharpAstTransformer
-                // (Enum[string] -> Enums.byName); the synthesized
+                // (Enum[string] -> TypeHelper.parseEnum); the synthesized
                 // keyof type itself is never emitted there. For every
                 // other shape, emitting `string` silently is wrong (TS
                 // would have narrowed to a string-literal union).

@@ -5,7 +5,7 @@ import { NumericConversion } from '../numeric/NumericConversion';
 import { createLazyTypeRef, tryCreateEnumAccess } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import * as ts from '../typescript';
-import { wrapIntoCastToTargetType } from './ExprHelpers';
+import { makeMemberAccess, wrapIntoCastToTargetType } from './ExprHelpers';
 
 export function visitNullLiteral(_state: AstTransformer, parent: cs.Node, expression: ts.NullLiteral) {
     return csf.nullLiteral(parent, expression);
@@ -59,27 +59,21 @@ export function visitRegularExpressionLiteral(
     parent: cs.Node,
     expression: ts.RegularExpressionLiteral
 ) {
-    const end = expression.text.lastIndexOf('/');
-    const source = expression.text.substring(1, end);
-    const flags = expression.text.substring(end + 1);
-    if (!state.context.layout.isTest(expression.getSourceFile().fileName) && !isSharedPattern(source, flags)) {
-        state.context.addTsNodeDiagnostics(
-            expression,
-            'C# and Kotlin only support patterns of characters, classes such as [^a-z], groups and +, with the flag g',
-            ts.DiagnosticCategory.Error
-        );
-    }
+    // AlphaTab.Core.TypeHelper.CreateRegex(expr)
+    const csExpr = csf.invocation(parent, {} as cs.Expression, [], expression);
 
-    const regExp = csf.newExpression(parent, null!, [], expression);
-    regExp.type = csf.typeReference(regExp, state.context.makeTypeName(AlphaTabCore.regExp));
-    regExp.arguments = [csf.stringLiteral(regExp, source, expression), csf.stringLiteral(regExp, flags, expression)];
-    return regExp;
-}
+    const parts = expression.text.split('/');
+    csExpr.expression = makeMemberAccess(
+        state,
+        csExpr,
+        state.context.makeTypeName(AlphaTabCore.typeHelper),
+        state.context.toMethodNameCase('createRegex')
+    );
+    csExpr.arguments.push(csf.stringLiteral(csExpr, parts[1], expression));
 
-/** Whether the search gives the same matches on all platforms: no escapes, and nothing that can match an empty text. */
-function isSharedPattern(source: string, flags: string): boolean {
-    const part = String.raw`(?:[^\\^$.*+?()[\]{}|]|\[\^?(?:(?!&&)[^\\[\]])+\])\+?`;
-    return new RegExp(`^(?:${part}|\\((?:${part})+\\))+$`).test(source) && /^g?$/.test(flags);
+    csExpr.arguments.push(csf.stringLiteral(csExpr, parts[2], expression));
+
+    return csExpr;
 }
 
 export function visitNoSubstitutionTemplateLiteral(
@@ -248,10 +242,7 @@ export function visitArrayLiteralExpression(
         values: []
     } as cs.ArrayCreationExpression;
 
-    let contextual = state.context.types.getContextualType(expression);
-    if (contextual && (contextual.flags & ts.TypeFlags.Unknown) !== 0) {
-        contextual = type;
-    }
+    const contextual = state.context.types.getContextualType(expression);
     if (
         !contextual ||
         !state.context.types.getSymbolOfType(contextual) ||

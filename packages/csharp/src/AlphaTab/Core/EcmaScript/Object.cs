@@ -1,19 +1,21 @@
+﻿﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using AlphaTab.Collections;
 
 namespace AlphaTab.Core.EcmaScript;
 
-internal static class Object
+internal class Object
 {
-    public static IList<object> Values(Type type)
+    public static IList<object> Values(System.Type type)
     {
-        return Enums.Values(type).ToArray();
+        return type.IsEnum
+            ? Enum.GetValues(type).Cast<int>().Select(v => (object)(double)v).ToArray()
+            : throw new ArgumentException($"Type {type} is not an enum");
     }
 
     public static IList<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(

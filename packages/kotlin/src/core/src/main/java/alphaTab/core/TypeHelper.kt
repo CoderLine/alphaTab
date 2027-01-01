@@ -2,17 +2,42 @@
 
 package alphaTab.core
 
+import alphaTab.AlphaTabError
+import alphaTab.AlphaTabErrorType
+import alphaTab.core.ecmaScript.RegExp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
+import kotlin.reflect.KClass
 
 typealias Disposable = AutoCloseable
 
 internal class TypeHelper {
     companion object {
+        public fun createRegex(pattern: String, flags: String): RegExp {
+            return RegExp(pattern, flags)
+        }
+
+        public inline fun <reified T : Enum<T>> parseEnum(
+            value: String,
+            @Suppress("UNUSED_PARAMETER") type: KClass<T>
+        ): T {
+            return parseEnum(value, enumValues<T>())
+        }
+
+        public fun <T : Enum<T>> parseEnum(value: String, values: Array<T>): T {
+            val valueLower = value.lowercase()
+            for (e in values) {
+                if (valueLower.equals(e.name, true)) {
+                    return e
+                }
+            }
+            throw AlphaTabError(AlphaTabErrorType.General, "Could not parse enum value '$value'")
+        }
+
         public fun isTruthy(s: String?): Boolean {
             contract { returns(true) implies (s != null) }
             return s != null && s.isNotEmpty()
@@ -48,9 +73,18 @@ internal class TypeHelper {
                 is IAlphaTabEnum -> "number"
 
                 null -> "undefined"
-                is Function<*> -> "function"
                 else -> "object"
             }
+        }
+
+        @Suppress("NOTHING_TO_INLINE")
+        public inline fun <T> setInitializer(vararg values: T): Iterable<T> {
+            return values.asIterable()
+        }
+
+        @Suppress("NOTHING_TO_INLINE")
+        public inline fun <T> mapInitializer(vararg values: T): Iterable<T> {
+            return values.asIterable();
         }
 
         public fun <T> suspendToDeferred(block: suspend CoroutineScope.() -> T): kotlinx.coroutines.Deferred<T> {
@@ -96,15 +130,30 @@ internal class TypeHelper {
             }
         }
 
-        fun unknownToNumber(v: Any?): Double = when (v) {
-            is Number -> v.toDouble()
-            is IAlphaTabEnum -> v.toDouble()
-            is UByte -> v.toDouble()
-            is UShort -> v.toDouble()
-            is UInt -> v.toDouble()
-            is ULong -> v.toDouble()
-            null -> throw ClassCastException("Cannot cast null to number")
-            else -> throw ClassCastException("Cannot cast ${v.javaClass.name} to number")
+        fun unknownToNumber(v: Any?): Double {
+            when (v) {
+                null -> {
+                    throw ClassCastException("Cannot cast null to number")
+                }
+
+                is Int -> {
+                    return v.toDouble()
+                }
+
+                is Double -> {
+                    return v
+                }
+
+                is IAlphaTabEnum -> {
+                    return v.toDouble()
+                }
+
+                else -> {
+                    throw ClassCastException(
+                        "Cannot cast ${v.javaClass.name} to number"
+                    )
+                }
+            }
         }
     }
 }

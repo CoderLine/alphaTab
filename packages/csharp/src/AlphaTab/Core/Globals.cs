@@ -1,6 +1,7 @@
-using System;
-using System.Threading.Tasks;
+﻿using System;
 using System.Diagnostics;
+using System.Globalization;
+using System.Threading.Tasks;
 
 namespace AlphaTab.Core;
 
@@ -11,10 +12,19 @@ internal static class Globals
     public const double Infinity = double.PositiveInfinity;
     public const double NaN = double.NaN;
 
+
     public static void SetImmediate(Action action)
     {
         action();
     }
+
+
+
+
+
+
+
+
 
     public static void SetTimeout(Action action, double timeout)
     {

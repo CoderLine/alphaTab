@@ -3,66 +3,123 @@
 
 package alphaTab.core
 
+import alphaTab.collections.List
+import alphaTab.core.ecmaScript.RegExp
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import alphaTab.collections.List
-import alphaTab.core.ecmaScript.RegExp
+import java.nio.charset.Charset
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.suspendCoroutine
 
-internal fun String.substr(start: Double, length: Double = Double.POSITIVE_INFINITY): String =
-    Texts.substr(this, start, length)
+internal fun String.substr(startIndex: Double, length: Double = Double.POSITIVE_INFINITY): String {
+    return Texts.substr(this, startIndex, length)
+}
 
-internal fun String.substring(start: Double, end: Double = Double.POSITIVE_INFINITY): String =
-    Texts.substring(this, start, end)
-
-internal fun String.charAt(index: Double): String = Texts.charAt(this, index)
-
-internal inline fun String.charCodeAt(index: Double): Double = Texts.charCodeAt(this, index)
-
-internal inline operator fun String.get(index: Double): Char = this[index.toInt()]
-
-internal fun String.indexOfInDouble(item: String, start: Double = 0.0): Double =
-    Texts.indexOf(this, item, start).toDouble()
-
-internal inline fun String.lastIndexOfInDouble(item: String): Double = this.lastIndexOf(item, this.length).toDouble()
-
-internal fun String.splitBy(separator: String): List<String> = Texts.split(this, separator)
-
-internal fun String.replaceAll(before: String, after: String): String = Texts.replaceAll(this, before, after)
-
-internal fun String.repeat(count: Double): String = Texts.repeat(this, count)
-
-internal fun String.padStart(length: Double, pad: String): String = Texts.padStart(this, length, pad)
-
-// the next two take the place of functions of Kotlin with other rules
-internal fun String.trim(): String = Texts.trim(this)
-
-internal fun String.trimEnd(): String = Texts.trimEnd(this)
+internal fun String.splitBy(separator: String): List<String> {
+    return Texts.split(this, separator)
+}
 
 internal fun String.splitBy(pattern: RegExp): List<String> {
     return pattern.split(this)
 }
 
-internal fun String.replace(pattern: RegExp, replacement: String): String = pattern.replace(this) { _, _ -> replacement }
+internal fun String.replace(pattern: RegExp, replacement: String): String {
+    return pattern.replace(this) { _, _ -> replacement }
+}
 
-internal fun String.replace(pattern: RegExp, replacer: (match: String, group: String) -> String): String =
-    pattern.replace(this, replacer)
+internal fun String.replace(
+    pattern: RegExp,
+    replacement: (match: String, group1: String) -> String
+): String {
+    return pattern.replace(this, replacement)
+}
+internal fun String.replace(
+    pattern: RegExp,
+    replacement: (match: String) -> String
+): String {
+    return pattern.replace(this) { match, _ -> replacement(match) }
+}
 
-internal fun Double.toInvariantString(radix: Double): String = Numbers.toRadix(this, radix)
+internal fun String.indexOfInDouble(item: String, startIndex: Double = 0.0): Double {
+    return Texts.indexOf(this, item, startIndex).toDouble()
+}
 
-internal fun Double.toInvariantString(): String = Numbers.toText(this)
+internal fun Double.toInvariantString(base: Double): String {
+    return Numbers.toRadix(this, base)
+}
 
-internal inline fun Int.toInvariantString(): String = this.toString()
+internal fun Double.toInvariantString(): String {
+    return Numbers.toText(this)
+}
+
+internal inline fun Int.toInvariantString(): String {
+    return this.toString()
+}
 
 internal inline fun IAlphaTabEnum.toInvariantString(): String {
     return this.value.toString()
 }
 
-internal fun String.replaceAll(search: RegExp, replacer: (match: String) -> String): String =
-    search.replace(this) { match, _ -> replacer(match) }
+internal inline fun Double.toFixed(decimals: Double): String {
+    return String.format("%.${decimals.toInt()}f", this);
+}
+
+internal inline fun String.lastIndexOfInDouble(item: String): Double {
+    return this.lastIndexOf(item).toDouble()
+}
+
+internal inline fun String.localeCompare(other: String): Double {
+    return this.compareTo(other).toDouble()
+}
+
+internal inline operator fun Double.plus(str: String): String {
+    return this.toInvariantString() + str
+}
+
+internal fun String.charAt(index: Double): String {
+    return Texts.charAt(this, index)
+}
+
+internal inline fun String.charCodeAt(index: Int): Double {
+    return this[index].code.toDouble()
+}
+
+internal inline fun String.charCodeAt(index: Double): Double {
+    return Texts.charCodeAt(this, index)
+}
+
+internal inline fun String.split(delimiter: String): List<String> {
+    return alphaTab.core.ecmaScript.Array.from(this.split(delimiters = arrayOf(delimiter), ignoreCase = false, limit = 0))
+}
+
+internal fun String.substring(startIndex: Double, endIndex: Double = Double.POSITIVE_INFINITY): String {
+    return Texts.substring(this, startIndex, endIndex)
+}
+
+internal inline operator fun String.get(index: Double): Char {
+    return this[index.toInt()]
+}
+
+internal fun String.replaceAll(before: String, after: String): String {
+    return Texts.replaceAll(this, before, after)
+}
+
+internal inline fun String.replaceAll(search: RegExp, after: String): String {
+    return this.replace(search, after)
+}
+
+internal inline fun String.replaceAll(
+    search: RegExp,
+    noinline replacement: (match: String) -> String
+): String {
+    return this.replace(search, replacement)
+}
 
 internal inline fun IAlphaTabEnum.toDouble(): Double {
     return this.value.toDouble()
@@ -105,12 +162,27 @@ internal fun Any?.toDouble(): Double {
     throw ClassCastException("Cannot cast ${this::class.simpleName} to double")
 }
 
+internal fun Any?.toLong(): Long {
+    if (this is Long) {
+        return this
+    }
+    if (this == null) {
+        throw ClassCastException("Cannot cast null to long")
+    }
+    throw ClassCastException("Cannot cast ${this::class.simpleName} to long")
+}
+
 internal inline fun Int?.toDouble(): Double? {
     return this?.toDouble()
 }
 
 internal class Globals {
     companion object {
+        val console = Console()
+
+        const val Infinity: Double = Double.POSITIVE_INFINITY
+        const val NaN: Double = Double.NaN
+
         inline fun setImmediate(action: () -> Unit) {
             action()
         }
@@ -122,11 +194,6 @@ internal class Globals {
                 action()
             }
         }
-
-        val console = Console()
-
-        const val Infinity: Double = Double.POSITIVE_INFINITY
-        const val NaN: Double = Double.NaN
 
         val performance = Performance()
     }
@@ -145,28 +212,6 @@ internal fun List<Char>.toCharArray(): CharArray {
         result[index++] = element
     }
     return result
-}
-
-internal inline fun <reified T> List<T>.spread(): Array<T> {
-    return Array(count) { getAt(it) }
-}
-
-internal fun <T> List<T?>.filterNotNull(): List<T> {
-    val result = List<T>()
-    for (item in this) {
-        if (item != null) {
-            result.add(item)
-        }
-    }
-    return result
-}
-
-internal inline fun Iterable<Double>.spread(): DoubleArray {
-    return this.toList().toDoubleArray()
-}
-
-internal inline fun <reified T> Iterable<T>.spread(): kotlin.Array<T> {
-    return this.toList().toTypedArray()
 }
 
 /**
@@ -241,28 +286,66 @@ internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) ->
     return this
 }
 
+internal fun String.repeat(count: Double): String {
+    return Texts.repeat(this, count)
+}
+
+internal fun String.padStart(length: Double, pad: String): String {
+    return Texts.padStart(this, length, pad)
+}
+
+// The next two take the place of functions of Kotlin with another idea of white space.
+internal fun String.trim(): String {
+    return Texts.trim(this)
+}
+
+internal fun String.trimEnd(): String {
+    return Texts.trimEnd(this)
+}
+
+internal val Throwable.stack: String
+    get() = this.stackTraceToString()
+
+internal inline fun <reified T> List<T>.spread(): Array<T> {
+    return Array(count) { getAt(it) }
+}
+
+internal fun <T> List<T?>.filterNotNull(): List<T> {
+    val result = List<T>()
+    for (item in this) {
+        if (item != null) {
+            result.add(item)
+        }
+    }
+    return result
+}
+
+internal inline fun Iterable<Double>.spread(): DoubleArray {
+    return this.toList().toDoubleArray()
+}
+
+internal inline fun <reified T> Iterable<T>.spread(): kotlin.Array<T> {
+    return this.toList().toTypedArray()
+}
+
+internal class IteratorIterable<T>(private val iterator: Iterator<T>) : Iterable<T> {
+    override fun iterator(): Iterator<T> {
+        return iterator
+    }
+}
+
+internal inline fun Iterator<Double>.spread(): DoubleArray {
+    return IteratorIterable(this).toList().toDoubleArray()
+}
+
+internal inline fun <reified T> Iterator<T>.spread(): kotlin.Array<T> {
+    return IteratorIterable(this).toList().toTypedArray()
+}
+
 internal inline fun Throwable.cause(): Throwable? {
     return this.cause
 }
 
 internal inline fun Throwable.stack(): String {
     return this.stackTraceToString()
-}
-
-internal inline fun Double.toFixed(decimals: Double): String {
-    return String.format("%.${decimals.toInt()}f", this);
-}
-
-internal inline fun String.localeCompare(other: String): Double {
-    return this.compareTo(other).toDouble()
-}
-
-internal fun Any?.toLong(): Long {
-    if (this is Long) {
-        return this
-    }
-    if (this == null) {
-        throw ClassCastException("Cannot cast null to long")
-    }
-    throw ClassCastException("Cannot cast ${this::class.simpleName} to long")
 }

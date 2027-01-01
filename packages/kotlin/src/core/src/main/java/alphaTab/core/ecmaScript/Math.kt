@@ -111,5 +111,9 @@ internal class Math {
         public fun atan(d: Double): Double {
             return kotlin.math.atan(d);
         }
+
+        public fun atan2(x: Double, y: Double): Double {
+            return kotlin.math.atan2(x, y);
+        }
     }
 }

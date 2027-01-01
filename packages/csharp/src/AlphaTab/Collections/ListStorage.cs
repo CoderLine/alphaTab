@@ -119,6 +119,14 @@ internal static class ListStorage
         }
     }
 
+    /// <summary>
+    /// <c>list.splice(start, deleteCount, ...items)</c>
+    /// </summary>
+    public static IList<T> Splice<T>(this IList<T> list, double start, double deleteCount, IEnumerable<T> items)
+    {
+        return list.Splice(start, deleteCount, Lists.From(items).ToArray());
+    }
+
     public static void SpliceWithoutResult<T>(this IList<T> list, double start, double deleteCount, IEnumerable<T> items)
     {
         list.SpliceWithoutResult(start, deleteCount, Lists.From(items).ToArray());

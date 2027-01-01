@@ -4,12 +4,20 @@ import alphaTab.core.Texts
 
 internal class CoreString {
     companion object {
-        public fun fromCharCode(code: Double): String = Texts.fromCharCode(code)
+        public fun fromCharCode(code: Double): String {
+            return Texts.fromCharCode(code)
+        }
 
-        public fun fromCharCode(vararg codes: Double): String = codes.joinToString("") { Texts.fromCharCode(it) }
+        public fun fromCharCode(vararg codes: Double): String {
+            return codes.joinToString("") { Texts.fromCharCode(it) }
+        }
 
-        public fun fromCodePoint(code: Double): String = Texts.fromCodePoint(code)
+        public fun fromCodePoint(code: Double): String {
+            return Texts.fromCodePoint(code)
+        }
 
-        public fun fromCodePoint(vararg codes: Double): String = codes.joinToString("") { Texts.fromCodePoint(it) }
+        public fun fromCodePoint(vararg code: Double): String {
+            return code.joinToString("") { Texts.fromCodePoint(it) }
+        }
     }
 }

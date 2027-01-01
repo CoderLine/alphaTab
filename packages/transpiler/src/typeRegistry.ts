@@ -59,9 +59,6 @@ export const AlphaTabCore = {
     coreEntryFile: 'alphatab.core.ts',
     /** Fully-qualified TypeHelper used for boolean/numeric coercions and the `in`/`is` helpers. */
     typeHelper: 'alphaTab.core.TypeHelper',
-    /** The members of an enum type by name and by number. */
-    enums: 'alphaTab.core.Enums',
-    regExp: 'alphaTab.core.ecmaScript.RegExp',
     /** The rules for indexes in the shared runtime. */
     positions: 'alphaTab.core.Positions',
     /** Marker interface used by record-shaped classes during emit. */

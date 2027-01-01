@@ -1,4 +1,4 @@
-namespace AlphaTab.Core.EcmaScript;
+﻿namespace AlphaTab.Core.EcmaScript;
 
 internal static class Number
 {
@@ -15,14 +15,24 @@ internal static class Number
         return !double.IsNaN(v) && !double.IsInfinity(v) && System.Math.Floor(v) == v;
     }
 
-    public static double ParseInt(string s, double radix = 0)
+    public static double ParseInt(char c)
     {
-        return Numbers.ParseInt(s, radix);
+        return ParseInt(c.ToString());
     }
 
-    public static double ParseInt(char c, int radix)
+    public static double ParseInt(string s)
+    {
+        return ParseInt(s, 0);
+    }
+
+    public static double ParseInt(char c, double radix)
     {
         return ParseInt(c.ToString(), radix);
+    }
+
+    public static double ParseInt(string s, double radix)
+    {
+        return Numbers.ParseInt(s, radix);
     }
 
     public static double ParseFloat(string s)

@@ -259,7 +259,7 @@ class TestPlatformPartials {
         }
 
         internal inline fun <reified T : Enum<T>> enumValues(
-            @Suppress("UNUSED_PARAMETER") type: Any?
+            @Suppress("UNUSED_PARAMETER") type: KClass<T>
         ): alphaTab.collections.List<T> {
             return alphaTab.collections.List(*enumValues<T>())
         }

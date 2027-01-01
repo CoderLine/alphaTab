@@ -95,6 +95,10 @@ internal class Object {
             return entries
         }
 
-        fun values(type: Any?): List<Any> = List(*alphaTab.core.Enums.values(type)).map<Any> { v -> v.value.toDouble() }
+        inline fun <reified T : Enum<T>> values(@Suppress("UNUSED_PARAMETER") type: KClass<T>): List<Any> {
+            return List(*enumValues<T>()).map<Any> { v ->
+                (v as IAlphaTabEnum).value.toDouble()
+            }
+        }
     }
 }

@@ -92,6 +92,10 @@ internal static class Math
     {
         return System.Math.Atan(a);
     }
+    public static double Atan2(double y, double x)
+    {
+        return System.Math.Atan2(y, x);
+    }
 
     public static double Log2(double d)
     {
@@ -131,14 +135,14 @@ internal static class Math
         return unchecked(Numbers.ToInt32(a) * Numbers.ToInt32(b));
     }
 
+    /// <summary>
+    /// Rounds to the nearest single-precision value (ECMAScript Math.fround).
+    /// </summary>
     public static double Trunc(double d)
     {
         return System.Math.Truncate(d);
     }
 
-    /// <summary>
-    /// Rounds to the nearest single-precision value (ECMAScript Math.fround).
-    /// </summary>
     public static double Fround(double d)
     {
         return (float)d;

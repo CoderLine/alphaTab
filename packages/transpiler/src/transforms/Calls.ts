@@ -23,7 +23,6 @@ import { warnBoxedResult } from './UnboxedResults';
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
     warnBoxedResult(state, expression);
     _warnSortWithoutComparison(state, expression);
-    _checkReplacement(state, expression);
     if (isBind(state, expression)) {
         return state.visitExpression(parent, (expression.expression as ts.PropertyAccessExpression).expression);
     }
@@ -105,6 +104,7 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     const callExpression = csf.invocation(parent, {} as cs.Expression, [], expression);
     callExpression.nullSafe = !!expression.questionDotToken;
 
+    // chai
     if (ts.isIdentifier(expression.expression) && (expression.expression as ts.Identifier).text === 'expect') {
         callExpression.expression = csf.identifier(
             callExpression,
@@ -529,7 +529,7 @@ export function visitElementAccessExpression(
     expression: ts.ElementAccessExpression
 ) {
     // Enum[enumValue] => value.toString()
-    // Enum[string] => Enums.byName<Type>(value, Type)
+    // Enum[string] => TypeHelper.parseEnum<Type>(value, Type)
     if (isEnumFromOrToString(state, expression)) {
         const elementType = state.context.types.getTypeAtLocation(expression);
 
@@ -557,8 +557,8 @@ export function visitElementAccessExpression(
         callExpr.expression = makeMemberAccess(
             state,
             callExpr,
-            state.context.makeTypeName(AlphaTabCore.enums),
-            state.context.toMethodNameCase('byName')
+            state.context.makeTypeName(AlphaTabCore.typeHelper),
+            state.context.toMethodNameCase('parseEnum')
         );
 
         const enumType = state.context.types.getTypeAtLocation(expression.expression);
@@ -574,8 +574,7 @@ export function visitElementAccessExpression(
 
         const typeOf: cs.TypeOfExpression = {
             nodeType: cs.SyntaxKind.TypeOfExpression,
-            parent: callExpr,
-            isEnum: true
+            parent: callExpr
         };
         typeOf.type = createLazyTypeRef(
             state.context,
@@ -744,19 +743,14 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
                             parent: parent,
                             nodeType: cs.SyntaxKind.TypeOfExpression,
                             tsNode: expression,
-                            expression: identifier,
-                            isEnum:
-                                (state.context.types.getAliasedSymbol(identifier.tsSymbol).flags &
-                                    ts.SymbolFlags.Enum) !==
-                                0
+                            expression: identifier
                         } as cs.TypeOfExpression;
                     case ts.SymbolFlags.RegularEnum:
                         return {
                             parent: parent,
                             nodeType: cs.SyntaxKind.TypeOfExpression,
                             tsNode: expression,
-                            expression: identifier,
-                            isEnum: true
+                            expression: identifier
                         } as cs.TypeOfExpression;
                 }
                 break;
@@ -822,6 +816,8 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
                 case 'trimEnd':
                 case 'trimRight':
                     return 'TrimSpaceEnd';
+                case 'trimLeft':
+                    return 'TrimStart';
                 case 'substring':
                     return 'SubstringIndex';
                 case 'split':
@@ -954,25 +950,7 @@ function _warnSortWithoutComparison(state: AstTransformer, expression: ts.CallEx
         state.context.addWarning(
             expression,
             'sort-without-comparison',
-            '`sort` without a comparison orders a list by text, also numbers: 10 comes before 9, and a typed array by value. Write `sort((a, b) => a - b)` for numbers. For texts it is the only order all languages have: ignore the warning there'
-        );
-    }
-}
-
-/** `text.replaceAll('a', '$&')`: only JavaScript gives a `$` in the replacement a meaning. */
-function _checkReplacement(state: AstTransformer, expression: ts.CallExpression): void {
-    const [, after] = expression.arguments;
-    if (
-        ts.isPropertyAccessExpression(expression.expression) &&
-        ['replace', 'replaceAll'].includes(expression.expression.name.text) &&
-        after &&
-        ts.isStringLiteral(after) &&
-        /\$[$&`'\d<]/.test(after.text)
-    ) {
-        state.context.addTsNodeDiagnostics(
-            after,
-            "C# and Kotlin insert the replacement as it is, without patterns such as $$, $&, $1, $` and $'",
-            ts.DiagnosticCategory.Error
+            '`sort` without a comparison orders a list by text, also numbers: 10 comes before 9, and a typed array by value. Write `sort((a, b) => a - b)` for numbers or `sort((a, b) => a.localeCompare(b))` for texts'
         );
     }
 }

@@ -3,7 +3,9 @@ package alphaTab.io
 import alphaTab.AlphaTabError
 import alphaTab.AlphaTabErrorType
 import alphaTab.collections.Map
+import alphaTab.core.ecmaScript.Number
 import kotlin.jvm.JvmName
+import kotlin.reflect.KClass
 
 internal open class JsonHelperPartials {
     companion object {
@@ -37,7 +39,7 @@ internal open class JsonHelperPartials {
 
 
         public fun <T : Enum<T>> parseEnum(value: String, values: Array<T>): T? {
-            val valueInt = alphaTab.core.Numbers.parseInt(value, 10.0)
+            val valueInt = Number.parseInt(value, 10.0)
             val isNaN = valueInt.isNaN()
             val valueLower = value.lowercase()
             for (e in values) {
@@ -70,7 +72,7 @@ internal open class JsonHelperPartials {
 
         public inline fun <reified T : Enum<T>> parseEnumExact(
             value: String,
-            @Suppress("UNUSED_PARAMETER") type: Any?
+            @Suppress("UNUSED_PARAMETER") type: KClass<T>
         ): T? {
             for (e in enumValues<T>()) {
                 if (value.equals(e.name, true)) {
@@ -83,7 +85,7 @@ internal open class JsonHelperPartials {
 
         public inline fun <reified T : Enum<T>> parseEnum(
             value: Any?,
-            @Suppress("UNUSED_PARAMETER") type: Any?
+            @Suppress("UNUSED_PARAMETER") type: KClass<T>
         ): T? {
             return when (value) {
                 null -> null
