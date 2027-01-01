@@ -208,4 +208,10 @@ export interface RenderingResourcesJson {
      * @since 1.10.0
      */
     tabUnplayableFretColor?: ColorJson;
+    /**
+     * The colour of the additional lyrics, unless the source beat specifies an effects colour.
+     * @defaultValue `rgb(0, 0, 0)`
+     * @since 1.11.0
+     */
+    additionalLyricsColor?: ColorJson;
 }

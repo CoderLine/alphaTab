@@ -773,7 +773,7 @@ function resolveTrackIndexes(score: model.Score, tracks: number[] | 'all' | unde
     return valid && valid.length > 0 ? valid : undefined;
 }
 
-function sameTrackLayout(previous: model.Score | null, next: model.Score): boolean {
+export function sameTrackLayout(previous: model.Score | null, next: model.Score): boolean {
     if (!previous || previous.tracks.length !== next.tracks.length) { return false; }
     return previous.tracks.every((t, i) => t.name === next.tracks[i].name);
 }

@@ -12,6 +12,8 @@ keywords:
   - vocals
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 import { AlphaTab } from '@site/src/components/AlphaTab';
 
 Singers read words and melody together. alphaTab writes every syllable under its note, with as many verses as the song has. The lyrics come with the file, or you write them as plain text and alphaTab spreads them over the notes.
@@ -104,7 +106,107 @@ Lyrics stand below the standard notation staff, or below the tablature when ther
 :4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
 `}</AlphaTab>
 
-The placement belongs to the score. Guitar Pro files bring it along, MusicXML files too when all their lyrics are above the staff. To hide the lyrics of every score in your app, turn off the [notation element](./coverage-toggle-elements) `EffectLyrics`.
+The placement belongs to the score. Guitar Pro files bring it along, MusicXML files too when all their lyrics are above the staff. To hide the displayed parts’ own lyrics in your app, turn off the [notation element](./coverage-toggle-elements) `EffectLyrics`.
+
+## Following another singer {#additional-lyrics}
+
+A drummer can follow the words while counting rests. A backing singer can read the lead singer's words to know when to come in. Try the three combinations on the same backing part. In the [playground](/playground) you find them under **Settings → Lyrics** for your own files.
+
+export const duet = `
+\\track "Backing" \\staff {score} \\lyrics "Here we go"
+r.1 | C4.4 D4.4 E4.2
+\\track "Lead" \\staff {score} \\lyrics "One two three four Sing with me"
+:4 E4 F4 G4 A4 | G4 F4 E4.2
+`;
+
+<Tabs>
+  <TabItem value="own" label="Own lyrics">
+    <AlphaTab tex={duet} tracks={[0]} />
+  </TabItem>
+  <TabItem value="both" label="Both">
+    <AlphaTab tex={duet} tracks={[0]} settings={{ notation: { additionalLyricsTrackIndex: 1 } }} />
+  </TabItem>
+  <TabItem value="lead" label="Lead only">
+    <AlphaTab tex={duet} tracks={[0]} settings={{ notation: { additionalLyricsTrackIndex: 1, elements: new Map([['EffectLyrics', false]]) } }} />
+  </TabItem>
+</Tabs>
+
+Set `notation.additionalLyricsTrackIndex` to the zero-based index of the singer, or leave it at `-1` to turn the feature off. Turn off `EffectLyrics` to show only the singer. This hides the own lyrics of **all** displayed tracks. A missing track, a track without words or a singer already on screen adds no rows.
+
+```js
+api.updateSettings(settings => {
+    settings.notation.additionalLyricsTrackIndex = 1;
+    settings.notation.elements.set(alphaTab.NotationElement.EffectLyrics, false);
+});
+```
+
+The first staff of the singer's track supplies the words. They appear once per system on the first displayed part, with its own verses closest to the staff. Both follow [lyrics placement](#placement). Use `EffectAdditionalLyrics` for independent visibility and font, and `display.resources.additionalLyricsColor` for the color. The default is black. A color on a singer's beat takes precedence.
+
+Each syllable follows the singer's time, even between notes or during a rest. A bar can grow wider to fit the words. A grace note and its main note share one position, so their words join with a hyphen or space. The original syllables stay on the singer's track when you export.
+
+### Choosing a singer in your app {#recipe-for-apps}
+
+The index is a viewing preference. It stays in the settings when you load a new score and has no file or alphaTex representation. Choose again on load. A useful starting point is the track with the most sung syllables. `verse.textSyllableCount` counts only syllables with text, while `verse.syllableCount` also counts empty slots on held notes.
+
+This example offers an automatic choice, a specific track or no additional lyrics. It keeps the part's own lyrics visible when the singer is already displayed. Pass tracks from the current score to `showTracks` and call `lyricsOptionChanged` after changing either option.
+
+```js
+// what the user has selected in the app
+let leadChoice = 'auto';  // 'auto', 'off' or the index of a track
+let replaceOwn = false;   // show the lead singer instead of the own lyrics
+
+// alphaTab shows the lyrics of the first staff
+function countSyllables(track) {
+  return (track.staves[0].lyrics ?? [])
+    .reduce((sum, verse) => sum + verse.textSyllableCount, 0);
+}
+
+function findLeadSinger(score) {
+  let lead = -1;
+  let most = 0;
+  for (const track of score.tracks) {
+    const count = countSyllables(track);
+    if (count > most) {
+      most = count;
+      lead = track.index;
+    }
+  }
+  return lead;
+}
+
+function applyLyricsDisplay(score, tracks) {
+  let lead = leadChoice;
+  if (leadChoice === 'auto') lead = findLeadSinger(score);
+  if (leadChoice === 'off') lead = -1;
+
+  // the own lyrics stay visible if nothing would take their place
+  const leadIsDisplayed = tracks.some(track => track.index === lead);
+  const hideOwn = replaceOwn && lead >= 0 && !leadIsDisplayed;
+
+  const notation = api.settings.notation;
+  notation.additionalLyricsTrackIndex = lead;
+  notation.elements.set(alphaTab.NotationElement.EffectLyrics, !hideOwn);
+  api.updateSettings();
+}
+
+// a new score: go back to the automatic choice, the first render already uses it
+api.scoreLoaded.on(score => {
+  leadChoice = 'auto';
+  applyLyricsDisplay(score, api.tracks);
+});
+
+// the user displays other tracks
+function showTracks(tracks) {
+  applyLyricsDisplay(api.score, tracks);
+  api.renderTracks(tracks);
+}
+
+// the user changes one of the two options
+function lyricsOptionChanged() {
+  applyLyricsDisplay(api.score, api.tracks);
+  api.render();
+}
+```
 
 ## Rendering fonts {#fonts}
 

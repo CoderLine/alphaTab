@@ -388,7 +388,13 @@ export enum NotationElement {
      * The articulation marks on notes: staccato, staccatissimo, tenuto, accent and marcato.
      * @since 1.10.0
      */
-    EffectArticulations = 58
+    EffectArticulations = 58,
+
+    /**
+     * Lyrics of the track selected by {@link NotationSettings.additionalLyricsTrackIndex}.
+     * @since 1.11.0
+     */
+    EffectAdditionalLyrics = 59
 }
 
 /**
@@ -614,6 +620,18 @@ export class NotationSettings {
      * they rise further only where notes or other elements are in the way.
      */
     public slurHeight: number = 5.0;
+
+    /**
+     * The zero-based index of another track whose lyrics to show on the first displayed part.
+     * @since 1.11.0
+     * @category Notation
+     * @defaultValue `-1`
+     * @remarks
+     * Use -1 to turn this off. The lyrics of the first staff are shown. A displayed track, a missing track or one
+     * without lyrics adds nothing.
+     * Choose the index again when loading a new score. The setting stays in effect until you change it.
+     */
+    public additionalLyricsTrackIndex: number = -1;
 
     /**
      * Gets whether the given music notation element should be shown

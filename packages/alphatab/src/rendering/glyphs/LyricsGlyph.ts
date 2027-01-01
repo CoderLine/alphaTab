@@ -20,7 +20,7 @@ export class LyricsGlyph extends EffectGlyph {
     // in staff spaces, MuseScore's default maximum distance between lyric hyphens
     private static readonly _maxHyphenDistance: number = 16;
 
-    private _rows: LyricsRows | null = null;
+    public rows: LyricsRows | null = null;
 
     // the extent of the centred syllables relative to x, and of the held syllables relative to the left edge of
     // the notehead; [+∞, −∞] if there are none
@@ -30,7 +30,7 @@ export class LyricsGlyph extends EffectGlyph {
     private _heldRight: number = -Number.POSITIVE_INFINITY;
 
     // the offset from x to the left edge of the notehead
-    private _heldOffset: number = 0;
+    protected heldOffset: number = 0;
 
     public font: Font;
 
@@ -45,20 +45,20 @@ export class LyricsGlyph extends EffectGlyph {
         const renderer = this.renderer;
         const scoreRenderer = renderer.scoreRenderer;
         const layout = scoreRenderer.layout!;
-        const staff = renderer.bar.staff;
+        const staff = this.beat!.voice.bar.staff;
         let rows = layout.lyricsRows.get(staff);
         if (!rows) {
             const spacing = renderer.settings.display.lyricLinesPaddingBetween;
             rows = LyricsRows.measure(staff, this._measureCanvas(), scoreRenderer.textMeasures, spacing);
             layout.lyricsRows.set(staff, rows);
         }
-        this._rows = rows;
+        this.rows = rows;
 
         this._centredLeft = Number.POSITIVE_INFINITY;
         this._centredRight = -Number.POSITIVE_INFINITY;
         this._heldLeft = Number.POSITIVE_INFINITY;
         this._heldRight = -Number.POSITIVE_INFINITY;
-        this._heldOffset = 0;
+        this.heldOffset = 0;
         const beat = this.beat!;
         const firstSungInBar = beat.lyricsOrdinal === beat.voice.beats[0].lyricsOrdinal;
         let height = 0;
@@ -67,10 +67,10 @@ export class LyricsGlyph extends EffectGlyph {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
-            const index = verse.getSyllableIndex(beat);
+            const index = this.syllableIndex(verse, beat);
             const syllable = verse.getSyllable(index);
             if (syllable.length > 0) {
-                const width = rows.syllableWidth(verse, index);
+                const width = this.syllableWidth(verse, index, beat);
                 const connector = verse.getConnector(index);
                 if (connector === LyricsConnector.Extender) {
                     this._heldLeft = 0;
@@ -86,7 +86,8 @@ export class LyricsGlyph extends EffectGlyph {
                 height = Math.max(height, rows.bottoms[rank]);
             }
             // a hyphen or extender of the previous syllable reaches into this bar
-            if (firstSungInBar && index > 0 && verse.getRunStart(index - 1) >= 0) {
+            const firstIndex = verse.getSyllableIndex(beat);
+            if (firstSungInBar && firstIndex > 0 && verse.getRunStart(firstIndex - 1) >= 0) {
                 this.band!.isLinkedToPrevious = true;
             }
             rank++;
@@ -102,7 +103,7 @@ export class LyricsGlyph extends EffectGlyph {
      */
     public alignHeldSyllables(): void {
         if (this._heldLeft !== Number.POSITIVE_INFINITY) {
-            this._heldOffset = this.renderer.getBeatX(this.beat!, BeatXPosition.OnNotes) - this.x;
+            this.heldOffset = this.beatX(this.renderer, this.beat!, BeatXPosition.OnNotes) - this.x;
         }
     }
 
@@ -118,11 +119,11 @@ export class LyricsGlyph extends EffectGlyph {
 
     // the extent of the syllables relative to x
     private _left(): number {
-        return Math.min(this._centredLeft, this._heldOffset + this._heldLeft);
+        return Math.min(this._centredLeft, this.heldOffset + this._heldLeft);
     }
 
     private _right(): number {
-        return Math.max(this._centredRight, this._heldOffset + this._heldRight);
+        return Math.max(this._centredRight, this.heldOffset + this._heldRight);
     }
 
     /**
@@ -135,7 +136,7 @@ export class LyricsGlyph extends EffectGlyph {
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
         const beat = this.beat!;
-        const baselines = this._rows!.baselines;
+        const baselines = this.rows!.baselines;
         canvas.font = this.font;
         const oldAlign = canvas.textAlign;
         const oldBaseline = canvas.textBaseline;
@@ -145,8 +146,8 @@ export class LyricsGlyph extends EffectGlyph {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
-            const index = verse.getSyllableIndex(beat);
-            const syllable = verse.getSyllable(index);
+            const index = this.syllableIndex(verse, beat);
+            const syllable = this.syllableText(verse, index, beat);
             if (syllable.length > 0) {
                 const held = verse.getConnector(index) === LyricsConnector.Extender;
                 this._paintSyllable(canvas, verse, index, syllable, held, cx + this.x, cy + this.y + baselines[rank]);
@@ -170,7 +171,7 @@ export class LyricsGlyph extends EffectGlyph {
     ): void {
         if (LyricsRows.isElided(syllable)) {
             const scoreRenderer = this.renderer.scoreRenderer;
-            const left = held ? this._heldOffset : -this._rows!.syllableWidth(verse, index) / 2;
+            const left = held ? this.heldOffset : -this.syllableWidth(verse, index, this.beat!) / 2;
             const measureCanvas = this._measureCanvas();
             LyricsRows.fillElided(
                 syllable,
@@ -183,7 +184,7 @@ export class LyricsGlyph extends EffectGlyph {
             );
         } else {
             canvas.textAlign = held ? TextAlign.Left : TextAlign.Center;
-            canvas.fillText(syllable, x + (held ? this._heldOffset : 0), baseline);
+            canvas.fillText(syllable, x + (held ? this.heldOffset : 0), baseline);
         }
     }
 
@@ -195,13 +196,13 @@ export class LyricsGlyph extends EffectGlyph {
 
     private _walkRuns(canvas: ICanvas | null, cx: number, cy: number): void {
         const beat = this.beat!;
-        const baselines = this._rows!.baselines;
+        const baselines = this.rows!.baselines;
         let rank = 0;
         for (const verse of beat.voice.bar.staff.lyrics!) {
             if (verse.voice !== beat.voice.index) {
                 continue;
             }
-            this._walkRun(verse, verse.getSyllableIndex(beat), canvas, cx, cy + this.y + baselines[rank]);
+            this._walkRun(verse, this.syllableIndex(verse, beat), canvas, cx, cy + this.y + baselines[rank]);
             rank++;
         }
     }
@@ -233,12 +234,12 @@ export class LyricsGlyph extends EffectGlyph {
         const syllable = verse.getSyllable(index);
         let start: number;
         if (syllable.length > 0) {
-            const width = this._rows!.syllableWidth(verse, index);
-            start = this.x + (isExtender ? this._heldOffset + width : width / 2) + pad;
+            const width = this.syllableWidth(verse, index, beat);
+            start = this.x + (isExtender ? this.heldOffset + width : width / 2) + pad;
         } else if (continues) {
             start = renderer.beatGlyphsStart;
         } else {
-            start = renderer.getBeatX(beat, BeatXPosition.OnNotes);
+            start = this.beatX(renderer, beat, BeatXPosition.OnNotes);
         }
 
         let walked: BarRendererBase = renderer;
@@ -271,7 +272,7 @@ export class LyricsGlyph extends EffectGlyph {
 
         const offset = walked.x - renderer.x;
         if (isExtender) {
-            const lineEnd = offset + (atSystemEnd ? walked.width : walked.getBeatX(last, BeatXPosition.PostNotes));
+            const lineEnd = offset + (atSystemEnd ? walked.width : this.beatX(walked, last, BeatXPosition.PostNotes));
             if (lineEnd > start) {
                 this._finishExtender(canvas, cx, baseline, start, lineEnd);
             }
@@ -283,12 +284,11 @@ export class LyricsGlyph extends EffectGlyph {
         let anchorStart = continues ? start : this.x;
         let anchorEnd: number;
         if (following !== null) {
-            end = offset + this._syllableLeft(verse, verse.getSyllableIndex(following), following, walked) - pad;
-            const container = walked.getBeatContainer(following)!;
-            anchorEnd = offset + walked.beatGlyphsStart + container.x + container.onTimeX;
+            end = offset + this._syllableLeft(verse, this.syllableIndex(verse, following), following, walked) - pad;
+            anchorEnd = offset + this.anchorX(walked, following);
         } else if (syllable.length > 0) {
             // a word continuing on the next system: one hyphen right after the syllable (Gould p.448)
-            end = start + this._rows!.hyphenWidth;
+            end = start + this.rows!.hyphenWidth;
             anchorStart = start;
             anchorEnd = end;
         } else {
@@ -312,7 +312,7 @@ export class LyricsGlyph extends EffectGlyph {
         anchorStart: number,
         anchorEnd: number
     ): void {
-        const hyphenWidth = this._rows!.hyphenWidth;
+        const hyphenWidth = this.rows!.hyphenWidth;
         if (canvas === null) {
             this.band!.publishSpanRange(start, Math.max(end, start + hyphenWidth));
             return;
@@ -346,7 +346,7 @@ export class LyricsGlyph extends EffectGlyph {
      * The renderer of a beat following the beats of the given renderer, null if the beat is not in the system.
      */
     private static _rendererInSystem(beat: Beat, current: BarRendererBase): BarRendererBase | null {
-        if (beat.voice.bar === current.bar) {
+        if (beat.voice.bar.index === current.bar.index) {
             return current;
         }
         const next = current.nextRenderer;
@@ -354,7 +354,7 @@ export class LyricsGlyph extends EffectGlyph {
             next === null ||
             !next.isFinalized ||
             next.staff !== current.staff ||
-            next.getBeatContainer(beat) === undefined
+            next.bar.index !== beat.voice.bar.index
         ) {
             return null;
         }
@@ -366,11 +366,39 @@ export class LyricsGlyph extends EffectGlyph {
      */
     private _syllableLeft(verse: Lyrics, index: number, beat: Beat, renderer: BarRendererBase): number {
         if (verse.getConnector(index) === LyricsConnector.Extender) {
-            return renderer.getBeatX(beat, BeatXPosition.OnNotes);
+            return this.beatX(renderer, beat, BeatXPosition.OnNotes);
         }
+        return this.anchorX(renderer, beat) - this.syllableWidth(verse, index, beat) / 2;
+    }
+
+    /** The position of a beat, relative to the renderer of its bar. */
+    protected beatX(renderer: BarRendererBase, beat: Beat, position: BeatXPosition): number {
+        return renderer.getBeatX(beat, position);
+    }
+
+    /** The position on which the syllables of a beat are centred, relative to the renderer of its bar. */
+    protected anchorX(renderer: BarRendererBase, beat: Beat): number {
         const container = renderer.getBeatContainer(beat)!;
-        const anchor = renderer.beatGlyphsStart + container.x + container.onTimeX;
-        return anchor - this._rows!.syllableWidth(verse, index) / 2;
+        return renderer.beatGlyphsStart + container.x + container.onTimeX;
+    }
+
+    /** The index of the syllable drawn at a beat. */
+    protected syllableIndex(verse: Lyrics, beat: Beat): number {
+        return verse.getSyllableIndex(beat);
+    }
+
+    protected syllableText(verse: Lyrics, index: number, _beat: Beat): string {
+        return verse.getSyllable(index);
+    }
+
+    protected syllableWidth(verse: Lyrics, index: number, _beat: Beat): number {
+        return this.rows!.syllableWidth(verse, index);
+    }
+
+    /** Moves the glyph to its beat, for glyphs which are not aligned by a band. */
+    public alignToBeat(): void {
+        this.x = this.anchorX(this.renderer, this.beat!);
+        this.alignHeldSyllables();
     }
 
     /**

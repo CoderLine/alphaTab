@@ -273,10 +273,17 @@ export class RenderStaff implements IStaffDisplayContext {
         renderer.reLayout();
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (renderer.bar.isEmpty || renderer.bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
+    }
+
+    private _isEmptyBar(renderer: BarRendererBase): boolean {
+        return (
+            (renderer.bar.isEmpty || renderer.bar.isRestOnly) &&
+            this.system.layout.additionalLyricsBar(this, renderer.bar.index) === null
+        );
     }
 
     private _updateVisibility() {
@@ -327,7 +334,7 @@ export class RenderStaff implements IStaffDisplayContext {
 
         this.barRenderers.push(renderer);
         this.system.layout.registerBarRenderer(this.staffId, renderer);
-        if (bar.isEmpty || bar.isRestOnly) {
+        if (this._isEmptyBar(renderer)) {
             this._emptyBarCount++;
         }
         this._updateVisibility();
@@ -344,7 +351,7 @@ export class RenderStaff implements IStaffDisplayContext {
             r.afterStaffBarReverted();
         }
 
-        if (lastBar.bar.isEmpty || lastBar.bar.isRestOnly) {
+        if (this._isEmptyBar(lastBar)) {
             this._emptyBarCount--;
         }
         this._updateVisibility();

@@ -51,13 +51,14 @@ export function themeColors(theme: UiTheme) {
             barSeparatorColor: color('rgb(221, 221, 238)'),
             barNumberColor: color('rgb(225, 50, 56)'),
             mainGlyphColor: color('rgb(255,255,255)'),
+            additionalLyricsColor: color('rgb(255,255,255)'),
             secondaryGlyphColor: color('rgba(255,255,255,0.4)'),
             scoreInfoColor: color('rgb(255,255,255)')
         };
     }
-    const { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, secondaryGlyphColor, scoreInfoColor } =
+    const { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, additionalLyricsColor, secondaryGlyphColor, scoreInfoColor } =
         new alphaTab.Settings().display.resources;
-    return { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, secondaryGlyphColor, scoreInfoColor };
+    return { staffLineColor, barSeparatorColor, barNumberColor, mainGlyphColor, additionalLyricsColor, secondaryGlyphColor, scoreInfoColor };
 }
 
 /** Sets the notation colors for `theme`. */

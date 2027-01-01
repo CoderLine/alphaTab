@@ -1,6 +1,7 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { EffectBand } from '@coderline/alphatab/rendering/EffectBand';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
+import type { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
 
 /**
  * Effect-Glyphs implementing this public interface get notified
@@ -30,6 +31,12 @@ export class EffectGlyph extends Glyph {
      * creates the glyph.
      */
     public band: EffectBand | null = null;
+
+    /**
+     * Registers the room the glyph needs between the beats, see {@link OverlayRodPolicy.Glyph}.
+     * @param bandKey The row of the glyph, see {@link BarLayoutingInfo.addOverlayRod}.
+     */
+    public registerOverlayRods(_info: BarLayoutingInfo, _bandKey: number): void {}
 
     public constructor(x: number = 0, y: number = 0) {
         super(x, y);

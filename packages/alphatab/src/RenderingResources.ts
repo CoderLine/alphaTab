@@ -36,6 +36,7 @@ export class RenderingResources {
         [NotationElement.EffectCapo, RenderingResources._effectFont],
         [NotationElement.EffectFreeTime, RenderingResources._effectFont],
         [NotationElement.EffectLyrics, RenderingResources._effectFont],
+        [NotationElement.EffectAdditionalLyrics, RenderingResources._effectFont],
         [NotationElement.EffectTap, RenderingResources._effectFont],
         [NotationElement.ChordDiagrams, RenderingResources._effectFont],
         [NotationElement.EffectChordNames, RenderingResources._effectFont],
@@ -355,6 +356,13 @@ export class RenderingResources {
      * @since 1.10.0
      */
     public tabUnplayableFretColor: Color = new Color(200, 0, 0, 0xff);
+
+    /**
+     * The colour of the additional lyrics, unless the source beat specifies an effects colour.
+     * @defaultValue `rgb(0, 0, 0)`
+     * @since 1.11.0
+     */
+    public additionalLyricsColor: Color = new Color(0, 0, 0, 0xff);
 
     public constructor() {
         for (const [k, v] of RenderingResources.defaultFonts) {

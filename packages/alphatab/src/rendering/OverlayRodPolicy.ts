@@ -20,5 +20,9 @@ export enum OverlayRodPolicy {
      * The glyph's bounding box gives the extents left and right of the beat anchor, the glyph's x.
      * Glyphs with a `NaN` box contribute no rod.
      */
-    BoundingBox = 3
+    BoundingBox = 3,
+    /**
+     * The glyph spans several times of the bar and registers its rods itself ({@link EffectGlyph.registerOverlayRods}).
+     */
+    Glyph = 4
 }

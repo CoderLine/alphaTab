@@ -2528,7 +2528,8 @@ export class AlphaTabApiBase<TSettings> {
             this.tracks,
             startIndex,
             endIndex,
-            this.settings.display.layoutMode === LayoutMode.Parchment
+            this.settings.display.layoutMode === LayoutMode.Parchment,
+            ModelUtils.additionalLyricsStaff(this.tracks, this.settings)
         );
     }
 

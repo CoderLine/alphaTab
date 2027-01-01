@@ -682,53 +682,67 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         this._totalMinWidth = totalMinWidth;
     }
 
+    /** The time at which the bar ends. */
+    public barEnd: number = 0;
+
     /**
-     * Pair-overlap + last-rod phantom-next-beat for a single band's rod list.
-     * Called once per band by {@link _calculateSpringConstants}.
+     * The x position of a time in the voices laid out with the given width: the position of the beats at this time,
+     * otherwise interpolated between the beats around it or between the last beat and the bar line.
      */
-    private _applyOverlayRodConstraints(rods: OverlayRod[], sortedSprings: Spring[], overlayPadding: number): void {
-        if (rods.length === 0) {
-            return;
+    public timeToX(time: number, width: number): number {
+        const positions = this.buildOnTimePositions(this.spaceToForce(width));
+        let index = this._timeSortedSprings.length - 1;
+        while (index > 0 && this._timeSortedSprings[index].timePosition > time) {
+            index--;
         }
+        const x = positions[index];
+        const next = index + 1 < positions.length ? positions[index + 1] : width;
+        return x + (next - x) * this._springFraction(index, time);
+    }
 
-        // Pair-overlap pass: for each adjacent (A, B), sum 1/k over the springs
-        // anchored in [A.timePosition, B.timePosition) and convert the required gap
-        // `A.rightExtent + B.leftExtent + padding` to a force `requiredGap / invSum`.
-        let springIdx = 0;
-        while (springIdx < sortedSprings.length && sortedSprings[springIdx].timePosition !== rods[0].timePosition) {
-            springIdx++;
-        }
+    /** The part of the time between a spring and the next one, or the bar line, that has passed at the given time. */
+    private _springFraction(index: number, time: number): number {
+        const springs = this._timeSortedSprings;
+        const start = springs[index].timePosition;
+        const end = index + 1 < springs.length ? springs[index + 1].timePosition : this.barEnd;
+        return time > start && end > start ? Math.min(1, (time - start) / (end - start)) : 0;
+    }
 
-        for (let r = 1; r < rods.length; r++) {
-            const a = rods[r - 1];
-            const b = rods[r];
-
-            let invSum = 0;
-            while (springIdx < sortedSprings.length && sortedSprings[springIdx].timePosition !== b.timePosition) {
-                invSum += 1 / sortedSprings[springIdx].springConstant;
-                springIdx++;
+    /**
+     * Merge the two ordered timelines once. Each spring contributes 1/k to the distance per unit of
+     * force. A rod between beats consumes just the fraction up to its anchor, leaving the rest for the
+     * next pair. This stretches the whole bar without inserting springs or changing the rhythm.
+     */
+    private _applyOverlayRodConstraints(rods: OverlayRod[], springs: Spring[], padding: number): void {
+        const last = springs.length - 1;
+        let i = 0;
+        let fraction = 0;
+        let inverse = 0;
+        let previous: OverlayRod | null = null;
+        for (const rod of rods) {
+            const time = rod.timePosition;
+            while (i < last && springs[i + 1].timePosition <= time) {
+                inverse += (1 - fraction) / springs[i].springConstant;
+                fraction = 0;
+                i++;
             }
-
-            const requiredGap = a.rightExtent + b.leftExtent + overlayPadding;
-            if (requiredGap > 0 && invSum > 0) {
-                const overlayForce = requiredGap / invSum;
-                this._updateMinStretchForce(overlayForce);
+            const part = this._springFraction(i, time);
+            inverse += (part - fraction) / springs[i].springConstant;
+            fraction = part;
+            if (previous && inverse > 0) {
+                this._updateMinStretchForce((previous.rightExtent + rod.leftExtent + padding) / inverse);
             }
+            inverse = 0;
+            previous = rod;
         }
 
-        // Last-rod phantom-next-beat: treat the bar's right edge as a phantom beat
-        // with leftExtent=0. Natural gap = force/k_last + postBeatSize, floored by
-        // lastSpring.postSpringWidth + postBeatSize. Fires only on overflow.
-        // TODO: symmetric handling for the first beat's
-        // LEFT edge is an accepted MVP gap (no force-scaled gap before first onTime).
-        const lastRod = rods[rods.length - 1];
-        const lastSpring = sortedSprings[sortedSprings.length - 1];
-        if (lastRod.timePosition === lastSpring.timePosition) {
-            const overlayRightRequirement = lastRod.rightExtent + overlayPadding;
-            const naturalRightBudget = lastSpring.postSpringWidth + this.postBeatSize;
-            if (overlayRightRequirement > naturalRightBudget) {
-                const requiredForce = (overlayRightRequirement - this.postBeatSize) * lastSpring.springConstant;
-                this._updateMinStretchForce(requiredForce);
+        // The barline acts as the next anchor for a syllable on or after the last displayed beat.
+        const spring = springs[last];
+        if (previous && previous.timePosition >= spring.timePosition) {
+            const gap = previous.rightExtent + padding - this.postBeatSize;
+            const remaining = (1 - fraction) / spring.springConstant;
+            if (remaining > 0 && (fraction > 0 || gap > spring.postSpringWidth)) {
+                this._updateMinStretchForce(gap / remaining);
             }
         }
     }

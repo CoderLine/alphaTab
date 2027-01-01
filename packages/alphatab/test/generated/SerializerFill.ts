@@ -913,6 +913,7 @@ export class SerializerFill {
         obj.smallGraceTabNotes = !obj.smallGraceTabNotes;
         obj.extendBendArrowsOnTiedNotes = !obj.extendBendArrowsOnTiedNotes;
         obj.extendLineEffectsToBeatEnd = !obj.extendLineEffectsToBeatEnd;
+        obj.additionalLyricsTrackIndex = 7.25;
     }
     public static fillVibratoPlaybackSettings(obj: VibratoPlaybackSettings, depth: number = 0): void {
         if (depth > 8) {
@@ -1015,6 +1016,9 @@ export class SerializerFill {
         }
         {
             obj.tabUnplayableFretColor = new Color(1, 2, 3, 4);
+        }
+        {
+            obj.additionalLyricsColor = new Color(1, 2, 3, 4);
         }
     }
     public static fillSettings(obj: Settings, depth: number = 0): void {

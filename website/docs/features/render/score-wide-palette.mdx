@@ -56,6 +56,7 @@ const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
       mainGlyphColor: 'var(--ink, #000)',
       secondaryGlyphColor: 'color-mix(in srgb, var(--ink, #000) 40%, transparent)',
       scoreInfoColor: 'var(--ink, #000)',
+      additionalLyricsColor: 'var(--ink, #000)',
       barNumberColor: 'var(--ink, #000)',
       barSeparatorColor: 'var(--ink, #000)',
       staffLineColor: 'var(--staff-line, #a5a5a5)',
@@ -88,6 +89,7 @@ Pick some colors to see what each field paints:
 - **`barSeparatorColor`** — bar lines, repeat signs and the brace in front of the staves.
 - **`barNumberColor`** — the bar numbers.
 - **`scoreInfoColor`** — title, artist and the other texts at the top and bottom of the score.
+- **`additionalLyricsColor`** — the [lyrics of another singer](./coverage-lyrics#additional-lyrics).
 - **`tabUnplayableFretColor`** — fret numbers that no string can play after you [transposed the track](./guitar-tablature#transposed-tablature).
 
 The cursors and the selection are not part of the score. You [color them with CSS](./player-cursor-styling), or with the properties of the control on .NET and Android.
@@ -116,6 +118,7 @@ function setColors(ink, staffLine) {
       resources: {
         mainGlyphColor: ink,
         scoreInfoColor: ink,
+        additionalLyricsColor: ink,
         barNumberColor: ink,
         barSeparatorColor: ink,
         staffLineColor: staffLine,

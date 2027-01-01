@@ -755,7 +755,13 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
             return;
         }
 
-        const multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.renderer.tracks, 0, this.lastBarIndex, true);
+        const multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
+            this.renderer.tracks,
+            0,
+            this.lastBarIndex,
+            true,
+            this.additionalLyricsStaff
+        );
         let systemIndex = 0;
         let units = 0;
         let barIndex = 0;
