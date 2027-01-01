@@ -12,6 +12,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.nio.charset.Charset
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -71,8 +73,9 @@ internal inline fun IAlphaTabEnum.toInvariantString(): String {
     return this.value.toString()
 }
 
-internal fun Double.toFixed(decimals: Double = 0.0): String {
-    return Numbers.toFixed(this, decimals)
+internal fun Double.toFixed(decimals: Double): String {
+    return if (!this.isFinite()) this.toInvariantString()
+    else BigDecimal(this).setScale(decimals.toInt(), RoundingMode.HALF_UP).toPlainString()
 }
 
 internal inline fun String.lastIndexOfInDouble(item: String): Double {

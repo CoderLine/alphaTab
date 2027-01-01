@@ -1126,13 +1126,7 @@ describe('MusicXmlImporterTests', () => {
     });
 
     describe('metronome-tempo', () => {
-        function loadMetronome(
-            beatUnit: string,
-            dots: number,
-            perMinute: number,
-            soundTempo: number = -1,
-            textBehind: string = ''
-        ): Score {
+        function loadMetronome(beatUnit: string, dots: number, perMinute: number, soundTempo: number = -1): Score {
             let beatUnitDots = '';
             for (let i = 0; i < dots; i++) {
                 beatUnitDots += '<beat-unit-dot/>';
@@ -1150,7 +1144,7 @@ describe('MusicXmlImporterTests', () => {
       </attributes>
       <direction placement="above">
         <direction-type>
-          <metronome><beat-unit>${beatUnit}</beat-unit>${beatUnitDots}<per-minute>${perMinute}${textBehind}</per-minute></metronome>
+          <metronome><beat-unit>${beatUnit}</beat-unit>${beatUnitDots}<per-minute>${perMinute}</per-minute></metronome>
         </direction-type>
         ${sound}
       </direction>
@@ -1182,8 +1176,6 @@ describe('MusicXmlImporterTests', () => {
 
         it('sound-tempo-matching', () => expectTempo(loadMetronome('eighth', 0, 120, 60), 60));
         it('sound-tempo-precedence', () => expectTempo(loadMetronome('eighth', 0, 120, 200), 200));
-
-        it('text-behind-tempo', () => expectTempo(loadMetronome('quarter', 0, 90, -1, ' ca.'), 90));
 
         it('playback-tempo', () => {
             const score = loadMetronome('eighth', 0, 120);
@@ -1264,6 +1256,11 @@ describe('MusicXmlImporterTests', () => {
                 [measureSound(90) + quarters(1) + measureSound(60) + quarters(2) + measureSound(70) + quarters(1)]
             ]);
             expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
+        });
+
+        it('text-behind-a-metronome-tempo', () => {
+            const text = metronome(90).replace('</per-minute>', ' ca.</per-minute>');
+            expect(tempos(load([[text + quarters(4)]]))).toBe('0=90');
         });
 
         it('same-tempo-of-every-part', () => {

@@ -77,13 +77,6 @@ public class SetUser
             1.0, 2.0)
         )
         
-        /**
-         */
-        @kotlin.jvm.JvmStatic
-        public fun isSet(value: (() -> Any?)): Boolean{
-            return value() is alphaTab.core.ecmaScript.ISet
-        }
-        
     }
     public constructor()
 }

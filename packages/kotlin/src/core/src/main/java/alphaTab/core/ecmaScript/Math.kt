@@ -12,7 +12,7 @@ internal class Math {
         public const val LN10: Double = 2.302585092994046
         /** 32-bit integer multiplication with ToInt32 operands and a wrapped result. */
         public fun imul(a: Double, b: Double): Double {
-            return (Numbers.toInt32(a) * Numbers.toInt32(b)).toDouble()
+            return (a.toLong().toInt() * b.toLong().toInt()).toDouble()
         }
 
         public fun trunc(x: Double): Double {

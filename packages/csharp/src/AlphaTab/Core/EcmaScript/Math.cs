@@ -132,7 +132,7 @@ internal static class Math
     /// </summary>
     public static double Imul(double a, double b)
     {
-        return unchecked(Numbers.ToInt32(a) * Numbers.ToInt32(b));
+        return unchecked((int)(long)a * (int)(long)b);
     }
 
     /// <summary>

@@ -1,5 +1,7 @@
 /**
- * The type check that our classes offer every member of the browser's classes, for the `lib` of our sources. Each
+ * The type check that our classes offer every member of the browser's classes, for the `lib` of our sources: lists,
+ * maps, sets, typed arrays and buffers, `String`, `Number`, `RegExp`, `JSON`, `TextDecoder`, `TextEncoder` and
+ * `console`. Members that are missing on purpose, or written by hand, stand in the lists below. Each
  * member must accept the same numbers of arguments, and static members are compared too. A gap is an error at the
  * constant of the class: `Type 'true' is not assignable to type '"flat"'`.
  */
@@ -64,7 +66,7 @@ type NotSupported = {
         | ('codePointAt' | 'concat' | 'match' | 'matchAll' | 'normalize' | 'padEnd' | 'search' | 'slice')
         | ('toLocaleLowerCase' | 'toLocaleUpperCase')
         | ('anchor' | 'big' | 'blink' | 'bold' | 'fixed' | 'fontcolor' | 'fontsize' | 'italics' | 'link' | 'small')
-        | ('strike' | 'sub' | 'sup' | 'trimLeft' | 'trimRight');
+        | ('strike' | 'sub' | 'sup');
     stringStatic: 'raw';
     number: 'toExponential' | 'toLocaleString' | 'toPrecision';
     numberStatic: 'EPSILON' | 'isSafeInteger';
@@ -93,11 +95,14 @@ type ByPlatform = {
     /** Any number of codes, with `Texts` for each. */
     stringStatic: 'fromCharCode' | 'fromCodePoint' | 'prototype';
     /** {@link Numbers.toText} and {@link Numbers.toRadix} are `toString`. */
-    number: 'toString' | 'valueOf';
+    number: 'toFixed' | 'toString' | 'valueOf';
     numberStatic:
         | ('MAX_SAFE_INTEGER' | 'MAX_VALUE' | 'MIN_SAFE_INTEGER' | 'MIN_VALUE' | 'NEGATIVE_INFINITY' | 'NaN')
         | ('POSITIVE_INFINITY' | 'isFinite' | 'isInteger' | 'isNaN' | 'prototype');
 };
+
+/** `trimRight` is printed as `trimEnd`, and in C# `trimLeft` as `trimStart`. */
+type OldNames = 'trimLeft' | 'trimRight';
 
 /** Without an initial value the transpiler calls {@link List.reduceFromFirst} and {@link List.reduceRightFromLast}. */
 type Reduce = 'reduce' | 'reduceRight';
@@ -127,7 +132,7 @@ export const dataView: Offers<
     'getBigInt64' | 'getBigUint64' | 'getFloat16' | 'setBigInt64' | 'setBigUint64' | 'setFloat16'
 > = true;
 
-type StringExceptions = NotSupported['string'] | NotSupportedParameter['string'] | ByPlatform['string'];
+type StringExceptions = NotSupported['string'] | NotSupportedParameter['string'] | ByPlatform['string'] | OldNames;
 export const text: Offers<Methods<typeof Texts>, string, StringExceptions> = true;
 export const textStatic: Offers<
     typeof Texts,

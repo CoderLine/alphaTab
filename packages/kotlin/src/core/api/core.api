@@ -1856,7 +1856,7 @@ public final class alphaTab/core/ecmaScript/ArrayBuffer {
 	public static synthetic fun slice$default (LalphaTab/core/ecmaScript/ArrayBuffer;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/ArrayBuffer;
 }
 
-public final class alphaTab/core/ecmaScript/DoubleSet : alphaTab/collections/IDoubleIterable, alphaTab/core/ecmaScript/ISet {
+public final class alphaTab/core/ecmaScript/DoubleSet : alphaTab/collections/IDoubleIterable {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Iterable;)V
 	public fun <init> ([D)V
@@ -1864,7 +1864,7 @@ public final class alphaTab/core/ecmaScript/DoubleSet : alphaTab/collections/IDo
 	public final fun clear ()V
 	public final fun delete (D)V
 	public final fun forEach (Lkotlin/jvm/functions/Function1;)V
-	public fun getSize ()D
+	public final fun getSize ()D
 	public final fun has (D)Z
 	public synthetic fun iterator ()Ljava/util/Iterator;
 	public fun iterator ()Lkotlin/collections/DoubleIterator;
@@ -1943,14 +1943,14 @@ public final class alphaTab/core/ecmaScript/Record : alphaTab/collections/Map {
 	public fun <init> ([LalphaTab/core/IArrayTuple;)V
 }
 
-public final class alphaTab/core/ecmaScript/Set : alphaTab/core/ecmaScript/ISet, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
+public final class alphaTab/core/ecmaScript/Set : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Iterable;)V
 	public final fun add (Ljava/lang/Object;)V
 	public final fun clear ()V
 	public final fun delete (Ljava/lang/Object;)V
 	public final fun forEach (Lkotlin/jvm/functions/Function1;)V
-	public fun getSize ()D
+	public final fun getSize ()D
 	public final fun has (Ljava/lang/Object;)Z
 	public fun iterator ()Ljava/util/Iterator;
 }

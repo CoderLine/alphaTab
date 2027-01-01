@@ -36,9 +36,6 @@ export class UnboxedClassesPass implements IrPass {
         const seen = new Set<cs.Node>();
         const missing = new Set<string>();
         const visit = (node: cs.Node): void => {
-            if (cs.isIsExpression(node) && context.targetTag === 'kotlin') {
-                UnboxedClassesPass._testInterface(node.type, generic);
-            }
             const use = UnboxedClassesPass._genericUse(node);
             if (!use || !generic.has(use.name)) {
                 return;
@@ -66,18 +63,6 @@ export class UnboxedClassesPass implements IrPass {
         };
         for (const file of files) {
             walkIr(file, visit, seen);
-        }
-    }
-
-    /** `value instanceof Set`: `Set` and its derived classes only have the interface `ISet` in common. */
-    private static _testInterface(type: cs.TypeNode, generic: Set<string>): void {
-        if (cs.isTypeReference(type) && typeof type.reference === 'string' && !type.typeArguments) {
-            const nameStart = type.reference.lastIndexOf('.') + 1;
-            const name = type.reference.substring(nameStart);
-            if (generic.has(name)) {
-                type.reference = `${type.reference.substring(0, nameStart)}I${name}`;
-                type.tsSymbol = undefined;
-            }
         }
     }
 

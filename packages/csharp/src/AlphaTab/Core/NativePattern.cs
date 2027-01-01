@@ -1,42 +1,44 @@
-using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AlphaTab.Core;
 
 internal class NativePattern
 {
-    private static readonly ConcurrentDictionary<string, NativePattern> Kept = new();
+    private static readonly ConcurrentDictionary<(string Source, string Flags), Regex> Compiled = new();
 
     private readonly Regex _regex;
 
-    public NativePattern(string source, bool ignoresCase)
+    public NativePattern(string source, string flags)
     {
-        _regex = new Regex(source,
-            RegexOptions.Compiled | RegexOptions.CultureInvariant | (ignoresCase ? RegexOptions.IgnoreCase : 0));
+        _regex = Compiled.GetOrAdd((source, flags), static key => _compile(key.Source, key.Flags));
     }
 
-    public static NativePattern Keep(string key, Func<NativePattern> create)
+    private static Regex _compile(string source, string flags)
     {
-        return Kept.GetOrAdd(key, _ => create());
+        var options = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+        foreach (var flag in flags)
+        {
+            options |= flag switch
+            {
+                'i' => RegexOptions.IgnoreCase,
+                'm' => RegexOptions.Multiline,
+                's' => RegexOptions.Singleline,
+                _ => RegexOptions.None
+            };
+        }
+
+        return new Regex(source, options);
     }
 
     public int[]? Find(string text, int from)
     {
         var match = _regex.Match(text, from);
-        if (!match.Success)
-        {
-            return null;
-        }
-
-        var ranges = new int[match.Groups.Count * 2];
-        for (var i = 0; i < match.Groups.Count; i++)
-        {
-            var group = match.Groups[i];
-            ranges[i * 2] = group.Success ? group.Index : -1;
-            ranges[i * 2 + 1] = group.Success ? group.Index + group.Length : -1;
-        }
-
-        return ranges;
+        return match.Success
+            ? match.Groups.Cast<Group>()
+                .SelectMany(g => g.Success ? new[] { g.Index, g.Index + g.Length } : new[] { -1, -1 })
+                .ToArray()
+            : null;
     }
 }

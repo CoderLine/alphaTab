@@ -1,22 +1,14 @@
 /**
- * A compiled regular expression of the platform.
+ * A compiled regular expression of the platform, which reads the source and the flags `i`, `m` and `s` its own way.
+ * In C# and Kotlin it is compiled once.
  * @target web
  * @internal
  */
 export class NativePattern {
-    private static readonly _kept: Map<string, NativePattern> = new Map<string, NativePattern>();
-
     private readonly _regex: RegExp;
 
-    public constructor(source: string, ignoresCase: boolean) {
-        this._regex = new RegExp(source, ignoresCase ? 'dgi' : 'dg');
-    }
-
-    /** The pattern of `key`, which is created once. Can be called from several threads. */
-    public static keep(key: string, create: () => NativePattern): NativePattern {
-        const pattern = NativePattern._kept.get(key) ?? create();
-        NativePattern._kept.set(key, pattern);
-        return pattern;
+    public constructor(source: string, flags: string) {
+        this._regex = new RegExp(source, `dg${flags.replace('g', '')}`);
     }
 
     /**

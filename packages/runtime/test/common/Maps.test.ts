@@ -263,9 +263,6 @@ describe('RuntimeMapTests', () => {
         expect(sorted.join('')).toBe('ab');
         expect(Array.from(names.values()).join('')).toBe('ba');
         expect(Array.from(names.keys()).join('')).toBe('ba');
-        expect((names as unknown) instanceof Set).toBe(true);
-        expect((new Set<number>([1]) as unknown) instanceof Set).toBe(true);
-        expect((new Map<number, number>() as unknown) instanceof Set).toBe(false);
         expect(
             Array.from(names.entries())
                 .map(e => e[0] + e[1])

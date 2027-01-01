@@ -333,9 +333,10 @@ namespace AlphaTab.Core
             return e.InnerException;
         }
 
-        public static string ToFixed(this double value, double decimals = 0)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string ToFixed(this double value, int decimals)
         {
-            return Numbers.ToFixed(value, decimals);
+            return value.ToString("F" + decimals, CultureInfo.InvariantCulture);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

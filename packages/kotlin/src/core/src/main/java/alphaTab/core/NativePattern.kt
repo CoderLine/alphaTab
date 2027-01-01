@@ -3,15 +3,19 @@ package alphaTab.core
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
-internal class NativePattern(source: String, ignoresCase: Boolean) {
-    companion object {
-        private val kept = ConcurrentHashMap<String, NativePattern>()
+private val compiled = ConcurrentHashMap<Pair<String, String>, Pattern>()
 
-        fun keep(key: String, create: () -> NativePattern): NativePattern = kept.getOrPut(key, create)
+internal class NativePattern(source: String, flags: String) {
+    private val _pattern = compiled.getOrPut(Pair(source, flags)) {
+        Pattern.compile(source, flags.sumOf {
+            when (it) {
+                'i' -> Pattern.CASE_INSENSITIVE
+                'm' -> Pattern.MULTILINE
+                's' -> Pattern.DOTALL
+                else -> 0
+            }
+        })
     }
-
-    private val _pattern =
-        Pattern.compile(source, if (ignoresCase) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0)
 
     fun find(text: String, from: Int): IntArray? {
         val match = _pattern.matcher(text)

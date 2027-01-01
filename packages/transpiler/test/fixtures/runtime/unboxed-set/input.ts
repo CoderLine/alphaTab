@@ -16,8 +16,4 @@ export class SetUser {
         }
         return sum;
     }
-
-    public static isSet(value: () => unknown): boolean {
-        return value() instanceof Set;
-    }
 }

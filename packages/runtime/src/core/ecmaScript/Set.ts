@@ -1,20 +1,12 @@
 import { Map } from 'src/collections/Map';
 
 /**
- * What all classes of sets have in common: `value instanceof Set` asks for it in Kotlin.
- * @internal
- */
-export interface ISet {
-    readonly size: number;
-}
-
-/**
  * `Set` as ECMA-262 (24.2) defines it. It can change while a loop runs over it, see {@link Map}.
  * @partial
  * @expand
  * @public
  */
-export class Set<T> implements ISet, Iterable<T> {
+export class Set<T> implements Iterable<T> {
     private readonly _items: Map<T, boolean> = new Map<T, boolean>();
 
     public constructor() {}

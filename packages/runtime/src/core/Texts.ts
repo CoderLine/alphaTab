@@ -171,7 +171,7 @@ export class Texts {
     }
 
     /**
-     * `GetSubstitution` (22.1.3.19.1) without named groups: the text a match in `text` is replaced with.
+     * `GetSubstitution` (22.1.3.19.1) for `$$`, `$&`, `` $` ``, `$'` and `$1` to `$9`: the text that replaces a match.
      * @param match the start and end of the match, then those of its groups. Both are -1 for a group without a match.
      */
     public static expand(replacement: string, text: string, match: NativeArray<int32>): string {
@@ -181,7 +181,6 @@ export class Texts {
         let at: int32 = Texts.find(replacement, '$', 0);
         while (at >= 0 && at + 1 < length) {
             const unit: int32 = Texts.unitAt(replacement, at + 1);
-            let next: int32 = at + 2;
             let part: string | null = null;
             if (unit === 0x24) {
                 part = '$';
@@ -191,24 +190,15 @@ export class Texts {
                 part = Texts.part(text, 0, match[0]);
             } else if (unit === 0x27) {
                 part = Texts.part(text, match[1], text.length);
-            } else if (unit >= 0x30 && unit <= 0x39) {
-                const groups: int32 = match.length >> 1;
-                const second: int32 = at + 2 < length ? Texts.unitAt(replacement, at + 2) - 0x30 : -1;
-                let group: int32 = unit - 0x30;
-                if (second >= 0 && second <= 9 && group * 10 + second < groups) {
-                    group = group * 10 + second;
-                    next++;
-                }
-                if (group > 0 && group < groups) {
-                    part = Texts.group(text, match, group);
-                }
+            } else if (unit > 0x30 && unit <= 0x39 && (unit - 0x30) * 2 < match.length) {
+                part = Texts.group(text, match, unit - 0x30);
             }
             if (part !== null) {
                 parts.push(Texts.part(replacement, end, at));
                 parts.push(part!);
-                end = next;
+                end = at + 2;
             }
-            at = Texts.find(replacement, '$', part === null ? at + 1 : next);
+            at = Texts.find(replacement, '$', part === null ? at + 1 : end);
         }
         parts.push(Texts.part(replacement, end, length));
         return parts.join('');
