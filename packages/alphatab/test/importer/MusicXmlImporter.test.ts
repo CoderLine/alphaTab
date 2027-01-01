@@ -1126,7 +1126,13 @@ describe('MusicXmlImporterTests', () => {
     });
 
     describe('metronome-tempo', () => {
-        function loadMetronome(beatUnit: string, dots: number, perMinute: number, soundTempo: number = -1): Score {
+        function loadMetronome(
+            beatUnit: string,
+            dots: number,
+            perMinute: number,
+            soundTempo: number = -1,
+            textBehind: string = ''
+        ): Score {
             let beatUnitDots = '';
             for (let i = 0; i < dots; i++) {
                 beatUnitDots += '<beat-unit-dot/>';
@@ -1144,7 +1150,7 @@ describe('MusicXmlImporterTests', () => {
       </attributes>
       <direction placement="above">
         <direction-type>
-          <metronome><beat-unit>${beatUnit}</beat-unit>${beatUnitDots}<per-minute>${perMinute}</per-minute></metronome>
+          <metronome><beat-unit>${beatUnit}</beat-unit>${beatUnitDots}<per-minute>${perMinute}${textBehind}</per-minute></metronome>
         </direction-type>
         ${sound}
       </direction>
@@ -1176,6 +1182,8 @@ describe('MusicXmlImporterTests', () => {
 
         it('sound-tempo-matching', () => expectTempo(loadMetronome('eighth', 0, 120, 60), 60));
         it('sound-tempo-precedence', () => expectTempo(loadMetronome('eighth', 0, 120, 200), 200));
+
+        it('text-behind-tempo', () => expectTempo(loadMetronome('quarter', 0, 90, -1, ' ca.'), 90));
 
         it('playback-tempo', () => {
             const score = loadMetronome('eighth', 0, 120);
