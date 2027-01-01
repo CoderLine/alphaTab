@@ -26,7 +26,7 @@ A static method that creates the derived class declares `static of<E extends num
 
 A generic class `@expand` that is not abstract is emitted too. Kotlin boxes its primitive type arguments, so each combination in use needs a derived class, named by `KotlinCollectionNames`: `/** @target kotlin */ export class DoubleList extends List<number> {}`, `DoubleObjectMap<V> extends Map<number, V>`. Kotlin then uses `DoubleList` wherever `List<number>` is written. A combination without a class is an error for all targets. If the program contains such a class `List`, the same holds for `T[]`. A generic method stays boxed: `map<R>(…): List<R>` returns a `List<Double>`.
 
-`DoubleSet` takes the place of `Set<number>`. `value instanceof Set` is printed as a question for `ISet`, the interface both have. Loops over it use its iterator, the `DoubleIterator` of Kotlin. `yield` in Kotlin creates an object per step. Write a generator function of the runtime as `const cursor = …; while (cursor.moveNext()) { yield cursor.key; }`: this form becomes a call of `ItemsPartials.iterateCursor`, which creates none. Any other form keeps the `yield` of Kotlin. A parameter `Iterable<number>` accepts every iterable in Kotlin. A loop over it reads the elements of our own classes without objects, those of a `listOf(1.0)` are objects already. `forEach { }` in Kotlin is always the function of its own library, which creates an object per number. Use `for`.
+`DoubleSet` takes the place of `Set<number>`. Loops over it use its iterator, the `DoubleIterator` of Kotlin. `yield` in Kotlin creates an object per step. Write a generator function of the runtime as `const cursor = …; while (cursor.moveNext()) { yield cursor.key; }`: this form becomes a call of `ItemsPartials.iterateCursor`, which creates none. Any other form keeps the `yield` of Kotlin. A parameter `Iterable<number>` accepts every iterable in Kotlin. A loop over it reads the elements of our own classes without objects, those of a `listOf(1.0)` are objects already. `forEach { }` in Kotlin is always the function of its own library, which creates an object per number. Use `for`.
 
 ## Results that can be missing
 
@@ -98,8 +98,8 @@ Every language has its own type for texts and numbers, so their methods are stat
 | Method | Where its rule is |
 |---|---|
 | `charAt`, `charCodeAt`, `substring`, `substr`, `indexOf`, `split`, `replace` and `replaceAll` with a text, `repeat`, `padStart`, `trim`, `trimStart`, `trimEnd`, `String.fromCharCode`, `String.fromCodePoint` | `Texts` |
-| `toString()`, also in templates, `toString(radix)`, `toFixed`, `parseFloat`, `parseInt`, `Math.round` | `Numbers` |
-| `toUpperCase`, `toLowerCase`, `includes`, `lastIndexOf`, `startsWith`, `endsWith` without a position, all other methods of `Math` | the platform |
+| `toString()`, also in templates, `toString(radix)`, `parseFloat`, `parseInt`, `Math.round` | `Numbers` |
+| `toUpperCase`, `toLowerCase`, `includes`, `lastIndexOf`, `startsWith`, `endsWith` without a position, `toFixed`, all other methods of `Math` | the platform |
 
 In `Texts` and `Numbers` themselves, call the native members and not the methods of `string` they implement: `text.substring(a, b)` would be printed as the method itself and never end. A platform supplies these members, marked `@partial`:
 
@@ -114,8 +114,8 @@ The rules are in the shared classes, and each platform supplies one small native
 
 | Class | Shared | By hand in each language |
 |---|---|---|
-| `TextDecoder`, `TextEncoder` | the further names of UTF-8, UTF-16 and Windows-1252, the byte order mark, the `RangeError` for an unknown encoding | `Encodings.decode` and `encode`: the conversion |
-| `RegExp` | the flags `g`, `m` and `s`, what `\d`, `\w`, `\s`, `\b`, `.`, `^` and `$` mean, `test`, `replace`, `split`, `$1` in a replacement | `NativePattern`: one search, the flag `i`, and the compiled patterns, which are kept |
+| `TextDecoder`, `TextEncoder` | the further names of UTF-8, UTF-16 and Windows-1252, the table of Windows-1252, the byte order mark, the `RangeError` for an unknown encoding | `Encodings.decode` and `encode`: all other conversions |
+| `RegExp` | the flag `g`, `test`, `replace`, `split`, `$1` in a replacement | `NativePattern`: one search with the flags `i`, `m` and `s`, and the compiled patterns, which are kept |
 | `JSON.stringify` for texts, `Console` | everything | `Console._write` |
 
 ## Unused members
@@ -155,16 +155,16 @@ The first three also hold when the classes run in JavaScript, as in the tests.
 
 In texts, numbers, encodings and patterns, these limits of the platforms remain in C# and Kotlin:
 
-- `toString(radix)` writes whole numbers up to 2^53. For fractions and larger numbers, ECMA-262 leaves the digits to the engine; here they are a `RangeError`.
+- `toString(radix)` writes whole numbers up to 2^53. Everything else is a `RangeError`.
 - `parseInt` can round numbers above 2^53 differently in the last digit, except in base 10.
 - `toString()` can write more digits than needed for numbers above 1e16 in Kotlin before Java 19 and on Android, and below 1e-300 with .NET Framework.
+- `toFixed` can round an exact half down in C#: `(2.5).toFixed(0)` is `2`.
 - `Math.pow` with the base 1 or -1 and an exponent that is `NaN` or infinite is 1 in C#.
 - `toUpperCase` and `toLowerCase` are the conversions of the platform for all languages alike: C# keeps letters whose other case has more than one letter, such as `ß`, and the dotless `ı`. The Greek sigma at the end of a word becomes `σ` in C#.
 - `localeCompare` compares the UTF-16 units, without the rules of a language.
 - Encodings other than UTF-8, UTF-16 and Windows-1252 are those of the platform, with its names and tables. With .NET Framework and other hosts of `netstandard2.0`, an encoding the host does not know is a `RangeError`.
-- In Kotlin, the five bytes without a meaning in Windows-1252 (0x81, 0x8D, 0x8F, 0x90, 0x9D) become U+FFFD instead of control characters.
 - For broken UTF-16, and in Kotlin for surrogates written as UTF-8, the number of U+FFFD can differ. In Kotlin, half a surrogate pair also takes the next letter with it, and `TextEncoder` writes it as `?` instead of U+FFFD.
-- Patterns: in Kotlin, `.` and a class such as `[^a]` match an emoji once and not twice. `\S` inside of a class, letters outside of ASCII with the flag `i`, and references such as `\1` to a group without a match follow the platform.
+- Patterns are read by the platform, see `RegExp` in [`SYNTAX.md`](SYNTAX.md). In a replacement, `$1` to `$9` are groups.
 - A group without a match is an empty text in `split` and in the function of `replace`, where JavaScript gives `undefined`.
 
 The members nobody uses are not written. They are listed as `NotSupported` in [`Members.ts`](../../runtime/test/Members.ts).

@@ -13,7 +13,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `class` (concrete, abstract) | ✅ yes | Fields, methods, constructors, `extends`, `implements`; generic type parameters with optional constraints |
 | `@expand` tag on a generic class | ✅ yes | Its members are copied into every derived class, see [`RUNTIME.md`](RUNTIME.md) |
 | `interface` | ✅ yes | Extends multiple interfaces; generic type parameters |
-| `enum` (numeric) | ✅ yes | Members may have explicit numeric initialisers |
+| `enum` (numeric) | ✅ yes | Members may have explicit numeric initialisers. For an unknown name, `Enum[name as keyof typeof Enum]` is an error at run time in C# and Kotlin, unless the result goes to a type with `undefined` or `null` or to `??` |
 | `enum` (string-initialised members) | ❌ no | Transformer passes string initialisers through unguarded → invalid C#/Kotlin. Use numeric enums only. |
 | `type` alias — function shape | ✅ yes | Emitted as a delegate |
 | `type` alias — `T \| null` / `T \| undefined` | ✅ yes | Emitted as nullable `T` |
@@ -296,7 +296,7 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `ArrayBuffer` | ✅ yes | `byteLength`, `slice()`, `transfer()`, `detached`. No resizable buffers |
 | `DataView` | ✅ yes | All members except those for `bigint` and 16-bit floating point numbers |
 | `Error` | ⚠️ partial | Construction + `message`; maps to `Exception` / `Throwable` |
-| `RegExp` | ⚠️ partial | `test()`, `exec()`, `text.replace()`, `text.replaceAll()` and `text.split()` with the flags `g`, `i`, `m` and `s`, with these [limits](RUNTIME.md#differences-from-ecma-262). `exec()` gives the text of the match, without groups. A function in `replace()` gets the match and the first group. No `lastIndex`: `test()` and `exec()` always begin at the start. No `match()`, `matchAll()` and `search()`, no named groups |
+| `RegExp` | ⚠️ partial | `test()`, `exec()`, `text.replace()`, `text.replaceAll()` and `text.split()` with the flags `g`, `i`, `m` and `s`, read by the platform: in .NET `\d` and `\w` also match the digits and letters of other languages, in Java `\s` only matches the white space of ASCII, and `$` in both also matches before a line end at the end of the text. `exec()` gives the text of the match, without groups. A function in `replace()` gets the match and the first group. No `lastIndex`: `test()` and `exec()` always begin at the start. No `match()`, `matchAll()` and `search()`, no named groups |
 | `Math` | ⚠️ partial | The constants `PI`, `SQRT2`, `SQRT1_2`, `LN2`, `LN10`, and `abs`, `asin`, `atan`, `atan2`, `ceil`, `cos`, `exp`, `floor`, `fround`, `imul`, `log`, `log2`, `log10`, `max`, `min`, `pow`, `random`, `round`, `sin`, `sqrt`, `tan`, `trunc` |
 | `Number` | ⚠️ partial | The constants, `isNaN()`, `isFinite()`, `isInteger()`, `parseInt()`, `parseFloat()`. Of the instance methods `toString()`, also with a radix, and `toFixed()` |
 | `string` | ⚠️ partial | `length`, `charAt()`, `charCodeAt()`, `substring()`, `substr()`, `indexOf()`, `includes()`, `lastIndexOf()`, `startsWith()`, `endsWith()`, `split()`, `replace()`, `replaceAll()`, `repeat()`, `padStart()`, `trim()`, `trimStart()`, `trimEnd()`, `toUpperCase()`, `toLowerCase()`, `localeCompare()`, with the results of JavaScript except for these [limits](RUNTIME.md#differences-from-ecma-262). `split()` has no limit, `includes()`, `startsWith()` and `endsWith()` no position, and `padStart()` needs its text. The methods that do not exist are listed in [`Members.ts`](../../runtime/test/Members.ts) |

@@ -50,7 +50,7 @@ You open an alphaTex file that a Windows editor saved as "UTF-8 with BOM". The f
 #### fix: encodings such as windows-1251 on .NET
 https://github.com/CoderLine/alphaTab/pull/3229
 
-You open an old Guitar Pro file with Cyrillic, Greek or Asian texts and set `settings.Importer.Encoding = "windows-1251"`, `"shift_jis"` or another name. The texts are right, and your app does not have to register the encodings any more. For a name .NET does not know, loading fails with a `RangeError`. In 1.10 the texts were filled with `�`.
+You open an old Guitar Pro file with Cyrillic, Greek or Asian texts and set `settings.Importer.Encoding = "windows-1251"`, `"shift_jis"` or another name. The texts are right. On .NET 8 and later, your app does not have to register the encodings any more. For a name .NET does not know, loading fails with a `RangeError`. In 1.10 the texts were filled with `�`.
 
 ### Player
 
@@ -92,4 +92,4 @@ You look at the trace output of your .NET app after an error in alphaTab. It has
 * Kotlin: `IntList`, `ByteList`, `ShortList`, `FloatList`, `UByteList`, `UShortList` and `UIntList` are gone, with their interfaces such as `IIntIterable`. No member of the API used them. Use `List<Int>` or a list of Kotlin. `list.map(fun(track: Track): Int { return track.index.toInt() })` returns a `List<Int>`.
 * C# and Kotlin: `Int16Array`, `Int32Array` and `Float64Array` are internal. No member of the API used them. Use the arrays of the language, for example `int[]` in C# or `IntArray` in Kotlin.
 * C#: you set `settings.Importer.Encoding` to a name .NET does not know: loading a file fails with a `RangeError`. In 1.10 the texts had `�` in place of the letters. Correct the name.
-* Kotlin: the variable `invariantDoubleFormat` of `alphaTab.core` is gone. It was public by mistake. Create your own `DecimalFormat`.
+* C#: the method `Environment.QuoteJsonString` is gone, and in Kotlin the variable `invariantDoubleFormat` of `alphaTab.core`. Both were public by mistake. Use `System.Text.Json` in C# and your own `DecimalFormat` in Kotlin.
