@@ -71,13 +71,18 @@ class AndroidBackingTrackSynthOutput(
     override val backingTrackDuration: Double
         get() = _player.duration.toDouble()
 
-    override var playbackRate: Double
-        get() {
-            return _player.playbackParams.speed.toDouble()
-        }
+    // the media player has no speed before a file is loaded, and setting one starts it
+    override var playbackRate: Double = 1.0
         set(value) {
-            _player.playbackParams = _player.playbackParams.setSpeed(value.toFloat())
+            field = value
+            if (_player.isPlaying) {
+                applyPlaybackRate()
+            }
         }
+
+    private fun applyPlaybackRate() {
+        _player.playbackParams = _player.playbackParams.setSpeed(playbackRate.toFloat())
+    }
 
     override fun seekTo(time: Double) {
         _player.seekTo(time.toInt())
@@ -118,6 +123,7 @@ class AndroidBackingTrackSynthOutput(
 
     override fun play() {
         _player.start()
+        applyPlaybackRate()
         _updateSchedule = _updateTimer.scheduleWithFixedDelay(
             {
                 updatePosition()
@@ -149,9 +155,9 @@ class AndroidBackingTrackSynthOutput(
             ?: return List()
 
         return List(
-            audioService.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
+            *audioService.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
                 it.isSink
-            }.map { AndroidOutputDevice(it) }
+            }.map { AndroidOutputDevice(it) }.toTypedArray()
         )
     }
 

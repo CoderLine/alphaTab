@@ -1,0 +1,3 @@
+input.ts:16:16: Exponentiation expresssions are not yet supported
+input.ts:9:16: Exponentiation expresssions are not yet supported
+input.ts:9:16: Exponentiation expresssions are not yet supported

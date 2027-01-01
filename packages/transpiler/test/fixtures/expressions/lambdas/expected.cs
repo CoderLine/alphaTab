@@ -43,8 +43,9 @@ namespace AlphaTab
         {
             System.Collections.Generic.IList<double> result = new AlphaTab.Collections.List<double>()
             ;
-            foreach (double item in items)
+            for (var (__items0, __index0) = (items, 0); __index0 < __items0.Count; __index0++)
             {
+                double item = __items0[__index0];
                 result.Add(fn(item));
             }
             return result;

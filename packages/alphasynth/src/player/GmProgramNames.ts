@@ -160,6 +160,9 @@ export class GmProgramNames {
         if (channel % 16 === 9) {
             return 'Standard Drum Kit';
         }
-        return GmProgramNames.Names[program] ?? `Program ${program}`;
+        if (program < 0 || program >= GmProgramNames.Names.length) {
+            return `Program ${program}`;
+        }
+        return GmProgramNames.Names[program];
     }
 }

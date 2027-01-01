@@ -35,5 +35,13 @@ export class Spring {
         return this.preBeatWidth + this.graceBeatWidth;
     }
 
-    public allDurations: Set<number> = new Set<number>();
+    private _playedDuration: number = -1;
+    /** Whether all beats played at this position have the same duration. */
+    public hasSingleDuration: boolean = false;
+
+    public addPlayedDuration(duration: number): void {
+        this.hasSingleDuration =
+            this._playedDuration === -1 || (this.hasSingleDuration && this._playedDuration === duration);
+        this._playedDuration = duration;
+    }
 }

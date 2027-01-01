@@ -14,3 +14,55 @@ https://github.com/CoderLine/alphaTab/pull/3173
 Set `notation.additionalLyricsTrackIndex` to the index of the singer's track, and the displayed part shows their words too. Readers keep their own words alongside them or see just the singer. Bars with words stay visible while they count rests. The setting is off by default.
 
 See [Following another singer](../features/render/coverage-lyrics#additional-lyrics) for a demo and a recipe using `Lyrics.textSyllableCount`. In the [playground](/playground) you find the option under **Settings → Lyrics**.
+
+### File Formats
+
+#### fix: fingers of barre chords in the Guitar Pro export
+https://github.com/CoderLine/alphaTab/pull/3225
+
+You export a chord with two barres, one at fret 9 and one at fret 10. The barre at the lower fret gets the index finger. On the web, frets from 10 on were counted before fret 9, so the fingers were swapped.
+
+#### fix: exports on Android devices with a decimal comma
+https://github.com/CoderLine/alphaTab/pull/3226
+
+You export a song to alphaTex, Guitar Pro or SVG on a device set to German, French or another language that writes `92,5`. The file has numbers with a point, so it loads again with the right values. This also applies to other Kotlin apps.
+
+#### fix: Guitar Pro and Capella files on .NET with Thai regional settings
+https://github.com/CoderLine/alphaTab/pull/3226
+
+Your .NET app runs on a computer with Thai regional settings. Guitar Pro and Capella files load there as everywhere else.
+
+### Player
+
+#### fix: songs with a backing track on Android
+https://github.com/CoderLine/alphaTab/pull/3226
+
+You open a Guitar Pro 8 file with an audio track in the Android view, in Compose or in the MAUI control, with the default settings. The song loads and plays with its audio. In 1.10 the app closed. A new playback speed set while the song is paused applies when you press play.
+
+### Platforms
+
+#### .NET and Android: lists, maps and typed arrays behave as on the web
+https://github.com/CoderLine/alphaTab/pull/3225
+
+The collections in the API of alphaTab, for example `score.tracks` or the bytes of an export, follow the same rules in C#, Kotlin and JavaScript. Compile your app and all libraries that use alphaTab again. Most code needs no change. The [upgrade notes](#upgrade-net-android) list the rare cases that do, and those with different results.
+
+### Upgrade Notes
+
+#### .NET and Android {#upgrade-net-android}
+
+* You read behind the end of a typed array or, in Kotlin, of a list, for example `samples[samples.Length]` in C# or `score.tracks[99]` in Kotlin: the exception is a `RangeError`. In 1.10 it was an `IndexOutOfRangeException` or `IndexOutOfBoundsException`. Change the type if you catch it, or compare the index with the length first.
+* You write behind the end of a typed array: nothing happens, as in JavaScript. In 1.10 it was an exception.
+* You use an index with a fraction, such as `samples[position / 2]`: `samples[1.5]` is an error. In 1.10 it was the element at 1. Round the index yourself: `samples[Math.Floor(position / 2)]`.
+* You remove a key from a map of alphaTab and add it again, for example in `beat.style.colors`: it is the last one when you loop over the map. In 1.10 it could get its old place. Sort the keys if you need an order of your own.
+* Kotlin: `pop()` on an empty list of objects returns `null`, `shift()` returns `null` for objects and `NaN` for `Double`. In 1.10 they threw an exception. Check `list.length` if you relied on it.
+* C#: `Map` and `ValueTypeMap` do not derive from `Dictionary` any more. `Add`, `TryGetValue`, `Remove`, `Keys`, `foreach` and the other usual members work as before. `Dictionary<string, string> texts = map;` does not compile any more, and a cast such as `(Dictionary<string, object>)JsonConverter.SettingsToJsObject(settings)` fails when it runs. The same is true for a cast to the `IDictionary` without type arguments. Use `IDictionary<string, string>` as the type, or create a copy with `new Dictionary<string, string>(map)`.
+* C#: `Keys` and `Values` of a `Map` are copies. In 1.10 they showed later changes of the map. Read the property again after a change.
+* You use your own objects as keys of a `Map` or as elements of a `Set` of alphaTab: they are compared by identity, as in JavaScript. In 1.10 it was by `Equals` in C# and `equals` in Kotlin: with a `record Key(int Id)` or a `data class Key(val id: Int)`, the map found the value of another `Key(1)`. Keep the object you stored, or use its text or number as the key. Texts, numbers, enums and the structs of C# are still compared by value.
+* Kotlin: `indexOf` and `includes` of a list compare your own objects by identity too. In C#, `IndexOf` and `Contains` belong to .NET and still use `Equals`.
+* Kotlin: `sort()` without a comparison orders numbers by their text, as in JavaScript: 10 comes before 9. In 1.10 it was by value. Write the comparison: `list.sort { a, b -> a - b }`.
+* Java: `sort` of a Kotlin list takes an `Order` or `DoubleOrder`. A lambda works as before. A variable of the type `Function2` does not compile any more: pass `comparison::invoke`.
+* Kotlin: sets of numbers are a `DoubleSet`, for example `stylesheet.perTrackMultiBarRest`, `track.lineBreaks` and the first parameter of `tickCache.findBeat`. Reading them works as before. Where you create one, write `DoubleSet(0.0, 1.0)` or `DoubleSet(listOf(0.0, 1.0))` instead of `Set<Double>(...)`.
+* Kotlin: `list[list.length.toInt()] = item` adds the item to the end. In 1.10 it was an exception.
+* Kotlin: `MapBase`, `HashHelpers`, the interfaces and classes ending in `EntryInternal` and the companion objects of `DoubleList` and the like are gone from `alphaTab.collections`. They were public by mistake. Use `Map`, `DoubleObjectMap` and their relatives directly.
+* Kotlin: `IntList`, `ByteList`, `ShortList`, `FloatList`, `UByteList`, `UShortList` and `UIntList` are gone, with their interfaces such as `IIntIterable`. No member of the API used them. Use `List<Int>` or a list of Kotlin. `list.map(fun(track: Track): Int { return track.index.toInt() })` returns a `List<Int>`.
+* C# and Kotlin: `Int16Array`, `Int32Array` and `Float64Array` are internal. No member of the API used them. Use the arrays of the language, for example `int[]` in C# or `IntArray` in Kotlin.

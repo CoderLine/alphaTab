@@ -37,7 +37,7 @@ namespace AlphaTab
         
         public double MaybeLookup(System.Collections.Generic.IList<double>? items, double i)
         {
-            return items?[(int)(i)] ?? -1;
+            return items?[AlphaTab.Core.Positions.Index(i)] ?? -1;
         }
         
         

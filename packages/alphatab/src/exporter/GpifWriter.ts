@@ -1674,7 +1674,7 @@ export class GpifWriter {
                     }
                 }
 
-                frets.sort();
+                frets.sort((a, b) => a - b);
 
                 // try to rebuild the barre frets
                 const fingering = diagram.addElement('Fingering');

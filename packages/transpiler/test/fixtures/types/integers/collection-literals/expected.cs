@@ -11,35 +11,31 @@ using AlphaTab.Core;
 namespace AlphaTab
 {
     /// <summary>
-    /// One-element literals of `int32`, `int16` and `int8` lists, whose single integer argument would
-    /// select the size constructor of the Kotlin list, next to a list created with a length.
+    /// One-element literals of lists of nullable whole numbers, whose single argument would select the size constructor of
+    /// the Kotlin list, next to a list created with a length.
     /// </summary>
     internal class FamilyCollectionLiterals
     {
-        public System.Collections.Generic.IList<int> Ints = new AlphaTab.Collections.List<int>{
+        public System.Collections.Generic.IList<int?> Ints = new AlphaTab.Collections.List<int?>{
             5}
         ;
         
-        public System.Collections.Generic.IList<short> Shorts = new AlphaTab.Collections.List<short>{
+        public System.Collections.Generic.IList<short?> Shorts = new AlphaTab.Collections.List<short?>{
             -3}
         ;
         
-        public System.Collections.Generic.IList<sbyte> Bytes = new AlphaTab.Collections.List<sbyte>{
+        public System.Collections.Generic.IList<sbyte?> Bytes = new AlphaTab.Collections.List<sbyte?>{
             7}
         ;
         
-        public System.Collections.Generic.IList<byte> Unsigned = new AlphaTab.Collections.List<byte>{
-            200}
-        ;
-        
-        public System.Collections.Generic.IList<int> Pair = new AlphaTab.Collections.List<int>{
+        public System.Collections.Generic.IList<int?> Pair = new AlphaTab.Collections.List<int?>{
             1, 2}
         ;
         
-        public System.Collections.Generic.IList<int> Sized(int n)
+        public System.Collections.Generic.IList<int?> Sized(int n)
         {
-            System.Collections.Generic.IList<int> values = new AlphaTab.Collections.List<int>((int)(n));
-            System.Collections.Generic.IList<int> single = new AlphaTab.Collections.List<int>{
+            System.Collections.Generic.IList<int?> values = new AlphaTab.Collections.List<int?>((int)(n));
+            System.Collections.Generic.IList<int?> single = new AlphaTab.Collections.List<int?>{
                 n}
             ;
             values.Add(single[(int)(0)]);

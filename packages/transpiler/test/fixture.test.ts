@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { API, DiagnosticCategory } from 'typescript/sync';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TranspilerDiagnostic } from '../src/Diagnostics';
@@ -77,7 +78,7 @@ describe('transpiler fixtures', () => {
 
             for (const target of ['csharp', 'kotlin'] as Target[]) {
                 it(`[${target}] ${fixture.name}`, () => {
-                    const result = runFixture(api, programs.get(fixture.dir), target);
+                    const result = runFixture(api, programs, fixture.dir, target);
                     try {
                         // Sanity: refuse to share errors.txt with positive goldens.
                         for (const t of ['csharp', 'kotlin'] as Target[]) {
@@ -143,7 +144,7 @@ describe('transpiler fixtures', () => {
 
         for (const target of ['csharp', 'kotlin'] as Target[]) {
             it(`[${target}] ${fixture.name}`, () => {
-                const result = runFixture(api, programs.get(fixture.dir), target);
+                const result = runFixture(api, programs, fixture.dir, target);
                 try {
                     const tsErrors = result.tsDiagnostics.filter(d => d.category === DiagnosticCategory.Error);
                     expect(
@@ -156,6 +157,18 @@ describe('transpiler fixtures', () => {
                         emitErrors,
                         `Fixture ${fixture.name} produced emitter errors:\n${formatDiags(emitErrors)}`
                     ).toEqual([]);
+
+                    // both targets report the same warnings, a fixture without the file reports none it is about
+                    const warningsFile = path.join(fixture.dir, 'warnings.txt');
+                    if (fs.existsSync(warningsFile)) {
+                        const listing = `${formatEmitDiagnostics(
+                            result.emitDiagnostics.filter(d => d.category === DiagnosticCategory.Warning)
+                        )}\n`;
+                        if (UPDATE_FIXTURES) {
+                            fs.writeFileSync(warningsFile, listing);
+                        }
+                        expect(listing).toBe(fs.readFileSync(warningsFile, 'utf8'));
+                    }
 
                     const isSmoke = fixture.name.startsWith('_');
                     if (isSmoke) {

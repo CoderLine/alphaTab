@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -44,11 +47,16 @@ public class BreakContinue
     /**
      */
     public fun firstNegative(items: alphaTab.collections.DoubleList): Double{
-        for (item in items)
-        {
-            if (item < 0)
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
             {
-                return item
+                val item = __items.getAt(__index++)
+                if (item < 0)
+                {
+                    return item
+                }
             }
         }
         return 0.0
@@ -58,13 +66,18 @@ public class BreakContinue
      */
     public fun sumPositive(items: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
-        for (item in items)
-        {
-            if (item <= 0)
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
             {
-                continue
+                val item = __items.getAt(__index++)
+                if (item <= 0)
+                {
+                    continue
+                }
+                sum += item
             }
-            sum += item
         }
         return sum
     }

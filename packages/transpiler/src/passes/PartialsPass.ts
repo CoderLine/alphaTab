@@ -5,6 +5,7 @@ import type KotlinEmitterContext from '../kotlin/KotlinEmitterContext';
 import type TypeQueries from '../TypeQueries';
 import type * as ts from '../typescript';
 import type { IrPass } from './IrPass';
+import { walkIr } from './walkIr';
 
 /**
  * Materialises the Kotlin `Partials` class-name suffix as a pass-time
@@ -39,58 +40,21 @@ export class PartialsPass implements IrPass {
         // PartialsPass runs in KOTLIN_PASSES only — the cast is safe by configuration.
         const kotlinContext = context as KotlinEmitterContext;
         for (const file of files) {
-            this._walk(file, kotlinContext, seen);
-        }
-    }
-
-    private _walk(root: cs.Node, context: KotlinEmitterContext, seen: Set<cs.Node>): void {
-        // Depth-first walk over the IR. Same shape as ResolveTypesPass.
-        // Skips back-edges (`parent`) and TS-compiler interop fields
-        // (`tsNode`, `tsType`, `tsSymbol`) so we stay inside the IR.
-        const stack: cs.Node[] = [root];
-
-        while (stack.length > 0) {
-            const node = stack.pop()!;
-            if (seen.has(node)) {
-                continue;
-            }
-            seen.add(node);
-
-            if (
-                cs.isMemberAccessExpression(node) &&
-                node.tsSymbol &&
-                this._isSymbolPartial(context.types, node.tsSymbol)
-            ) {
-                // The class name on the left of the `.` is the one that
-                // needs the suffix; record the IR node holding it.
-                context.partialSuffixExpressions.add(node.expression);
-            }
-
-            for (const key of Object.getOwnPropertyNames(node)) {
-                if (
-                    key === 'parent' ||
-                    key === 'tsNode' ||
-                    key === 'tsType' ||
-                    key === 'tsSymbol' ||
-                    key === 'resolved' ||
-                    key === 'resolve'
-                ) {
-                    continue;
-                }
-                const value = (node as unknown as Record<string, unknown>)[key];
-                if (!value) {
-                    continue;
-                }
-                if (Array.isArray(value)) {
-                    for (const item of value) {
-                        if (item && typeof item === 'object' && 'nodeType' in item) {
-                            stack.push(item as cs.Node);
-                        }
+            walkIr(
+                file,
+                node => {
+                    if (
+                        cs.isMemberAccessExpression(node) &&
+                        node.tsSymbol &&
+                        this._isSymbolPartial(context.types, node.tsSymbol)
+                    ) {
+                        // The class name on the left of the `.` is the one that
+                        // needs the suffix; record the IR node holding it.
+                        kotlinContext.partialSuffixExpressions.add(node.expression);
                     }
-                } else if (typeof value === 'object' && 'nodeType' in (value as object)) {
-                    stack.push(value as cs.Node);
-                }
-            }
+                },
+                seen
+            );
         }
     }
 

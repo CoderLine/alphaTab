@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -54,8 +57,7 @@ public class MessageLoad: Message
     public override var cmd: String = "msg.load"
     
     
-    public var buffer: alphaTab.core.ecmaScript.ArrayBuffer = alphaTab.core.ecmaScript.ArrayBuffer(0)
-    
+    public lateinit var buffer: alphaTab.core.ecmaScript.ArrayBuffer
     
     public var id: Double = 0.0
     

@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -84,7 +87,7 @@ public class MinBox<T>
     /**
      */
     public fun add(item: T): Unit{
-        this.items.push(item)
+        this.items.add(item)
     }
     
     public fun min(): T?{
@@ -93,11 +96,16 @@ public class MinBox<T>
             return null
         }
         var best: T = this.items[(0).toInt()]
-        for (item in this.items)
-        {
-            if (item.score < best.score)
+        if (true) {
+            val __items = this.items
+            var __index = 0
+            while (__index < __items.count)
             {
-                best = item
+                val item = __items.getAt(__index++)
+                if (item.score < best.score)
+                {
+                    best = item
+                }
             }
         }
         return best

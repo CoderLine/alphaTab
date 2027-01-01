@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -13,83 +13,36 @@ internal static class Array
 
     public static IList<T> From<T>(IEnumerable<T> x)
     {
-        return x.ToList();
+        return AlphaTab.Collections.Lists.From(x);
     }
 
     public static IList<TOut> From<T, TOut>(IEnumerable<T> x, System.Func<T, double, TOut> map)
     {
-        var list = new List<TOut>();
-        var i = 0;
-        foreach (var item in x)
-        {
-            list.Add(map(item, i++));
-        }
-
-        return list;
-    }
-
-    public static IList<double> From(Float32Array x)
-    {
-        var list = new List<double>((int)x.Length);
-        for (var i = 0; i < x.Length; i++)
-        {
-            list.Add(x[i]);
-        }
-
-        return list;
-    }
-
-    public static IList<double> From(Float64Array x)
-    {
-        var list = new List<double>((int)x.Length);
-        for (var i = 0; i < x.Length; i++)
-        {
-            list.Add(x[i]);
-        }
-
-        return list;
-    }
-
-    public static IList<double> From(Int16Array x)
-    {
-        var list = new List<double>((int)x.Length);
-        for (var i = 0; i < x.Length; i++)
-        {
-            list.Add(x[i]);
-        }
-
-        return list;
-    }
-
-    public static IList<double> From(Int32Array x)
-    {
-        var list = new List<double>((int)x.Length);
-        for (var i = 0; i < x.Length; i++)
-        {
-            list.Add(x[i]);
-        }
-
-        return list;
-    }
-
-    public static IList<double> From(Uint8Array x)
-    {
-        var list = new List<double>((int)x.Length);
-        for (var i = 0; i < x.Length; i++)
-        {
-            list.Add(x[i]);
-        }
-
-        return list;
+        return AlphaTab.Collections.Lists.From(x).Map((item, index, _) => map(item, index));
     }
 
     public static IList<T> From<T>(IEnumerator<T> x)
     {
-        var list = new List<T>();
-        foreach (var i in x)
+        var list = new AlphaTab.Collections.List<T>();
+        while (x.MoveNext())
         {
-            list.Add(i);
+            list.Add(x.Current);
         }
+
         return list;
     }
+
+    /// <summary>
+    /// The entries of a map as JavaScript gives them: <c>[key, value]</c>.
+    /// </summary>
+    public static IList<ArrayTuple<TKey, TValue>> From<TKey, TValue>(IEnumerable<AlphaTab.Collections.MapEntry<TKey, TValue>> x)
+    {
+        return AlphaTab.Collections.Lists.From(x.Select(e => new ArrayTuple<TKey, TValue>(e.Key, e.Value)));
+    }
+
+    public static IList<double> From(Uint8Array x) => x.ToList();
+    public static IList<double> From(Int16Array x) => x.ToList();
+    public static IList<double> From(Int32Array x) => x.ToList();
+    public static IList<double> From(Float32Array x) => x.ToList();
+    public static IList<double> From(Float64Array x) => x.ToList();
 }

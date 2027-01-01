@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -206,11 +209,11 @@ internal class InferredCounters
             var i: Double = 0.0
             
             while(i < count){
-                if (values[(i).toInt()] < 0)
+                if (values[alphaTab.core.Positions.index(i)] < 0)
                 {
                     i += 2.0
                 }
-                if (values[(i).toInt()] > 10)
+                if (values[alphaTab.core.Positions.index(i)] > 10)
                 {
                     i = count
                 }
@@ -221,7 +224,7 @@ internal class InferredCounters
             var i: Double = 0.0
             
             while(i < count){
-                callbacks.push(fun(): Double{
+                callbacks.add(fun(): Double{
                     return i
                 }
                 )

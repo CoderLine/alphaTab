@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -45,9 +48,14 @@ public class ForOf
      */
     public fun sum(items: alphaTab.collections.DoubleList): Double{
         var total: Double = 0.0
-        for (item in items)
-        {
-            total += item
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val item = __items.getAt(__index++)
+                total += item
+            }
         }
         return total
     }
@@ -57,14 +65,19 @@ public class ForOf
     public fun join(parts: alphaTab.collections.List<String>, sep: String): String{
         var result: String = ""
         var first: Boolean = true
-        for (part in parts)
-        {
-            if (!first)
+        if (true) {
+            val __items = parts
+            var __index = 0
+            while (__index < __items.count)
             {
-                result += sep
+                val part = __items.getAt(__index++)
+                if (!first)
+                {
+                    result += sep
+                }
+                result += part
+                first = false
             }
-            result += part
-            first = false
         }
         return result
     }

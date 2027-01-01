@@ -108,7 +108,7 @@ describe('FingeringAssignerTests', () => {
             for (const n of beat.notes) {
                 expect(n.fret).toBe(0);
             }
-            const strings = beat.notes.map(n => n.string).sort();
+            const strings = beat.notes.map(n => n.string).sort((a, b) => a - b);
             expect(strings).toEqual([1, 2, 3, 4, 5, 6]);
         });
 
@@ -150,7 +150,7 @@ describe('FingeringAssignerTests', () => {
             const beat = buildBeat([55, 62, 67], { tuning: GUITAR_6 } as BuildOptions);
             const a = new FingeringAssigner(GUITAR_6, 0, 0);
             a.assign(beat);
-            const strings = beat.notes.map(n => n.string).sort();
+            const strings = beat.notes.map(n => n.string).sort((a, b) => a - b);
             expect(strings[1] - strings[0]).toBe(1);
             expect(strings[2] - strings[1]).toBe(1);
             const frets = beat.notes.map(n => n.fret);

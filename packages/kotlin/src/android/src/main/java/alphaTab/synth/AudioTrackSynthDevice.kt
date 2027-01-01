@@ -48,9 +48,9 @@ public class AudioTrackSynthDevice(
     }
 
     override suspend fun enumerateOutputDevices(): alphaTab.collections.List<ISynthOutputDevice> =
-        alphaTab.collections.List(devices().map {
+        alphaTab.collections.List(*devices().map {
             AudioTrackOutputDevice(it.id.toString(), it.productName.toString())
-        })
+        }.toTypedArray())
 
     override suspend fun setOutputDevice(device: ISynthOutputDevice?) {
         val info = devices().firstOrNull { device != null && it.id.toString() == device.deviceId }

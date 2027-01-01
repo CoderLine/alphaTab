@@ -358,7 +358,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
     /**
      * @param isEmptyBeat Whether the spring is added for a placeholder beat of an empty voice. Its duration
-     * keeps the spacing but is not one of the {@link Spring.allDurations} played at this position.
+     * keeps the spacing but is not played at this position, see {@link Spring.hasSingleDuration}.
      */
     public addSpring(
         start: number,
@@ -374,7 +374,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             spring = new Spring();
             spring.timePosition = start;
             if (!isEmptyBeat) {
-                spring.allDurations.add(duration);
+                spring.addPlayedDuration(duration);
             }
             if (this._usesLocalMinDuration && this._timeSortedSprings.length > 0 && duration < this._minDuration) {
                 this._minDuration = duration;
@@ -411,7 +411,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
                 spring.longestDuration = duration;
             }
             if (!isEmptyBeat) {
-                spring.allDurations.add(duration);
+                spring.addPlayedDuration(duration);
             }
         }
         if (this._minTime === -1 || this._minTime > start) {

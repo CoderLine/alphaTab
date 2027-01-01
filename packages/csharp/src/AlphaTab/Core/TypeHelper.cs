@@ -20,353 +20,13 @@ namespace AlphaTab.Core
             return Enum.TryParse(s, true, out T value) ? value : default;
         }
 
-        public static IList<T> Concat<T>(this IList<T> list, IList<T> newItems)
+        public static IEnumerable<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(
+            this AlphaTab.Collections.IValueTypeMap<TKey, TValue> map) where TValue : struct
         {
-            var copy = new List<T>(list);
-            copy.AddRange(newItems);
-            return copy;
-        }
-
-        public static void Add<T>(this IList<T> list, IEnumerable<T> newItems)
-        {
-            if (list is List<T> l)
+            foreach (var (key, value) in map)
             {
-                l.AddRange(newItems);
+                yield return new ArrayTuple<TKey, TValue>(key, value);
             }
-            else
-            {
-                foreach (var i in newItems)
-                {
-                    list.Add(i);
-                }
-            }
-        }
-
-        public static void Add<T>(this IList<T> list, params T[] newItems)
-        {
-            if (list is List<T> l)
-            {
-                l.AddRange(newItems);
-            }
-            else
-            {
-                foreach (var i in newItems)
-                {
-                    list.Add(i);
-                }
-            }
-        }
-
-        public static void Add<T>(this IList<T> list, IEnumerator<T> newItems)
-        {
-            foreach (var i in newItems)
-            {
-                list.Add(i);
-            }
-        }
-
-        public static T Find<T>(this IList<T> list, Func<T, bool> predicate)
-        {
-            return list.FirstOrDefault(predicate);
-        }
-
-        public static double FindIndex<T>(this IList<T> list, Func<T, bool> predicate)
-        {
-            var index = 0;
-            foreach (var item in list)
-            {
-                if (predicate(item)) 
-                {
-                    return index;
-                }
-                index++;
-            }
-            return -1;
-        }
-
-        public static bool Includes<T>(this IList<T> list, T item)
-        {
-            return list.Contains(item);
-        }
-
-        public static bool Includes(this System.Collections.IList list, object item)
-        {
-            return list.Contains(item);
-        }
-
-        public static bool Some<T>(this IList<T> list, Func<T, bool> predicate)
-        {
-            return list.Any(predicate);
-        }
-
-        public static bool Every<T>(this IList<T> list, Func<T, bool> predicate)
-        {
-            return list.All(predicate);
-        }
-
-        public static IList<T> Splice<T>(this IList<T> data, double start)
-        {
-            var deleteCount = data.Count - (int)start;
-            var items = data.GetRange((int)start, deleteCount);
-            data.RemoveRange((int)start, deleteCount);
-            return new List<T>(items);
-        }
-
-        public static IList<T> Splice<T>(this IList<T> data, double start, double deleteCount)
-        {
-            var items = data.GetRange((int)start, (int)deleteCount);
-            data.RemoveRange((int)start, (int)deleteCount);
-            return new List<T>(items);
-        }
-
-        public static IList<T> Splice<T>(this IList<T> data, double start, double deleteCount,
-            params T[] newItems)
-        {
-            var items = data.GetRange((int)start, (int)deleteCount);
-            data.RemoveRange((int)start, (int)deleteCount);
-            data.InsertRange((int)start, newItems);
-
-            return new List<T>(items);
-        }
-
-        public static IList<T> Splice<T>(this IList<T> data, double start, double deleteCount,
-            IEnumerable<T> newItems)
-        {
-            var items = data.GetRange((int)start, (int)deleteCount);
-            data.RemoveRange((int)start, (int)deleteCount);
-            data.InsertRange((int)start, newItems);
-
-            return new List<T>(items);
-        }
-
-        public static IList<T> Slice<T>(this IList<T> data)
-        {
-            return new AlphaTab.Collections.List<T>(data);
-        }
-
-        public static void Reverse<T>(this IList<T> data)
-        {
-            if (data is List<T> l)
-            {
-                l.Reverse();
-            }
-            else if (data is T[] array)
-            {
-                System.Array.Reverse(array);
-            }
-            else
-            {
-                throw new NotSupportedException("Cannot reverse list of type " +
-                                                data.GetType().FullName);
-            }
-        }
-
-        public static IList<T> Slice<T>(this IList<T> data, double start)
-        {
-            return new List<T>(data.GetRange((int)start, data.Count - (int)start));
-        }
-
-        public static IList<T> Slice<T>(this IList<T> data, double start, double end)
-        {
-            return new List<T>(data.GetRange((int)start, (int)end - (int)start));
-        }
-
-        public static IEnumerable<T> Concat<T>(this IEnumerable<T> a, IEnumerable<T> b)
-        {
-            return Enumerable.Concat(a, b);
-        }
-
-        public static IList<T> GetRange<T>(this IList<T> data, int index, int count)
-        {
-            if (data is List<T> l)
-            {
-                return l.GetRange(index, count);
-            }
-
-            var newList = new List<T>();
-            newList.InsertRange(0, data.Skip(index).Take(count));
-            return newList;
-        }
-
-        public static void RemoveRange<T>(this IList<T> data, int index, int count)
-        {
-            if (data is List<T> l)
-            {
-                l.RemoveRange(index, count);
-            }
-            else
-            {
-                while (count > 0 && index >= data.Count)
-                {
-                    data.RemoveAt(index);
-                    count--;
-                }
-            }
-        }
-
-        public static string Join<T>(this IList<T> data, string separator)
-        {
-            return string.Join(separator, data);
-        }
-
-        public static IList<T> Filter<T>(this IList<T> data, Func<T, bool> func)
-        {
-            return data.Where(func).ToList();
-        }
-
-        /// <summary>
-        /// Filter with a type-guard predicate: every element the predicate accepts is a <typeparamref name="TResult"/>.
-        /// </summary>
-        public static IList<TResult> Filter<T, TResult>(this IList<T> data, Func<T, bool> func)
-        {
-            return data.Where(func).Cast<TResult>().ToList();
-        }
-
-        public static void Unshift<T>(this IList<T> data, T item)
-        {
-            data.Insert(0, item);
-        }
-
-        public static T? Shift<T>(this IList<T> data)
-        {
-            var i = data[0];
-            data.RemoveAt(0);
-            return i;
-        }
-
-        public static double? Shift(this IList<double> data)
-        {
-            var i = data[0];
-            data.RemoveAt(0);
-            return i;
-        }
-
-        public static T Pop<T>(this IList<T> data)
-        {
-            if (data.Count > 0)
-            {
-                var last = data.Last();
-                data.RemoveAt(data.Count - 1);
-                return last;
-            }
-
-#pragma warning disable 8653
-            return default;
-#pragma warning restore 8653
-        }
-
-
-        public static IList<T> Fill<T>(this IList<T> data, T i)
-        {
-            for (var j = 0; j < data.Count; j++)
-            {
-                data[j] = i;
-            }
-
-            return data;
-        }
-
-        public static void InsertRange<T>(this IList<T> data, int index, IEnumerable<T> newItems)
-        {
-            if (data is List<T> l)
-            {
-                l.InsertRange(index, newItems);
-            }
-            else
-            {
-                foreach (var item in newItems)
-                {
-                    data.Insert(index, item);
-                    index++;
-                }
-            }
-        }
-
-        public static IList<T> Sort<T>(this IList<T> data, Func<T, T, double> func)
-        {
-            // Sign-only conversion: a direct (int) cast truncates and can
-            // overflow when the JS-style comparator returns values outside
-            // int range (e.g. packed sort keys at 2^40).
-            int Compare(T a, T b)
-            {
-                var d = func(a, b);
-                return d < 0 ? -1 : d > 0 ? 1 : 0;
-            }
-
-            // Array.prototype.sort is stable (ES2019), List.Sort and Array.Sort are not;
-            // OrderBy keeps elements that compare equal in their original order.
-            switch (data)
-            {
-                case List<T> l:
-                {
-                    var sorted = l.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
-                    for (var i = 0; i < sorted.Length; i++)
-                    {
-                        l[i] = sorted[i];
-                    }
-                    break;
-                }
-                case T[] array:
-                {
-                    var sorted = array.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
-                    System.Array.Copy(sorted, array, sorted.Length);
-                    break;
-                }
-                default:
-                    throw new NotSupportedException("Cannot sort list of type " +
-                                                    data.GetType().FullName);
-            }
-
-            return data;
-        }
-
-        public static IList<T> Sort<T>(this IList<T> data)
-        {
-            switch (data)
-            {
-                case List<T> l:
-                    l.Sort();
-                    break;
-                case T[] array:
-                    System.Array.Sort(array);
-                    break;
-                default:
-                    throw new NotSupportedException("Cannot sort list of type " +
-                                                    data.GetType().FullName);
-            }
-            return data;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TResult Reduce<TInput, TResult>(this IEnumerable<TInput> source,
-            Func<TResult, TInput, TResult> func, TResult seed)
-        {
-            return source.Aggregate(seed, func);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TResult> Map<TInput, TResult>(this IEnumerable<TInput> source,
-            Func<TInput, TResult> func)
-        {
-            return source.Select(func).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TInput> Reversed<TInput>(this IList<TInput> source)
-        {
-            if (source is List<TInput> list)
-            {
-                list.Reverse();
-                return list;
-            }
-
-            throw new ArgumentException("Unsupported type for in-place reversing");
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Join<TInput>(this IEnumerable<TInput> source, string separator)
-        {
-            return string.Join(separator, source);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -419,7 +79,7 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<string> Split(this string s, string separator)
+        public static IList<string> SplitBy(this string s, string separator)
         {
             return new List<string>(s.Split(new[] { separator }, StringSplitOptions.None));
         }
@@ -514,57 +174,15 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TResult> Map<TSource, TResult>(this IList<TSource> source,
-            Func<TSource, TResult> func)
-        {
-            return source.Select(func).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TResult> Map<TSource, TResult>(this IList<TSource> source,
-            Func<TSource, double, TResult> func)
-        {
-            return source.Select((v, i) => func(v, i)).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<double> Map<TSource>(this IList<TSource> source,
-            Func<TSource, int> func)
-        {
-            return source.Select(i => (double)func(i)).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TResult> FlatMap<TSource, TResult>(this IList<TSource> source,
-            Func<TSource, IEnumerable<TResult>> func)
-        {
-            return source.SelectMany(func).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string SubstringIndex(this string s, double startIndex)
         {
             return s.Substring((int)startIndex);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<TResult> Map<TKey, TValue, TResult>(
-            this IEnumerable<AlphaTab.Collections.MapEntry<TKey, TValue>> source,
-            Func<ArrayTuple<TKey, TValue>, TResult> func)
-        {
-            return source.Select(i => func(new ArrayTuple<TKey, TValue>(i.Key, i.Value))).ToList();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string SubstringIndex(this string s, double startIndex, double endIndex)
         {
             return s.Substring((int)startIndex, (int)(endIndex - startIndex));
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Join(this IList<string> s, string separator)
-        {
-            return string.Join(separator, s);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -781,12 +399,6 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IEnumerable<T> SetInitializer<T>(params T[] items)
-        {
-            return items;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string Stack(this Error e)
         {
             return e.StackTrace;
@@ -799,19 +411,13 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<T> MapInitializer<T>(params T[] items)
-        {
-            return items;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string ToFixed(this double value, int decimals)
         {
             return value.ToString("F" + decimals, CultureInfo.InvariantCulture);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string[] Split(this string value, RegExp pattern)
+        public static IList<string> SplitBy(this string value, RegExp pattern)
         {
             return pattern.Split(value);
         }
@@ -922,9 +528,24 @@ namespace AlphaTab.Core
             return s[i];
         }
 
-        public static int IndexOf(this string haystack, string needle, double startPosition)
+        public static int IndexOfOrdinal(this string haystack, string needle, double startPosition = 0)
         {
             return haystack.IndexOf(needle, (int)startPosition, StringComparison.Ordinal);
+        }
+
+        public static int LastIndexOfOrdinal(this string haystack, string needle)
+        {
+            return haystack.LastIndexOf(needle, StringComparison.Ordinal);
+        }
+
+        public static bool StartsWithOrdinal(this string s, string prefix)
+        {
+            return s.StartsWith(prefix, StringComparison.Ordinal);
+        }
+
+        public static bool EndsWithOrdinal(this string s, string suffix)
+        {
+            return s.EndsWith(suffix, StringComparison.Ordinal);
         }
     }
 }

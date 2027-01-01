@@ -5,3 +5,5 @@ global using AlphaTab.Test;
 
 global using Error = System.Exception;
 global using Disposable = System.IDisposable;
+global using static AlphaTab.Collections.List;
+global using static AlphaTab.Collections.ListStorage;

@@ -167,7 +167,7 @@ export class NumericKindAnalysis {
 
     /** How the parent of `expression` (parentheses skipped) consumes its value. */
     public consumerOf(expression: ts.Expression): NumericConsumer {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (ts.isPrefixUnaryExpression(parent) && parent.operator === ts.SyntaxKind.TildeToken) {
             return NumericConsumer.BitNotOperand;
@@ -454,7 +454,7 @@ export class NumericKindAnalysis {
      * `None` where the value is not stored (an operand) or the slot is unknown.
      */
     public slotKindOfConsumer(expression: ts.Expression): NumericKind {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (
             (ts.isVariableDeclaration(parent) ||
@@ -565,18 +565,22 @@ export class NumericKindAnalysis {
      * generator's return type (`Generator<int32>`), else the kind of the yielded type.
      */
     private _yieldKind(yieldExpression: ts.YieldExpression): NumericKind {
-        const fn = NumericKindAnalysis._enclosingFunction(yieldExpression);
-        if (fn && ts.isFunctionLike(fn)) {
-            const returnType = this.writtenTypeNodeOf(fn as ts.Declaration);
-            const written = NumericTypeNodes.kindOf(this._types, NumericTypeNodes.typeArgumentNodes(returnType)?.[0]);
-            if (written !== NumericKind.None) {
-                return written;
-            }
+        const written = NumericTypeNodes.kindOf(this._types, this._writtenYieldType(yieldExpression));
+        if (written !== NumericKind.None) {
+            return written;
         }
         const contextual = yieldExpression.expression
             ? this._types.getContextualType(yieldExpression.expression)
             : undefined;
         return contextual ? this.kindOfType(this._types.getNonNullableType(contextual)) : NumericKind.None;
+    }
+
+    /** The type argument written in the return type of the generator `yieldExpression` belongs to. */
+    private _writtenYieldType(yieldExpression: ts.YieldExpression): ts.Node | undefined {
+        const fn = NumericKindAnalysis._enclosingFunction(yieldExpression);
+        return fn && ts.isFunctionLike(fn)
+            ? NumericTypeNodes.typeArgumentNodes(this.writtenTypeNodeOf(fn as ts.Declaration))?.[0]
+            : undefined;
     }
 
     /**
@@ -585,7 +589,7 @@ export class NumericKindAnalysis {
      * array literal `[]` of a field `counts: int32[]`.
      */
     public slotTypeNodeOfConsumer(expression: ts.Expression): ts.Node | undefined {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (
             (ts.isVariableDeclaration(parent) ||
@@ -606,6 +610,9 @@ export class NumericKindAnalysis {
         if (ts.isReturnStatement(parent)) {
             const fn = NumericKindAnalysis._enclosingFunction(parent);
             return fn && ts.isFunctionLike(fn) ? this.writtenTypeNodeOf(fn as ts.Declaration) : undefined;
+        }
+        if (ts.isYieldExpression(parent) && !parent.asteriskToken) {
+            return this._writtenYieldType(parent);
         }
         if ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments) {
             const written = this._writtenParameterType(parent, parent.arguments.indexOf(node));
@@ -642,7 +649,7 @@ export class NumericKindAnalysis {
      * of (`new Map<int32, string>([[1, 'a']])`); `undefined` where no tuple type is written.
      */
     public writtenTupleElementTypeNode(tuple: ts.ArrayLiteralExpression, index: number): ts.Node | undefined {
-        const node = NumericKindAnalysis._outermostParenthesized(tuple);
+        const node = NumericKindAnalysis.outermostParenthesized(tuple);
         let tupleType = ts.isArrayLiteralExpression(node.parent)
             ? NumericTypeNodes.typeArgumentNodes(this.slotTypeNodeOfConsumer(node.parent))?.[0]
             : this.slotTypeNodeOfConsumer(tuple);
@@ -674,7 +681,7 @@ export class NumericKindAnalysis {
         if (this._hasFamilyOperand(expression)) {
             return true;
         }
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (ts.isBinaryExpression(parent)) {
             const op = parent.operatorToken.kind;
@@ -768,7 +775,7 @@ export class NumericKindAnalysis {
      * an operand of a bit operation, or of an arithmetic or comparison with an `int32`-family operand.
      */
     private _isConsumedAsInteger(expression: ts.Expression): boolean {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (ts.isCallExpression(parent) && parent.arguments.includes(node) && this._hasIntegerMinMaxOperands(parent)) {
             return this._isConsumedAsInteger(parent);
@@ -974,16 +981,23 @@ export class NumericKindAnalysis {
         if (
             op === ts.SyntaxKind.PercentToken &&
             promoted !== NumericKind.Double &&
-            !NumericKindAnalysis._isNonZeroIntegerLiteral(expression.right)
+            !NumericKindAnalysis._isNonZeroIntegerLiteral(expression.right) &&
+            !this._isCastToInteger(expression)
         ) {
             return promoted === NumericKind.None ? NumericKind.None : NumericKind.Double;
         }
         return promoted;
     }
 
+    /** Whether the value is used as `(…) as int32`, which has neither the `-0` nor the `NaN` of `a % b`. */
+    private _isCastToInteger(expression: ts.Expression): boolean {
+        const parent = NumericKindAnalysis.outermostParenthesized(expression).parent;
+        return ts.isAsExpression(parent) && NumericTypeNodes.kindOf(this._types, parent.type) === NumericKind.Int32;
+    }
+
     /** A typed array's `length` is an `int` where its consumer computes with family integers. */
     private _lengthInFamilyContext(expression: ts.Expression): boolean {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const parent = node.parent;
         if (ts.isBinaryExpression(parent)) {
             const op = parent.operatorToken.kind;
@@ -1021,7 +1035,11 @@ export class NumericKindAnalysis {
         if (!declaration || ts.isJSDocSignature(declaration)) {
             return NumericKind.None;
         }
-        return NumericTypeNodes.kindOf(this._types, this.writtenTypeNodeOf(declaration));
+        const returnType = this.writtenTypeNodeOf(declaration);
+        return (
+            this._writtenArgumentKind(expression, returnType, declaration) ||
+            NumericTypeNodes.kindOf(this._types, returnType)
+        );
     }
 
     /**
@@ -1056,12 +1074,30 @@ export class NumericKindAnalysis {
         if (receiverArgument !== NumericKind.None) {
             return receiverArgument;
         }
+        const callArgument = this._writtenArgumentKind(call, typeNode, declaration);
+        if (callArgument !== NumericKind.None) {
+            return callArgument;
+        }
         if (!parameter.dotDotDotToken && !this._isTypeParameterReference(typeNode)) {
             return this.declaredKindOf(parameter);
         }
         const argument = call.arguments?.[index];
         const contextual = argument ? this._types.getContextualType(argument) : undefined;
         return contextual ? this.kindOfType(contextual) : NumericKind.None;
+    }
+
+    /** The kind written for the type parameter `typeNode` at the call: `fill<int16>(...)`. */
+    private _writtenArgumentKind(
+        call: ts.CallExpression | ts.NewExpression,
+        typeNode: ts.Node | undefined,
+        signature: ts.SignatureDeclaration
+    ): NumericKind {
+        return call.typeArguments && typeNode && this._isTypeParameterReference(typeNode)
+            ? NumericTypeNodes.kindOf(
+                  this._types,
+                  this._writtenTypeParameter(typeNode as ts.TypeReferenceNode, call, signature)
+              )
+            : NumericKind.None;
     }
 
     /**
@@ -1071,7 +1107,7 @@ export class NumericKindAnalysis {
      * a JS `number` is.
      */
     public isUntypedNumberArgument(expression: ts.Expression): boolean {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const call = node.parent;
         if (!(ts.isCallExpression(call) || ts.isNewExpression(call)) || !call.arguments) {
             return false;
@@ -1097,6 +1133,9 @@ export class NumericKindAnalysis {
             return false;
         }
         if (this._isTypeParameterReference(typeNode)) {
+            if (this._writtenArgumentKind(call, typeNode, declaration) !== NumericKind.None) {
+                return false;
+            }
             const symbol = this._types.getSymbolAtLocation((typeNode as ts.TypeReferenceNode).typeName);
             const owner = this._types.getDeclarations(symbol)?.find(ts.isTypeParameterDeclaration)?.parent;
             return !!owner && ts.isFunctionLike(owner);
@@ -1847,7 +1886,7 @@ export class NumericKindAnalysis {
         return current;
     }
 
-    private static _outermostParenthesized(expression: ts.Expression): ts.Expression {
+    public static outermostParenthesized(expression: ts.Expression): ts.Expression {
         let node = expression;
         while (ts.isParenthesizedExpression(node.parent)) {
             node = node.parent;
@@ -1856,7 +1895,7 @@ export class NumericKindAnalysis {
     }
 
     private static _otherComparand(expression: ts.Expression): ts.Expression | null {
-        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const node = NumericKindAnalysis.outermostParenthesized(expression);
         const comparison = node.parent;
         if (!ts.isBinaryExpression(comparison)) {
             return null;

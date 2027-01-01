@@ -90,6 +90,8 @@ jobs:
           name: Kotlin Tests
           path: 'packages/kotlin/**/build/test-results/**/*.xml'
           reporter: java-junit
+          list-files: failed
+          list-tests: failed
       # the images of failed visual tests; a compile failure leaves none
       - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.build_test.conclusion == 'failure' }}

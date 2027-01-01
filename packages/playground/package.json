@@ -8,12 +8,12 @@
         "@coderline/alphatab": "*",
         "@coderline/alphatab-react": "*",
         "@coderline/alphatab-ui": "*",
-        "@fontsource/noto-sans": "^5.3.1",
-        "@fontsource/noto-serif": "^5.3.1",
+        "@fontsource/noto-sans": "^6.0.1",
+        "@fontsource/noto-serif": "^6.0.1",
         "@popperjs/core": "^2.11.8",
         "@types/serve-static": "^2.2.0",
         "clsx": "^2.1.1",
-        "lucide": "^1.94.0",
+        "lucide": "^1.96.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "serve-static": "^2.2.1"
@@ -28,10 +28,10 @@
     "devDependencies": {
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.3.1",
-        "sass": "^2.2.0",
+        "@vitejs/plugin-react": "^6.4.0",
+        "sass": "^2.3.0",
         "typescript": "7.1.2",
-        "vite": "^8.4.5",
+        "vite": "^8.4.6",
         "vitest": "^5.1.2"
     }
 }

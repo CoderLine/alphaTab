@@ -618,6 +618,7 @@ public final class alphaTab/Environment {
 	public static final field Companion LalphaTab/Environment$Companion;
 	public fun <init> ()V
 	public static final fun buildImporters ()LalphaTab/collections/List;
+	public static final fun enableAlphaSkia (LalphaTab/core/ecmaScript/ArrayBuffer;Ljava/lang/Object;)V
 	public static final fun enableAlphaSkia-rto03Yo ([BLjava/lang/Object;)V
 	public static final fun getRenderEngineFactory (Ljava/lang/String;)LalphaTab/RenderEngineFactory;
 	public static final fun getRenderEngines ()LalphaTab/collections/Map;
@@ -630,6 +631,7 @@ public final class alphaTab/Environment {
 
 public final class alphaTab/Environment$Companion {
 	public final fun buildImporters ()LalphaTab/collections/List;
+	public final fun enableAlphaSkia (LalphaTab/core/ecmaScript/ArrayBuffer;Ljava/lang/Object;)V
 	public final fun enableAlphaSkia-rto03Yo ([BLjava/lang/Object;)V
 	public final fun getRenderEngineFactory (Ljava/lang/String;)LalphaTab/RenderEngineFactory;
 	public final fun getRenderEngines ()LalphaTab/collections/Map;
@@ -1384,61 +1386,23 @@ public final class alphaTab/VibratoPlaybackSettings {
 	public final fun setNoteWideLength (D)V
 }
 
-public final class alphaTab/collections/ByteList : alphaTab/collections/IByteIterable {
-	public static final field Companion LalphaTab/collections/ByteList$Companion;
+public final class alphaTab/collections/DoubleBooleanMap : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
-	public fun <init> (I)V
-	public fun <init> ([B)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (B)LalphaTab/collections/ByteList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun get (I)B
-	public final fun getLength ()D
-	public final fun indexOf (B)D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/ByteIterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop ()B
-	public final fun push (B)V
-	public final fun push ([B)V
-	public final fun reverse ()LalphaTab/collections/ByteList;
-	public final fun set (IB)V
-	public final fun shift ()B
-	public final fun slice ()LalphaTab/collections/ByteList;
-	public final fun slice (DD)LalphaTab/collections/ByteList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/ByteList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/ByteList;
-	public final fun splice (DD)V
-	public final fun spread ()[B
-}
-
-public final class alphaTab/collections/ByteList$Companion {
-}
-
-public final class alphaTab/collections/DoubleBooleanMap : alphaTab/collections/MapBase {
-	public fun <init> ()V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun <init> (LalphaTab/collections/DoubleBooleanMap;)V
+	public fun <init> (Ljava/lang/Iterable;)V
+	public fun clear ()V
 	public final fun delete (D)V
+	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (D)Ljava/lang/Boolean;
+	public fun getSize ()D
 	public final fun has (D)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()LalphaTab/collections/IDoubleIterable;
 	public final fun set (DZ)V
 	public final fun values ()LalphaTab/collections/IBooleanIterable;
 }
 
-public class alphaTab/collections/DoubleBooleanMapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/DoubleBooleanMapEntry {
 	public fun <init> (DZ)V
 	public final fun component1 ()D
 	public final fun component2 ()Z
@@ -1446,30 +1410,23 @@ public class alphaTab/collections/DoubleBooleanMapEntry {
 	public final fun getValue ()Z
 }
 
-public final class alphaTab/collections/DoubleBooleanMapEntryInternal : alphaTab/collections/DoubleBooleanMapEntry, alphaTab/collections/IMapEntryInternal {
+public final class alphaTab/collections/DoubleDoubleMap : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
-public final class alphaTab/collections/DoubleDoubleMap : alphaTab/collections/MapBase {
-	public fun <init> ()V
+	public fun <init> (LalphaTab/collections/DoubleDoubleMap;)V
 	public fun <init> (Ljava/lang/Iterable;)V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun clear ()V
 	public final fun delete (D)V
+	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (D)Ljava/lang/Double;
+	public fun getSize ()D
 	public final fun has (D)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()LalphaTab/collections/IDoubleIterable;
 	public final fun set (DD)V
 	public final fun values ()LalphaTab/collections/IDoubleIterable;
 }
 
-public class alphaTab/collections/DoubleDoubleMapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/DoubleDoubleMapEntry {
 	public fun <init> (DD)V
 	public final fun component1 ()D
 	public final fun component2 ()D
@@ -1477,76 +1434,79 @@ public class alphaTab/collections/DoubleDoubleMapEntry {
 	public final fun getValue ()D
 }
 
-public final class alphaTab/collections/DoubleDoubleMapEntryInternal : alphaTab/collections/DoubleDoubleMapEntry, alphaTab/collections/IMapEntryInternal {
-	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
 public final class alphaTab/collections/DoubleList : alphaTab/collections/IDoubleIterable {
-	public static final field Companion LalphaTab/collections/DoubleList$Companion;
 	public fun <init> ()V
 	public fun <init> (I)V
 	public fun <init> ([D)V
+	public final fun add (D)V
 	public final fun every (Lkotlin/jvm/functions/Function1;)Z
+	public final fun every (Lkotlin/jvm/functions/Function3;)Z
 	public final fun fill (D)LalphaTab/collections/DoubleList;
+	public final fun fill (DD)LalphaTab/collections/DoubleList;
+	public final fun fill (DDD)LalphaTab/collections/DoubleList;
+	public static synthetic fun fill$default (LalphaTab/collections/DoubleList;DDDILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
+	public final fun filter (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/DoubleList;
 	public final fun flatMap (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
+	public final fun flatMap (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun get (I)D
+	public final fun getAt (I)D
+	public final fun getCount ()I
 	public final fun getLength ()D
 	public final fun includes (D)Z
+	public final fun includes (DD)Z
+	public static synthetic fun includes$default (LalphaTab/collections/DoubleList;DDILjava/lang/Object;)Z
 	public final fun indexOf (D)D
+	public final fun indexOf (DD)D
+	public static synthetic fun indexOf$default (LalphaTab/collections/DoubleList;DDILjava/lang/Object;)D
 	public synthetic fun iterator ()Ljava/util/Iterator;
 	public fun iterator ()Lkotlin/collections/DoubleIterator;
+	public final fun join ()Ljava/lang/String;
 	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
+	public static synthetic fun join$default (LalphaTab/collections/DoubleList;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
 	public final fun map (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
+	public final fun map (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun pop ()D
-	public final fun push (D)V
 	public final fun push ([D)V
 	public final fun reverse ()LalphaTab/collections/DoubleList;
 	public final fun set (ID)V
 	public final fun shift ()D
 	public final fun slice ()LalphaTab/collections/DoubleList;
+	public final fun slice (D)LalphaTab/collections/DoubleList;
 	public final fun slice (DD)LalphaTab/collections/DoubleList;
+	public static synthetic fun slice$default (LalphaTab/collections/DoubleList;DDILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun some (Lkotlin/jvm/functions/Function1;)Z
+	public final fun some (Lkotlin/jvm/functions/Function3;)Z
 	public final fun sort ()LalphaTab/collections/DoubleList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/DoubleList;
-	public final fun splice (DD)V
-	public final fun splice (DD[D)V
+	public final fun sort (LalphaTab/collections/DoubleOrder;)LalphaTab/collections/DoubleList;
+	public static synthetic fun sort$default (LalphaTab/collections/DoubleList;LalphaTab/collections/DoubleOrder;ILjava/lang/Object;)LalphaTab/collections/DoubleList;
+	public final fun splice (DDLjava/lang/Iterable;)LalphaTab/collections/DoubleList;
+	public final fun splice (DD[D)LalphaTab/collections/DoubleList;
+	public static synthetic fun splice$default (LalphaTab/collections/DoubleList;DD[DILjava/lang/Object;)LalphaTab/collections/DoubleList;
 	public final fun spread ()[D
+	public fun toString ()Ljava/lang/String;
+	public final fun unshift ([D)V
 }
 
-public final class alphaTab/collections/DoubleList$Companion {
-}
-
-public final class alphaTab/collections/DoubleObjectMap : alphaTab/collections/MapBase {
+public final class alphaTab/collections/DoubleObjectMap : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
+	public fun <init> (LalphaTab/collections/DoubleObjectMap;)V
 	public fun <init> (Ljava/lang/Iterable;)V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun clear ()V
 	public final fun delete (D)V
 	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (D)Ljava/lang/Object;
+	public fun getSize ()D
 	public final fun has (D)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()LalphaTab/collections/IDoubleIterable;
 	public final fun set (DLjava/lang/Object;)V
 	public final fun values ()Ljava/lang/Iterable;
 }
 
-public class alphaTab/collections/DoubleObjectMapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/DoubleObjectMapEntry {
 	public fun <init> (DLjava/lang/Object;)V
 	public final fun component1 ()D
 	public final fun component2 ()Ljava/lang/Object;
@@ -1554,64 +1514,8 @@ public class alphaTab/collections/DoubleObjectMapEntry {
 	public final fun getValue ()Ljava/lang/Object;
 }
 
-public final class alphaTab/collections/DoubleObjectMapEntryInternal : alphaTab/collections/DoubleObjectMapEntry, alphaTab/collections/IMapEntryInternal {
-	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
-public final class alphaTab/collections/FloatList : alphaTab/collections/IFloatIterable {
-	public static final field Companion LalphaTab/collections/FloatList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public fun <init> ([F)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (F)LalphaTab/collections/FloatList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun get (I)F
-	public final fun getLength ()D
-	public final fun indexOf (F)D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/FloatIterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop ()F
-	public final fun push (F)V
-	public final fun push ([F)V
-	public final fun reverse ()LalphaTab/collections/FloatList;
-	public final fun set (IF)V
-	public final fun shift ()F
-	public final fun slice ()LalphaTab/collections/FloatList;
-	public final fun slice (DD)LalphaTab/collections/FloatList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/FloatList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/FloatList;
-	public final fun splice (DD)V
-	public final fun spread ()[F
-}
-
-public final class alphaTab/collections/FloatList$Companion {
-}
-
-public final class alphaTab/collections/HashHelpers {
-	public static final field Companion LalphaTab/collections/HashHelpers$Companion;
-	public fun <init> ()V
-}
-
-public final class alphaTab/collections/HashHelpers$Companion {
-	public final fun expandPrime (I)I
-	public final fun getPrime (I)I
+public abstract interface class alphaTab/collections/DoubleOrder {
+	public abstract fun invoke (DD)D
 }
 
 public abstract interface class alphaTab/collections/IBooleanIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
@@ -1619,159 +1523,85 @@ public abstract interface class alphaTab/collections/IBooleanIterable : java/lan
 	public abstract fun iterator ()Lkotlin/collections/BooleanIterator;
 }
 
-public abstract interface class alphaTab/collections/IByteIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public abstract fun iterator ()Lkotlin/collections/ByteIterator;
-}
-
 public abstract interface class alphaTab/collections/IDoubleIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public synthetic fun iterator ()Ljava/util/Iterator;
 	public abstract fun iterator ()Lkotlin/collections/DoubleIterator;
 }
 
-public abstract interface class alphaTab/collections/IFloatIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public abstract fun iterator ()Lkotlin/collections/FloatIterator;
-}
-
-public abstract interface class alphaTab/collections/IIntIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public abstract fun iterator ()Lkotlin/collections/IntIterator;
-}
-
-public abstract interface class alphaTab/collections/IMapEntryInternal {
-	public abstract fun getHashCode ()I
-	public abstract fun getNext ()I
-	public abstract fun reset ()V
-	public abstract fun setHashCode (I)V
-	public abstract fun setNext (I)V
-}
-
-public abstract interface class alphaTab/collections/IShortIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public abstract fun iterator ()Lkotlin/collections/ShortIterator;
-}
-
-public abstract interface class alphaTab/collections/IUByteIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public abstract fun iterator ()LalphaTab/collections/UByteIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-}
-
-public abstract interface class alphaTab/collections/IUIntIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public abstract fun iterator ()LalphaTab/collections/UIntIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-}
-
-public abstract interface class alphaTab/collections/IUShortIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public abstract fun iterator ()LalphaTab/collections/UShortIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-}
-
-public final class alphaTab/collections/IntList : alphaTab/collections/IIntIterable {
-	public static final field Companion LalphaTab/collections/IntList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public fun <init> ([I)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (I)LalphaTab/collections/IntList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun get (I)I
-	public final fun getLength ()D
-	public final fun indexOf (I)D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/IntIterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop ()I
-	public final fun push (I)V
-	public final fun push ([I)V
-	public final fun reverse ()LalphaTab/collections/IntList;
-	public final fun set (II)V
-	public final fun shift ()I
-	public final fun slice ()LalphaTab/collections/IntList;
-	public final fun slice (DD)LalphaTab/collections/IntList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/IntList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/IntList;
-	public final fun splice (DD)V
-	public final fun spread ()[I
-}
-
-public final class alphaTab/collections/IntList$Companion {
+public abstract interface class alphaTab/collections/IMap {
+	public abstract fun clear ()V
+	public abstract fun getSize ()D
 }
 
 public final class alphaTab/collections/List : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
 	public fun <init> (I)V
 	public fun <init> ([Ljava/lang/Object;)V
+	public final fun add (Ljava/lang/Object;)V
 	public final fun every (Lkotlin/jvm/functions/Function1;)Z
 	public final fun fill (Ljava/lang/Object;)LalphaTab/collections/List;
+	public final fun fill (Ljava/lang/Object;D)LalphaTab/collections/List;
+	public final fun fill (Ljava/lang/Object;DD)LalphaTab/collections/List;
+	public static synthetic fun fill$default (LalphaTab/collections/List;Ljava/lang/Object;DDILjava/lang/Object;)LalphaTab/collections/List;
 	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun flatMap (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun get (I)Ljava/lang/Object;
+	public final fun getAt (I)Ljava/lang/Object;
+	public final fun getCount ()I
 	public final fun getLength ()D
 	public final fun includes (Ljava/lang/Object;)Z
+	public final fun includes (Ljava/lang/Object;D)Z
+	public static synthetic fun includes$default (LalphaTab/collections/List;Ljava/lang/Object;DILjava/lang/Object;)Z
 	public final fun indexOf (Ljava/lang/Object;)D
+	public final fun indexOf (Ljava/lang/Object;D)D
+	public static synthetic fun indexOf$default (LalphaTab/collections/List;Ljava/lang/Object;DILjava/lang/Object;)D
 	public fun iterator ()Ljava/util/Iterator;
+	public final fun join ()Ljava/lang/String;
 	public final fun join (Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun join$default (LalphaTab/collections/List;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
 	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
 	public final fun map (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
-	public final fun mapToByte (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun mapToFloat (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun mapToInt (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun mapToShort (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun mapToUByte (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun mapToUInt (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun mapToUShort (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
+	public final fun map (Lkotlin/jvm/functions/Function3;)LalphaTab/collections/List;
 	public final fun pop ()Ljava/lang/Object;
-	public final fun push (Ljava/lang/Object;)V
 	public final fun push ([Ljava/lang/Object;)V
+	public final fun reserve (I)V
+	public final fun resize (I)V
 	public final fun reverse ()LalphaTab/collections/List;
 	public final fun set (ILjava/lang/Object;)V
 	public final fun shift ()Ljava/lang/Object;
 	public final fun slice ()LalphaTab/collections/List;
 	public final fun slice (D)LalphaTab/collections/List;
 	public final fun slice (DD)LalphaTab/collections/List;
+	public static synthetic fun slice$default (LalphaTab/collections/List;DDILjava/lang/Object;)LalphaTab/collections/List;
 	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/List;
-	public final fun splice (D)LalphaTab/collections/List;
+	public final fun sort ()LalphaTab/collections/List;
+	public final fun sort (LalphaTab/collections/Order;)LalphaTab/collections/List;
+	public static synthetic fun sort$default (LalphaTab/collections/List;LalphaTab/collections/Order;ILjava/lang/Object;)LalphaTab/collections/List;
 	public final fun splice (DDLjava/lang/Iterable;)LalphaTab/collections/List;
 	public final fun splice (DD[Ljava/lang/Object;)LalphaTab/collections/List;
-	public final fun unshift (Ljava/lang/Object;)V
+	public static synthetic fun splice$default (LalphaTab/collections/List;DD[Ljava/lang/Object;ILjava/lang/Object;)LalphaTab/collections/List;
+	public fun toString ()Ljava/lang/String;
+	public final fun unshift ([Ljava/lang/Object;)V
 }
 
-public class alphaTab/collections/Map : alphaTab/collections/MapBase {
+public class alphaTab/collections/Map : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
 	public fun <init> (LalphaTab/collections/Map;)V
 	public fun <init> (Ljava/lang/Iterable;)V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun clear ()V
 	public final fun delete (Ljava/lang/Object;)V
+	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun getSize ()D
 	public final fun has (Ljava/lang/Object;)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()Ljava/lang/Iterable;
 	public final fun set (Ljava/lang/Object;Ljava/lang/Object;)V
 	public final fun values ()Ljava/lang/Iterable;
 }
 
-public abstract class alphaTab/collections/MapBase : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> ()V
-	public final fun clear ()V
-	public final fun getSize ()D
-	public fun iterator ()Ljava/util/Iterator;
-}
-
-public class alphaTab/collections/MapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/MapEntry {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
 	public final fun component1 ()Ljava/lang/Object;
 	public final fun component2 ()Ljava/lang/Object;
@@ -1779,30 +1609,23 @@ public class alphaTab/collections/MapEntry {
 	public final fun getValue ()Ljava/lang/Object;
 }
 
-public final class alphaTab/collections/MapEntryInternal : alphaTab/collections/MapEntry, alphaTab/collections/IMapEntryInternal {
+public final class alphaTab/collections/ObjectBooleanMap : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
-public final class alphaTab/collections/ObjectBooleanMap : alphaTab/collections/MapBase {
-	public fun <init> ()V
+	public fun <init> (LalphaTab/collections/ObjectBooleanMap;)V
 	public fun <init> (Ljava/lang/Iterable;)V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun clear ()V
 	public final fun delete (Ljava/lang/Object;)V
+	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (Ljava/lang/Object;)Ljava/lang/Boolean;
+	public fun getSize ()D
 	public final fun has (Ljava/lang/Object;)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()Ljava/lang/Iterable;
 	public final fun set (Ljava/lang/Object;Z)V
 	public final fun values ()LalphaTab/collections/IBooleanIterable;
 }
 
-public class alphaTab/collections/ObjectBooleanMapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/ObjectBooleanMapEntry {
 	public fun <init> (Ljava/lang/Object;Z)V
 	public final fun component1 ()Ljava/lang/Object;
 	public final fun component2 ()Z
@@ -1810,31 +1633,23 @@ public class alphaTab/collections/ObjectBooleanMapEntry {
 	public final fun getValue ()Z
 }
 
-public final class alphaTab/collections/ObjectBooleanMapEntryInternal : alphaTab/collections/ObjectBooleanMapEntry, alphaTab/collections/IMapEntryInternal {
-	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
-public final class alphaTab/collections/ObjectDoubleMap : alphaTab/collections/MapBase {
+public final class alphaTab/collections/ObjectDoubleMap : alphaTab/collections/IMap, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ()V
 	public fun <init> (LalphaTab/collections/ObjectDoubleMap;)V
 	public fun <init> (Ljava/lang/Iterable;)V
-	public synthetic fun createEntries$alphaTab_core (I)[LalphaTab/collections/IMapEntryInternal;
-	public synthetic fun createEntry$alphaTab_core ()LalphaTab/collections/IMapEntryInternal;
+	public fun clear ()V
 	public final fun delete (Ljava/lang/Object;)V
+	public final fun entries ()Ljava/lang/Iterable;
 	public final fun get (Ljava/lang/Object;)Ljava/lang/Double;
+	public fun getSize ()D
 	public final fun has (Ljava/lang/Object;)Z
+	public fun iterator ()Ljava/util/Iterator;
 	public final fun keys ()Ljava/lang/Iterable;
 	public final fun set (Ljava/lang/Object;D)V
 	public final fun values ()LalphaTab/collections/IDoubleIterable;
 }
 
-public class alphaTab/collections/ObjectDoubleMapEntry {
-	public fun <init> ()V
+public final class alphaTab/collections/ObjectDoubleMapEntry {
 	public fun <init> (Ljava/lang/Object;D)V
 	public final fun component1 ()Ljava/lang/Object;
 	public final fun component2 ()D
@@ -1842,206 +1657,13 @@ public class alphaTab/collections/ObjectDoubleMapEntry {
 	public final fun getValue ()D
 }
 
-public final class alphaTab/collections/ObjectDoubleMapEntryInternal : alphaTab/collections/ObjectDoubleMapEntry, alphaTab/collections/IMapEntryInternal {
-	public fun <init> ()V
-	public fun getHashCode ()I
-	public fun getNext ()I
-	public fun reset ()V
-	public fun setHashCode (I)V
-	public fun setNext (I)V
-}
-
-public final class alphaTab/collections/ShortList : alphaTab/collections/IShortIterable {
-	public static final field Companion LalphaTab/collections/ShortList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public fun <init> ([S)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (S)LalphaTab/collections/ShortList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun get (I)S
-	public final fun getLength ()D
-	public final fun indexOf (S)D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/ShortIterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop ()S
-	public final fun push (S)V
-	public final fun push ([S)V
-	public final fun reverse ()LalphaTab/collections/ShortList;
-	public final fun set (IS)V
-	public final fun shift ()S
-	public final fun slice ()LalphaTab/collections/ShortList;
-	public final fun slice (DD)LalphaTab/collections/ShortList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/ShortList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/ShortList;
-	public final fun splice (DD)V
-	public final fun spread ()[S
-}
-
-public final class alphaTab/collections/ShortList$Companion {
+public abstract interface class alphaTab/collections/Order {
+	public abstract fun invoke (Ljava/lang/Object;Ljava/lang/Object;)D
 }
 
 public final class alphaTab/collections/SimpleIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> ([Ljava/lang/Object;)V
 	public fun iterator ()Ljava/util/Iterator;
-}
-
-public abstract class alphaTab/collections/UByteIterator : java/util/Iterator, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> ()V
-	public synthetic fun next ()Ljava/lang/Object;
-	public final fun next-w2LRezQ ()B
-	public abstract fun nextUByte-w2LRezQ ()B
-	public fun remove ()V
-}
-
-public final class alphaTab/collections/UByteList : alphaTab/collections/IUByteIterable {
-	public static final field Companion LalphaTab/collections/UByteList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public synthetic fun <init> ([BLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill-7apg3OU (B)LalphaTab/collections/UByteList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun get-Wa3L5BU (I)B
-	public final fun getLength ()D
-	public final fun indexOf-7apg3OU (B)D
-	public fun iterator ()LalphaTab/collections/UByteIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop-w2LRezQ ()B
-	public final fun push-7apg3OU (B)V
-	public final fun push-GBYM_sE ([B)V
-	public final fun reverse ()LalphaTab/collections/UByteList;
-	public final fun set-EK-6454 (IB)V
-	public final fun shift-w2LRezQ ()B
-	public final fun slice ()LalphaTab/collections/UByteList;
-	public final fun slice (DD)LalphaTab/collections/UByteList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/UByteList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/UByteList;
-	public final fun splice (DD)V
-	public final fun spread-TcUX1vc ()[B
-}
-
-public final class alphaTab/collections/UByteList$Companion {
-}
-
-public abstract class alphaTab/collections/UIntIterator : java/util/Iterator, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> ()V
-	public synthetic fun next ()Ljava/lang/Object;
-	public final fun next-pVg5ArA ()I
-	public abstract fun nextUInt-pVg5ArA ()I
-	public fun remove ()V
-}
-
-public final class alphaTab/collections/UIntList : alphaTab/collections/IUIntIterable {
-	public static final field Companion LalphaTab/collections/UIntList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public synthetic fun <init> ([ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill-WZ4Q5Ns (I)LalphaTab/collections/UIntList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun get-OGnWXxg (I)I
-	public final fun getLength ()D
-	public final fun indexOf-WZ4Q5Ns (I)D
-	public fun iterator ()LalphaTab/collections/UIntIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop-pVg5ArA ()I
-	public final fun push--ajY-9A ([I)V
-	public final fun push-WZ4Q5Ns (I)V
-	public final fun reverse ()LalphaTab/collections/UIntList;
-	public final fun set-Qn1smSk (II)V
-	public final fun shift-pVg5ArA ()I
-	public final fun slice ()LalphaTab/collections/UIntList;
-	public final fun slice (DD)LalphaTab/collections/UIntList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/UIntList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/UIntList;
-	public final fun splice (DD)V
-	public final fun spread--hP7Qyg ()[I
-}
-
-public final class alphaTab/collections/UIntList$Companion {
-}
-
-public abstract class alphaTab/collections/UShortIterator : java/util/Iterator, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> ()V
-	public synthetic fun next ()Ljava/lang/Object;
-	public final fun next-Mh2AYeg ()S
-	public abstract fun nextUShort-Mh2AYeg ()S
-	public fun remove ()V
-}
-
-public final class alphaTab/collections/UShortList : alphaTab/collections/IUShortIterable {
-	public static final field Companion LalphaTab/collections/UShortList$Companion;
-	public fun <init> ()V
-	public fun <init> (I)V
-	public synthetic fun <init> ([SLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill-xj2QHRw (S)LalphaTab/collections/UShortList;
-	public final fun filter (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun get-BwKQO78 (I)S
-	public final fun getLength ()D
-	public final fun indexOf-xj2QHRw (S)D
-	public fun iterator ()LalphaTab/collections/UShortIterator;
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public final fun join (Ljava/lang/String;)Ljava/lang/String;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/DoubleList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/FloatList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/IntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/List;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/ShortList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UByteList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UIntList;
-	public final fun map (Lkotlin/jvm/functions/Function1;)LalphaTab/collections/UShortList;
-	public final fun pop-Mh2AYeg ()S
-	public final fun push-rL5Bavg ([S)V
-	public final fun push-xj2QHRw (S)V
-	public final fun reverse ()LalphaTab/collections/UShortList;
-	public final fun set-i8woANY (IS)V
-	public final fun shift-Mh2AYeg ()S
-	public final fun slice ()LalphaTab/collections/UShortList;
-	public final fun slice (DD)LalphaTab/collections/UShortList;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun sort ()LalphaTab/collections/UShortList;
-	public final fun sort (Lkotlin/jvm/functions/Function2;)LalphaTab/collections/UShortList;
-	public final fun splice (DD)V
-	public final fun spread-amswpOA ()[S
-}
-
-public final class alphaTab/collections/UShortList$Companion {
 }
 
 public final class alphaTab/core/ArrayTuple : alphaTab/core/IArrayTuple {
@@ -2230,142 +1852,84 @@ public final class alphaTab/core/ObjectDoubleArrayTuple : alphaTab/core/IObjectD
 	public fun toString ()Ljava/lang/String;
 }
 
-public class alphaTab/core/ecmaScript/Float32Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
+public final class alphaTab/core/ecmaScript/ArrayBuffer {
+	public fun <init> (D)V
+	public final fun getByteLength ()D
+	public final fun slice ()LalphaTab/core/ecmaScript/ArrayBuffer;
+	public final fun slice (D)LalphaTab/core/ecmaScript/ArrayBuffer;
+	public final fun slice (DD)LalphaTab/core/ecmaScript/ArrayBuffer;
+	public static synthetic fun slice$default (LalphaTab/core/ecmaScript/ArrayBuffer;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/ArrayBuffer;
+}
+
+public final class alphaTab/core/ecmaScript/DoubleSet : alphaTab/collections/IDoubleIterable {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Iterable;)V
+	public fun <init> ([D)V
+	public final fun add (D)V
+	public final fun clear ()V
+	public final fun delete (D)V
+	public final fun forEach (Lkotlin/jvm/functions/Function1;)V
+	public final fun getSize ()D
+	public final fun has (D)Z
+	public synthetic fun iterator ()Ljava/util/Iterator;
+	public fun iterator ()Lkotlin/collections/DoubleIterator;
+}
+
+public final class alphaTab/core/ecmaScript/Float32Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
 	public static final field Companion LalphaTab/core/ecmaScript/Float32Array$Companion;
 	public fun <init> (D)V
+	public fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;D)V
+	public fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;DD)V
+	public synthetic fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (LalphaTab/core/ecmaScript/Float32Array;)V
+	public synthetic fun <init> ([BDDLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> ([BDLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> ([BLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> ([F)V
 	public final fun every (Lkotlin/jvm/functions/Function1;)Z
 	public final fun fill (D)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun fill (DD)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun fill (DDD)LalphaTab/core/ecmaScript/Float32Array;
+	public static synthetic fun fill$default (LalphaTab/core/ecmaScript/Float32Array;DDDILjava/lang/Object;)LalphaTab/core/ecmaScript/Float32Array;
+	public static final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun get (D)D
-	public fun get (I)D
+	public final fun get (I)D
+	public static final fun getBYTES_PER_ELEMENT ()D
+	public final fun getByteOffset ()D
 	public final fun getData ()[F
 	public final fun getLength ()D
+	public static final fun invoke-GBYM_sE ([B)LalphaTab/core/ecmaScript/Float32Array;
+	public static final fun invoke-mbSTycY ([BDD)LalphaTab/core/ecmaScript/Float32Array;
+	public static final fun invoke-rto03Yo ([BD)LalphaTab/core/ecmaScript/Float32Array;
 	public synthetic fun iterator ()Ljava/util/Iterator;
 	public fun iterator ()Lkotlin/collections/FloatIterator;
 	public final fun reduce (Lkotlin/jvm/functions/Function2;D)D
 	public final fun set (DD)V
-	public fun set (ID)V
+	public final fun set (ID)V
+	public final fun set (LalphaTab/collections/DoubleList;)V
+	public final fun set (LalphaTab/collections/DoubleList;D)V
+	public final fun set (LalphaTab/core/ecmaScript/Float32Array;)V
 	public final fun set (LalphaTab/core/ecmaScript/Float32Array;D)V
+	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Float32Array;LalphaTab/collections/DoubleList;DILjava/lang/Object;)V
 	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Float32Array;LalphaTab/core/ecmaScript/Float32Array;DILjava/lang/Object;)V
 	public final fun slice ()LalphaTab/core/ecmaScript/Float32Array;
 	public final fun slice (D)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun slice (DD)LalphaTab/core/ecmaScript/Float32Array;
+	public static synthetic fun slice$default (LalphaTab/core/ecmaScript/Float32Array;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun some (Lkotlin/jvm/functions/Function1;)Z
+	public final fun subarray ()LalphaTab/core/ecmaScript/Float32Array;
 	public final fun subarray (D)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun subarray (DD)LalphaTab/core/ecmaScript/Float32Array;
+	public static synthetic fun subarray$default (LalphaTab/core/ecmaScript/Float32Array;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/Float32Array;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class alphaTab/core/ecmaScript/Float32Array$Companion {
 	public final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Float32Array;
+	public final fun getBYTES_PER_ELEMENT ()D
 	public final fun invoke-GBYM_sE ([B)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun invoke-mbSTycY ([BDD)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun invoke-rto03Yo ([BD)LalphaTab/core/ecmaScript/Float32Array;
-}
-
-public class alphaTab/core/ecmaScript/Float64Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public static final field Companion LalphaTab/core/ecmaScript/Float64Array$Companion;
-	public fun <init> (D)V
-	public fun <init> ([D)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (D)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun fill (DD)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun fill (DDD)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun get (D)D
-	public fun get (I)D
-	public final fun getData ()[D
-	public final fun getLength ()D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/DoubleIterator;
-	public final fun reduce (Lkotlin/jvm/functions/Function2;D)D
-	public final fun set (DD)V
-	public fun set (ID)V
-	public final fun set (LalphaTab/core/ecmaScript/Float64Array;D)V
-	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Float64Array;LalphaTab/core/ecmaScript/Float64Array;DILjava/lang/Object;)V
-	public final fun slice ()LalphaTab/core/ecmaScript/Float64Array;
-	public final fun slice (D)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun slice (DD)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun subarray (D)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun subarray (DD)LalphaTab/core/ecmaScript/Float64Array;
-}
-
-public final class alphaTab/core/ecmaScript/Float64Array$Companion {
-	public final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun invoke-GBYM_sE ([B)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun invoke-mbSTycY ([BDD)LalphaTab/core/ecmaScript/Float64Array;
-	public final fun invoke-rto03Yo ([BD)LalphaTab/core/ecmaScript/Float64Array;
-}
-
-public final class alphaTab/core/ecmaScript/Int16Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public static final field Companion LalphaTab/core/ecmaScript/Int16Array$Companion;
-	public fun <init> (D)V
-	public synthetic fun <init> ([BDDLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> ([BDLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> ([BLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> ([S)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (D)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun fill (DD)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun fill (DDD)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun get (D)D
-	public final fun get (I)D
-	public final fun getData ()[S
-	public final fun getLength ()D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/ShortIterator;
-	public final fun reduce (Lkotlin/jvm/functions/Function2;D)D
-	public final fun set (DD)V
-	public final fun set (ID)V
-	public final fun set (LalphaTab/core/ecmaScript/Int16Array;D)V
-	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Int16Array;LalphaTab/core/ecmaScript/Int16Array;DILjava/lang/Object;)V
-	public final fun slice ()LalphaTab/core/ecmaScript/Int16Array;
-	public final fun slice (D)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun slice (DD)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun subarray (D)LalphaTab/core/ecmaScript/Int16Array;
-	public final fun subarray (DD)LalphaTab/core/ecmaScript/Int16Array;
-}
-
-public final class alphaTab/core/ecmaScript/Int16Array$Companion {
-	public final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Int16Array;
-}
-
-public class alphaTab/core/ecmaScript/Int32Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public static final field Companion LalphaTab/core/ecmaScript/Int32Array$Companion;
-	public fun <init> (D)V
-	public fun <init> ([I)V
-	public final fun every (Lkotlin/jvm/functions/Function1;)Z
-	public final fun fill (D)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun fill (DD)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun fill (DDD)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun fill (I)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun get (D)D
-	public fun get (I)D
-	public final fun getData ()[I
-	public final fun getLength ()D
-	public synthetic fun iterator ()Ljava/util/Iterator;
-	public fun iterator ()Lkotlin/collections/IntIterator;
-	public final fun reduce (Lkotlin/jvm/functions/Function2;D)D
-	public final fun set (DD)V
-	public fun set (ID)V
-	public final fun set (II)V
-	public final fun set (LalphaTab/core/ecmaScript/Int32Array;D)V
-	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Int32Array;LalphaTab/core/ecmaScript/Int32Array;DILjava/lang/Object;)V
-	public final fun slice ()LalphaTab/core/ecmaScript/Int32Array;
-	public final fun slice (D)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun slice (DD)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun some (Lkotlin/jvm/functions/Function1;)Z
-	public final fun subarray (D)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun subarray (DD)LalphaTab/core/ecmaScript/Int32Array;
-}
-
-public final class alphaTab/core/ecmaScript/Int32Array$Companion {
-	public final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun invoke-GBYM_sE ([B)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun invoke-mbSTycY ([BDD)LalphaTab/core/ecmaScript/Int32Array;
-	public final fun invoke-rto03Yo ([BD)LalphaTab/core/ecmaScript/Int32Array;
 }
 
 public final class alphaTab/core/ecmaScript/PromiseWithResolvers {
@@ -2401,23 +1965,53 @@ public final class alphaTab/core/ecmaScript/TypeError : java/lang/Exception {
 }
 
 public final class alphaTab/core/ecmaScript/Uint8Array : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
+	public static final field Companion LalphaTab/core/ecmaScript/Uint8Array$Companion;
 	public fun <init> ()V
+	public fun <init> (D)V
+	public fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;D)V
+	public fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;DD)V
+	public synthetic fun <init> (LalphaTab/core/ecmaScript/ArrayBuffer;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (LalphaTab/core/ecmaScript/Uint8Array;)V
 	public synthetic fun <init> ([BDDLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> ([BDLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> ([BLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun every (Lkotlin/jvm/functions/Function1;)Z
 	public final fun fill (D)LalphaTab/core/ecmaScript/Uint8Array;
 	public final fun fill (DD)LalphaTab/core/ecmaScript/Uint8Array;
 	public final fun fill (DDD)LalphaTab/core/ecmaScript/Uint8Array;
+	public static synthetic fun fill$default (LalphaTab/core/ecmaScript/Uint8Array;DDDILjava/lang/Object;)LalphaTab/core/ecmaScript/Uint8Array;
+	public static final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Uint8Array;
 	public final fun get (D)D
 	public final fun get (I)D
+	public static final fun getBYTES_PER_ELEMENT ()D
 	public final fun getBuffer-TcUX1vc ()[B
 	public final fun getByteOffset ()D
-	public final fun getIntByteOffset ()I
 	public final fun getLength ()D
 	public fun iterator ()Ljava/util/Iterator;
+	public final fun reduce (Lkotlin/jvm/functions/Function2;D)D
+	public final fun set (DD)V
 	public final fun set (ID)V
+	public final fun set (LalphaTab/collections/DoubleList;)V
+	public final fun set (LalphaTab/collections/DoubleList;D)V
+	public final fun set (LalphaTab/core/ecmaScript/Uint8Array;)V
 	public final fun set (LalphaTab/core/ecmaScript/Uint8Array;D)V
+	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Uint8Array;LalphaTab/collections/DoubleList;DILjava/lang/Object;)V
 	public static synthetic fun set$default (LalphaTab/core/ecmaScript/Uint8Array;LalphaTab/core/ecmaScript/Uint8Array;DILjava/lang/Object;)V
+	public final fun slice ()LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun slice (D)LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun slice (DD)LalphaTab/core/ecmaScript/Uint8Array;
+	public static synthetic fun slice$default (LalphaTab/core/ecmaScript/Uint8Array;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun some (Lkotlin/jvm/functions/Function1;)Z
+	public final fun subarray ()LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun subarray (D)LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun subarray (DD)LalphaTab/core/ecmaScript/Uint8Array;
+	public static synthetic fun subarray$default (LalphaTab/core/ecmaScript/Uint8Array;DDILjava/lang/Object;)LalphaTab/core/ecmaScript/Uint8Array;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class alphaTab/core/ecmaScript/Uint8Array$Companion {
+	public final fun from (Ljava/lang/Iterable;)LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun getBYTES_PER_ELEMENT ()D
 }
 
 public final class alphaTab/core/ecmaScript/Uint8ArrayKt {
@@ -3399,7 +2993,7 @@ public final class alphaTab/midi/BeatTickLookup {
 	public final fun getStart ()D
 	public final fun getStartSyncTime ()D
 	public final fun getStartTime ()D
-	public final fun getVisibleBeatAtStart (LalphaTab/core/ecmaScript/Set;)LalphaTab/model/Beat;
+	public final fun getVisibleBeatAtStart (LalphaTab/core/ecmaScript/DoubleSet;)LalphaTab/model/Beat;
 	public final fun getVisibleBeatAtStartWithChecker (LalphaTab/midi/IBeatVisibilityChecker;)LalphaTab/model/Beat;
 	public final fun highlightBeat (LalphaTab/model/Beat;D)V
 	public final fun setEnd (D)V
@@ -3716,8 +3310,8 @@ public final class alphaTab/midi/MidiTickLookup {
 	public fun <init> ()V
 	public final fun addBeat (LalphaTab/model/Beat;DD)V
 	public final fun addMasterBar (LalphaTab/midi/MasterBarTickLookup;)V
-	public final fun findBeat (LalphaTab/core/ecmaScript/Set;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
-	public static synthetic fun findBeat$default (LalphaTab/midi/MidiTickLookup;LalphaTab/core/ecmaScript/Set;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
+	public final fun findBeat (LalphaTab/core/ecmaScript/DoubleSet;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
+	public static synthetic fun findBeat$default (LalphaTab/midi/MidiTickLookup;LalphaTab/core/ecmaScript/DoubleSet;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public final fun findBeatWithChecker (LalphaTab/midi/IBeatVisibilityChecker;DLalphaTab/midi/MidiTickLookupFindBeatResult;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public static synthetic fun findBeatWithChecker$default (LalphaTab/midi/MidiTickLookup;LalphaTab/midi/IBeatVisibilityChecker;DLalphaTab/midi/MidiTickLookupFindBeatResult;ILjava/lang/Object;)LalphaTab/midi/MidiTickLookupFindBeatResult;
 	public final fun getBeatStart (LalphaTab/model/Beat;)D
@@ -4032,7 +3626,7 @@ public final class alphaTab/model/Bar {
 	public final fun getClefOttava ()LalphaTab/model/Ottavia;
 	public final fun getDisplayScale ()D
 	public final fun getDisplayWidth ()D
-	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/Set;
+	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getHasChanges ()Z
 	public final fun getId ()D
 	public final fun getIndex ()D
@@ -5972,7 +5566,7 @@ public final class alphaTab/model/RenderStylesheet {
 	public final fun getOtherSystemsTrackNameOrientation ()LalphaTab/model/TrackNameOrientation;
 	public final fun getPerTrackChordDiagramsOnTop ()LalphaTab/collections/DoubleBooleanMap;
 	public final fun getPerTrackDisplayTuning ()LalphaTab/collections/DoubleBooleanMap;
-	public final fun getPerTrackMultiBarRest ()LalphaTab/core/ecmaScript/Set;
+	public final fun getPerTrackMultiBarRest ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getScoreConfig ()LalphaTab/model/ScoreStaffConfig;
 	public final fun getShowSingleStaffBrackets ()Z
 	public final fun getSingleTrackTrackNamePolicy ()LalphaTab/model/TrackNamePolicy;
@@ -6000,7 +5594,7 @@ public final class alphaTab/model/RenderStylesheet {
 	public final fun setOtherSystemsTrackNameOrientation (LalphaTab/model/TrackNameOrientation;)V
 	public final fun setPerTrackChordDiagramsOnTop (LalphaTab/collections/DoubleBooleanMap;)V
 	public final fun setPerTrackDisplayTuning (LalphaTab/collections/DoubleBooleanMap;)V
-	public final fun setPerTrackMultiBarRest (LalphaTab/core/ecmaScript/Set;)V
+	public final fun setPerTrackMultiBarRest (LalphaTab/core/ecmaScript/DoubleSet;)V
 	public final fun setScoreConfig (LalphaTab/model/ScoreStaffConfig;)V
 	public final fun setShowSingleStaffBrackets (Z)V
 	public final fun setSingleTrackTrackNamePolicy (LalphaTab/model/TrackNamePolicy;)V
@@ -6283,7 +5877,7 @@ public final class alphaTab/model/Staff {
 	public final fun getChords ()LalphaTab/collections/Map;
 	public static final fun getDefaultStandardNotationLineCount ()D
 	public final fun getDisplayTranspositionPitch ()D
-	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/Set;
+	public final fun getFilledVoices ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getIndex ()D
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getNumberedConfig ()LalphaTab/model/NumberedStaffConfig;
@@ -6483,7 +6077,7 @@ public final class alphaTab/model/Track {
 	public final fun getColor ()LalphaTab/model/Color;
 	public final fun getDefaultSystemsLayout ()D
 	public final fun getIndex ()D
-	public final fun getLineBreaks ()LalphaTab/core/ecmaScript/Set;
+	public final fun getLineBreaks ()LalphaTab/core/ecmaScript/DoubleSet;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getOrRegisterPercussionArticulation (LalphaTab/model/InstrumentArticulation;)D
 	public final fun getPercussionArticulations ()LalphaTab/collections/List;
@@ -6499,7 +6093,7 @@ public final class alphaTab/model/Track {
 	public final fun setColor (LalphaTab/model/Color;)V
 	public final fun setDefaultSystemsLayout (D)V
 	public final fun setIndex (D)V
-	public final fun setLineBreaks (LalphaTab/core/ecmaScript/Set;)V
+	public final fun setLineBreaks (LalphaTab/core/ecmaScript/DoubleSet;)V
 	public final fun setName (Ljava/lang/String;)V
 	public final fun setPercussionArticulations (LalphaTab/collections/List;)V
 	public final fun setPlaybackInfo (LalphaTab/model/PlaybackInformation;)V

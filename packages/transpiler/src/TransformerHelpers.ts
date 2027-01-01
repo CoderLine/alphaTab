@@ -75,6 +75,9 @@ export function shouldSkip(node: ts.Node, checkComments: boolean, targetTag: str
 
 export function getVisibility(context: EmitterContextBase, node: ts.Node): cs.Visibility {
     if (hasTag(node, JsDocTag.public)) {
+        if (findAllTags(node, JsDocTag.internal).some(t => getTagComment(t) === context.targetTag)) {
+            return cs.Visibility.Internal;
+        }
         return context.layout.isInternal(node.getSourceFile().fileName) ? cs.Visibility.Internal : cs.Visibility.Public;
     }
     if (context.isInternal(node)) {

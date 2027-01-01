@@ -1,6 +1,6 @@
 # The nightly: builds, tests and publishes the platforms that changed since the last successful nightly, with the
-# same jobs as CI. Each upload needs the platform workflow whose packages it publishes. The Python packages are published
-# only by a manual run that selects them.
+# same jobs as CI. Each upload needs the platform workflow whose packages it publishes. The Python packages are not
+# uploaded: they stay an artifact of the run (python-packages) until the library is mature enough for PyPI.
 name: Publish
 
 on:
@@ -26,8 +26,8 @@ on:
         default: true
       python:
         type: boolean
-        description: Publish the Python packages
-        default: false
+        description: Build the Python packages as an artifact of the run
+        default: true
       all:
         type: boolean
         description: Build and publish every platform, not only what changed since the last nightly
@@ -100,11 +100,10 @@ jobs:
     uses: ./.github/workflows/~publish_website.yml
     permissions:
       contents: read
-      id-token: write
+    secrets: inherit
     with:
       channel: next
       npm_tag: alpha
-      deploy_branch: develop
       expected_versions: ${{ needs.publish_web.outputs.published_versions }}
       dry_run: ${{ inputs.dry_run == true }}
 
@@ -150,21 +149,11 @@ jobs:
       signing_key: ${{ secrets.SONATYPE_SIGNING_KEY }}
 
   python:
-    if: inputs.python
+    needs: changes
+    if: >-
+      (github.event_name == 'schedule' || inputs.python)
+      && contains(fromJSON(needs.changes.outputs.affected), 'packages/python')
     uses: ./.github/workflows/~python.yml
-
-  # not a reusable workflow: PyPI accepts no trusted publishing from those
-  publish_python:
-    name: Publish Python packages
-    needs: python
-    if: inputs.dry_run != true
-    runs-on: ubuntu-latest
-    environment: pypi-nightly
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: python-packages
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+    with:
+      affected: ${{ needs.changes.outputs.affected }}
+      version: alpha ${{ github.run_number }}

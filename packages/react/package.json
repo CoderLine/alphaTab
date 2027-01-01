@@ -43,7 +43,7 @@
         }
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
+        "@biomejs/biome": "^2.6.12",
         "@coderline/alphatab": "*",
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",

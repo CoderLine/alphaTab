@@ -15,8 +15,9 @@ namespace AlphaTab
         public double Sum(System.Collections.Generic.IList<double> items)
         {
             double total = 0;
-            foreach (double item in items)
+            for (var (__items0, __index0) = (items, 0); __index0 < __items0.Count; __index0++)
             {
+                double item = __items0[__index0];
                 total += item;
             }
             return total;
@@ -27,8 +28,9 @@ namespace AlphaTab
         {
             string result = "";
             bool first = true;
-            foreach (string part in parts)
+            for (var (__items0, __index0) = (parts, 0); __index0 < __items0.Count; __index0++)
             {
+                string part = __items0[__index0];
                 if (!first)
                 {
                     result += sep;

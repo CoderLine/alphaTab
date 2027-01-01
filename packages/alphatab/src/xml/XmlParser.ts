@@ -152,14 +152,18 @@ export class XmlParser {
             }
 
             if (c === XmlParser._charSlash) {
-                this._expect(this._pos + 1, XmlParser._charGreaterThan, "'>' after '/'");
+                if (!this._isCharAt(this._pos + 1, XmlParser._charGreaterThan)) {
+                    throw new XmlError("Expected '>' after '/'", xml, this._pos + 1);
+                }
                 this._pos += 2;
                 return parent;
             }
 
             const name = this._readName('attribute name');
             this._skipWhitespace();
-            this._expect(this._pos, XmlParser._charEquals, `'=' after attribute ${name}`);
+            if (!this._isCharAt(this._pos, XmlParser._charEquals)) {
+                throw new XmlError(`Expected '=' after attribute ${name}`, xml, this._pos);
+            }
             this._pos++;
             this._skipWhitespace();
             element.attributes.set(name, this._readAttributeValue(name));
@@ -218,7 +222,9 @@ export class XmlParser {
 
         this._pos = p;
         this._skipWhitespace();
-        this._expect(this._pos, XmlParser._charGreaterThan, `'>' to end </${name}>`);
+        if (!this._isCharAt(this._pos, XmlParser._charGreaterThan)) {
+            throw new XmlError(`Expected '>' to end </${name}>`, this._xml, this._pos);
+        }
         this._pos++;
         return this._openElements.pop()!;
     }
@@ -376,10 +382,8 @@ export class XmlParser {
         return true;
     }
 
-    private _expect(position: number, expected: number, description: string) {
-        if (position >= this._length || this._xml.charCodeAt(position) !== expected) {
-            throw new XmlError(`Expected ${description}`, this._xml, position);
-        }
+    private _isCharAt(position: number, expected: number): boolean {
+        return position < this._length && this._xml.charCodeAt(position) === expected;
     }
 
     private _skipWhitespace() {

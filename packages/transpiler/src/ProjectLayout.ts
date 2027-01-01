@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isNoSubstitutionTemplateLiteral, isStringLiteral } from 'typescript/ast/is';
+import type { RequestFileSystem } from 'typescript/proto';
 import type { API, CompilerOptions, ModuleResolutionEntry, Program } from 'typescript/sync';
 
 /**
@@ -21,6 +22,8 @@ export interface SourceRoot {
      * tagged `@public`.
      */
     internal?: boolean;
+    /** Whether the root contains the shared runtime. */
+    isRuntime?: boolean;
     /** Whether `for` loop counters of this root are inferred as `int32` (see SYNTAX.md); `true` if omitted. */
     inferLoopCounters?: boolean;
 }
@@ -43,6 +46,7 @@ export class ProjectLayout {
             projectPath: path.normalize(r.projectPath),
             tsconfig: path.resolve(r.tsconfig),
             internal: r.internal ?? false,
+            isRuntime: r.isRuntime ?? false,
             inferLoopCounters: r.inferLoopCounters ?? true
         }));
         this.inferLoopCounters = inferLoopCounters;
@@ -65,6 +69,11 @@ export class ProjectLayout {
         return this.sourceRootOf(fileName)?.internal === true;
     }
 
+    /** Whether `fileName` belongs to the shared runtime. */
+    public isRuntime(fileName: string): boolean {
+        return this.sourceRootOf(fileName)?.isRuntime === true;
+    }
+
     /** Whether `for` loop counters declared in `fileName` are inferred as `int32`. */
     public infersLoopCounters(fileName: string): boolean {
         const root = this.sourceRootOf(fileName);
@@ -79,6 +88,11 @@ export class ProjectLayout {
             return path.join(root.projectPath, path.relative(root.dir, resolved));
         }
         return path.relative(this.projectDir, resolved);
+    }
+
+    /** Whether `fileName` lies in the test folder of the transpiled project. */
+    public isTest(fileName: string): boolean {
+        return this.relativePath(fileName).split(path.sep)[0] === 'test';
     }
 
     /**
@@ -115,19 +129,32 @@ export class ProjectLayout {
 
     /**
      * Creates the program of `rootFiles`. Imports in files of a source root resolve with the
-     * compiler options of the root's tsconfig, all other imports with `options`.
+     * compiler options of the root's tsconfig, all other imports with `compilerOptions`. The files of
+     * `fileSystem` take the place of those on disk.
      */
-    public createProgram(api: API, rootFiles: readonly string[], options: CompilerOptions): Program {
-        if (this.sourceRoots.length === 0) {
-            return api.createProgram(rootFiles, options);
-        }
-        const moduleResolver = api.createModuleResolver(options, {
-            moduleResolutions: { fallback: 'resolve', entries: this._sourceRootModuleResolutions(api) }
-        });
+    public createProgram(
+        api: API,
+        rootFiles: readonly string[],
+        compilerOptions: CompilerOptions,
+        fileSystem?: RequestFileSystem
+    ): Program {
+        const moduleResolver =
+            this.sourceRoots.length > 0
+                ? api.createModuleResolver(compilerOptions, {
+                      moduleResolutions: { fallback: 'resolve', entries: this._sourceRootModuleResolutions(api) }
+                  })
+                : undefined;
         try {
-            return api.createProgram(rootFiles, options, { moduleResolver });
+            if (!fileSystem) {
+                return api.createProgram(rootFiles, compilerOptions, { moduleResolver });
+            }
+            // the snapshot stays until the API is closed
+            return api.createSnapshot({
+                createPrograms: [{ rootFiles, compilerOptions, options: { moduleResolver } }],
+                fileSystem
+            }).operation.createdPrograms[0];
         } finally {
-            moduleResolver.dispose();
+            moduleResolver?.dispose();
         }
     }
 

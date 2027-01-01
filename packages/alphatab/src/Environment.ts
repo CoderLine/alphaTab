@@ -452,6 +452,18 @@ export class Environment {
     }
 
     /**
+     * Enables the usage of alphaSkia as rendering backend.
+     * @param musicFontData The raw binary data of the music font.
+     * @param alphaSkia The alphaSkia module.
+     * @target kotlin
+     * @targetName kotlin enableAlphaSkia
+     * @internal web
+     */
+    public static enableAlphaSkiaBytes(musicFontData: UnsignedArray<uint8>, alphaSkia: unknown) {
+        Environment.enableAlphaSkia(new Uint8Array(musicFontData).buffer, alphaSkia);
+    }
+
+    /**
      * Registers a new custom font for the usage in the alphaSkia rendering backend.
      * @param fontData The raw binary data of the font.
      * @returns The font info under which the font was registered.

@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -80,8 +83,8 @@ internal class FamilyCollections
     public fun invoke(cb: ((arg1: Int, arg2: Float) -> Unit), i: Int): Unit{
         cb(i, 0f)
         var mapped: UInt = if(alphaTab.core.TypeHelper.isTruthy(alphaTab.core.TypeHelper.isTruthy(this.callback)))  this.callback!!(i) else 0u
-        this.counts.push(i)
-        this.bytes.push(mapped.toUByte())
+        this.counts.add(i)
+        this.bytes.add(mapped.toUByte())
     }
     
     public fun lambdas(): Int{
@@ -90,9 +93,14 @@ internal class FamilyCollections
         }
         
         var sum: Int = 0
-        for (c in this.counts)
-        {
-            sum += square(c)
+        if (true) {
+            val __items = this.counts
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val c = __items.getAt(__index++)
+                sum += square(c)
+            }
         }
         return sum
     }

@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -78,9 +81,14 @@ public class Lambdas
         var result: alphaTab.collections.DoubleList = alphaTab.collections.DoubleList(
         )
         
-        for (item in items)
-        {
-            result.push(fn(item))
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val item = __items.getAt(__index++)
+                result.add(fn(item))
+            }
         }
         return result
     }

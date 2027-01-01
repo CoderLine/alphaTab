@@ -49,7 +49,7 @@ namespace AlphaTab
         
         public double ByteAt(double i)
         {
-            return this.Bytes[(int)(i)];
+            return this.Bytes[AlphaTab.Core.Positions.Index(i)];
         }
         
         

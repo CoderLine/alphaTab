@@ -38,7 +38,7 @@ internal class RegExp {
     }
 
     public fun exec(s: String): Boolean {
-        return _regex.matcher(s).matches()
+        return _regex.matcher(s).find()
     }
 
     public fun test(s: String): Boolean {
@@ -46,7 +46,7 @@ internal class RegExp {
     }
 
     public fun split(s: String): alphaTab.collections.List<String> {
-        return alphaTab.collections.List(_regex.split(s).toList())
+        return Array.from(_regex.split(s).asList())
     }
 
     public fun replace(s: String, replacement: String): String {

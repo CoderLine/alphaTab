@@ -1,0 +1,60 @@
+# ~publish_website.yml fills in @RELEASE@ and uploads this file to switch the site to that release.
+
+ErrorDocument 404 /releases/@RELEASE@/404.html
+
+<FilesMatch "\.php$">
+  Require all denied
+</FilesMatch>
+
+DirectorySlash Off
+RewriteEngine On
+
+RewriteCond %{HTTP_HOST} "^www\.(.+)$" [NC]
+RewriteRule "^" "https://%1%{REQUEST_URI}" [R=301,L]
+
+RewriteCond %{HTTPS} !=on
+RewriteRule "^" "https://%{HTTP_HOST}%{REQUEST_URI}" [R=301,L]
+
+RewriteRule "^(releases|\.well-known)/" - [L]
+
+# <path> serves <path>/index.html without a redirect to <path>/
+RewriteCond %{DOCUMENT_ROOT}/releases/@RELEASE@/$1/index.html -f
+RewriteRule "^(.*?)/?$" "/releases/@RELEASE@/$1/index.html" [L]
+
+# open browser tabs still load assets of the previous release
+RewriteCond %{DOCUMENT_ROOT}/releases/@RELEASE@/$0 !-f
+RewriteCond %{DOCUMENT_ROOT}/releases/@PREVIOUS@/$0 -f
+RewriteRule "^assets/.+" "/releases/@PREVIOUS@/$0" [L]
+
+RewriteRule "^(.*)$" "/releases/@RELEASE@/$1" [L]
+
+AddType application/guitarpro3 .gp3
+AddType application/guitarpro4 .gp4
+AddType application/guitarpro5 .gp5
+AddType application/guitarpro6 .gpx
+AddType application/guitarpro7 .gp
+AddType application/vnd.recordare.musicxml+xml .musicxml
+AddType application/vnd.recordare.musicxml .mxl
+AddType application/octet-stream .cap .capx .tef
+AddType "text/plain; charset=utf-8" .atex .alphatex
+AddType "text/markdown; charset=utf-8" .md
+AddType audio/soundfont .sf2 .sf3
+AddType audio/ogg .ogg
+AddType audio/midi .mid .midi
+AddType application/wasm .wasm
+AddType text/javascript .js .mjs
+AddType font/woff2 .woff2
+
+Header always set Strict-Transport-Security "max-age=86400"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+Header set Cache-Control "no-cache"
+<If "%{REQUEST_URI} =~ m#/assets/#">
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+# other websites may load this file
+<If "%{REQUEST_URI} =~ m#/iron-waltz\.gp$#">
+  Header always set Access-Control-Allow-Origin "*"
+</If>

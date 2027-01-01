@@ -35,6 +35,16 @@ export const TsBuiltin = {
     Disposable: 'Disposable'
 } as const;
 
+/** The plain arrays of the platform: `float[]` in C#, `FloatArray` in Kotlin (see `types/native.d.ts`). */
+export const NativeArrayType = {
+    /** The type `NativeArray<T>`. */
+    name: 'NativeArray',
+    /** Kotlin's `UByteArray` and the like: the type `UnsignedArray<T>`. */
+    unsigned: 'UnsignedArray',
+    /** The class with `create<T>(length)`. */
+    factory: 'NativeArrays'
+} as const;
+
 /**
  * alphaTab core runtime identifiers. These reference modules and types that
  * exist in the alphaTab TS source AND in the handwritten C#/Kotlin support
@@ -49,6 +59,8 @@ export const AlphaTabCore = {
     coreEntryFile: 'alphatab.core.ts',
     /** Fully-qualified TypeHelper used for boolean/numeric coercions and the `in`/`is` helpers. */
     typeHelper: 'alphaTab.core.TypeHelper',
+    /** The rules for indexes in the shared runtime. */
+    positions: 'alphaTab.core.Positions',
     /** Marker interface used by record-shaped classes during emit. */
     recordInterface: 'alphaTab.core.IRecord',
     /** Concrete runtime class for TS Record<K,V> object literals. */
@@ -57,3 +69,18 @@ export const AlphaTabCore = {
     arrayTuple: 'alphaTab.core.ArrayTuple',
     arrayTupleInterface: 'alphaTab.core.IArrayTuple'
 } as const;
+
+/** The class of the shared runtime for a JavaScript type. Kotlin has further ones that end with this name. */
+export function runtimeClassOf(typeName: string): string {
+    switch (typeName) {
+        case TsBuiltin.Array:
+        case 'ReadonlyArray':
+        case 'ArrayLike':
+        case 'ConcatArray':
+            return 'List';
+        case 'ReadonlyMap':
+            return TsBuiltin.Map;
+        default:
+            return typeName;
+    }
+}

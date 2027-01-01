@@ -1,7 +1,7 @@
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { getDeprecatedTag, hasTag, JsDocTag } from '../jsDocTags';
+import { findTagWithComment, getDeprecatedTag, hasTag, JsDocTag } from '../jsDocTags';
 import {
     createLazyTypeRef,
     getVisibility,
@@ -101,7 +101,10 @@ export function visitMethodDeclaration(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
     classElement: ts.MethodDeclaration
-) {
+): cs.MethodDeclaration | cs.ConstructorDeclaration | null {
+    if (cs.isClassDeclaration(parent) && hasTag(classElement, JsDocTag.constructs)) {
+        return _visitConstructingMethod(state, parent, classElement);
+    }
     const signature = state.context.types.getSignatureFromDeclaration(classElement);
     const returnType: ts.Type | undefined = signature
         ? state.context.types.getReturnTypeOfSignature(signature)
@@ -116,10 +119,13 @@ export function visitMethodDeclaration(
         isVirtual: false,
         isTestMethod: false,
         isGeneratorFunction: !!classElement.asteriskToken,
+        isInline: hasTag(classElement, JsDocTag.inline),
         partial: hasTag(classElement, JsDocTag.partial),
-        name: state.context.buildMethodName(classElement.name),
+        name: state.context.getTargetName(classElement) ?? state.context.buildMethodName(classElement.name),
         parameters: [],
-        returnType: createLazyTypeRef(state.context, null, classElement.type ?? classElement, returnType),
+        returnType: hasResult(classElement)
+            ? createLazyTypeRef(state.context, null, classElement.type ?? classElement, returnType)
+            : csf.primitiveType(null!, cs.PrimitiveType.Void),
         visibility: mapVisibility(state.context, classElement, cs.Visibility.Public),
         tsNode: classElement,
         tsSymbol: state.context.symbols.getSymbolForDeclaration(classElement),
@@ -197,6 +203,105 @@ export function visitMethodDeclaration(
     return csMethod;
 }
 
+/** Whether the method returns its result in C# and Kotlin too, so without the tag `@result web`. */
+export function hasResult(method: ts.Node): boolean {
+    return !findTagWithComment(method, JsDocTag.result, c => c === 'web');
+}
+
+/**
+ * A static method `@constructs`, printed as a constructor that calls another one of its class:
+ * `return new C(args)` or `const c = new C(args); ...; return c;`, where `c` becomes `this`.
+ */
+function _visitConstructingMethod(
+    state: AstTransformer,
+    parent: cs.ClassDeclaration,
+    method: ts.MethodDeclaration
+): cs.ConstructorDeclaration | null {
+    if (shouldSkip(method, false, state.context.targetTag)) {
+        return null;
+    }
+    const statements = method.body?.statements ?? [];
+    const first = statements[0];
+    const last = statements[statements.length - 1];
+    const result = last && ts.isReturnStatement(last) ? last.expression : undefined;
+    const variables = first && ts.isVariableStatement(first) ? first.declarationList.declarations : [];
+    const variable = variables.length === 1 ? variables[0] : undefined;
+    const local = result && ts.isIdentifier(result) && variable?.name.getText() === result.text ? variable : undefined;
+    const creation = local?.initializer ?? result;
+    if (
+        !creation ||
+        !ts.isNewExpression(creation) ||
+        creation.expression.getText() !== parent.name ||
+        (!local && statements.length > 1) ||
+        !method.modifiers?.some(m => m.kind === ts.SyntaxKind.StaticKeyword)
+    ) {
+        state.context.addTsNodeDiagnostics(
+            method.name,
+            '@constructs needs a static method: `return new C(...)` or `const c = new C(...); ...; return c;`',
+            ts.DiagnosticCategory.Error
+        );
+        return null;
+    }
+
+    const csConstructor: cs.ConstructorDeclaration = {
+        parent,
+        nodeType: cs.SyntaxKind.ConstructorDeclaration,
+        name: '.ctor',
+        parameters: [],
+        isStatic: false,
+        visibility: mapVisibility(state.context, method, cs.Visibility.Public),
+        documentation: visitDocumentation(state, method.name),
+        tsNode: method,
+        chainsToThis: true
+    };
+    for (const p of method.parameters) {
+        visitMethodParameter(state, csConstructor, p);
+    }
+    csConstructor.baseConstructorArguments = (creation.arguments ?? []).map(
+        a => state.visitExpression(csConstructor, a)!
+    );
+    const body = csf.block(csConstructor, [], method.body);
+    state.constructedLocal = local && state.context.types.getSymbolAtLocation(local.name);
+    body.statements = statements
+        .slice(local ? 1 : 0, -1)
+        .map(s => state.visitStatement(body, s))
+        .filter(s => s !== null);
+    state.constructedLocal = undefined;
+    csConstructor.body = body;
+    parent.members.push(csConstructor);
+    return csConstructor;
+}
+
+/** `[index: number]: T` of a class: its index operators, on the methods `getAt` and `setAt`. */
+export function visitIndexSignature(
+    state: AstTransformer,
+    parent: cs.ClassDeclaration,
+    signature: ts.IndexSignatureDeclaration
+): void {
+    const members = (parent.tsNode as ts.ClassDeclaration).members;
+    const hasMember = (name: string) => members.some(m => (m as ts.NamedDeclaration).name?.getText() === name);
+    if (!hasMember('getAt') || !hasMember('setAt')) {
+        state.context.addTsNodeDiagnostics(
+            signature,
+            'An index signature needs the methods getAt(index: int32) and setAt(index: int32, value) in its class',
+            ts.DiagnosticCategory.Error
+        );
+        return;
+    }
+    const indexer: cs.IndexerDeclaration = {
+        nodeType: cs.SyntaxKind.IndexerDeclaration,
+        parent,
+        name: 'this',
+        type: createLazyTypeRef(state.context, null, signature.type!),
+        visibility: cs.Visibility.Public,
+        isStatic: false,
+        converter: hasMember('toElement') ? state.context.toMethodNameCase('toElement') : undefined,
+        tsNode: signature
+    };
+    indexer.type.parent = indexer;
+    parent.members.push(indexer);
+}
+
 export function visitMethodSignature(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
@@ -265,7 +370,8 @@ export function visitGetAccessor(
     parent: cs.ClassDeclaration,
     classElement: ts.GetAccessorDeclaration
 ) {
-    const propertyName = state.context.toPropertyNameCase(classElement.name.getText());
+    const propertyName =
+        state.context.getTargetName(classElement) ?? state.context.toPropertyNameCase(classElement.name.getText());
     const member = parent.members.find(m => m.name === propertyName);
     if (member && cs.isPropertyDeclaration(member)) {
         member.getAccessor = csf.propertyAccessor(
@@ -744,7 +850,15 @@ export function applyMethodOverride(
 
             // Previous `returnType` was a LazyTypeRef allocated upstream; replacing the
             // slot drops the reference, and LazyTypeRef has no global buffer to deregister.
-            csMethod.returnType = createLazyTypeRef(state.context, csMethod, typeNode ?? o, type);
+            csMethod.returnType = createLazyTypeRef(
+                state.context,
+                csMethod,
+                typeNode ?? o,
+                type,
+                undefined,
+                // `Iterator<T>` of the library names no numeric family type, the class does
+                state.context.isDeclaredInDefaultLibrary(o) ? classElement.type : undefined
+            );
 
             // NOTE: we could also ensure the correct parameter list here
             return;

@@ -50,7 +50,7 @@ describe('DynamicsTests', () => {
                 }
             }
         }
-        result.sort();
+        result.sort((a, b) => a.localeCompare(b));
         return result;
     }
 

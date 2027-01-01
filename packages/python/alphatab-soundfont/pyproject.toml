@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "alphatab-soundfont"
-version = "0.0.1a1"
+version = "1.11.0.dev0"
 description = "The default SoundFont of alphaTab: the General MIDI set of GeneralUser GS as a 4.3 MB SF3 file."
 readme = "README.md"
 requires-python = ">=3.11"

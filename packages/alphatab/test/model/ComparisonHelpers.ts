@@ -261,8 +261,8 @@ export class ComparisonHelpers {
                             // unset (NaN) numbers are not serialized: a number on one side only is a key mismatch
                             const expectedKeys = Array.from(expectedMap.keys()).filter(k => !ignoredKeyLookup.has(k));
                             const actualKeys = Array.from(actualMap.keys()).filter(k => !ignoredKeyLookup.has(k));
-                            expectedKeys.sort();
-                            actualKeys.sort();
+                            expectedKeys.sort((a, b) => a.localeCompare(b));
+                            actualKeys.sort((a, b) => a.localeCompare(b));
 
                             const actualKeyList = actualKeys.join(',');
                             const expectedKeyList = expectedKeys.join(',');

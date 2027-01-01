@@ -83,7 +83,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
 
         // a pick-up bar is shorter than its time signature, its notes are not full-bar notes
         const spring = springs.get(masterBar.start)!;
-        return spring.allDurations.size === 1 && spring.longestDuration === masterBar.calculateDuration(false);
+        return spring.hasSingleDuration && spring.longestDuration === masterBar.calculateDuration(false);
     }
 
     /**

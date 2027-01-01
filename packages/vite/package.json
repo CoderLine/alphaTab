@@ -44,7 +44,7 @@
         "test-web": "npm run test"
     },
     "dependencies": {
-        "magic-string": "^1.5.2"
+        "magic-string": "^1.5.3"
     },
     "peerDependencies": {
         "vite": "^6 || ^7 || ^8"
@@ -53,11 +53,11 @@
         "node": ">=20.19.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
+        "@biomejs/biome": "^2.6.12",
         "@coderline/alphatab": "*",
         "@types/node": "^26.6.12",
         "typescript": "7.1.2",
-        "vite": "^8.4.5",
+        "vite": "^8.4.6",
         "vitest": "^5.1.2"
     },
     "files": [

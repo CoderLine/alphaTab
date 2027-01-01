@@ -516,8 +516,7 @@ export class TefBarBuilder {
      * The grid position at which the content of the bar starts.
      */
     private _gridStart(bar: number): number {
-        const offset = this._columnOffsets.get(bar);
-        return this._measureStarts[bar] + (offset === undefined ? 0 : offset);
+        return this._measureStarts[bar] + (this._columnOffsets.get(bar) ?? 0);
     }
 
     private _columnOf(position: number, bar: number): number {
@@ -591,11 +590,10 @@ export class TefBarBuilder {
         }
         for (const lyricText of this._lyricTexts) {
             const beats = lyricText.beat.voice.beats;
-            const textLine = textLines.get(lyricText.beat.voice.bar.staff.track.index);
             this._applySyllables(
                 beats,
                 beats.indexOf(lyricText.beat),
-                textLine === undefined ? 0 : textLine,
+                textLines.get(lyricText.beat.voice.bar.staff.track.index) ?? 0,
                 lyricText.text,
                 -1
             );

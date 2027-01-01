@@ -152,7 +152,7 @@ describe('MusicXmlImporterTests', () => {
         // dotted quarter = 60
         expect(score.tempo).toBe(90);
         expect(score.masterBars[0].tempoAutomations.length).toBe(1);
-        expect(score.masterBars[0].tempoAutomations[0]?.value).toBe(90);
+        expect(score.masterBars[0].tempoAutomations[0].value).toBe(90);
         expect(score.masterBars[1].tempoAutomations.length).toBe(1);
         expect(score.masterBars[1].tempoAutomations[0].value).toBe(90);
     });

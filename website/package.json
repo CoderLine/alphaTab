@@ -28,19 +28,19 @@
     "@docusaurus/plugin-client-redirects": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@docusaurus/theme-search-algolia": "3.10.2",
-    "@fontsource/noto-sans": "^5.3.1",
-    "@fontsource/noto-serif": "^5.3.1",
+    "@fontsource/noto-sans": "^6.0.1",
+    "@fontsource/noto-serif": "^6.0.1",
     "@mdx-js/react": "^3.1.0",
     "clsx": "^2.1.1",
     "monaco-editor": "^0.58.0",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-tooltip": "^6.0.14",
-    "webpack": "^5.114.1"
+    "react-tooltip": "^6.0.15",
+    "webpack": "^5.114.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@coderline/alphatab-language-server": "*",
     "@coderline/alphatab-webpack": "*",
     "@docusaurus/faster": "3.10.2",
@@ -50,7 +50,7 @@
     "docusaurus-plugin-sass": "^0.2.6",
     "remark-github-admonitions-to-directives": "^2.1.0",
     "resolve-url-loader": "^5.0.0",
-    "sass": "^2.2.0",
+    "sass": "^2.3.0",
     "tsx": "^4.23.16",
     "typescript": "7.1.2",
     "vitest": "^5.1.2"

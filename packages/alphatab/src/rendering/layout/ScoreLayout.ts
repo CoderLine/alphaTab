@@ -193,8 +193,7 @@ export abstract class ScoreLayout {
      * @param missingWidth The width missing to fit the content without overlaps.
      */
     public reportCompressedBar(masterBarIndex: number, missingWidth: number): void {
-        const existing = this._compressedBars.get(masterBarIndex);
-        if (existing === undefined || existing < missingWidth) {
+        if ((this._compressedBars.get(masterBarIndex) ?? 0) < missingWidth) {
             this._compressedBars.set(masterBarIndex, missingWidth);
         }
     }

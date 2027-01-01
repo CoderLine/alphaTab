@@ -3,7 +3,7 @@ import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { AlphaTabCore } from '../typeRegistry';
 import * as ts from '../typescript';
-import { KotlinCollectionNames } from './KotlinCollectionNames';
+import { KotlinCollectionNames, unsignedStorageTypes } from './KotlinCollectionNames';
 
 export default class KotlinAstPrinter extends AstPrinterBase {
     private _forceInteger: boolean = false;
@@ -125,7 +125,10 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeLine('    "UNUSED_VALUE",');
         this.writeLine('    "UNREACHABLE_CODE",');
         this.writeLine('    "REDUNDANT_ELSE_IN_WHEN",');
-        this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER"');
+        this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER",');
+        this.writeLine('    "REDUNDANT_CALL_OF_CONVERSION_METHOD",');
+        this.writeLine('    "UNNECESSARY_LATEINIT",');
+        this.writeLine('    "NOTHING_TO_INLINE"');
         this.writeLine(')');
         this.writeLine('@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)');
         this.writeLine(`package ${sourceFile.namespace.namespace}`);
@@ -401,7 +404,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.write(': ');
             }
 
-            this.writeCommaSeparated(d.interfaces, i => this.writeType(i));
+            this.writeCommaSeparated(d.interfaces, i => {
+                const iterable = this._isRuntime && this._isIterable(i) ? this._unboxedSequence(i) : undefined;
+                if (iterable) {
+                    this.write(iterable);
+                } else {
+                    this.writeType(i);
+                }
+            });
         }
         this.writeTypeParameterConstraints(d.typeParameters);
 
@@ -524,6 +534,10 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (this._needsJvmStatic(d)) {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
+        this._writeRuntimeAnnotations(d);
+        if (d.isPublished) {
+            this.writeLine('@kotlin.PublishedApi');
+        }
         if (d.isTestMethod) {
             this.writeLine('@org.junit.Test');
         }
@@ -544,30 +558,124 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.write('suspend ');
         }
 
+        if (d.isInline) {
+            this.write('inline ');
+        }
+
+        if (this._isRuntime && this._isOperator(d)) {
+            this.write('operator ');
+        }
+
         this.write('fun ');
         this.writeTypeParameters(d.typeParameters);
         this.writeIdentifier(d.name);
         this.writeParameters(d.parameters);
 
+        const sequence = this._isRuntime ? this._unboxedSequence(d.returnType) : undefined;
         if (d.isTestMethod) {
             this.write(' = runTest');
+        } else if (sequence) {
+            this.write(`: ${sequence}`);
         } else {
             this.write(': ');
             this.writeType(d.returnType, undefined, undefined, undefined, !suspend);
             this.writeTypeParameterConstraints(d.typeParameters);
         }
 
-        if (d.isGeneratorFunction) {
-            this.write(' = iterator');
+        const isIterable = d.isGeneratorFunction && this._isIterable(d.returnType);
+        const cursor = d.isGeneratorFunction && this._isRuntime ? this._cursorLoop(d.body) : undefined;
+        if (cursor) {
+            this.write(isIterable ? ` = ${sequence ?? 'Iterable'} { ` : ' = ');
+            this._writeCursorLoop(cursor, sequence?.match(/Double|Boolean/)?.[0] ?? '');
+            this.writeLine(isIterable ? ' }' : '');
+        } else if (d.isGeneratorFunction) {
+            this.write(isIterable ? ' = Iterable { iterator' : ' = iterator');
             this._thisScope.push((d.parent as cs.NamedTypeDeclaration).name);
-        }
-
-        this.writeBody(d.body);
-        if (d.isGeneratorFunction) {
+            this.writeBody(d.body);
             this._thisScope.pop();
+            if (isIterable || sequence) {
+                this.writeLine(`${isIterable ? '}' : ''}${sequence ? '.unboxed()' : ''}`);
+            }
+        } else {
+            this.writeBody(d.body);
         }
 
         this._returnRunTest.pop();
+    }
+
+    /** The parts of `const cursor = start; while (next) { yield item; }`; undefined for any other body. */
+    private _cursorLoop(body: cs.Node | undefined) {
+        const [first, loop, ...others] = body && cs.isBlock(body) ? body.statements : [];
+        if (others.length > 0 || !first || !loop || !cs.isVariableStatement(first) || !cs.isWhileStatement(loop)) {
+            return undefined;
+        }
+        const { name, initializer: start } = first.declarationList.declarations[0];
+        const [step, ...more] = cs.isBlock(loop.statement) ? loop.statement.statements : [loop.statement];
+        const item = step && cs.isExpressionStatement(step) && cs.isYieldExpression(step.expression);
+        return start && item && more.length === 0
+            ? { name, start, next: loop.expression, item: (step.expression as cs.YieldExpression).expression! }
+            : undefined;
+    }
+
+    /** See `iterateCursor` in `ItemsPartials.kt`. */
+    private _writeCursorLoop(loop: NonNullable<ReturnType<KotlinAstPrinter['_cursorLoop']>>, element: string): void {
+        this.write(`alphaTab.collections.ItemsPartials.iterateCursor${element}(`);
+        this.writeExpression(loop.start);
+        for (const expression of [loop.next, loop.item]) {
+            this.write(', { ');
+            this.writeIdentifier(loop.name);
+            this.write(' -> ');
+            this.writeExpression(expression);
+            this.write(' }');
+        }
+        this.write(')');
+    }
+
+    /** Functions of the shared runtime that Kotlin calls by syntax. */
+    private static readonly _operators: ReadonlySet<string> = new Set(['invoke', 'component1', 'component2']);
+
+    private _isOperator(d: cs.MethodDeclaration): boolean {
+        const first = d.parameters[0]?.type;
+        const isIndexed = d.name === 'set' && !!first && cs.isPrimitiveTypeNode(first);
+        return isIndexed || KotlinAstPrinter._operators.has(d.name);
+    }
+
+    private get _isRuntime(): boolean {
+        const file = this._sourceFile.tsNode as ts.SourceFile | undefined;
+        return !!file && this._context.layout.isRuntime(file.fileName);
+    }
+
+    /** What the signatures of the shared runtime need for the public API of 1.x. */
+    private _writeRuntimeAnnotations(d: cs.MethodDeclaration): void {
+        if (!this._isRuntime || !d.tsNode || d.visibility !== cs.Visibility.Public) {
+            return;
+        }
+        if (!d.isOverride && d.parameters.some(p => p.initializer) && !d.parameters.some(p => p.params)) {
+            this.writeLine('@kotlin.jvm.JvmOverloads');
+        }
+    }
+
+    private _isIterable(type: cs.TypeNode): boolean {
+        return cs.isTypeReference(type) && type.reference === this._context.makeIterableType();
+    }
+
+    /** The elements that have an iterable without an object per element, see `Iterables.kt`. */
+    private static readonly _unboxedIterables: ReadonlySet<string> = new Set(['Double', 'Boolean']);
+
+    /**
+     * The type for iterators and iterables of primitive values without an object per element: `FloatIterator`,
+     * `IDoubleIterable`; undefined for other elements.
+     */
+    private _unboxedSequence(type: cs.TypeNode): string | undefined {
+        const element = cs.isTypeReference(type) && type.typeArguments?.[0];
+        const name = element && this._getContainerTypeName(element);
+        if (!name) {
+            return undefined;
+        }
+        if (this._isIterable(type)) {
+            return KotlinAstPrinter._unboxedIterables.has(name) ? `alphaTab.collections.I${name}Iterable` : undefined;
+        }
+        return name.startsWith('U') ? undefined : `kotlin.collections.${name}Iterator`;
     }
 
     protected override writeThisLiteral(expr: cs.ThisLiteral): void {
@@ -592,6 +700,25 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
 
+    protected writeIndexerDeclaration(d: cs.IndexerDeclaration) {
+        const read = d.converter ? '.toDouble()' : '';
+        const value = d.converter ? `${d.converter}(value)` : 'value';
+        const operators = [['Int', 'index']];
+        if (d.converter) {
+            operators.push(['Double', `${this._context.makeTypeName(AlphaTabCore.positions)}.index(index)`]);
+        }
+        for (const [indexType, index] of operators) {
+            this.writeVisibility(d.visibility);
+            this.write(`operator fun get(index: ${indexType}): `);
+            this.writeType(d.type);
+            this.writeLine(` = getAt(${index})${read}`);
+            this.writeVisibility(d.visibility);
+            this.write(`operator fun set(index: ${indexType}, value: `);
+            this.writeType(d.type);
+            this.writeLine(`) = setAt(${index}, ${value})`);
+        }
+    }
+
     protected writeConstructorDeclaration(d: cs.ConstructorDeclaration) {
         this.writeDocumentation(d);
         this.writeAttributes(d);
@@ -604,7 +731,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             if (d.baseConstructorArguments) {
                 this.writeLine();
                 this._indent++;
-                this.write(': super(');
+                this.write(d.chainsToThis ? ': this(' : ': super(');
                 this.writeCommaSeparated(d.baseConstructorArguments, e => this.writeExpression(e));
                 this.write(')');
                 this._indent--;
@@ -624,7 +751,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
 
-        this.writeVisibility(d.visibility);
+        const isPlainField = this._isPlainField(d);
+        if (isPlainField) {
+            this.writeLine('@kotlin.jvm.JvmField');
+        }
+        if (d.isPublished) {
+            this.writeLine('@kotlin.PublishedApi');
+        }
+        this.writeVisibility(isPlainField ? cs.Visibility.Internal : d.visibility);
 
         const isAutoProperty = this.isAutoProperty(d);
         const isLateInit = this.isLateInit(d);
@@ -692,11 +826,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             d.parent!.nodeType !== cs.SyntaxKind.InterfaceDeclaration;
 
         let initializerWritten = false;
-        if (this._hasNullBangInitializer(d) && !isLateInit) {
-            this.write(' = alphaTab.core.ecmaScript.ArrayBuffer(0)');
-            initializerWritten = true;
-            this.writeLine();
-        } else if (d.initializer && !isLateInit) {
+        if (d.initializer && !isLateInit) {
             this.write(' = ');
             this.writeExpression(d.initializer);
             initializerWritten = true;
@@ -744,25 +874,22 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
 
-    protected isLateInit(d: cs.PropertyDeclaration) {
-        return this._hasNullBangInitializer(d) && !this._isValueClassType(d.type);
-    }
-
-    private _hasNullBangInitializer(d: cs.PropertyDeclaration): boolean {
-        return !!d.initializer && cs.isNonNullExpression(d.initializer) && cs.isNullLiteral(d.initializer.expression);
-    }
-
-    /**
-     * `ArrayBuffer` maps to `UByteArray`, an inline value class: `lateinit` is not allowed on it,
-     * so an uninitialized property starts as an empty buffer instead.
-     */
-    private _isValueClassType(type: cs.TypeNode): boolean {
+    /** A hidden field of a class with inlined methods: the code in their callers reads it without a getter. */
+    private _isPlainField(d: cs.PropertyDeclaration): boolean {
+        const owner = d.parent!;
+        const isVisible = (v: cs.Visibility) => v === cs.Visibility.Public || v === cs.Visibility.Protected;
         return (
-            !type.isNullable &&
-            cs.isTypeReference(type) &&
-            typeof type.reference === 'string' &&
-            type.reference === 'alphaTab.core.ecmaScript.ArrayBuffer'
+            cs.isClassDeclaration(owner) &&
+            owner.members.some(m => cs.isMethodDeclaration(m) && m.isInline) &&
+            !(d.isStatic || d.isVirtual || d.isOverride || d.isAbstract) &&
+            !d.getAccessor?.body &&
+            !d.setAccessor?.body &&
+            !(isVisible(owner.visibility) && isVisible(d.visibility))
         );
+    }
+
+    protected isLateInit(d: cs.PropertyDeclaration) {
+        return !!d.initializer && cs.isNonNullExpression(d.initializer) && cs.isNullLiteral(d.initializer.expression);
     }
 
     protected isAutoProperty(d: cs.PropertyDeclaration) {
@@ -908,7 +1035,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 break;
             case cs.SyntaxKind.ArrayTypeNode:
                 const arrayType = type as cs.ArrayTypeNode;
-                if (asNativeArray) {
+                const nativeName = arrayType.isUnsigned
+                    ? this._getContainerTypeName(arrayType.elementType)
+                    : arrayType.isNative && this._getNativeArrayName(arrayType.elementType);
+                if (nativeName) {
+                    this.write(`${nativeName}Array`);
+                } else if (asNativeArray || arrayType.isNative) {
                     this.write('Array<');
                     this.writeType(arrayType.elementType);
                     this.write('>');
@@ -929,7 +1061,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             case cs.SyntaxKind.MapTypeNode:
                 const mapType = type as cs.MapTypeNode;
                 if (!mapType.keyType && !mapType.valueType) {
-                    this.write('alphaTab.collections.MapBase<*,*>');
+                    this.write('alphaTab.collections.IMap');
                 } else {
                     const keyTypeName = this._getContainerTypeName(mapType.keyType!);
                     const valueTypeName = this._getContainerTypeName(mapType.valueType!);
@@ -998,8 +1130,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                         }
                     }
 
-                    if (arrayTupleName === 'ObjectObject') {
+                    if (arrayTupleType.types.length === 2 && !KotlinCollectionNames.unboxedTuples.has(arrayTupleName)) {
                         arrayTupleName = '';
+                        newTypeArgs.splice(0, newTypeArgs.length, ...arrayTupleType.types);
                     }
 
                     if (forNew) {
@@ -1037,9 +1170,13 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 let typeArguments = typeReference.typeArguments;
                 if (typeof targetType === 'string') {
                     if (forNew && targetType === this._context.makeIterableType() && typeArguments) {
-                        this.write('alphaTab.collections.SimpleIterable<');
-                        this.writeType(typeArguments[0]);
-                        this.write('>');
+                        if (this._getContainerTypeName(typeArguments[0]) === 'Double') {
+                            this.write('alphaTab.collections.DoubleList');
+                        } else {
+                            this.write('alphaTab.collections.SimpleIterable<');
+                            this.writeType(typeArguments[0]);
+                            this.write('>');
+                        }
                         typeArguments = undefined;
                     } else {
                         this.write(targetType);
@@ -1106,6 +1243,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (type.isNullable && !forNew && !forTypeConstraint) {
             this.write('?');
         }
+    }
+
+    /** `Float` for the elements of a `FloatArray`. */
+    private _getNativeArrayName(elementType: cs.TypeNode): string | null {
+        const signed = cs.isPrimitiveTypeNode(elementType) && unsignedStorageTypes.get(elementType.type);
+        return signed && !elementType.isNullable
+            ? KotlinCollectionNames.containerTypeNames.get(signed)!
+            : this._getContainerTypeName(elementType);
     }
 
     private _getContainerTypeName(type: cs.TypeNode): string | null {
@@ -1282,16 +1427,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (expr.type) {
             if (expr.values) {
                 this.writeType(expr.type, true);
-                const singleElementArrayOf = this._getSingleIntegerElementArrayOf(expr);
-                if (singleElementArrayOf) {
-                    // `IntList(5)` or `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
-                    this.write(`(*${singleElementArrayOf.name}`);
-                    if (singleElementArrayOf.elementType) {
-                        this.write('<');
-                        this.writeType(singleElementArrayOf.elementType);
-                        this.write('>');
-                    }
-                    this.write('(');
+                const singleElementType = this._getSingleIntegerElementType(expr);
+                if (singleElementType) {
+                    // `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
+                    this.write('(*arrayOf<');
+                    this.writeType(singleElementType);
+                    this.write('>(');
                     this.writeExpression(expr.values[0]);
                     this.write('))');
                     return;
@@ -1306,6 +1447,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 });
                 this._indent--;
                 this.writeLine(')');
+            } else if (
+                cs.isArrayTypeNode(expr.type) &&
+                expr.type.isNative &&
+                !this._getContainerTypeName(expr.type.elementType)
+            ) {
+                this._writeNativeObjectArrayCreation(expr, expr.type.elementType);
+            } else if (cs.isArrayTypeNode(expr.type) && expr.type.isNative && cs.isEmptyCreation(expr)) {
+                this.write(`alphaTab.core.EmptyArrays.${this._getNativeArrayName(expr.type.elementType)}`);
             } else {
                 this.writeType(expr.type, true);
                 this.write('(');
@@ -1328,13 +1477,38 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     /**
-     * The `intArrayOf`-style function for a one-element literal of an `IntList`, `ShortList` or
-     * `ByteList`, and `arrayOf<T>` for one of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose
-     * single integer argument would otherwise select the size constructor.
+     * An array of objects starts with `null` in every element, whatever its type says. One of a
+     * type parameter is an array of `Any`, as the JVM knows no other.
      */
-    private _getSingleIntegerElementArrayOf(
-        expr: cs.ArrayCreationExpression
-    ): { name: string; elementType?: cs.TypeNode } | null {
+    private _writeNativeObjectArrayCreation(expr: cs.ArrayCreationExpression, elementType: cs.TypeNode): void {
+        const isTypeParameter =
+            cs.isTypeReference(elementType) &&
+            typeof elementType.reference !== 'string' &&
+            cs.isTypeParameterDeclaration(elementType.reference);
+        if (isTypeParameter && cs.isEmptyCreation(expr)) {
+            this.write('(alphaTab.core.EmptyArrays.Any as ');
+            this.writeType(expr.type!);
+            this.write(')');
+            return;
+        }
+        this.write('(arrayOfNulls<');
+        if (isTypeParameter) {
+            this.write('Any');
+        } else {
+            this.writeType(elementType);
+        }
+        this.write('>(');
+        this.writeExpression(expr.sizeExpression!);
+        this.write(') as ');
+        this.writeType(expr.type!);
+        this.write(')');
+    }
+
+    /**
+     * The element type of a one-element literal of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose single
+     * integer argument would select the size constructor.
+     */
+    private _getSingleIntegerElementType(expr: cs.ArrayCreationExpression): cs.TypeNode | null {
         if (expr.values?.length !== 1) {
             return null;
         }
@@ -1346,20 +1520,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             return null;
         }
         const elementType = arrayType.elementType;
-        switch (this._getContainerTypeName(elementType)) {
-            case 'Int':
-                return { name: 'intArrayOf' };
-            case 'Short':
-                return { name: 'shortArrayOf' };
-            case 'Byte':
-                return { name: 'byteArrayOf' };
-        }
         if (cs.isPrimitiveTypeNode(elementType) && elementType.isNullable) {
             switch (elementType.type) {
                 case cs.PrimitiveType.Int:
                 case cs.PrimitiveType.Short:
                 case cs.PrimitiveType.SByte:
-                    return { name: 'arrayOf', elementType };
+                    return elementType;
             }
         }
         return null;
@@ -1439,6 +1605,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (
             valueDeclaration &&
             ts.isMethodDeclaration(valueDeclaration) &&
+            !(cs.isInvocationExpression(expr.parent!) && expr.parent.expression === expr) &&
             (!ts.isCallExpression(expr.tsNode!.parent) ||
                 (expr.tsNode!.parent as ts.CallExpression).expression !== expr.tsNode)
         ) {
@@ -1678,40 +1845,58 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     protected writeForEachStatement(s: cs.ForEachStatement) {
-        this.write('for (');
-        if (cs.isVariableDeclarationList(s.initializer)) {
-            const d = s.initializer.declarations[0];
-            if (d.deconstructNames) {
-                this.write('(');
-                d.deconstructNames.forEach((v, i) => {
-                    if (i > 0) {
-                        this.write(', ');
-                    }
-                    this.write(v);
-                });
-                this.write(')');
-            } else {
-                this.write(d.name);
-            }
+        const isIterated = !s.indexedLength && !s.cursorMembers;
+        if (isIterated) {
+            this.write('for (');
+            this._writeForEachVariable(s);
+            this.write(' in ');
+            this.writeExpression(s.expression);
+            this.write(')');
         } else {
-            this.writeExpression(s.initializer as cs.Expression);
+            // gives the generated names a scope
+            this.write('if (true) ');
+            this.beginBlock();
+            this.write('val __items = ');
+            this.writeExpression(s.expression);
+            this.writeLine(s.cursorMembers ? '.cursor()' : '');
+            if (s.cursorMembers) {
+                this.write('while (__items.moveNext())');
+            } else {
+                this.writeLine('var __index = 0');
+                this.write(`while (__index < __items.${s.indexedLength})`);
+            }
         }
-        this.write(' in ');
-        this.writeExpression(s.expression);
-        this.writeLine(')');
+        this.writeLine();
 
         this._forLoopIncrementors.push(undefined);
-        try {
-            if (cs.isBlock(s.statement)) {
-                this.writeStatement(s.statement);
-            } else {
-                this._indent++;
-                this.writeStatement(s.statement);
-                this._indent--;
+        this.beginBlock();
+        if (s.cursorMembers) {
+            const variable = (s.initializer as cs.VariableDeclarationList).declarations[0];
+            for (const [i, name] of (variable.deconstructNames ?? [variable.name]).entries()) {
+                this.writeLine(name === '_' ? '' : `val ${name} = __items.${s.cursorMembers[i]}`);
             }
-        } finally {
-            this._forLoopIncrementors.pop();
+        } else if (s.indexedLength) {
+            this.write('val ');
+            this._writeForEachVariable(s);
+            this.writeLine(s.indexedLength === 'count' ? ' = __items.getAt(__index++)' : ' = __items[__index++]');
         }
+        for (const statement of cs.isBlock(s.statement) ? s.statement.statements : [s.statement]) {
+            this.writeStatement(statement);
+        }
+        this.endBlock();
+        this._forLoopIncrementors.pop();
+        if (!isIterated) {
+            this.endBlock();
+        }
+    }
+
+    private _writeForEachVariable(s: cs.ForEachStatement): void {
+        if (!cs.isVariableDeclarationList(s.initializer)) {
+            this.writeExpression(s.initializer as cs.Expression);
+            return;
+        }
+        const { name, deconstructNames } = s.initializer.declarations[0];
+        this.write(deconstructNames ? `(${deconstructNames.join(', ')})` : name);
     }
 
     protected override writeWhileStatement(s: cs.WhileStatement) {
@@ -2150,38 +2335,41 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
 
+    /** The value a new array of the type has in its elements: 0, `false` or `null`. A tuple is created. */
     protected override writeDefaultExpression(d: cs.DefaultExpression): void {
-        if (d.parent && cs.isParameterDeclaration(d.parent) && d.parent.type) {
-            if (d.parent.type.isNullable) {
-                this.write('null');
-            } else if (cs.isPrimitiveTypeNode(d.parent.type)) {
-                switch (d.parent.type.type) {
-                    case cs.PrimitiveType.Bool:
-                        this.write('false');
-                        break;
-                    case cs.PrimitiveType.Double:
-                        this.write('0.0');
-                        break;
-                    case cs.PrimitiveType.Int:
-                        this.write('0');
-                        break;
-                    case cs.PrimitiveType.Long:
-                        this.write('0L');
-                        break;
-                    default:
-                        this.write('null');
-                        break;
-                }
-            } else if (cs.isArrayTupleNode(d.parent.type)) {
-                this.writeType(d.parent.type, true);
-                this.write('()');
-            } else {
-                this.write('null');
-            }
+        const parameterType = d.parent && cs.isParameterDeclaration(d.parent) ? d.parent.type : undefined;
+        const type = d.type ?? parameterType;
+        if (
+            type &&
+            cs.isPrimitiveTypeNode(type) &&
+            !type.isNullable &&
+            KotlinAstPrinter._defaultValues.has(type.type)
+        ) {
+            this.write(KotlinAstPrinter._defaultValues.get(type.type)!);
+        } else if (parameterType && !parameterType.isNullable && cs.isArrayTupleNode(parameterType)) {
+            this.writeType(parameterType, true);
+            this.write('()');
+        } else if (d.type) {
+            this.write('(null as ');
+            this.writeType(d.type);
+            this.write(')');
         } else {
             this.write('null');
         }
     }
+
+    private static readonly _defaultValues: ReadonlyMap<cs.PrimitiveType, string> = new Map([
+        [cs.PrimitiveType.Bool, 'false'],
+        [cs.PrimitiveType.Double, '0.0'],
+        [cs.PrimitiveType.Float, '0f'],
+        [cs.PrimitiveType.Long, '0L'],
+        [cs.PrimitiveType.Int, '0'],
+        [cs.PrimitiveType.Short, '0'],
+        [cs.PrimitiveType.SByte, '0'],
+        [cs.PrimitiveType.UInt, '0u'],
+        [cs.PrimitiveType.UShort, '0u'],
+        [cs.PrimitiveType.Byte, '0u']
+    ]);
 
     protected override writeLabeledExpression(expr: cs.LabeledExpression) {
         this.write(expr.label);
@@ -2194,6 +2382,20 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
+        if (this._isRuntime) {
+            // the parameters and the result of a function type are objects
+            this.write(`fun interface ${d.name}`);
+            this.writeTypeParameters(d.typeParameters);
+            this.writeLine();
+            this.beginBlock();
+            this.write('public operator fun invoke');
+            this.writeParameters(d.parameters);
+            this.write(': ');
+            this.writeType(d.returnType);
+            this.writeLine();
+            this.endBlock();
+            return;
+        }
         this.write('typealias ');
         this.write(d.name);
         this.write(' = ');
