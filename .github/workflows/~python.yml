@@ -1,4 +1,4 @@
-# Builds the Python packages and tests the built wheels. publish.yml uploads them.
+# Builds the Python packages and tests the built wheels. They are an artifact of the run.
 on:
   workflow_call:
     inputs:
@@ -42,4 +42,5 @@ jobs:
           name: python-packages
           path: packages/python/dist/
           if-no-files-found: error
-          retention-days: 1
+          # those of a nightly are for trying them out
+          retention-days: ${{ inputs.version != '' && 14 || 1 }}
