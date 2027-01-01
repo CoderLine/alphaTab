@@ -1,3 +1,17 @@
+/** @internal */
+export class SetCursor {
+    private _rest: number;
+
+    public constructor(count: number) {
+        this._rest = count;
+    }
+
+    public moveNext(): boolean {
+        this._rest--;
+        return this._rest >= 0;
+    }
+}
+
 /**
  * @expand
  * @public
@@ -37,7 +51,8 @@ export class Set<T> implements Iterable<T> {
     }
 
     public *[Symbol.iterator](): Iterator<T> {
-        if (this._last !== null) {
+        const cursor = new SetCursor(1);
+        while (cursor.moveNext()) {
             yield this._last!;
         }
     }

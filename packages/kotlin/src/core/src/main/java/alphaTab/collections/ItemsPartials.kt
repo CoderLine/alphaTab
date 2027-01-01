@@ -73,6 +73,53 @@ internal object ItemsPartials {
         override fun hasNext() = _index < count()
         override fun nextBoolean() = item(_index++)
     }
+
+    // A generator that runs a cursor. `yield` of Kotlin creates an object per step.
+    @Suppress("UNCHECKED_CAST")
+    inline fun <C, T> iterateCursor(cursor: C, crossinline moveNext: (C) -> Boolean, crossinline item: (C) -> T): Iterator<T> = object : Iterator<T> {
+        private var _hasNext: Boolean? = null
+        private var _item: T? = null
+        override fun hasNext() = _hasNext ?: moveNext(cursor).also {
+            if (it) _item = item(cursor)
+            _hasNext = it
+        }
+
+        override fun next(): T {
+            if (!hasNext()) throw NoSuchElementException()
+            _hasNext = null
+            return _item as T
+        }
+    }
+
+    inline fun <C> iterateCursorDouble(cursor: C, crossinline moveNext: (C) -> Boolean, crossinline item: (C) -> Double): DoubleIterator = object : DoubleIterator() {
+        private var _hasNext: Boolean? = null
+        private var _item = 0.0
+        override fun hasNext() = _hasNext ?: moveNext(cursor).also {
+            if (it) _item = item(cursor)
+            _hasNext = it
+        }
+
+        override fun nextDouble(): Double {
+            if (!hasNext()) throw NoSuchElementException()
+            _hasNext = null
+            return _item
+        }
+    }
+
+    inline fun <C> iterateCursorBoolean(cursor: C, crossinline moveNext: (C) -> Boolean, crossinline item: (C) -> Boolean): BooleanIterator = object : BooleanIterator() {
+        private var _hasNext: Boolean? = null
+        private var _item = false
+        override fun hasNext() = _hasNext ?: moveNext(cursor).also {
+            if (it) _item = item(cursor)
+            _hasNext = it
+        }
+
+        override fun nextBoolean(): Boolean {
+            if (!hasNext()) throw NoSuchElementException()
+            _hasNext = null
+            return _item
+        }
+    }
 }
 
 internal object MapKeysPartials {

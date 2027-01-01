@@ -146,7 +146,8 @@ namespace AlphaTab.Core
         
         public System.Collections.Generic.IEnumerator<T> GetEnumerator()
         {
-            if (this._last != null)
+            AlphaTab.Core.SetCursor cursor = new AlphaTab.Core.SetCursor(1);
+            while (cursor.MoveNext())
             {
                 yield return this._last!;
             }
@@ -160,6 +161,24 @@ namespace AlphaTab.Core
         {
             return GetEnumerator();
         }
+        
+    }
+    
+    internal class SetCursor
+    {
+        private double _rest;
+        
+        public SetCursor(double count)
+        {
+            this._rest = count;
+        }
+        
+        public bool MoveNext()
+        {
+            this._rest--;
+            return this._rest >= 0;
+        }
+        
         
     }
     

@@ -9,8 +9,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     private _forceInteger: boolean = false;
     private _returnRunTest: boolean[] = [];
     private _thisScope: string[] = [];
-    /** Whether the generator function being written is a `doubleIterator`, see `Unboxed.kt`. */
-    private _yieldsDouble = false;
     private _useScopes: number[] = [];
 
     protected override _context: EmitterContextBase;
@@ -582,23 +580,52 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
 
         const isIterable = d.isGeneratorFunction && this._isIterable(d.returnType);
-        const isDouble = !!sequence?.includes('Double');
-        if (d.isGeneratorFunction) {
-            this._yieldsDouble = isDouble;
-            this.write(isIterable ? ` = ${isDouble ? sequence : 'Iterable'} { ` : ' = ');
-            this.write(isDouble ? 'doubleIterator' : 'iterator');
+        const cursor = d.isGeneratorFunction && this._isRuntime ? this._cursorLoop(d.body) : undefined;
+        if (cursor) {
+            this.write(isIterable ? ` = ${sequence ?? 'Iterable'} { ` : ' = ');
+            this._writeCursorLoop(cursor, sequence?.match(/Double|Boolean/)?.[0] ?? '');
+            this.writeLine(isIterable ? ' }' : '');
+        } else if (d.isGeneratorFunction) {
+            this.write(isIterable ? ' = Iterable { iterator' : ' = iterator');
             this._thisScope.push((d.parent as cs.NamedTypeDeclaration).name);
-        }
-
-        this.writeBody(d.body);
-        if (d.isGeneratorFunction) {
+            this.writeBody(d.body);
             this._thisScope.pop();
             if (isIterable || sequence) {
-                this.writeLine(`${isIterable ? '}' : ''}${sequence && !isDouble ? '.unboxed()' : ''}`);
+                this.writeLine(`${isIterable ? '}' : ''}${sequence ? '.unboxed()' : ''}`);
             }
+        } else {
+            this.writeBody(d.body);
         }
 
         this._returnRunTest.pop();
+    }
+
+    /** The parts of `const cursor = start; while (next) { yield item; }`; undefined for any other body. */
+    private _cursorLoop(body: cs.Node | undefined) {
+        const [first, loop, ...others] = body && cs.isBlock(body) ? body.statements : [];
+        if (others.length > 0 || !first || !loop || !cs.isVariableStatement(first) || !cs.isWhileStatement(loop)) {
+            return undefined;
+        }
+        const { name, initializer: start } = first.declarationList.declarations[0];
+        const [step, ...more] = cs.isBlock(loop.statement) ? loop.statement.statements : [loop.statement];
+        const item = step && cs.isExpressionStatement(step) && cs.isYieldExpression(step.expression);
+        return start && item && more.length === 0
+            ? { name, start, next: loop.expression, item: (step.expression as cs.YieldExpression).expression! }
+            : undefined;
+    }
+
+    /** See `iterateCursor` in `ItemsPartials.kt`. */
+    private _writeCursorLoop(loop: NonNullable<ReturnType<KotlinAstPrinter['_cursorLoop']>>, element: string): void {
+        this.write(`alphaTab.collections.ItemsPartials.iterateCursor${element}(`);
+        this.writeExpression(loop.start);
+        for (const expression of [loop.next, loop.item]) {
+            this.write(', { ');
+            this.writeIdentifier(loop.name);
+            this.write(' -> ');
+            this.writeExpression(expression);
+            this.write(' }');
+        }
+        this.write(')');
     }
 
     /** Functions of the shared runtime that Kotlin calls by syntax. */
@@ -2297,13 +2324,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     protected writeYieldExpression(expr: cs.YieldExpression) {
         if (expr.expression) {
-            if (this._yieldsDouble) {
-                this.write('it.value = ');
-                this.writeExpression(expr.expression);
-                this.writeLine();
-                this.write('yield(Unit)');
-                return;
-            }
             this.write('yield(');
             this.writeExpression(expr.expression);
             this.write(')');

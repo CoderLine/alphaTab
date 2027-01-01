@@ -243,18 +243,17 @@ public class DoubleList: alphaTab.collections.IDoubleIterable
     }
     
     public constructor()
-    public override fun iterator(): kotlin.collections.DoubleIterator = doubleIterator{
+    public override fun iterator(): kotlin.collections.DoubleIterator = iterator{
         if (true) {
             var i: Int = 0
             
             while(i < this@DoubleList.count){
-                it.value = this@DoubleList.getAt(i)
-                yield(Unit)
+                yield(this@DoubleList.getAt(i))
                 i++
             }
         }
     }
-    
+    .unboxed()
     
     /**
      * A missing element: `T?` needs two methods in C#.
@@ -588,11 +587,10 @@ public class Bytes: kotlin.collections.Iterable<UByte>
         return if(begin < end)  this else alphaTab.Bytes()
     }
     
-    public fun keys(): alphaTab.collections.IDoubleIterable = alphaTab.collections.IDoubleIterable { doubleIterator{
-        it.value = 1.0
-        yield(Unit)
+    public fun keys(): alphaTab.collections.IDoubleIterable = Iterable { iterator{
+        yield(1.0)
     }
-    }
+    }.unboxed()
     
     /**
      * Kotlin has no iterator of its own for unsigned numbers.

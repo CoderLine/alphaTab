@@ -228,11 +228,21 @@ public class Set<T>: kotlin.collections.Iterable<T>
     }
     }
     
-    public override fun iterator(): kotlin.collections.Iterator<T> = iterator{
-        if (this@Set._last != null)
-        {
-            yield(this@Set._last!!)
-        }
+    public override fun iterator(): kotlin.collections.Iterator<T> = alphaTab.collections.ItemsPartials.iterateCursor(alphaTab.core.SetCursor(1.0), { cursor -> cursor.moveNext() }, { cursor -> this._last!! })
+    
+}
+
+internal class SetCursor
+{
+    private var _rest: Double
+    
+    public constructor(count: Double){
+        this._rest = count
+    }
+    
+    public fun moveNext(): Boolean{
+        this._rest--
+        return this._rest >= 0
     }
     
 }
@@ -281,20 +291,12 @@ public class DoubleSet: alphaTab.collections.IDoubleIterable
         )
     }
     
-    internal fun keys(): alphaTab.collections.IDoubleIterable = alphaTab.collections.IDoubleIterable { doubleIterator{
-        it.value = this@DoubleSet._last!!
-        yield(Unit)
+    internal fun keys(): alphaTab.collections.IDoubleIterable = Iterable { iterator{
+        yield(this@DoubleSet._last!!)
     }
-    }
+    }.unboxed()
     
-    public override fun iterator(): kotlin.collections.DoubleIterator = doubleIterator{
-        if (this@DoubleSet._last != null)
-        {
-            it.value = this@DoubleSet._last!!
-            yield(Unit)
-        }
-    }
-    
+    public override fun iterator(): kotlin.collections.DoubleIterator = alphaTab.collections.ItemsPartials.iterateCursorDouble(alphaTab.core.SetCursor(1.0), { cursor -> cursor.moveNext() }, { cursor -> this._last!! })
     
 }
 

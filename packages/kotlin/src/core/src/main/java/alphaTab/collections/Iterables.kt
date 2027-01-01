@@ -6,6 +6,6 @@ public fun interface IDoubleIterable : Iterable<Double> {
     override fun iterator(): DoubleIterator
 }
 
-public interface IBooleanIterable : Iterable<Boolean> {
+public fun interface IBooleanIterable : Iterable<Boolean> {
     override fun iterator(): BooleanIterator
 }

@@ -114,6 +114,14 @@ class PublicCollectionsTest {
         assertEquals(7.0, items.next(), 0.0)
         assertFalse(items.hasNext())
         assertThrows(NoSuchElementException::class.java) { items.next() }
+        set.add(8.0)
+        assertFalse(items.hasNext())
+
+        val removed = set.iterator()
+        assertTrue(removed.hasNext() && removed.hasNext())
+        set.delete(7.0)
+        assertEquals(7.0, removed.next(), 0.0)
+        assertEquals(8.0, removed.next(), 0.0)
     }
 
     private data class Key(var id: Int)
