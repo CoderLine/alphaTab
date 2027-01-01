@@ -156,6 +156,9 @@ jobs:
       inputs.python
       && contains(fromJSON(needs.changes.outputs.affected), 'packages/python')
     uses: ./.github/workflows/~python.yml
+    with:
+      affected: ${{ needs.changes.outputs.affected }}
+      version: alpha ${{ github.run_number }}
 
   # not a reusable workflow: PyPI accepts no trusted publishing from those
   publish_python:

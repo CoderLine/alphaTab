@@ -100,11 +100,37 @@ function updateKotlinVersion(buildFile) {
     fs.writeFileSync(buildFile, propsSource);
 }
 
+function updatePythonVersion(pyprojectPath) {
+    let version = currentNpmVersion;
+    if (process.argv.length === 4) {
+        // node update-version.js alpha 37
+        // -> version = "1.0.0a37", the spelling of PyPI for 1.0.0-alpha.37
+        version = `${version}${process.argv[2].replace('alpha', 'a')}${process.argv[3]}`;
+    } else if (process.argv.length !== 3) {
+        // node update-version.js
+        // -> version = "1.0.0.dev0"
+        version = `${version}.dev0`;
+    }
+
+    console.log(`Python Path: ${pyprojectPath}`);
+    console.log(`  Updating Version to ${version}`);
+
+    let pyproject = fs.readFileSync(pyprojectPath, 'utf-8');
+    pyproject = pyproject
+        .replace(/^version = "[^"]+"/m, `version = "${version}"`)
+        // our packages are published together and need each other in the same version
+        .replaceAll(/"(alphatab[a-z-]*)==[^"]+"/g, `"$1==${version}"`);
+    fs.writeFileSync(pyprojectPath, pyproject);
+}
+
 for (const packageJsonFilePath of npmPackageJsonFilePaths) {
     updateNpmVersion(packageJsonFilePath);
 }
 
 updateCSharpVersion(path.resolve(__dirname, '../packages/csharp/src/Directory.Build.props'));
 updateKotlinVersion(path.resolve(__dirname, '../packages/kotlin/src/build.gradle.kts'));
+for (const name of ['alphatab', 'alphatab-soundfont', 'alphatab-qt']) {
+    updatePythonVersion(path.resolve(__dirname, `../packages/python/${name}/pyproject.toml`));
+}
 
 console.log('Done updating versions.');

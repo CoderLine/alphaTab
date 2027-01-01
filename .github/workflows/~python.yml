@@ -1,15 +1,26 @@
 # Builds the Python packages and tests the built wheels. publish.yml uploads them.
 on:
   workflow_call:
+    inputs:
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
+        type: string
+        required: true
+      version:
+        description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+        type: string
+        default: ''
 
 jobs:
   python:
     name: Build and test Python
+    if: contains(fromJSON(inputs.affected), 'packages/python')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
       - uses: actions/setup-python@v7
         with:
