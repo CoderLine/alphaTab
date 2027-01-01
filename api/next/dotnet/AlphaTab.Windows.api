@@ -1,0 +1,106 @@
+namespace AlphaTab {
+    [System.Obsolete("Use AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice(settings, AlphaTab.Synth.DirectSoundSynthDevice.Open), which synthesizes on a thread of its own and plays through DirectSound.")] public class NAudioSynthOutput : NAudio.Wave.WaveProvider32, AlphaTab.Synth.ISynthOutput, System.IDisposable {
+        public NAudioSynthOutput() { }
+        public AlphaTab.IEventEmitter Ready { get; }
+        public double SampleRate { get; }
+        public AlphaTab.IEventEmitter SampleRequest { get; }
+        public AlphaTab.IEventEmitterOfT<double> SamplesPlayed { get; }
+        public void Activate() { }
+        public void AddSamples(AlphaTab.Core.EcmaScript.Float32Array f) { }
+        public void Close() { }
+        public void Destroy() { }
+        public void Dispose() { }
+        public System.Threading.Tasks.Task<System.Collections.Generic.IList<AlphaTab.Synth.ISynthOutputDevice>> EnumerateOutputDevices() { }
+        public System.Threading.Tasks.Task<AlphaTab.Synth.ISynthOutputDevice?> GetOutputDevice() { }
+        public void Open(double bufferTimeInMilliseconds) { }
+        public void Pause() { }
+        public void Play() { }
+        public override int Read(float[] buffer, int offset, int count) { }
+        public void ResetSamples() { }
+        public System.Threading.Tasks.Task SetOutputDevice(AlphaTab.Synth.ISynthOutputDevice? device) { }
+    }
+}
+namespace AlphaTab.Synth {
+    public sealed class DirectSoundSynthDevice : AlphaTab.Synth.ISynthAudioDevice, System.IDisposable {
+        public void Dispose() { }
+        public System.Threading.Tasks.Task<System.Collections.Generic.IList<AlphaTab.Synth.ISynthOutputDevice>> EnumerateOutputDevices() { }
+        public System.Threading.Tasks.Task<AlphaTab.Synth.ISynthOutputDevice?> GetOutputDevice() { }
+        public System.Threading.Tasks.Task SetOutputDevice(AlphaTab.Synth.ISynthOutputDevice? device) { }
+        public static AlphaTab.Synth.ISynthAudioDevice Open(AlphaTab.Synth.SynthAudioSink sink, int sampleRate) { }
+    }
+}
+namespace AlphaTab.WinForms {
+    public sealed class AlphaTabControl : System.Windows.Forms.Panel {
+        public AlphaTabControl() { }
+        public AlphaTab.AlphaTabApiBase<AlphaTab.WinForms.AlphaTabControl> Api { get; set; }
+        public System.Drawing.Color BarCursorFillColor { get; set; }
+        public System.Drawing.Color BeatCursorFillColor { get; set; }
+        public System.Drawing.Color NotationBackColor { get; set; }
+        public System.Drawing.Color SelectionFillColor { get; set; }
+        public AlphaTab.Settings Settings { get; set; }
+        public AlphaTab.AlphaTabSource? Source { get; set; }
+        public AlphaTab.AlphaTabState? State { get; }
+        public AlphaTab.TrackSelection TrackSelection { get; set; }
+        public System.Collections.Generic.IEnumerable<AlphaTab.Model.Track>? Tracks { get; set; }
+        public event System.EventHandler? ApiChanged;
+        public event System.Action<AlphaTab.Settings>? SettingsChanged;
+        public event System.EventHandler? SourceChanged;
+        public event System.EventHandler? TrackSelectionChanged;
+        public event System.EventHandler? TracksChanged;
+        protected override void Dispose(bool disposing) { }
+        protected override bool IsInputKey(System.Windows.Forms.Keys keyData) { }
+        protected override void OnDpiChangedAfterParent(System.EventArgs e) { }
+        protected override void OnHandleCreated(System.EventArgs e) { }
+        protected override void OnHandleDestroyed(System.EventArgs e) { }
+        protected override void OnKeyDown(System.Windows.Forms.KeyEventArgs e) { }
+        protected override void OnLayout(System.Windows.Forms.LayoutEventArgs levent) { }
+        protected override void OnMouseCaptureChanged(System.EventArgs e) { }
+        protected override void OnMouseDown(System.Windows.Forms.MouseEventArgs e) { }
+        protected override void OnMouseMove(System.Windows.Forms.MouseEventArgs e) { }
+        protected override void OnMouseUp(System.Windows.Forms.MouseEventArgs e) { }
+        protected override void OnMouseWheel(System.Windows.Forms.MouseEventArgs e) { }
+        protected override void OnPaddingChanged(System.EventArgs e) { }
+        protected override void OnPaint(System.Windows.Forms.PaintEventArgs e) { }
+        protected override void OnScroll(System.Windows.Forms.ScrollEventArgs se) { }
+        public void RenderTracks() { }
+        public static AlphaTab.AlphaTabApiBase<AlphaTab.WinForms.AlphaTabControl> CreateApi(AlphaTab.Settings settings) { }
+    }
+}
+namespace AlphaTab.Wpf {
+    [System.Windows.TemplatePart(Name="PART_CursorLayer", Type=typeof(System.Windows.Controls.Canvas))] [System.Windows.TemplatePart(Name="PART_ScrollViewer", Type=typeof(System.Windows.Controls.ScrollViewer))] [System.Windows.TemplatePart(Name="PART_Surface", Type=typeof(AlphaTab.Wpf.AlphaTabSurface))] public class AlphaTab : System.Windows.Controls.Control {
+        public static readonly System.Windows.DependencyProperty ApiProperty;
+        public static readonly System.Windows.DependencyProperty BarCursorFillProperty;
+        public static readonly System.Windows.DependencyProperty BeatCursorFillProperty;
+        public static readonly System.Windows.DependencyProperty SelectionCursorFillProperty;
+        public static readonly System.Windows.DependencyProperty SettingsProperty;
+        public static readonly System.Windows.DependencyProperty SourceProperty;
+        public static readonly System.Windows.DependencyProperty StateProperty;
+        public static readonly System.Windows.DependencyProperty TrackSelectionProperty;
+        public static readonly System.Windows.DependencyProperty TracksProperty;
+        public AlphaTab() { }
+        public AlphaTab.AlphaTabApiBase<AlphaTab.Wpf.AlphaTab>? Api { get; set; }
+        public System.Windows.Media.Brush BarCursorFill { get; set; }
+        public System.Windows.Media.Brush BeatCursorFill { get; set; }
+        public System.Windows.Media.Brush SelectionFill { get; set; }
+        public AlphaTab.Settings Settings { get; set; }
+        public AlphaTab.AlphaTabSource? Source { get; set; }
+        public AlphaTab.AlphaTabState? State { get; }
+        public AlphaTab.TrackSelection TrackSelection { get; set; }
+        public System.Collections.Generic.IEnumerable<AlphaTab.Model.Track>? Tracks { get; set; }
+        public event System.EventHandler? ApiChanged;
+        public event System.Action<AlphaTab.Settings>? SettingsChanged;
+        public override void OnApplyTemplate() { }
+        protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() { }
+        protected override void OnDpiChanged(System.Windows.DpiScale oldDpi, System.Windows.DpiScale newDpi) { }
+        protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e) { }
+        public void RenderTracks() { }
+        public static AlphaTab.AlphaTabApiBase<AlphaTab.Wpf.AlphaTab> CreateApi(AlphaTab.Settings settings) { }
+    }
+    public sealed class AlphaTabSurface : System.Windows.FrameworkElement {
+        public AlphaTabSurface() { }
+        protected override int VisualChildrenCount { get; }
+        protected override System.Windows.Media.Visual GetVisualChild(int index) { }
+        protected override System.Windows.Media.HitTestResult? HitTestCore(System.Windows.Media.PointHitTestParameters hitTestParameters) { }
+        protected override System.Windows.Size MeasureOverride(System.Windows.Size availableSize) { }
+    }
+}

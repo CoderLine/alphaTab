@@ -129,9 +129,9 @@ jobs:
           path: ${{ env.WEB_DIST_PATHS }}
           key: ${{ needs.build_web.outputs.dist_cache_key }}
 
-  # fails if the public API differs from the files in api/next
-  check_api:
-    name: Check API
+  # check_api in build.yml compares the files
+  list_api:
+    name: List API (Web)
     needs: build_web
     if: >-
       (contains(fromJSON(inputs.affected), 'packages/alphatab')
@@ -150,17 +150,12 @@ jobs:
         with:
           name: web-dist
           path: packages
-      # the report compares with the API files of the last release; git loads only the files it needs
-      - run: git fetch --depth=1 --filter=blob:none origin 'refs/tags/v*:refs/tags/v*'
-      - id: check
-        run: npm run check-api
-      - if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
-        run: cat api/pending/report.md >> "$GITHUB_STEP_SUMMARY"
+      - run: npm run generate-api-web
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
         with:
-          name: api-report
-          path: api/pending/report.md
+          name: api-pending-web
+          path: api/pending
+          if-no-files-found: error
           retention-days: 1
 
   # the test jobs test the sources through the tsconfig path aliases, the bundlers test the packages of build_web

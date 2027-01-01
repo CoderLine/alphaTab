@@ -1,6 +1,7 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import java.io.FileInputStream
 import java.util.Properties
+import me.tylerbwong.gradle.metalava.extension.MetalavaExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 
@@ -12,6 +13,7 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.compose) apply false
     alias(libs.plugins.mavenPublish) apply false
     alias(libs.plugins.animalsniffer) apply false
+    alias(libs.plugins.metalava) apply false
 }
 
 val props = Properties()
@@ -78,6 +80,37 @@ subprojects {
                 TestLogEvent.STANDARD_ERROR
             )
             exceptionFormat = TestExceptionFormat.FULL
+        }
+    }
+
+    // lists the public API of the package in api/pending, for scripts/check-api.mts
+    plugins.withId("me.tylerbwong.gradle.metalava") {
+        val artifact = if (name == "android") "alphaTab" else "alphaTab-$name"
+        extensions.configure<MetalavaExtension> {
+            version = rootProject.libs.versions.metalava
+            filename = "../../../../api/pending/kotlin/$artifact.api"
+            // scripts/check-api.mts compares the files, not the check of the plugin
+            enforceCheck = false
+            arguments = listOf(
+                "--format=6.0:kotlin-name-type-order=yes",
+                "--ignore-comments",
+                // IoError: the generated files are not in the folders of their packages
+                // InvalidSyntax: brackets in our doc comments that are no links
+                "--hide", "IoError,InvalidSyntax"
+            )
+        }
+        tasks.named { it.startsWith("metalavaGenerateSignature") }.configureEach {
+            doLast {
+                // the line of a property also stands for its getter; its setter shows that it is a var
+                val getter = Regex("""@InaccessibleFromKotlin .*\b(get|is)\w*\(\):""")
+                val marker = Regex(""",? ?kotlin\.jvm\.internal\.markers\.KMappedMarker""")
+                val file = outputs.files.singleFile
+                file.writeText(
+                    file.readLines()
+                        .filter { it.isNotEmpty() && !it.startsWith("//") && !getter.containsMatchIn(it) }
+                        .joinToString("") { it.replace("@InaccessibleFromKotlin ", "").replace(marker, "") + "\n" }
+                )
+            }
         }
     }
 

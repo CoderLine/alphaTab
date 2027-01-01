@@ -237,12 +237,13 @@ implement an accepted issue, the documentation is part of the change:
 
 ## Public API files
 
-The files in `api/next` list the public API of the npm packages. CI compares them with the built
-packages and fails on a difference. When your change alters the public API:
+The files in `api/next` list the public API of the web, .NET and Kotlin packages. CI compares them
+with the built packages and fails on a difference. A change in TypeScript usually changes the files
+of all platforms. When your change alters the public API:
 
 - Update the files with the commands in
   [CONTRIBUTING.md](./CONTRIBUTING.md#changes-of-the-public-api) and commit them in the same pull
-  request. Never edit them by hand.
+  request. Never edit them by hand. For platforms you did not build, take the files of the CI run.
 - Read the difference before you accept it. If it shows something the issue did not ask for, change
   the code instead.
 - Name the API changes in the pull-request description.

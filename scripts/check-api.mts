@@ -1,72 +1,31 @@
 /**
- * Lists the public API of the built npm packages in `api/pending`, compares it with the checked-in `api/next` and
- * reports the differences. Fails if there are any.
+ * Compares the lists of the public API in `api/pending` with the checked-in ones in `api/next` and reports the
+ * differences. Fails if there are any. The `generate-api-*` scripts write `api/pending` from the builds of a platform.
  *
- * Usage (after building the web packages):
+ * Usage:
  *
- *   node scripts/check-api.mts            writes api/pending, including the Markdown report api/pending/report.md
- *   node scripts/check-api.mts --accept   makes the last api/pending the new api/next
+ *   node scripts/check-api.mts                       writes the Markdown report api/pending/report.md
+ *   node scripts/check-api.mts --accept              moves the files of api/pending to api/next
+ *   node scripts/check-api.mts --accept --run <id>   does so with the files of a CI run, needs the GitHub CLI
+ *
+ * A file without a counterpart in `api/pending` belongs to a package that was not built. It is neither compared nor
+ * removed.
  *
  * The report also has the changes since the last release: the `api/next` of its tag compared with the one of today.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import { parseArgs } from 'node:util';
-import {
-    collectFiles,
-    expandExport,
-    exportedTypes,
-    isDeclarationFile,
-    type PackageJson,
-    publishedWorkspaces
-} from './check-published-types.mts';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
-const nextDir = 'api/next/web';
-const pendingDir = 'api/pending/web';
-const reportFile = 'api/pending/report.md';
 
-/** A job summary can have 1 MiB, and only the two diffs of the largest package come near this length. */
-const maxDiffLength = 100_000;
+/** The platforms with the names of their folders. */
+const platforms = { web: 'Web', dotnet: '.NET', kotlin: 'Kotlin' };
 
-/** The API of a package: the declarations of each typings file users can import, below a comment with its name. */
-export async function packageApi(packageRoot: string): Promise<string> {
-    // loaded on demand, because the tests of this script run without installed packages
-    const { API } = await import('typescript/sync');
-    const { apiLines } = await import('../packages/tooling/src/apiFile.ts');
-
-    const pkg = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf-8')) as PackageJson;
-    const distDir = path.join(packageRoot, 'dist');
-    const shipped = collectFiles(distDir, isDeclarationFile)
-        .filter(f => !f.startsWith(path.join(distDir, 'types', path.sep)))
-        .sort();
-    const importNames = new Map<string, Set<string>>();
-    for (const [subpath, types] of exportedTypes(pkg)) {
-        for (const [specifier, file] of expandExport(packageRoot, subpath, types, shipped)) {
-            const names = importNames.get(file) ?? new Set();
-            importNames.set(file, names.add(path.posix.join(pkg.name, specifier)));
-        }
-    }
-
-    const lines: string[] = [];
-    const api = new API({ cwd: packageRoot });
-    try {
-        for (const [file, names] of importNames) {
-            // the prepack script of alphatab copies the forwarding typings in `bundler` to `dist`
-            const source = existsSync(file) ? file : path.join(packageRoot, 'bundler', path.basename(file));
-            const declarations = apiLines(api.createSourceFile(file, readFileSync(source, 'utf-8')).sourceFile);
-            if (declarations.length > 0) {
-                const name = path.relative(packageRoot, file).replaceAll('\\', '/');
-                lines.push(`// ${name}, imported as ${[...names].map(n => `'${n}'`).join(', ')}`, ...declarations);
-            }
-        }
-    } finally {
-        api.close();
-    }
-    return `${lines.join('\n')}\n`;
-}
+/** A job summary can have 1 MiB, and only the diffs of one package per platform come near this length. */
+const maxDiffLength = 75_000;
 
 /** Changed lines next to each other, with the types and namespaces around them. */
 interface Change {
@@ -132,7 +91,7 @@ export function describeDiff(diff: string): string {
     let result = '';
     for (const [name, changes] of parseDiff(diff)) {
         const isAddition = (change: Change) => change.lines.every(l => l.startsWith('+'));
-        result += `\n### ${name}\n`;
+        result += `\n#### ${name}\n`;
         result += diffBlock(
             'Removed or changed:',
             changes.filter(c => !isAddition(c))
@@ -148,9 +107,9 @@ function git(...args: string[]): string {
     return execFileSync('git', args, { encoding: 'utf-8', maxBuffer: 1 << 28 });
 }
 
-/** The differences between two folders, whether git knows their files or not. */
+/** The differences between two folders, whether git knows their files or not, without the files missing in `to`. */
 export function diffFolders(from: string, to: string): string {
-    const result = spawnSync('git', ['diff', '--no-index', ...diffOptions, from, to], {
+    const result = spawnSync('git', ['diff', '--no-index', '--diff-filter=d', ...diffOptions, from, to], {
         encoding: 'utf-8',
         maxBuffer: 1 << 28
     });
@@ -161,7 +120,7 @@ export function diffFolders(from: string, to: string): string {
     return result.stdout;
 }
 
-function changesSinceRelease(): string {
+function changesSinceRelease(nextDir: string): string {
     // releases are tagged on main, which reaches develop only later, so the newest tag need not be an ancestor
     const tag = git('tag', '--list', 'v[0-9]*', '--sort=-version:refname').split('\n')[0];
     if (!tag) {
@@ -176,47 +135,76 @@ function changesSinceRelease(): string {
         : `No changes since the last release ${tag}.\n`;
 }
 
-async function check() {
-    rmSync('api/pending', { recursive: true, force: true });
-    mkdirSync(pendingDir, { recursive: true });
-    mkdirSync(nextDir, { recursive: true });
-    for (const workspace of publishedWorkspaces) {
-        const pkg = JSON.parse(readFileSync(path.join(workspace, 'package.json'), 'utf-8'));
-        if (!pkg.private) {
-            const file = path.join(pendingDir, `${path.basename(pkg.name)}.api`);
-            writeFileSync(file, await packageApi(path.resolve(workspace)));
-        }
-    }
-
-    const changes = describeDiff(diffFolders(nextDir, pendingDir));
-    const intro = changes
-        ? 'The public API differs from the files in `api/next`. If this is intended, build the web packages, run `npm run check-api` and `npm run accept-api`, and commit the files.\n'
-        : 'The public API is the one in `api/next`.\n';
-    writeFileSync(reportFile, `## Public API of the web packages\n\n${intro}${changes}\n${changesSinceRelease()}`);
-    if (changes) {
-        console.info(changes);
-        console.error(`The public API differs from ${nextDir}, see ${reportFile}.`);
-        console.error("If this is intended, run 'npm run accept-api' and commit the files.");
-        process.exitCode = 1;
-    } else {
-        console.info(`The public API is the one in ${nextDir}.`);
-    }
+function apiFiles(dir: string): string[] {
+    return existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.api')) : [];
 }
 
-function accept() {
-    if (!existsSync(pendingDir)) {
-        throw new Error("There is nothing to accept. Build the web packages and run 'npm run check-api' first.");
+/** The Markdown for the changes of a platform, empty without changes, and for what could not be compared. */
+export function comparePlatform(nextDir: string, pendingDir: string): { changes: string; skipped: string } {
+    const pending = apiFiles(pendingDir);
+    if (pending.length === 0) {
+        return { changes: '', skipped: 'Not compared, because its API was not listed.\n' };
     }
-    rmSync(nextDir, { recursive: true, force: true });
-    cpSync(pendingDir, nextDir, { recursive: true });
+    mkdirSync(nextDir, { recursive: true });
+    const missing = apiFiles(nextDir).filter(f => !pending.includes(f));
+    return {
+        changes: describeDiff(diffFolders(nextDir, pendingDir)),
+        skipped: missing.map(f => `\`${f}\` was not compared, because its API was not listed.\n`).join('')
+    };
+}
+
+function check() {
+    let sections = '';
+    let changed = false;
+    for (const [platform, title] of Object.entries(platforms)) {
+        const nextDir = `api/next/${platform}`;
+        const { changes, skipped } = comparePlatform(nextDir, `api/pending/${platform}`);
+        changed ||= changes !== '';
+        sections += `\n### ${title}\n\n${skipped}${changes}\n${changesSinceRelease(nextDir)}`;
+    }
+
+    const run = process.env.GITHUB_RUN_ID;
+    const intro = changed
+        ? `The public API differs from the files in \`api/next\`. If this is intended, run \`npm run accept-api${run ? ` -- --run ${run}` : ''}\` and commit the files.\n`
+        : 'No differences from the files in `api/next`.\n';
+    const report = `## Public API\n\n${intro}${sections}`;
+    mkdirSync('api/pending', { recursive: true });
+    writeFileSync('api/pending/report.md', report);
+    console.info(report);
+    process.exitCode = changed ? 1 : 0;
+}
+
+/** Moves the API files of all platforms in `pendingDir` to `nextDir`, and returns their paths in there. */
+export function accept(nextDir: string, pendingDir: string): string[] {
+    const accepted = Object.keys(platforms).flatMap(platform =>
+        apiFiles(path.join(pendingDir, platform)).map(file => path.join(platform, file))
+    );
+    for (const file of accepted) {
+        mkdirSync(path.dirname(path.join(nextDir, file)), { recursive: true });
+        copyFileSync(path.join(pendingDir, file), path.join(nextDir, file));
+    }
+    // accepted later again, they would undo newer changes
+    rmSync(pendingDir, { recursive: true, force: true });
+    return accepted;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
     process.chdir(repositoryRoot);
-    const { values } = parseArgs({ options: { accept: { type: 'boolean', default: false } } });
+    const { values } = parseArgs({
+        options: { accept: { type: 'boolean', default: false }, run: { type: 'string' } }
+    });
+    if (values.run) {
+        rmSync('api/pending', { recursive: true, force: true });
+        execFileSync('gh', ['run', 'download', values.run, '--name', 'api-files', '--dir', 'api/pending'], {
+            stdio: 'inherit'
+        });
+    }
     if (values.accept) {
-        accept();
+        const accepted = accept('api/next', 'api/pending');
+        console.info(
+            accepted.length > 0 ? `Updated in api/next:\n${accepted.join('\n')}` : 'There is nothing to accept.'
+        );
     } else {
-        await check();
+        check();
     }
 }

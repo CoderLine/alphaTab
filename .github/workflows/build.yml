@@ -97,14 +97,52 @@ jobs:
     with:
       affected: ${{ needs.changes.outputs.affected }}
 
+  # fails if the public API of the affected packages differs from the files in api/next; the packages of a failed build
+  # are missing in the report
+  check_api:
+    name: Check API
+    needs: [changes, web, dotnet, kotlin]
+    if: >-
+      !cancelled() && needs.changes.result == 'success'
+      && (contains(fromJSON(needs.changes.outputs.affected), 'packages/alphatab')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/lsp')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/monaco')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/vite')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/webpack')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/csharp')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/kotlin'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: api-pending-*
+          path: api/pending
+          merge-multiple: true
+      # the report compares with the API files of the last release; git loads only the files it needs
+      - run: git fetch --depth=1 --filter=blob:none origin 'refs/tags/v*:refs/tags/v*'
+      # there are no files if every build failed
+      - id: check
+        if: hashFiles('api/pending/**') != ''
+        run: npm run check-api
+      - if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
+        run: cat api/pending/report.md >> "$GITHUB_STEP_SUMMARY"
+      # the files for 'npm run accept-api -- --run <id>'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
+        with:
+          name: api-files
+          path: api/pending
+
   # Shows the report of check_api in the Artifacts tab of the pull request (public preview of GitHub). A job of its own,
-  # so the write permission stays away from jobs running code of the pull request and from the callers of ~web.yml.
+  # so the write permission stays away from jobs running code of the pull request.
   # The tokens for forks and Dependabot are read-only.
   api_report:
     name: Publish API Report
-    needs: web
+    needs: check_api
     if: >-
-      !cancelled() && needs.web.result != 'skipped'
+      !cancelled() && needs.check_api.result != 'skipped'
       && github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.actor != 'dependabot[bot]'
@@ -112,12 +150,12 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      # there is no report if no web package is affected
+      # there is no report if every build failed
       - id: download
         uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          name: api-report
+          name: api-files
       - if: steps.download.outcome == 'success'
         continue-on-error: true
         run: >-
@@ -130,7 +168,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, web, dotnet, kotlin, python]
+    needs: [changes, lint, web, dotnet, kotlin, python, check_api]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

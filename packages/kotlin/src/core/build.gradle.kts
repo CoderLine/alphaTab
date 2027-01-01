@@ -2,13 +2,13 @@ import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinJvm
 import com.vanniktech.maven.publish.SourcesJar
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
     alias(libs.plugins.jetbrains.kotlin.jvm)
     `java-library`
     alias(libs.plugins.mavenPublish)
     alias(libs.plugins.animalsniffer)
+    alias(libs.plugins.metalava)
 }
 
 val javaVersion = JavaVersion.VERSION_17
@@ -23,9 +23,6 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 kotlin {
-    @OptIn(ExperimentalAbiValidation::class)
-    abiValidation()
-
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         moduleName.set("alphaTab-core")
@@ -87,6 +84,11 @@ tasks.withType<Test>().configureEach {
 
 animalsniffer {
     sourceSets = listOf(project.sourceSets.main.get())
+}
+
+metalava {
+    // without the JDK, the base types of its classes are unknown, e.g. that a List is an Iterable
+    arguments.addAll("--jdk-home", System.getProperty("java.home"))
 }
 
 mavenPublishing {
