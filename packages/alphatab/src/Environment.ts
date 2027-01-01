@@ -936,15 +936,6 @@ export class Environment {
      * @target web
      * @partial
      */
-    public static quoteJsonString(text: string) {
-        return JSON.stringify(text);
-    }
-
-    /**
-     * @internal
-     * @target web
-     * @partial
-     */
     public static sortDescending(array: number[]) {
         // java is a joke:
         // no primitive sorting of arrays with custom comparer in 2025

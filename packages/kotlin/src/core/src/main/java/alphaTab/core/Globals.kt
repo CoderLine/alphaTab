@@ -12,98 +12,70 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.nio.charset.Charset
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.suspendCoroutine
-import kotlin.math.truncate
 
-internal inline fun String.substr(startIndex: Double, length: Double): String {
-    return this.substring(startIndex.toInt(), (startIndex + length).toInt())
-}
-
-internal inline fun String.substr(startIndex: Double): String {
-    return this.substring(startIndex.toInt())
+internal fun String.substr(startIndex: Double, length: Double = Double.POSITIVE_INFINITY): String {
+    return Texts.substr(this, startIndex, length)
 }
 
 internal fun String.splitBy(separator: String): List<String> {
-    if (separator.isEmpty()) {
-        return alphaTab.core.ecmaScript.Array.from(this.split(separator))
-    }
-    val parts = List<String>()
-    var start = 0
-    while (true) {
-        val end = this.indexOf(separator, start)
-        if (end < 0) {
-            parts.add(this.substring(start))
-            return parts
-        }
-        parts.add(this.substring(start, end))
-        start = end + separator.length
-    }
+    return Texts.split(this, separator)
 }
 
 internal fun String.splitBy(pattern: RegExp): List<String> {
     return pattern.split(this)
 }
 
-internal inline fun String.replace(pattern: RegExp, replacement: String): String {
+internal fun String.replace(pattern: RegExp, replacement: String): String {
     return pattern.replace(this, replacement)
+}
+
+// takes the place of the function of Kotlin, which replaces every occurrence
+internal fun String.replace(before: String, after: String): String {
+    return Texts.replace(this, before, after)
 }
 
 internal fun String.replace(
     pattern: RegExp,
     replacement: (match: String, group1: String) -> String
 ): String {
-    return pattern.replace(this, replacement)
+    return pattern.replaceBy(this, replacement)
 }
 internal fun String.replace(
     pattern: RegExp,
     replacement: (match: String) -> String
 ): String {
-    return pattern.replace(this, replacement)
+    return pattern.replaceBy(this) { match, _ -> replacement(match) }
 }
 
-internal inline fun String.indexOfInDouble(item: String): Double {
-    return this.indexOf(item).toDouble()
-}
-
-internal inline fun String.indexOfInDouble(item: String, startIndex: Double): Double {
-    return this.indexOf(item, startIndex.toInt()).toDouble()
+internal fun String.indexOfInDouble(item: String, startIndex: Double = 0.0): Double {
+    return Texts.indexOf(this, item, startIndex).toDouble()
 }
 
 internal fun Double.toInvariantString(base: Double): String {
-    return this.toInt().toString(base.toInt())
-}
-
-
-var invariantDoubleFormat = DecimalFormat().apply {
-    this.minimumFractionDigits = 0
-    this.maximumFractionDigits = Int.MAX_VALUE
-    this.decimalFormatSymbols = DecimalFormatSymbols(Locale.ROOT)
-    this.isGroupingUsed = false
+    return Numbers.toRadix(this, base)
 }
 
 internal fun Double.toInvariantString(): String {
-    // TODO: On android/java the DecimalFormat is terribly slow, we need a more efficient
-    // mechanism to convert doubles to string.
-    val integerPart = this.toInt();
-    val fractionalPart = (this - integerPart)
-    if (fractionalPart > 0.0000001 || fractionalPart < -0.0000001) {
-        return invariantDoubleFormat.format(this)
-    }
-    return this.toInt().toString();
+    return Numbers.toText(this)
+}
+
+internal inline fun Int.toInvariantString(): String {
+    return this.toString()
 }
 
 internal inline fun IAlphaTabEnum.toInvariantString(): String {
     return this.value.toString()
 }
 
-internal inline fun Double.toFixed(decimals: Double): String {
-    return String.format("%.${decimals.toInt()}f", this);
+internal fun Double.toFixed(decimals: Double): String {
+    return if (!this.isFinite()) this.toInvariantString()
+    else BigDecimal(this).setScale(decimals.toInt(), RoundingMode.HALF_UP).toPlainString()
 }
 
 internal inline fun String.lastIndexOfInDouble(item: String): Double {
@@ -118,8 +90,8 @@ internal inline operator fun Double.plus(str: String): String {
     return this.toInvariantString() + str
 }
 
-internal inline fun String.charAt(index: Double): String {
-    return this.substring(index.toInt(), index.toInt() + 1)
+internal fun String.charAt(index: Double): String {
+    return Texts.charAt(this, index)
 }
 
 internal inline fun String.charCodeAt(index: Int): Double {
@@ -127,27 +99,23 @@ internal inline fun String.charCodeAt(index: Int): Double {
 }
 
 internal inline fun String.charCodeAt(index: Double): Double {
-    return this[index.toInt()].code.toDouble()
+    return Texts.charCodeAt(this, index)
 }
 
 internal inline fun String.split(delimiter: String): List<String> {
     return alphaTab.core.ecmaScript.Array.from(this.split(delimiters = arrayOf(delimiter), ignoreCase = false, limit = 0))
 }
 
-internal inline fun String.substring(startIndex: Double, endIndex: Double): String {
-    return this.substring(startIndex.toInt(), endIndex.toInt())
+internal fun String.substring(startIndex: Double, endIndex: Double = Double.POSITIVE_INFINITY): String {
+    return Texts.substring(this, startIndex, endIndex)
 }
 
 internal inline operator fun String.get(index: Double): Char {
     return this[index.toInt()]
 }
 
-internal inline fun String.substring(startIndex: Double): String {
-    return this.substring(startIndex.toInt())
-}
-
-internal inline fun String.replaceAll(before: String, after: String): String {
-    return this.replace(before, after)
+internal fun String.replaceAll(before: String, after: String): String {
+    return Texts.replaceAll(this, before, after)
 }
 
 internal inline fun String.replaceAll(search: RegExp, after: String): String {
@@ -215,40 +183,6 @@ internal fun Any?.toLong(): Long {
 internal inline fun Int?.toDouble(): Double? {
     return this?.toDouble()
 }
-
-/**
- * Parses a decimal number with optional sign, fraction and exponent, locale-independent, with optional
- * surrounding whitespace. Unlike ECMAScript, text with trailing characters is NaN.
- */
-internal inline fun String.toDoubleOrNaN(): Double {
-    return this.toDoubleOrNull() ?: Double.NaN
-}
-
-/**
- * Parses an integer in radix 10 (also for radix 0) or 16, locale-independent, with optional surrounding
- * whitespace. In radix 10 the text is read like [toDoubleOrNaN] and truncated towards zero
- * (`"3.5"` gives 3, `"-0.5"` gives -0). Unlike ECMAScript, text with trailing characters is NaN.
- */
-internal fun String.toIntOrNaN(radix: Double): Double {
-    // the usual text, a few digits, is read without an object
-    if (radix != 16.0 && this.length in 1..9) {
-        var number = 0
-        var i = 0
-        while (i < this.length && this[i] in '0'..'9') {
-            number = number * 10 + (this[i] - '0')
-            i++
-        }
-        if (i == this.length) {
-            return number.toDouble()
-        }
-    }
-    return when (radix) {
-        0.0, 10.0 -> truncate(this.toDoubleOrNaN())
-        16.0 -> this.trim().toULongOrNull(16)?.toDouble() ?: Double.NaN
-        else -> throw IllegalArgumentException("Radix $radix is not supported")
-    }
-}
-
 
 internal class Globals {
     companion object {
@@ -351,21 +285,33 @@ internal fun <T, R> Deferred<T>.then(
     return chain({ _, r -> r.complete(onFulfilled()) }, { e, r -> r.complete(onRejected(e)) })
 }
 
-internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) -> Unit): Deferred<T> {
-    this.invokeOnCompletion {
-        if (it != null) {
-            callback(it)
-        }
-    }
-    return this
+/** Promise.prototype.catch: the returned deferred settles after the callback, with `null` if there was an error. */
+internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) -> Unit): Deferred<T?> {
+    return chain({ v, r -> r.complete(v) }, { e, r ->
+        callback(e)
+        r.complete(null)
+    })
 }
 
 internal fun String.repeat(count: Double): String {
-    return this.repeat(count.toInt())
+    return Texts.repeat(this, count)
 }
 
 internal fun String.padStart(length: Double, pad: String): String {
-    return this.padStart(length.toInt(), pad[0])
+    return Texts.padStart(this, length, pad)
+}
+
+// The next three take the place of functions of Kotlin with another idea of white space.
+internal fun String.trim(): String {
+    return Texts.trim(this)
+}
+
+internal fun String.trimStart(): String {
+    return Texts.trimStart(this)
+}
+
+internal fun String.trimEnd(): String {
+    return Texts.trimEnd(this)
 }
 
 internal val Throwable.stack: String

@@ -1763,11 +1763,6 @@ public final class alphaTab/core/DoubleObjectArrayTuple : alphaTab/core/IDoubleO
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class alphaTab/core/GlobalsKt {
-	public static final fun getInvariantDoubleFormat ()Ljava/text/DecimalFormat;
-	public static final fun setInvariantDoubleFormat (Ljava/text/DecimalFormat;)V
-}
-
 public abstract interface class alphaTab/core/IAlphaTabEnum {
 	public abstract fun getValue ()I
 }

@@ -1,23 +1,23 @@
 package alphaTab.core.ecmaScript
 
+import alphaTab.core.Texts
+
 internal class CoreString {
     companion object {
         public fun fromCharCode(code: Double): String {
-            return code.toInt().toChar().toString();
+            return Texts.fromCharCode(code)
         }
 
         public fun fromCharCode(vararg codes: Double): String {
-            val chars = CharArray(codes.size) { codes[it].toInt().toChar() }
-            return String(chars)
+            return codes.joinToString("") { Texts.fromCharCode(it) }
         }
 
         public fun fromCodePoint(code: Double): String {
-            return String(intArrayOf(code.toInt()), 0, 1);
+            return Texts.fromCodePoint(code)
         }
 
         public fun fromCodePoint(vararg code: Double): String {
-            val codePoints = code.map { it.toInt() }.toIntArray()
-            return String(codePoints, 0, codePoints.size)
+            return code.joinToString("") { Texts.fromCodePoint(it) }
         }
     }
 }

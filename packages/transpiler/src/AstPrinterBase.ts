@@ -353,8 +353,16 @@ export default abstract class AstPrinterBase {
         this.write('this');
     }
 
+    /** `text` as a literal of both languages: C# ends the line at three more units, and Kotlin has no `\f`. */
+    protected quote(text: string): string {
+        return JSON.stringify(text).replace(/\\.|[\u0085\u2028\u2029]/g, part => {
+            const unit = part === '\\f' ? 0x0c : part.charCodeAt(0);
+            return part.length === 1 || part === '\\f' ? `\\u${unit.toString(16).padStart(4, '0')}` : part;
+        });
+    }
+
     protected writeStringLiteral(expr: cs.StringLiteral) {
-        this.write(JSON.stringify(expr.text));
+        this.write(this.quote(expr.text));
     }
 
     protected writeIsExpression(expr: cs.IsExpression) {

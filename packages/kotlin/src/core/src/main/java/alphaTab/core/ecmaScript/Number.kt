@@ -2,8 +2,7 @@
 
 package alphaTab.core.ecmaScript
 
-import alphaTab.core.toDoubleOrNaN
-import alphaTab.core.toIntOrNaN
+import alphaTab.core.Numbers
 
 internal class Number {
 
@@ -29,15 +28,15 @@ internal class Number {
         }
 
         inline fun parseFloat(s: String): Double {
-            return s.toDoubleOrNaN()
+            return Numbers.parseFloat(s)
         }
 
         inline fun parseInt(s: String): Double {
-            return s.toIntOrNaN(0.0)
+            return Numbers.parseInt(s)
         }
 
         inline fun parseInt(s: String, radix: Double): Double {
-            return s.toIntOrNaN(radix)
+            return Numbers.parseInt(s, radix)
         }
 
         inline fun parseInt(s: Char): Double {

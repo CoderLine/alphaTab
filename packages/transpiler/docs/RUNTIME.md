@@ -89,7 +89,34 @@ The public API of 1.x has signatures JavaScript does not have. These tags keep b
 | `@internal csharp`, `@internal kotlin` | Internal in one language only |
 | `@result web` | The method returns nothing in C# and Kotlin. A use of the result does not compile there |
 | `@open` | Kotlin: classes written by hand derive from the class |
-| `@extensionMethods` | C#: the methods of the class extend `IList<T>`, which takes the place of the class. A method that returns `T \| undefined` exists twice, for objects and for values (`double?`) |
+| `@extensionMethods` | C#: the methods of `List<T>` extend `IList<T>`, which takes the place of the class. The static methods of `Texts` extend their first parameter; the part of the class written by hand is `static`. A method that returns `T \| undefined` exists twice, for objects and for values (`double?`) |
+
+## Texts and numbers
+
+Every language has its own type for texts and numbers, so their methods are static ones here: `Texts` and `Numbers` take the text or number as the first argument. The transpiled sources call `text.substring(a, b)` as usual. In C#, `Texts` has `@extensionMethods` and its methods are printed as extension methods of `string`. `@targetName csharp SubstringIndex` gives a method another name if `string` has its own one, which C# would prefer. The same names are in `getSymbolName` of [`Calls.ts`](../src/transforms/Calls.ts). Kotlin and the numbers go through a helper in `Globals.kt` or `TypeHelper.cs`, which only forwards.
+
+| Method | Where its rule is |
+|---|---|
+| `charAt`, `charCodeAt`, `substring`, `substr`, `indexOf`, `split`, `replace` and `replaceAll` with a text, `repeat`, `padStart`, `trim`, `trimStart`, `trimEnd`, `String.fromCharCode`, `String.fromCodePoint` | `Texts` |
+| `toString()`, also in templates, `toString(radix)`, `parseFloat`, `parseInt`, `Math.round` | `Numbers` |
+| `toUpperCase`, `toLowerCase`, `includes`, `lastIndexOf`, `startsWith`, `endsWith` without a position, `toFixed`, all other methods of `Math` | the platform |
+
+In `Texts` and `Numbers` themselves, call the native members and not the methods of `string` they implement: `text.substring(a, b)` would be printed as the method itself and never end. A platform supplies these members, marked `@partial`:
+
+| Member | Contract |
+|---|---|
+| `Texts.unitAt`, `part`, `find`, `_ofUnit` | the UTF-16 unit at an index, a part, the first index of a text, the text of a unit. All positions are inside of the text |
+| `Numbers._shortest`, `_parse` | the shortest digits of a number, the value of checked digits |
+
+## Encodings, patterns and JSON
+
+The rules are in the shared classes, and each platform supplies one small native part, whose contract is written at its TypeScript version for the tests.
+
+| Class | Shared | By hand in each language |
+|---|---|---|
+| `TextDecoder`, `TextEncoder` | the further names of UTF-8, UTF-16 and Windows-1252, the table of Windows-1252, the byte order mark, the `RangeError` for an unknown encoding | `Encodings.decode` and `encode`: all other conversions |
+| `RegExp` | the flag `g`, `test`, `replace`, `split`, `$1` in a replacement | `NativePattern`: one search with the flags `i`, `m` and `s`, and the compiled patterns, which are kept |
+| `JSON.stringify` for texts, `Console` | everything | `Console._write` |
 
 ## Unused members
 
@@ -126,12 +153,29 @@ The classes behave as [ECMA-262](https://tc39.es/ecma262/) defines, also where i
 
 The first three also hold when the classes run in JavaScript, as in the tests.
 
+In texts, numbers, encodings and patterns, these limits of the platforms remain in C# and Kotlin:
+
+- `toString(radix)` writes whole numbers up to 2^53. Everything else is a `RangeError`.
+- `parseInt` can round numbers above 2^53 differently in the last digit, except in base 10.
+- `toString()` can write more digits than needed for numbers above 1e16 in Kotlin before Java 19 and on Android, and below 1e-300 with .NET Framework.
+- `toFixed` can round an exact half down in C#: `(2.5).toFixed(0)` is `2`.
+- `Math.pow` with the base 1 or -1 and an exponent that is `NaN` or infinite is 1 in C#.
+- `toUpperCase` and `toLowerCase` are the conversions of the platform for all languages alike: C# keeps letters whose other case has more than one letter, such as `ß`, and the dotless `ı`. The Greek sigma at the end of a word becomes `σ` in C#.
+- `localeCompare` compares the UTF-16 units, without the rules of a language.
+- Encodings other than UTF-8, UTF-16 and Windows-1252 are those of the platform, with its names and tables. With .NET Framework and other hosts of `netstandard2.0`, an encoding the host does not know is a `RangeError`.
+- For broken UTF-16, and in Kotlin for surrogates written as UTF-8, the number of U+FFFD can differ. In Kotlin, half a surrogate pair also takes the next letter with it, and `TextEncoder` writes it as `?` instead of U+FFFD.
+- Patterns are read by the platform, see `RegExp` in [`SYNTAX.md`](SYNTAX.md). In a replacement, `$1` to `$9` are groups.
+- A group without a match is an empty text in `split` and in the function of `replace`, where JavaScript gives `undefined`.
+
+The members nobody uses are not written. They are listed as `NotSupported` in [`Members.ts`](../../runtime/test/Members.ts).
+
 ## The tests
 
 `npm test -w packages/runtime` runs the tests of the package.
 
 - `List.test.ts`, `Map.test.ts` and `Binary.test.ts` make the same random calls on our classes and on those of the JavaScript engine and compare every result. The engine is the reference, so no expected values are written down. The calls include positions like `NaN` or 1.5, callbacks and loops that change the collection, and buffers that were handed over.
+- `Texts.test.ts`, `Numbers.test.ts`, `Encodings.test.ts` and `Patterns.test.ts` do the same for texts, numbers, encodings, patterns and `JSON`.
 - `common` has tests that are transpiled as well and run in C# and Kotlin. The classes of the engine give the expected checksums.
-- `Members.ts` is a type check: it reports a member of the JavaScript class that ours does not have.
+- `Members.ts` is a type check: it reports a member of the JavaScript class that ours does not have. What is missing on purpose stands in its lists.
 
 For a new member, add a call to the list of random calls in the test of its class. If the results differ, correct the class. Only the maintainer grants a difference from ECMA-262: it goes into the [list above](#differences-from-ecma-262) and gets a test of its own.

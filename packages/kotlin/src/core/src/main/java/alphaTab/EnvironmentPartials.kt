@@ -1,7 +1,6 @@
 package alphaTab
 
 import alphaTab.collections.DoubleList
-import alphaTab.platform.Json
 import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
 import alphaTab.platform.worker.IAlphaTabWorkerMessage
@@ -27,9 +26,6 @@ internal class EnvironmentPartials {
             print("OS Version: ${System.getProperty("os.version")}");
             printHostInfo?.invoke(print)
         }
-
-        @Suppress("NOTHING_TO_INLINE")
-        internal inline fun quoteJsonString(string: String) = Json.quoteJsonString(string)
 
         @Suppress("NOTHING_TO_INLINE")
         internal inline fun sortDescending(list: DoubleList) = list.sort { a, b -> b - a }

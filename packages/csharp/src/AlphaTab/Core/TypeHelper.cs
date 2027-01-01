@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace AlphaTab.Core
@@ -15,9 +14,16 @@ namespace AlphaTab.Core
             return new List<T>(values);
         }
 
-        public static T ParseEnum<T>(string s, Type _) where T : struct
+        public static T ParseEnum<T>(string s, Type type) where T : struct
         {
-            return Enum.TryParse(s, true, out T value) ? value : default;
+            return FindEnum<T>(s, type) ??
+                   throw new AlphaTabError(AlphaTabErrorType.General, $"Could not parse enum value '{s}'");
+        }
+
+        public static T? FindEnum<T>(string s, Type type) where T : struct
+        {
+            // TryParse alone also takes numbers and lists of names
+            return Enum.IsDefined(type, s) && Enum.TryParse(s, out T value) ? value : null;
         }
 
         public static IEnumerable<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(
@@ -27,37 +33,6 @@ namespace AlphaTab.Core
             {
                 yield return new ArrayTuple<TKey, TValue>(key, value);
             }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Substr(this string s, double start, double length)
-        {
-            return s.Substring((int)start, (int)length);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string PadStart(this string s, double length, string pad)
-        {
-            // NOTE: we only need single char padding for now
-            return s.PadLeft((int)length, pad[0]);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Substr(this string s, double start)
-        {
-            return s.Substring((int)start);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static double CharCodeAt(this string s, double index)
-        {
-            return s[(int)index];
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string CharAt(this string s, double index)
-        {
-            return s.Substring((int)index, 1);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -78,38 +53,14 @@ namespace AlphaTab.Core
             return string.Compare(a, b, StringComparison.Ordinal);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IList<string> SplitBy(this string s, string separator)
+        public static string ToInvariantString(this double num, double radix)
         {
-            return new List<string>(s.Split(new[] { separator }, StringSplitOptions.None));
-        }
-
-        public static string ToInvariantString(this double num, int radix)
-        {
-            if (radix == 16)
-            {
-                return ((int)num).ToString("x");
-            }
-
-            if (radix == 36 && num >= 0)
-            {
-                var value = (long)num;
-                var text = "";
-                do
-                {
-                    text = "0123456789abcdefghijklmnopqrstuvwxyz"[(int)(value % radix)] + text;
-                    value /= radix;
-                } while (value > 0);
-
-                return text;
-            }
-
-            return num.ToString(CultureInfo.InvariantCulture);
+            return Numbers.ToRadix(num, radix);
         }
 
         public static string ToInvariantString(this double num)
         {
-            return num.ToString(CultureInfo.InvariantCulture);
+            return Numbers.ToText(num);
         }
 
         public static string ToInvariantString(this int num)
@@ -130,23 +81,23 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern, string replacement)
+        public static string ReplaceBy(this string input, RegExp pattern, string replacement)
         {
             return pattern.Replace(input, replacement);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern,
+        public static string ReplaceBy(this string input, RegExp pattern,
             Func<string, string, string> replacer)
         {
-            return pattern.Replace(input, replacer);
+            return pattern.ReplaceBy(input, replacer);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern,
+        public static string ReplaceBy(this string input, RegExp pattern,
             Func<string, string> replacer)
         {
-            return pattern.Replace(input, replacer);
+            return pattern.ReplaceBy(input, (match, _) => replacer(match));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -174,33 +125,15 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string SubstringIndex(this string s, double startIndex)
-        {
-            return s.Substring((int)startIndex);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string SubstringIndex(this string s, double startIndex, double endIndex)
-        {
-            return s.Substring((int)startIndex, (int)(endIndex - startIndex));
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string ReplaceAll(this string s, string before, string after)
-        {
-            return s.Replace(before, after);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string ReplaceAll(this string s, RegExp before, string after)
         {
-            return s.Replace(before, after);
+            return s.ReplaceBy(before, after);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string ReplaceAll(this string s, RegExp before, Func<string, string> replacer)
         {
-            return s.Replace(before, replacer);
+            return s.ReplaceBy(before, replacer);
         }
 
         // Promise.prototype.then: the returned task settles with the callback's result (a returned
@@ -281,50 +214,40 @@ namespace AlphaTab.Core
             onFulfilled();
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task<T> Catch<T>(this Task<T> s, Action<Error> after)
+        // Promise.prototype.catch: the returned task settles after the callback, without a value if there was an error.
+        public static async Task<T?> Catch<T>(this Task<T> s, Action<Error> after)
         {
-            s.ContinueWith(x =>
+            try
             {
-                if (x.Exception?.InnerExceptions.Count == 1)
-                {
-                    after(x.Exception.InnerExceptions[0]);
-                }
-                else
-                {
-                    after(new Error(x.Exception.Message, x.Exception));
-                }
-            }, TaskContinuationOptions.OnlyOnFaulted);
-            return s;
+                return await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                after(e);
+                return default;
+            }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task<T> Catch<T>(this Task<T> s, Action<object> after)
+        public static Task<T?> Catch<T>(this Task<T> s, Action<object> after)
         {
-            s.Catch((Error e) => after(e));
-            return s;
+            return s.Catch((Error e) => after(e));
         }
 
-        public static Task Catch(this Task s, Action<Error> after)
+        public static async Task Catch(this Task s, Action<Error> after)
         {
-            s.ContinueWith(x =>
+            try
             {
-                if (x.Exception?.InnerExceptions.Count == 1)
-                {
-                    after(x.Exception.InnerExceptions[0]);
-                }
-                else
-                {
-                    after(new Error(x.Exception!.Message, x.Exception));
-                }
-            }, TaskContinuationOptions.OnlyOnFaulted);
-            return s;
+                await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                after(e);
+            }
         }
 
         public static Task Catch(this Task s, Action<object> after)
         {
-            s.Catch((Error e) => after(e));
-            return s;
+            return s.Catch((Error e) => after(e));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -422,24 +345,6 @@ namespace AlphaTab.Core
             return pattern.Split(value);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Repeat(this string value, double count)
-        {
-            var icount = (int)count;
-            if (icount == 0)
-            {
-                return "";
-            }
-
-            var builder = new StringBuilder(value.Length * icount);
-            for (var i = 0; i < icount; i++)
-            {
-                builder.Append(value);
-            }
-
-            return builder.ToString();
-        }
-
         public static Task<T> CreatePromise<T>(Action<Action<T>, Action<Error>> run)
         {
             var taskCompletionSource = new TaskCompletionSource<T>();
@@ -526,11 +431,6 @@ namespace AlphaTab.Core
             }
 
             return s[i];
-        }
-
-        public static int IndexOfOrdinal(this string haystack, string needle, double startPosition = 0)
-        {
-            return haystack.IndexOf(needle, (int)startPosition, StringComparison.Ordinal);
         }
 
         public static int LastIndexOfOrdinal(this string haystack, string needle)

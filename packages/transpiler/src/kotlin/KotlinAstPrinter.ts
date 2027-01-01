@@ -2440,6 +2440,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
     protected override writeStringLiteral(expr: cs.StringLiteral): void {
-        this.write(JSON.stringify(expr.text).replace('${', '\\$\\{'));
+        this.write(this.quote(expr.text).replaceAll('$', '\\$'));
     }
 }

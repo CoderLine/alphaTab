@@ -42,7 +42,8 @@ export const JsDocTag = {
     used: 'used',
     /** `@result web`: the method returns nothing in C# and Kotlin. */
     result: 'result',
-    /** C#: the instance methods are extension methods on `IList<T>`, which takes the place of the class. */
+    /** C#: the instance methods are extension methods on `IList<T>`, which takes the place of the class. In a class
+     * without type parameters, the static methods extend the type of their first parameter. */
     extensionMethods: 'extensionMethods',
     /** The body of the method is put into its callers: `AggressiveInlining` in C#, `inline` in Kotlin. */
     inline: 'inline',

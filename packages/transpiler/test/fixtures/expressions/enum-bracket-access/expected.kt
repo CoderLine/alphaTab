@@ -68,7 +68,8 @@ public enum class Direction(override val value: Int): alphaTab.core.IAlphaTabEnu
 /**
  * Covers TypeScript's reverse-mapping bracket access on numeric enums:
  *  - Direction[d]   numeric value to member name
- *  - Direction[s]   member name to numeric value (via keyof typeof)
+ *  - Direction[s]   member name to numeric value (via keyof typeof); missing for an unknown name only
+ *                   where the code takes `null` or `undefined`
  */
 public class EnumBracketAccess
 {
@@ -82,6 +83,18 @@ public class EnumBracketAccess
      */
     public fun parse(s: String): alphaTab.Direction{
         return alphaTab.core.TypeHelper.parseEnum<alphaTab.Direction>(s.toString(), alphaTab.Direction::class)
+    }
+    
+    /**
+     */
+    public fun find(s: String): alphaTab.Direction?{
+        return alphaTab.core.TypeHelper.findEnum<alphaTab.Direction>(s.toString(), alphaTab.Direction::class)
+    }
+    
+    /**
+     */
+    public fun parseOr(s: String, other: alphaTab.Direction): alphaTab.Direction{
+        return alphaTab.core.TypeHelper.findEnum<alphaTab.Direction>(s.toString(), alphaTab.Direction::class) ?: other
     }
     
     public constructor()

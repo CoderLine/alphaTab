@@ -1258,6 +1258,11 @@ describe('MusicXmlImporterTests', () => {
             expect(tempos(score)).toBe('0=90 hidden, 0.25=60 hidden, 0.75=70 hidden');
         });
 
+        it('text-behind-a-metronome-tempo', () => {
+            const text = metronome(90).replace('</per-minute>', ' ca.</per-minute>');
+            expect(tempos(load([[text + quarters(4)]]))).toBe('0=90');
+        });
+
         it('same-tempo-of-every-part', () => {
             const bars = [measureSound(90) + quarters(4), quarters(2) + measureSound(60) + quarters(2)];
             const score = load([bars, bars, bars]);

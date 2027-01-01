@@ -25,22 +25,22 @@ internal static class Math
 
     public static double Max(params double[] items)
     {
-        return items.Max();
+        return items.Aggregate(double.NegativeInfinity, System.Math.Max);
     }
 
     public static double Max(IEnumerable<double> items)
     {
-        return items.Max();
+        return items.Aggregate(double.NegativeInfinity, System.Math.Max);
     }
 
     public static double Min(params double[] items)
     {
-        return items.Min();
+        return items.Aggregate(double.PositiveInfinity, System.Math.Min);
     }
 
     public static double Min(IEnumerable<double> items)
     {
-        return items.Min();
+        return items.Aggregate(double.PositiveInfinity, System.Math.Min);
     }
 
     public static double Max(double a, double b)
@@ -75,7 +75,7 @@ internal static class Math
 
     public static double Round(double d)
     {
-        return System.Math.Round(d, MidpointRounding.AwayFromZero);
+        return Numbers.Round(d);
     }
 
     public static double Sin(double a)

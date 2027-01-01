@@ -32,6 +32,26 @@ https://github.com/CoderLine/alphaTab/pull/3226
 
 Your .NET app runs on a computer with Thai regional settings. Guitar Pro and Capella files load there as everywhere else.
 
+#### fix: tempo of MusicXML files on .NET and Android
+https://github.com/CoderLine/alphaTab/pull/3229
+
+You open a MusicXML file that has text behind the tempo, for example `<per-minute>90 ca.</per-minute>`. The song plays with 90 beats per minute, as on the web. In 1.10 the tempo was ignored, and the song played with 120.
+
+#### fix: very small numbers in Kotlin exports
+https://github.com/CoderLine/alphaTab/pull/3229
+
+You export a song to Guitar Pro or SVG in a Kotlin app. A value such as 0.00000005 is written as `5e-8`, as on the web. In 1.10 it was `0`.
+
+#### fix: alphaTex files with a byte order mark on .NET and Android
+https://github.com/CoderLine/alphaTab/pull/3229
+
+You open an alphaTex file that a Windows editor saved as "UTF-8 with BOM". The file loads. In 1.10 it was not recognized as alphaTex.
+
+#### fix: encodings such as windows-1251 on .NET
+https://github.com/CoderLine/alphaTab/pull/3229
+
+You open an old Guitar Pro file with Cyrillic, Greek or Asian texts and set `settings.Importer.Encoding = "windows-1251"`, `"shift_jis"` or another name. The texts are right. On .NET 8 and later, your app does not have to register the encodings any more. For a name .NET does not know, loading fails with a `RangeError`. In 1.10 the texts were filled with `�`.
+
 ### Player
 
 #### fix: songs with a backing track on Android
@@ -45,6 +65,11 @@ You open a Guitar Pro 8 file with an audio track in the Android view, in Compose
 https://github.com/CoderLine/alphaTab/pull/3225
 
 The collections in the API of alphaTab, for example `score.tracks` or the bytes of an export, follow the same rules in C#, Kotlin and JavaScript. Compile your app and all libraries that use alphaTab again. Most code needs no change. The [upgrade notes](#upgrade-net-android) list the rare cases that do, and those with different results.
+
+#### fix: details of log messages on .NET
+https://github.com/CoderLine/alphaTab/pull/3229
+
+You look at the trace output of your .NET app after an error in alphaTab. It has the exception with its stack trace. In 1.10 only the first text was written.
 
 ### Upgrade Notes
 
@@ -66,3 +91,5 @@ The collections in the API of alphaTab, for example `score.tracks` or the bytes 
 * Kotlin: `MapBase`, `HashHelpers`, the interfaces and classes ending in `EntryInternal` and the companion objects of `DoubleList` and the like are gone from `alphaTab.collections`. They were public by mistake. Use `Map`, `DoubleObjectMap` and their relatives directly.
 * Kotlin: `IntList`, `ByteList`, `ShortList`, `FloatList`, `UByteList`, `UShortList` and `UIntList` are gone, with their interfaces such as `IIntIterable`. No member of the API used them. Use `List<Int>` or a list of Kotlin. `list.map(fun(track: Track): Int { return track.index.toInt() })` returns a `List<Int>`.
 * C# and Kotlin: `Int16Array`, `Int32Array` and `Float64Array` are internal. No member of the API used them. Use the arrays of the language, for example `int[]` in C# or `IntArray` in Kotlin.
+* C#: you set `settings.Importer.Encoding` to a name .NET does not know: loading a file fails with a `RangeError`. In 1.10 the texts had `�` in place of the letters. Correct the name.
+* C#: the method `Environment.QuoteJsonString` is gone, and in Kotlin the variable `invariantDoubleFormat` of `alphaTab.core`. Both were public by mistake. Use `System.Text.Json` in C# and your own `DecimalFormat` in Kotlin.

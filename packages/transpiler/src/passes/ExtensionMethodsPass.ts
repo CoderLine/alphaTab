@@ -11,6 +11,9 @@ import { walkIr } from './walkIr';
  * everywhere else. `new` creates a `AlphaTab.Collections.List<T>`.
  *
  * Properties, constructors and iterators are left out: `IList<T>` has its own.
+ *
+ * A tagged class without type parameters has static methods only. They extend the type of their first parameter, and
+ * the part of the class written by hand is `static`.
  */
 export class ExtensionMethodsPass implements IrPass {
     public readonly name = 'extension-methods';
@@ -41,7 +44,13 @@ export class ExtensionMethodsPass implements IrPass {
     }
 
     private _convert(list: cs.ClassDeclaration, context: EmitterContextBase): void {
-        const typeParameters = list.typeParameters!;
+        const typeParameters = list.typeParameters;
+        if (!typeParameters) {
+            for (const method of list.members.filter(cs.isMethodDeclaration)) {
+                method.parameters[0].isReceiver = method.visibility !== cs.Visibility.Private;
+            }
+            return;
+        }
         const members: cs.ClassMember[] = [];
         for (const member of list.members) {
             if (

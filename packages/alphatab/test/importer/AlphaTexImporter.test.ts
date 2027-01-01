@@ -3553,4 +3553,17 @@ describe('AlphaTexImporterTest', () => {
         expect(beats[1].restDisplayTone).toBe(12);
         expect(beats[1].restDisplayOctave).toBe(3);
     });
+
+    it('file-with-byte-order-mark', () => {
+        const bytes = new TextEncoder().encode('\ufeff\\title "Caf\u00e9" . 3.3.4 3.3.4 3.3.4 3.3.4');
+        expect(ScoreLoader.loadScoreFromBytes(bytes, new Settings()).title).toBe('Caf\u00e9');
+    });
+
+    it('file-in-another-encoding', () => {
+        const settings = new Settings();
+        settings.importer.encoding = 'latin1';
+        const bytes = new TextEncoder().encode('\\title "?" . 3.3.4 3.3.4 3.3.4 3.3.4');
+        bytes[8] = 0xe9;
+        expect(ScoreLoader.loadScoreFromBytes(bytes, settings).title).toBe('\u00e9');
+    });
 });

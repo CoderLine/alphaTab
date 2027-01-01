@@ -13,7 +13,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `class` (concrete, abstract) | ✅ yes | Fields, methods, constructors, `extends`, `implements`; generic type parameters with optional constraints |
 | `@expand` tag on a generic class | ✅ yes | Its members are copied into every derived class, see [`RUNTIME.md`](RUNTIME.md) |
 | `interface` | ✅ yes | Extends multiple interfaces; generic type parameters |
-| `enum` (numeric) | ✅ yes | Members may have explicit numeric initialisers |
+| `enum` (numeric) | ✅ yes | Members may have explicit numeric initialisers. For an unknown name, `Enum[name as keyof typeof Enum]` is an error at run time in C# and Kotlin, unless the result goes to a type with `undefined` or `null` or to `??` |
 | `enum` (string-initialised members) | ❌ no | Transformer passes string initialisers through unguarded → invalid C#/Kotlin. Use numeric enums only. |
 | `type` alias — function shape | ✅ yes | Emitted as a delegate |
 | `type` alias — `T \| null` / `T \| undefined` | ✅ yes | Emitted as nullable `T` |
@@ -276,7 +276,7 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `Array<T>` / `T[]` | ✅ yes | All members of ES2021, written in `packages/runtime`, except `flat`. Reading an index that does not exist is an error; there are no holes. `sort` needs a comparison, see [warnings](#warnings). Static `Array.from()`, `Array.isArray()` |
 | `Map<K, V>` | ✅ yes | All members. `null` can be a key, objects are compared by identity. In C#, `forEach` is missing on the public interfaces |
 | `Set<T>` | ✅ yes | All members, with `null` as an item too. Objects are compared by identity |
-| `Promise<T>` / `async`/`await` | ✅ yes | Full `async`/`await` mapping; `Promise.resolve()`, `Promise.race()` |
+| `Promise<T>` / `async`/`await` | ✅ yes | Full `async`/`await` mapping; `new Promise()`, `then()`, `catch()`, `Promise.resolve()`, `Promise.reject()`, `Promise.race()`, `Promise.withResolvers()` |
 | `PromiseLike<T>` | ⚠️ partial | Filtered out of union types; not usable as a standalone return type |
 | `Iterable<T>` | ✅ yes | Type mapping only (`IEnumerable<T>` / Kotlin `Iterable<T>`) |
 | `Iterator<T>` | ✅ yes | Type mapping only (`IEnumerator<T>` / Kotlin `Iterator<T>`) |
@@ -296,14 +296,15 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `ArrayBuffer` | ✅ yes | `byteLength`, `slice()`, `transfer()`, `detached`. No resizable buffers |
 | `DataView` | ✅ yes | All members except those for `bigint` and 16-bit floating point numbers |
 | `Error` | ⚠️ partial | Construction + `message`; maps to `Exception` / `Throwable` |
-| `RegExp` | ⚠️ partial | `exec()`, `replace()`, `split()`; flags supported. No `test()`, no named groups |
-| `Math` | ✅ yes | All standard static methods and constants |
-| `Number` | ⚠️ partial | `isNaN()`, `parseInt()`, `parseFloat()`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `POSITIVE_INFINITY`, `NaN`. No instance methods (`toFixed`, etc.) |
-| `String` (static) | ⚠️ partial | `String.fromCharCode()`, `String.fromCodePoint()`. Instance string methods are native to the target language, not wrapped |
-| `JSON` | ⚠️ partial | `stringify()` for strings only. No `parse()` |
+| `RegExp` | ⚠️ partial | `test()`, `exec()`, `text.replace()`, `text.replaceAll()` and `text.split()` with the flags `g`, `i`, `m` and `s`, read by the platform: in .NET `\d` and `\w` also match the digits and letters of other languages, in Java `\s` only matches the white space of ASCII, and `$` in both also matches before a line end at the end of the text. `exec()` gives the text of the match, without groups. A function in `replace()` gets the match and the first group. No `lastIndex`: `test()` and `exec()` always begin at the start. No `match()`, `matchAll()` and `search()`, no named groups |
+| `Math` | ⚠️ partial | The constants `PI`, `SQRT2`, `SQRT1_2`, `LN2`, `LN10`, and `abs`, `asin`, `atan`, `atan2`, `ceil`, `cos`, `exp`, `floor`, `fround`, `imul`, `log`, `log2`, `log10`, `max`, `min`, `pow`, `random`, `round`, `sin`, `sqrt`, `tan`, `trunc` |
+| `Number` | ⚠️ partial | The constants, `isNaN()`, `isFinite()`, `isInteger()`, `parseInt()`, `parseFloat()`. Of the instance methods `toString()`, also with a radix, and `toFixed()` |
+| `string` | ⚠️ partial | `length`, `charAt()`, `charCodeAt()`, `substring()`, `substr()`, `indexOf()`, `includes()`, `lastIndexOf()`, `startsWith()`, `endsWith()`, `split()`, `replace()`, `replaceAll()`, `repeat()`, `padStart()`, `trim()`, `trimStart()`, `trimEnd()`, `toUpperCase()`, `toLowerCase()`, `localeCompare()`, with the results of JavaScript except for these [limits](RUNTIME.md#differences-from-ecma-262). `split()` has no limit, `includes()`, `startsWith()` and `endsWith()` no position, and `padStart()` needs its text. The methods that do not exist are listed in [`Members.ts`](../../runtime/test/Members.ts) |
+| `String` (static) | ⚠️ partial | `String.fromCharCode()`, `String.fromCodePoint()` |
+| `JSON` | ⚠️ partial | `stringify()` for a text only. No `parse()` |
 | `Date` | ⚠️ partial | `Date.now()` only |
 | `TextEncoder` | ⚠️ partial | `encode()` only |
-| `TextDecoder` | ⚠️ partial | `decode()` only |
+| `TextDecoder` | ⚠️ partial | `decode()` of a `Uint8Array`, without options |
 | `MessageEvent` | ⚠️ partial | Construction + `data` property |
 | `bigint` | ✅ yes | Maps to `long` / `Long`; `BigInt(x)` cast helper |
 | Tuple `[T1, T2, …]` | ✅ yes | Construction and indexed member access |
@@ -320,11 +321,11 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `fetch` | ❌ no | Target is native C#/Kotlin, not browser |
 | `XMLHttpRequest` | ❌ no | |
 | DOM types | ❌ no | |
-| `setTimeout` | ❌ no | |
+| `setTimeout` | ⚠️ partial | Without an id, as there is no `clearTimeout()` |
 | `setInterval` | ❌ no | |
 | `clearTimeout` | ❌ no | |
 | `clearInterval` | ❌ no | |
-| `console.*` | ⚠️ partial | `Logger` calls routed; raw `console.*` has no mapping |
+| `console` | ⚠️ partial | `debug()`, `info()`, `warn()`, `error()` and `log()` |
 | `Partial<T>` | ❌ no | Resolves to inline type the IR cannot represent |
 | `Required<T>` | ❌ no | |
 | `Pick<T, K>` | ❌ no | |
