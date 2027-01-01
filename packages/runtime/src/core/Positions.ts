@@ -11,7 +11,10 @@ export class Positions {
 
     /** `value` moved into 0 to `length`. */
     public static clamp(value: number, length: int32): int32 {
-        return value > 0 ? (Math.trunc(Math.min(value, length)) as int32) : 0;
+        if (value >= length) {
+            return length;
+        }
+        return value > 0 ? value | 0 : 0;
     }
 
     /** The start or end of `slice`, `fill` and the like: negative values count from the end. */

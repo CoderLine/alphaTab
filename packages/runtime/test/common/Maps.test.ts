@@ -259,7 +259,7 @@ describe('RuntimeMapTests', () => {
         expect(count).toBe(4);
         const names = new Set<string>(['b', 'a']);
         const sorted = Array.from(names);
-        sorted.sort((a, b) => a.localeCompare(b));
+        sorted.sort((a, b) => a.charCodeAt(0) - b.charCodeAt(0));
         expect(sorted.join('')).toBe('ab');
         expect(Array.from(names.values()).join('')).toBe('ba');
         expect(Array.from(names.keys()).join('')).toBe('ba');
@@ -272,6 +272,10 @@ describe('RuntimeMapTests', () => {
         flags.set(3, false);
         expect(flags.get(3) ?? true).toBe(false);
         expect(new Map<number, boolean>(flags).get(3) ?? true).toBe(false);
+        for (const key of flags.keys()) {
+            flags.set(key, true);
+        }
+        expect(flags.get(3) ?? false).toBe(true);
     });
 
     it('removed-key-moves-to-the-end', () => {

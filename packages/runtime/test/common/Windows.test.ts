@@ -185,5 +185,8 @@ describe('RuntimeWindowTests', () => {
         expect(new Int16Array(values).join(' ')).toBe('300 -1 1 -1 0 0 1 -4096 0');
         expect(new Int32Array(values).join(' ')).toBe('300 -1 1 -1 0 0 1 -4096 0');
         expect(new Float32Array(values)[8]).toBe(0.10000000149011612);
+        const filled = new Uint32Array(2);
+        expect(filled.fill(-1) === filled).toBe(true);
+        expect(filled.join(' ')).toBe('4294967295 4294967295');
     });
 });
