@@ -1,7 +1,7 @@
 package alphaTab.core.ecmaScript
 
+import alphaTab.core.Numbers
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 internal class Math {
     companion object {
@@ -12,7 +12,7 @@ internal class Math {
         public const val LN10: Double = 2.302585092994046
         /** 32-bit integer multiplication with ToInt32 operands and a wrapped result. */
         public fun imul(a: Double, b: Double): Double {
-            return (a.toLong().toInt() * b.toLong().toInt()).toDouble()
+            return (Numbers.toInt32(a) * Numbers.toInt32(b)).toDouble()
         }
 
         public fun trunc(x: Double): Double {
@@ -29,7 +29,7 @@ internal class Math {
         }
 
         public fun round(x: Double): Double {
-            return x.roundToInt().toDouble()
+            return Numbers.round(x)
         }
 
         public fun exp(x: Double): Double {
@@ -93,11 +93,11 @@ internal class Math {
         }
 
         public fun max(vararg v: Double): Double {
-            return v.max()
+            return v.fold(Double.NEGATIVE_INFINITY) { a, b -> kotlin.math.max(a, b) }
         }
 
         public fun min(vararg v: Double): Double {
-            return v.min()
+            return v.fold(Double.POSITIVE_INFINITY) { a, b -> kotlin.math.min(a, b) }
         }
 
         public fun random(): Double {
@@ -110,10 +110,6 @@ internal class Math {
 
         public fun atan(d: Double): Double {
             return kotlin.math.atan(d);
-        }
-
-        public fun atan2(x: Double, y: Double): Double {
-            return kotlin.math.atan2(x, y);
         }
     }
 }

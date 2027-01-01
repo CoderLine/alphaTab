@@ -2,8 +2,7 @@
 
 package alphaTab.core.ecmaScript
 
-import alphaTab.core.toDoubleOrNaN
-import alphaTab.core.toIntOrNaN
+import alphaTab.core.Numbers
 
 internal class Number {
 
@@ -24,28 +23,11 @@ internal class Number {
             return s.isFinite()
         }
 
-        inline fun isInteger(v: Double): Boolean {
-            return v.isFinite() && kotlin.math.floor(v) == v
-        }
+        fun parseFloat(s: String): Double = Numbers.parseFloat(s)
 
-        inline fun parseFloat(s: String): Double {
-            return s.toDoubleOrNaN()
-        }
+        fun parseInt(s: String, radix: Double = 0.0): Double = Numbers.parseInt(s, radix)
 
-        inline fun parseInt(s: String): Double {
-            return s.toIntOrNaN(0.0)
-        }
+        fun parseInt(s: Char, radix: Double = 0.0): Double = Numbers.parseInt(s.toString(), radix)
 
-        inline fun parseInt(s: String, radix: Double): Double {
-            return s.toIntOrNaN(radix)
-        }
-
-        inline fun parseInt(s: Char): Double {
-            return parseInt(s.toString())
-        }
-
-        inline fun parseInt(s: Char, radix: Double): Double {
-            return parseInt(s.toString(), radix)
-        }
     }
 }

@@ -42,10 +42,16 @@ export class IOHelper {
         return (ch4 << 24) | (ch3 << 16) | (ch2 << 8) | ch1;
     }
 
+    /**
+     * @target web
+     */
     public static readInt64LE(input: IReadable): number {
         const b = new Uint8Array(8);
         input.read(b, 0, b.length);
-        return TypeConversions.bytesToInt64LE(b);
+        const value = new DataView(b.buffer).getBigInt64(0, true);
+        return value >= Number.MIN_SAFE_INTEGER && value <= Number.MAX_SAFE_INTEGER
+            ? Number(value)
+            : Number.MAX_SAFE_INTEGER;
     }
 
     public static readUInt32LE(input: IReadable): number {

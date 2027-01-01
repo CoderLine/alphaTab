@@ -1,6 +1,5 @@
 package alphaTab.core.ecmaScript
 
-import alphaTab.collections.BooleanList
 import alphaTab.collections.DoubleBooleanMap
 import alphaTab.collections.DoubleDoubleMap
 import alphaTab.collections.DoubleList
@@ -37,6 +36,4 @@ internal object Array {
     fun <K> from(x: ObjectBooleanMap<K>) = Lists.from(x.entries())
     fun from(x: DoubleDoubleMap) = Lists.from(x.entries())
     fun from(x: DoubleBooleanMap) = Lists.from(x.entries())
-
-    fun isArray(x: Any?): Boolean = x is List<*> || x is DoubleList || x is BooleanList
 }

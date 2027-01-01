@@ -25,22 +25,22 @@ internal static class Math
 
     public static double Max(params double[] items)
     {
-        return items.Max();
+        return items.Aggregate(double.NegativeInfinity, System.Math.Max);
     }
 
     public static double Max(IEnumerable<double> items)
     {
-        return items.Max();
+        return items.Aggregate(double.NegativeInfinity, System.Math.Max);
     }
 
     public static double Min(params double[] items)
     {
-        return items.Min();
+        return items.Aggregate(double.PositiveInfinity, System.Math.Min);
     }
 
     public static double Min(IEnumerable<double> items)
     {
-        return items.Min();
+        return items.Aggregate(double.PositiveInfinity, System.Math.Min);
     }
 
     public static double Max(double a, double b)
@@ -75,7 +75,7 @@ internal static class Math
 
     public static double Round(double d)
     {
-        return System.Math.Round(d, MidpointRounding.AwayFromZero);
+        return Numbers.Round(d);
     }
 
     public static double Sin(double a)
@@ -91,10 +91,6 @@ internal static class Math
     public static double Atan(double a)
     {
         return System.Math.Atan(a);
-    }
-    public static double Atan2(double y, double x)
-    {
-        return System.Math.Atan2(y, x);
     }
 
     public static double Log2(double d)
@@ -132,17 +128,17 @@ internal static class Math
     /// </summary>
     public static double Imul(double a, double b)
     {
-        return unchecked((int)(long)a * (int)(long)b);
+        return unchecked(Numbers.ToInt32(a) * Numbers.ToInt32(b));
     }
 
-    /// <summary>
-    /// Rounds to the nearest single-precision value (ECMAScript Math.fround).
-    /// </summary>
     public static double Trunc(double d)
     {
         return System.Math.Truncate(d);
     }
 
+    /// <summary>
+    /// Rounds to the nearest single-precision value (ECMAScript Math.fround).
+    /// </summary>
     public static double Fround(double d)
     {
         return (float)d;

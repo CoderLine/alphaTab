@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -6,11 +5,6 @@ namespace AlphaTab.Core.EcmaScript;
 
 internal static class Array
 {
-    public static bool IsArray(object? o)
-    {
-        return o is not string and IList;
-    }
-
     public static IList<T> From<T>(IEnumerable<T> x)
     {
         return AlphaTab.Collections.Lists.From(x);

@@ -1,91 +1,30 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AlphaTab.Collections;
-using AlphaTab.Model;
 
 namespace AlphaTab.Io;
 
-internal static partial class JsonHelper
+internal partial class JsonHelper
 {
-    // ReSharper disable once UnusedParameter.Global
-    public static T? ParseEnum<T>(object? o, Type _) where T : struct
+    private static IMap<string, object?>? _asMap(object? value)
     {
-        switch (o)
+        return value switch
         {
-            case string s:
-                return Enum.TryParse(s, true, out T value) ? value : new T?();
-            case double d:
-                return (T) (object) (int) d;
-            case int _:
-                return (T) o;
-            case null:
-                return null;
-            case T t:
-                return t;
-        }
-
-        throw new AlphaTabError(AlphaTabErrorType.Format, $"Could not parse enum value '{o}' [({o.GetType()}]");
+            IMap<string, object?> map => map,
+            IMap map => new Map<string, object?>(map.ObjectEntries()
+                .Select(e => new MapEntry<string, object?>(_textOf(e.V0), e.V1))),
+            IDictionary map => new Map<string, object?>(map.Keys.Cast<object>()
+                .Select(key => new MapEntry<string, object?>(_textOf(key), map[key]))),
+            IEnumerable<KeyValuePair<string, object?>> map => new Map<string, object?>(map),
+            _ => null
+        };
     }
 
-    public static object? GetValue(object o, string key)
+    private static string _textOf(object? key)
     {
-        switch (o)
-        {
-            case IDictionary<string, object> d:
-                d.TryGetValue(key, out var v);
-                return v;
-            case IMap m:
-                return m.ObjectEntries().FirstOrDefault(e => key.Equals(e.V0))?.V1;
-            case IDictionary d:
-                if (d.Contains(key))
-                {
-                    return d[key];
-                }
-                return null;
-        }
-
-        return null;
-    }
-
-    public static void ForEach(object o, Action<object, string> func)
-    {
-        switch (o)
-        {
-            case IDictionary<string, object> d:
-                foreach (var kvp in d)
-                {
-                    func(kvp.Value, kvp.Key);
-                }
-
-                break;
-            case IMap m:
-                foreach (var (key, value) in m.ObjectEntries())
-                {
-                    func(value, Convert.ToString(key));
-                }
-
-                break;
-            case IDictionary d:
-                foreach (DictionaryEntry entry in d)
-                {
-                    func(entry.Value, Convert.ToString(entry.Key));
-                }
-
-                break;
-        }
-
-        // ignore
-    }
-
-    public static T? ParseEnumExact<T>(string name, Type enumType) where T : struct
-    {
-        if (Enum.TryParse(name, true, out T value))
-        {
-            return value;
-        }
-
-        return null;
+        return Convert.ToString(key, CultureInfo.InvariantCulture)!;
     }
 }

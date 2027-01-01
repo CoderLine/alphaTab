@@ -918,7 +918,7 @@ public final class alphaTab/NotationSettings$Companion {
 	public final fun setDefaultElements (LalphaTab/collections/ObjectBooleanMap;)V
 }
 
-public final class alphaTab/PlaybackHighlightChangeEventArgs : alphaTab/core/IRecord {
+public final class alphaTab/PlaybackHighlightChangeEventArgs {
 	public fun <init> (LalphaTab/model/Beat;LalphaTab/rendering/utils/BeatBounds;LalphaTab/model/Beat;LalphaTab/rendering/utils/BeatBounds;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/model/Beat;LalphaTab/rendering/utils/BeatBounds;LalphaTab/model/Beat;LalphaTab/rendering/utils/BeatBounds;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getEndBeat ()LalphaTab/model/Beat;
@@ -1143,7 +1143,7 @@ public final class alphaTab/SlidePlaybackSettings {
 	public final fun setSimpleSlidePitchOffset (D)V
 }
 
-public final class alphaTab/SmuflEngravingDefaults : alphaTab/core/IRecord {
+public final class alphaTab/SmuflEngravingDefaults {
 	public fun <init> (DDDDDDDDDDDDDDDDDDDDDDDDDDDLjava/lang/Double;)V
 	public synthetic fun <init> (DDDDDDDDDDDDDDDDDDDDDDDDDDDLjava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getArrowShaftThickness ()D
@@ -1204,7 +1204,7 @@ public final class alphaTab/SmuflEngravingDefaults : alphaTab/core/IRecord {
 	public final fun setTupletBracketThickness (D)V
 }
 
-public final class alphaTab/SmuflGlyphBoundingBox : alphaTab/core/IRecord {
+public final class alphaTab/SmuflGlyphBoundingBox {
 	public field bBoxNE LalphaTab/core/IDoubleDoubleArrayTuple;
 	public field bBoxSW LalphaTab/core/IDoubleDoubleArrayTuple;
 	public fun <init> (LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;)V
@@ -1214,7 +1214,7 @@ public final class alphaTab/SmuflGlyphBoundingBox : alphaTab/core/IRecord {
 	public final fun setBBoxSW (LalphaTab/core/IDoubleDoubleArrayTuple;)V
 }
 
-public final class alphaTab/SmuflGlyphWithAnchor : alphaTab/core/IRecord {
+public final class alphaTab/SmuflGlyphWithAnchor {
 	public fun <init> (LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;)V
 	public synthetic fun <init> (LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;LalphaTab/core/IDoubleDoubleArrayTuple;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCutOutNE ()LalphaTab/core/IDoubleDoubleArrayTuple;
@@ -1263,7 +1263,7 @@ public final class alphaTab/SmuflGlyphWithAnchor : alphaTab/core/IRecord {
 	public final fun setStemUpSE (LalphaTab/core/IDoubleDoubleArrayTuple;)V
 }
 
-public final class alphaTab/SmuflMetadata : alphaTab/core/IRecord {
+public final class alphaTab/SmuflMetadata {
 	public field engravingDefaults LalphaTab/SmuflEngravingDefaults;
 	public field glyphsWithAnchors LalphaTab/core/ecmaScript/Record;
 	public fun <init> (LalphaTab/SmuflEngravingDefaults;LalphaTab/core/ecmaScript/Record;LalphaTab/core/ecmaScript/Record;)V
@@ -1656,11 +1656,6 @@ public abstract interface class alphaTab/collections/Order {
 	public abstract fun invoke (Ljava/lang/Object;Ljava/lang/Object;)D
 }
 
-public final class alphaTab/collections/SimpleIterable : java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> ([Ljava/lang/Object;)V
-	public fun iterator ()Ljava/util/Iterator;
-}
-
 public final class alphaTab/core/ArrayTuple : alphaTab/core/IArrayTuple {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
 	public final fun component1 ()Ljava/lang/Object;
@@ -1758,11 +1753,6 @@ public final class alphaTab/core/DoubleObjectArrayTuple : alphaTab/core/IDoubleO
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class alphaTab/core/GlobalsKt {
-	public static final fun getInvariantDoubleFormat ()Ljava/text/DecimalFormat;
-	public static final fun setInvariantDoubleFormat (Ljava/text/DecimalFormat;)V
-}
-
 public abstract interface class alphaTab/core/IAlphaTabEnum {
 	public abstract fun getValue ()I
 }
@@ -1806,9 +1796,6 @@ public abstract interface class alphaTab/core/IObjectBooleanArrayTuple : alphaTa
 }
 
 public abstract interface class alphaTab/core/IObjectDoubleArrayTuple : alphaTab/core/IArrayTuple {
-}
-
-public abstract interface class alphaTab/core/IRecord {
 }
 
 public final class alphaTab/core/ObjectBooleanArrayTuple : alphaTab/core/IObjectBooleanArrayTuple {
@@ -1925,13 +1912,6 @@ public final class alphaTab/core/ecmaScript/Float32Array$Companion {
 	public final fun invoke-GBYM_sE ([B)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun invoke-mbSTycY ([BDD)LalphaTab/core/ecmaScript/Float32Array;
 	public final fun invoke-rto03Yo ([BD)LalphaTab/core/ecmaScript/Float32Array;
-}
-
-public final class alphaTab/core/ecmaScript/PromiseWithResolvers {
-	public fun <init> ()V
-	public final fun getPromise ()Lkotlinx/coroutines/Deferred;
-	public final fun reject (Ljava/lang/Throwable;)V
-	public final fun resolve (Ljava/lang/Object;)V
 }
 
 public final class alphaTab/core/ecmaScript/RangeError : java/lang/Exception {
@@ -2162,7 +2142,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexAccidentalMode$Companion :
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexArgumentList : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexArgumentList : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field arguments LalphaTab/collections/List;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode;Ljava/lang/Boolean;LalphaTab/collections/DoubleList;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode;Ljava/lang/Boolean;LalphaTab/collections/DoubleList;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2178,7 +2158,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexArgumentList : alphaTab/im
 	public final fun setValidated (Ljava/lang/Boolean;)V
 }
 
-public class alphaTab/importer/alphaTex/AlphaTexAstNode : alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexAstNode {
+public class alphaTab/importer/alphaTex/AlphaTexAstNode : alphaTab/importer/alphaTex/IAlphaTexAstNode {
 	public field nodeType LalphaTab/importer/alphaTex/AlphaTexNodeType;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2194,7 +2174,7 @@ public class alphaTab/importer/alphaTex/AlphaTexAstNode : alphaTab/core/IRecord,
 	public fun setTrailingComments (LalphaTab/collections/List;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexAstNodeLocation : alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexAstNodeLocation {
 	public fun <init> (DDD)V
 	public final fun getCol ()D
 	public final fun getLine ()D
@@ -2204,22 +2184,22 @@ public final class alphaTab/importer/alphaTex/AlphaTexAstNodeLocation : alphaTab
 	public final fun setOffset (D)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexAsteriskTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexAsteriskTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexAtTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode {
+public final class alphaTab/importer/alphaTex/AlphaTexAtTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBackSlashTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode {
+public final class alphaTab/importer/alphaTex/AlphaTexBackSlashTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBarNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexBarNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field beats LalphaTab/collections/List;
 	public field metaData LalphaTab/collections/List;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexPipeTokenNode;)V
@@ -2232,7 +2212,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexBarNode : alphaTab/importe
 	public final fun setPipe (LalphaTab/importer/alphaTex/AlphaTexPipeTokenNode;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBeatDurationChangeNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexBeatDurationChangeNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field colon LalphaTab/importer/alphaTex/AlphaTexColonTokenNode;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexColonTokenNode;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexColonTokenNode;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2244,7 +2224,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexBeatDurationChangeNode : a
 	public final fun setValue (LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBeatNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexBeatNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexBeatDurationChangeNode;LalphaTab/importer/alphaTex/AlphaTexNoteListNode;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexDotTokenNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexAsteriskTokenNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexBeatDurationChangeNode;LalphaTab/importer/alphaTex/AlphaTexNoteListNode;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexDotTokenNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexAsteriskTokenNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBeatEffects ()LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;
@@ -2265,22 +2245,22 @@ public final class alphaTab/importer/alphaTex/AlphaTexBeatNode : alphaTab/import
 	public final fun setRest (LalphaTab/importer/alphaTex/AlphaTexIdentifier;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBraceCloseTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexBraceCloseTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexBraceOpenTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexBraceOpenTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexColonTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexColonTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexComment : alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexComment {
 	public field text Ljava/lang/String;
 	public fun <init> (ZLjava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;)V
 	public synthetic fun <init> (ZLjava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2294,7 +2274,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexComment : alphaTab/core/IR
 	public final fun setText (Ljava/lang/String;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexDiagnostic : alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexDiagnostic {
 	public field code LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public field message Ljava/lang/String;
 	public field severity LalphaTab/importer/alphaTex/AlphaTexDiagnosticsSeverity;
@@ -2394,17 +2374,17 @@ public final class alphaTab/importer/alphaTex/AlphaTexDiagnosticsSeverity$Compan
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexDotTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode {
+public final class alphaTab/importer/alphaTex/AlphaTexDotTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexDoubleBackSlashTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode {
+public final class alphaTab/importer/alphaTex/AlphaTexDoubleBackSlashTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexIdentifier : alphaTab/importer/alphaTex/AlphaTexTextNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
+public final class alphaTab/importer/alphaTex/AlphaTexIdentifier : alphaTab/importer/alphaTex/AlphaTexTextNode, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getParameterIndices ()LalphaTab/collections/DoubleDoubleMap;
@@ -2428,7 +2408,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexLexer {
 public final class alphaTab/importer/alphaTex/AlphaTexLexer$Companion {
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexMetaDataNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexMetaDataNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field tag LalphaTab/importer/alphaTex/AlphaTexMetaDataTagNode;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexMetaDataTagNode;ZLalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexArgumentList;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexMetaDataTagNode;ZLalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexArgumentList;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2442,7 +2422,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexMetaDataNode : alphaTab/im
 	public final fun setTag (LalphaTab/importer/alphaTex/AlphaTexMetaDataTagNode;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexMetaDataTagNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexMetaDataTagNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field tag LalphaTab/importer/alphaTex/AlphaTexIdentifier;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/IAlphaTexMetaDataTagPrefixNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2492,7 +2472,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexNodeType$Companion : alpha
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexNoteLink : alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexNoteLink {
 	public field note LalphaTab/model/Note;
 	public field property LalphaTab/importer/alphaTex/AlphaTexPropertyNode;
 	public fun <init> (LalphaTab/model/Note;LalphaTab/importer/alphaTex/AlphaTexPropertyNode;)V
@@ -2502,7 +2482,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexNoteLink : alphaTab/core/I
 	public final fun setProperty (LalphaTab/importer/alphaTex/AlphaTexPropertyNode;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexNoteListNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexNoteListNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field notes LalphaTab/collections/List;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2514,7 +2494,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexNoteListNode : alphaTab/im
 	public final fun setOpenParenthesis (LalphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexNoteNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexNoteNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field noteValue LalphaTab/importer/alphaTex/IAlphaTexNoteValueNode;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/IAlphaTexNoteValueNode;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/IAlphaTexNoteValueNode;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/IAlphaTexStringSeparatorNode;LalphaTab/importer/alphaTex/AlphaTexNumberLiteral;LalphaTab/importer/alphaTex/AlphaTexPropertiesNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2528,7 +2508,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexNoteNode : alphaTab/import
 	public final fun setNoteValue (LalphaTab/importer/alphaTex/IAlphaTexNoteValueNode;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexNumberLiteral : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
+public final class alphaTab/importer/alphaTex/AlphaTexNumberLiteral : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;DLalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;DLalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getParameterIndices ()LalphaTab/collections/DoubleDoubleMap;
@@ -2537,12 +2517,12 @@ public final class alphaTab/importer/alphaTex/AlphaTexNumberLiteral : alphaTab/i
 	public final fun setValue (D)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexParenthesisCloseTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexParenthesisOpenTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
@@ -2582,12 +2562,12 @@ public final class alphaTab/importer/alphaTex/AlphaTexParser {
 public final class alphaTab/importer/alphaTex/AlphaTexParser$Companion {
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexPipeTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexPipeTokenNode : alphaTab/importer/alphaTex/AlphaTexTokenNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexPropertiesNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexPropertiesNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field properties LalphaTab/collections/List;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexBraceOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexBraceCloseTokenNode;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexBraceOpenTokenNode;LalphaTab/importer/alphaTex/AlphaTexBraceCloseTokenNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2599,7 +2579,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexPropertiesNode : alphaTab/
 	public final fun setProperties (LalphaTab/collections/List;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexPropertyNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexPropertyNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field property LalphaTab/importer/alphaTex/AlphaTexIdentifier;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexArgumentList;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexIdentifier;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexArgumentList;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2609,7 +2589,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexPropertyNode : alphaTab/im
 	public final fun setProperty (LalphaTab/importer/alphaTex/AlphaTexIdentifier;)V
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexScoreNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public final class alphaTab/importer/alphaTex/AlphaTexScoreNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field bars LalphaTab/collections/List;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/collections/List;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2654,14 +2634,14 @@ public final class alphaTab/importer/alphaTex/AlphaTexStaffType$Companion : alph
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/importer/alphaTex/AlphaTexStringLiteral : alphaTab/importer/alphaTex/AlphaTexTextNode, alphaTab/core/IRecord, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
+public final class alphaTab/importer/alphaTex/AlphaTexStringLiteral : alphaTab/importer/alphaTex/AlphaTexTextNode, alphaTab/importer/alphaTex/IAlphaTexArgumentValue, alphaTab/importer/alphaTex/IAlphaTexNoteValueNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;LalphaTab/collections/DoubleDoubleMap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getParameterIndices ()LalphaTab/collections/DoubleDoubleMap;
 	public fun setParameterIndices (LalphaTab/collections/DoubleDoubleMap;)V
 }
 
-public class alphaTab/importer/alphaTex/AlphaTexTextNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public class alphaTab/importer/alphaTex/AlphaTexTextNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public field text Ljava/lang/String;
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;Ljava/lang/String;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2669,7 +2649,7 @@ public class alphaTab/importer/alphaTex/AlphaTexTextNode : alphaTab/importer/alp
 	public final fun setText (Ljava/lang/String;)V
 }
 
-public class alphaTab/importer/alphaTex/AlphaTexTokenNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
+public class alphaTab/importer/alphaTex/AlphaTexTokenNode : alphaTab/importer/alphaTex/AlphaTexAstNode {
 	public fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;)V
 	public synthetic fun <init> (LalphaTab/importer/alphaTex/AlphaTexNodeType;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/importer/alphaTex/AlphaTexAstNodeLocation;LalphaTab/collections/List;LalphaTab/collections/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
@@ -2831,7 +2811,6 @@ public final class alphaTab/io/IOHelper {
 	public static final fun readInt24 (LalphaTab/core/ecmaScript/Uint8Array;D)D
 	public static final fun readInt32BE (LalphaTab/io/IReadable;)D
 	public static final fun readInt32LE (LalphaTab/io/IReadable;)D
-	public static final fun readInt64LE (LalphaTab/io/IReadable;)D
 	public static final fun readSInt8 (LalphaTab/io/IReadable;)D
 	public static final fun readUInt16BE (LalphaTab/io/IReadable;)D
 	public static final fun readUInt16LE (LalphaTab/io/IReadable;)D
@@ -2865,7 +2844,6 @@ public final class alphaTab/io/IOHelper$Companion {
 	public final fun readInt24 (LalphaTab/core/ecmaScript/Uint8Array;D)D
 	public final fun readInt32BE (LalphaTab/io/IReadable;)D
 	public final fun readInt32LE (LalphaTab/io/IReadable;)D
-	public final fun readInt64LE (LalphaTab/io/IReadable;)D
 	public final fun readSInt8 (LalphaTab/io/IReadable;)D
 	public final fun readUInt16BE (LalphaTab/io/IReadable;)D
 	public final fun readUInt16LE (LalphaTab/io/IReadable;)D
@@ -4341,7 +4319,7 @@ public final class alphaTab/model/DynamicValue$Companion : alphaTab/core/IAlphaT
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/ElementDisplay : alphaTab/core/IRecord {
+public final class alphaTab/model/ElementDisplay {
 	public fun <init> (Ljava/lang/Boolean;LalphaTab/model/StaffPlacement;LalphaTab/model/SystemDisplay;)V
 	public synthetic fun <init> (Ljava/lang/Boolean;LalphaTab/model/StaffPlacement;LalphaTab/model/SystemDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getStaffPlacement ()LalphaTab/model/StaffPlacement;
@@ -4425,7 +4403,7 @@ public final class alphaTab/model/Fingers$Companion : alphaTab/core/IAlphaTabEnu
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/FlatSyncPoint : alphaTab/core/IRecord {
+public final class alphaTab/model/FlatSyncPoint {
 	public fun <init> (DDDD)V
 	public final fun getBarIndex ()D
 	public final fun getBarOccurence ()D
@@ -5407,7 +5385,7 @@ public final class alphaTab/model/NoteSubElement$Companion : alphaTab/core/IAlph
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/NumberedBarOverride : alphaTab/core/IRecord {
+public final class alphaTab/model/NumberedBarOverride {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -5433,7 +5411,7 @@ public final class alphaTab/model/NumberedNoteMode$Companion : alphaTab/core/IAl
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/NumberedStaffConfig : alphaTab/core/IRecord {
+public final class alphaTab/model/NumberedStaffConfig {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;LalphaTab/model/NumberedNoteMode;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;LalphaTab/model/NumberedNoteMode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -5665,7 +5643,7 @@ public final class alphaTab/model/Score$Companion {
 	public final fun resetIds ()V
 }
 
-public final class alphaTab/model/ScoreBarOverride : alphaTab/core/IRecord {
+public final class alphaTab/model/ScoreBarOverride {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -5678,7 +5656,7 @@ public final class alphaTab/model/ScoreBarOverride : alphaTab/core/IRecord {
 	public final fun setTimeSignature (LalphaTab/model/ElementDisplay;)V
 }
 
-public final class alphaTab/model/ScoreStaffConfig : alphaTab/core/IRecord {
+public final class alphaTab/model/ScoreStaffConfig {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -5758,7 +5736,7 @@ public final class alphaTab/model/SimileMark$Companion : alphaTab/core/IAlphaTab
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/SlashBarOverride : alphaTab/core/IRecord {
+public final class alphaTab/model/SlashBarOverride {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -5769,7 +5747,7 @@ public final class alphaTab/model/SlashBarOverride : alphaTab/core/IRecord {
 	public final fun setTimeSignature (LalphaTab/model/ElementDisplay;)V
 }
 
-public final class alphaTab/model/SlashStaffConfig : alphaTab/core/IRecord {
+public final class alphaTab/model/SlashStaffConfig {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -6013,7 +5991,7 @@ public final class alphaTab/model/SystemDisplay$Companion : alphaTab/core/IAlpha
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
-public final class alphaTab/model/TabBarOverride : alphaTab/core/IRecord {
+public final class alphaTab/model/TabBarOverride {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;
@@ -6024,7 +6002,7 @@ public final class alphaTab/model/TabBarOverride : alphaTab/core/IRecord {
 	public final fun setTimeSignature (LalphaTab/model/ElementDisplay;)V
 }
 
-public final class alphaTab/model/TabStaffConfig : alphaTab/core/IRecord {
+public final class alphaTab/model/TabStaffConfig {
 	public fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;LalphaTab/TabRhythmMode;LalphaTab/model/ElementDisplay;)V
 	public synthetic fun <init> (LalphaTab/model/ElementDisplay;LalphaTab/model/ElementDisplay;LalphaTab/model/BarNumberDisplay;LalphaTab/TabRhythmMode;LalphaTab/model/ElementDisplay;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBarNumber ()LalphaTab/model/BarNumberDisplay;

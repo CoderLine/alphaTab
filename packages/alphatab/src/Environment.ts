@@ -893,18 +893,13 @@ export class Environment {
      * Prepares the given object to be sent to workers. Web Frameworks like Vue might
      * create proxy objects for all objects used. This code handles the necessary unwrapping.
      * @internal
-     * @target web
-     * @partial
      */
     public static prepareForPostMessage<T>(object: T): T {
-        if (!object) {
-            return object;
-        }
-
         // Vue toRaw:
         // https://github.com/vuejs/core/blob/e7381761cc7971c0d40ae0a0a72687a500fd8db3/packages/reactivity/src/reactive.ts#L378-L381
 
-        if (typeof object === 'object') {
+        /*@target web*/
+        if (object && typeof object === 'object') {
             const unwrapped = (object as any).__v_raw;
             if (unwrapped) {
                 return Environment.prepareForPostMessage(unwrapped);
@@ -916,26 +911,5 @@ export class Environment {
         // alternative for users is to replace this method during runtime.
 
         return object;
-    }
-
-    /**
-     * @internal
-     * @target web
-     * @partial
-     */
-    public static quoteJsonString(text: string) {
-        return JSON.stringify(text);
-    }
-
-    /**
-     * @internal
-     * @target web
-     * @partial
-     */
-    public static sortDescending(array: number[]) {
-        // java is a joke:
-        // no primitive sorting of arrays with custom comparer in 2025
-        // so we need to declare this specific helper function and implement it in Kotlin ourselves.
-        array.sort((a, b) => b - a);
     }
 }
