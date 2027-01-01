@@ -26,9 +26,6 @@ class TextRun {
     public units(): number {
         for (const text of TextRun._texts) {
             for (const position of TextRun._positions) {
-                if (Math.abs(position) > 2147483647) {
-                    continue;
-                }
                 this._digest.seeText(text.charAt(position));
                 this._digest.see(text.charCodeAt(position));
             }
@@ -82,7 +79,7 @@ class TextRun {
 // The expected values are the results of the browser.
 describe('RuntimeTextTests', () => {
     it('reads units at any position', () => {
-        expect(new TextRun().units()).toBe(935571);
+        expect(new TextRun().units()).toBe(581434);
     });
 
     it('takes parts between any positions', () => {
@@ -91,6 +88,21 @@ describe('RuntimeTextTests', () => {
 
     it('searches, splits and replaces by units', () => {
         expect(new TextRun().searches()).toBe(366436);
+    });
+
+    it('replaces the first or every text', () => {
+        expect('a.b.c'.replace('.', '-')).toBe('a-b.c');
+        expect('a.b.c'.replaceAll('.', '-')).toBe('a-b-c');
+        expect('abc'.replace('', '-')).toBe('-abc');
+        expect('abc'.replaceAll('', '-')).toBe('-a-b-c-');
+        expect('abc'.replace('x', '-')).toBe('abc');
+        expect('abc'.replace('b', "[$&|$`|$'|$$|$1|$]")).toBe('a[b|a|c|$|$1|$]c');
+        expect('abab'.replaceAll('b', '$`')).toBe('aaaaba');
+    });
+
+    it('splits at an empty text', () => {
+        expect('a\u{1f3b8}'.split('').join('|')).toBe('a|\ud83c|\udfb8');
+        expect(''.split('').length).toBe(0);
     });
 
     it('repeats and pads', () => {
@@ -110,6 +122,7 @@ describe('RuntimeTextTests', () => {
         expect('\u0085a\u200b'.trim()).toBe('\u0085a\u200b');
         expect('\u001fa\u001c'.trim()).toBe('\u001fa\u001c');
         expect(' a\ufeff '.trimEnd()).toBe(' a');
+        expect(' \ufeff\u0085a '.trimStart()).toBe('\u0085a ');
         expect(' \n '.trim()).toBe('');
     });
 

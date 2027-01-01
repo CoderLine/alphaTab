@@ -61,6 +61,12 @@ public class RegexExample
         return s.replace(alphaTab.core.TypeHelper.createRegex("[aeiou]", "g"), "*")
     }
     
+    /**
+     */
+    public fun names(path: String): alphaTab.collections.List<String>{
+        return path.splitBy(alphaTab.core.TypeHelper.createRegex("[/]|\\/\\\$", ""))
+    }
+    
     public constructor()
 }
 

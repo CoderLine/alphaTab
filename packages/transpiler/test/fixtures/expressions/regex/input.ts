@@ -13,4 +13,8 @@ export class RegexExample {
     public extract(s: string): string {
         return s.replace(/[aeiou]/g, '*');
     }
+
+    public names(path: string): string[] {
+        return path.split(/[/]|\/\$/);
+    }
 }

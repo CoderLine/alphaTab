@@ -14,32 +14,32 @@ export class Console {
         console.log(level, text);
     }
 
-    /** The text and the details with spaces between them. */
-    private static _print(level: string, text: string, ...details: unknown[]): void {
-        const parts: string[] = [text];
+    /** All values with spaces between them. */
+    private static _print(level: string, value: unknown, ...details: unknown[]): void {
+        const parts: string[] = [Items.toText(value)];
         for (const detail of details) {
             parts.push(Items.toText(detail));
         }
         Console._write(level, parts.join(' '));
     }
 
-    public debug(text: string, ...details: unknown[]): void {
-        Console._print('Debug', text, ...details);
+    public debug(value: unknown, ...details: unknown[]): void {
+        Console._print('Debug', value, ...details);
     }
 
-    public info(text: string, ...details: unknown[]): void {
-        Console._print('Info', text, ...details);
+    public info(value: unknown, ...details: unknown[]): void {
+        Console._print('Info', value, ...details);
     }
 
-    public warn(text: string, ...details: unknown[]): void {
-        Console._print('Warn', text, ...details);
+    public warn(value: unknown, ...details: unknown[]): void {
+        Console._print('Warn', value, ...details);
     }
 
-    public error(text: string, ...details: unknown[]): void {
-        Console._print('Error', text, ...details);
+    public error(value: unknown, ...details: unknown[]): void {
+        Console._print('Error', value, ...details);
     }
 
-    public log(text: string, ...details: unknown[]): void {
-        Console._print('Log', text, ...details);
+    public log(value: unknown, ...details: unknown[]): void {
+        Console._print('Log', value, ...details);
     }
 }

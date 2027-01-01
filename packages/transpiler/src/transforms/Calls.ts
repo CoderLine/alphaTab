@@ -810,14 +810,18 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
                     return 'EndsWithOrdinal';
                 case 'includes':
                     return 'Contains';
+                case 'replace':
+                    // `string.Replace` replaces every occurrence
+                    return 'ReplaceBy';
                 // the .NET methods have another idea of white space
                 case 'trim':
                     return 'TrimSpace';
+                case 'trimStart':
+                case 'trimLeft':
+                    return 'TrimSpaceStart';
                 case 'trimEnd':
                 case 'trimRight':
                     return 'TrimSpaceEnd';
-                case 'trimLeft':
-                    return 'TrimStart';
                 case 'substring':
                     return 'SubstringIndex';
                 case 'split':

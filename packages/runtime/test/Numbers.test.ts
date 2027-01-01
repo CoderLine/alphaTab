@@ -34,7 +34,7 @@ function numberOf(random: Random): number {
 }
 
 const starts = ['', ' ', '\t\n', '\ufeff', '\u00a0', '\u0085', '-', '+', '--', '- ', '0x', '-0X', '.', 'e'];
-const ends = ['', ' ', ' bpm', 'em', '.', 'e', 'e+', 'E5', 'e-3', 'e400', '.5', '_0', ',5', 'd', 'g', '\u0663'];
+const ends = ['Infinity', 'Inf', '', ' ', ' bpm', 'em', '.', 'e', 'e+', 'E5', 'e-3', 'e400', '.5', '_0', ',5', 'd', 'g', '\u0663'];
 
 describe('Numbers', () => {
     it('writes numbers as the browser does', () => {
@@ -42,14 +42,19 @@ describe('Numbers', () => {
         for (let i = 0; i < 60000; i++) {
             const value = numberOf(random);
             const radix = random.pick([2, 8, 16, 36, random.whole(0, 39), 2.9, NaN]);
-            const whole = Math.trunc(value) % 2 ** 53;
+            // the specification leaves the digits of fractions and larger numbers to the engine
+            const whole = Number.isFinite(value) ? Math.trunc(value) % 2 ** 53 : value;
+            const digits = random.pick([0, 1, 2, 3, random.whole(-2, 103), 2.9, NaN]);
+            const fixed = random.pick([value, random.whole(-9999, 9999) / random.pick([8, 20, 100, 1000])]);
             expect(Numbers.toText(value)).toBe(String(value));
-            if (Number.isFinite(value)) {
-                expect(
-                    resultOf(() => Numbers.toRadix(whole, radix)),
-                    `${whole}, ${radix}`
-                ).toBe(resultOf(() => whole.toString(radix)));
-            }
+            expect(
+                resultOf(() => Numbers.toRadix(whole, radix)),
+                `${whole}, ${radix}`
+            ).toBe(resultOf(() => whole.toString(radix)));
+            expect(
+                resultOf(() => Numbers.toFixed(fixed, digits)),
+                `${fixed}, ${digits}`
+            ).toBe(resultOf(() => fixed.toFixed(digits)));
         }
     });
 
@@ -63,18 +68,18 @@ describe('Numbers', () => {
             const text = random.pick(starts) + random.pick([digits, digits, '']) + random.pick(ends);
             expect(Numbers.parseFloat(text), text).toBe(Number.parseFloat(text));
             const [own, browser] = [Numbers.parseInt(text, radix), Number.parseInt(text, radix)];
-            // ours can round larger numbers differently
-            if (!(Math.abs(browser) > 2 ** 53)) {
+            // ours can round larger numbers differently in other bases
+            const isDecimal = (radix === 0 || radix === 10) && !/0x/i.test(text);
+            if (isDecimal || !(Math.abs(browser) > 2 ** 53)) {
                 expect(own, `${text}, ${radix}`).toBe(browser);
             }
         }
     });
 
     it('differs from the browser where RUNTIME.md says so', () => {
-        for (const value of [0.5, 2 ** 53 + 2, Infinity, NaN]) {
+        for (const value of [0.5, 2 ** 53 + 2]) {
             expect(() => Numbers.toRadix(value, 16)).toThrow(RangeError);
         }
-        expect(Numbers.parseFloat('Infinity')).toBe(NaN);
     });
 
     it('rounds as the browser does', () => {

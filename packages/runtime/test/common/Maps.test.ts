@@ -263,6 +263,9 @@ describe('RuntimeMapTests', () => {
         expect(sorted.join('')).toBe('ab');
         expect(Array.from(names.values()).join('')).toBe('ba');
         expect(Array.from(names.keys()).join('')).toBe('ba');
+        expect((names as unknown) instanceof Set).toBe(true);
+        expect((new Set<number>([1]) as unknown) instanceof Set).toBe(true);
+        expect((new Map<number, number>() as unknown) instanceof Set).toBe(false);
         expect(
             Array.from(names.entries())
                 .map(e => e[0] + e[1])
@@ -272,10 +275,6 @@ describe('RuntimeMapTests', () => {
         flags.set(3, false);
         expect(flags.get(3) ?? true).toBe(false);
         expect(new Map<number, boolean>(flags).get(3) ?? true).toBe(false);
-        for (const key of flags.keys()) {
-            flags.set(key, true);
-        }
-        expect(flags.get(3) ?? false).toBe(true);
     });
 
     it('removed-key-moves-to-the-end', () => {

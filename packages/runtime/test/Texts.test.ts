@@ -19,7 +19,12 @@ const pieces = [
     '\u{1f3b8}',
     '\ud83c',
     '\udfb8',
-    '$'
+    '$',
+    '$$',
+    '$&',
+    '$`',
+    "$'",
+    '$1'
 ];
 
 function textOf(random: Random, maxPieces: number): string {
@@ -32,9 +37,9 @@ type Call = [own: () => unknown, browser: () => unknown];
 function callOf(random: Random): Call {
     const text = textOf(random, 9);
     const part = random.pick([textOf(random, 2), random.pick(pieces)]);
+    const after = textOf(random, 3);
     const [a, b] = [random.position(-9, 14), random.position(-9, 14)];
-    const index = Math.abs(a) === Infinity ? -1 : a;
-    const separator = part || 'a';
+    const index = random.pick([a, a, a * 2 ** 32, a + 2 ** 32]);
     return random.pick<Call>([
         [() => Texts.charAt(text, index), () => text.charAt(index)],
         [() => Texts.charCodeAt(text, index), () => text.charCodeAt(index)],
@@ -43,11 +48,13 @@ function callOf(random: Random): Call {
         [() => Texts.substr(text, a), () => text.substr(a)],
         [() => Texts.substr(text, a, b), () => text.substr(a, b)],
         [() => Texts.indexOf(text, part, a), () => text.indexOf(part, a)],
-        [() => Texts.split(text, separator), () => text.split(separator)],
-        [() => Texts.replaceAll(text, separator, part), () => text.replaceAll(separator, () => part)],
+        [() => Texts.split(text, part), () => text.split(part)],
+        [() => Texts.replace(text, part, after), () => text.replace(part, after)],
+        [() => Texts.replaceAll(text, part, after), () => text.replaceAll(part, after)],
         [() => Texts.repeat(text, a), () => text.repeat(a)],
-        [() => Texts.padStart(text, a, separator), () => text.padStart(a, separator)],
+        [() => Texts.padStart(text, a, part), () => text.padStart(a, part)],
         [() => Texts.trim(text), () => text.trim()],
+        [() => Texts.trimStart(text), () => text.trimStart()],
         [() => Texts.trimEnd(text), () => text.trimEnd()]
     ]);
 }
@@ -71,14 +78,6 @@ describe('Texts', () => {
             const text = `${String.fromCharCode(unit)}a`;
             expect(Texts.trim(text).length, unit.toString(16)).toBe(text.trim().length);
         }
-    });
-
-    it('differs from the browser where RUNTIME.md says so', () => {
-        expect(Texts.charAt('ab', 2 ** 32)).toBe('a');
-        expect(Texts.charCodeAt('ab', 2 ** 32 + 1)).toBe(98);
-        expect(Texts.replaceAll('ab', 'b', '$&$$')).toBe('a$&$$');
-        expect(() => Texts.split('ab', '')).toThrow(RangeError);
-        expect(() => Texts.replaceAll('ab', '', '-')).toThrow(RangeError);
     });
 
     it('creates the same texts from numbers', () => {

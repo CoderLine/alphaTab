@@ -91,13 +91,81 @@ export class Numbers {
     }
 
     /**
-     * `value.toString(radix)`, only for whole numbers up to 2 ** 53.
+     * `value.toFixed(digits)` (21.1.3.3): the digits of the exact value, a half rounded away from 0.
+     * @used
+     */
+    public static toFixed(value: number, digits: number = 0): string {
+        if (digits <= -1 || digits >= 101) {
+            throw new RangeError('toFixed() digits argument must be between 0 and 100');
+        }
+        if (value < 0) {
+            return `-${Numbers.toFixed(-value, digits)}`;
+        }
+        if (!(value < 1e21)) {
+            return Numbers.toText(value);
+        }
+        const whole = Math.floor(value);
+        const text: number[] = Numbers._wholeDigits(whole);
+        const point = text.length;
+        // the fraction in units of 24 bits, so that ten times a unit is exact
+        const units: number[] = [];
+        for (let rest = value - whole; rest > 0; rest -= Math.floor(rest)) {
+            rest *= 16777216;
+            units.push(Math.floor(rest));
+        }
+        const count: int32 = Numbers.toInt32(digits);
+        for (let n: int32 = 0; n < count; n++) {
+            let carry = 0;
+            for (let i = units.length - 1; i >= 0; i--) {
+                const product = units[i] * 10 + carry;
+                units[i] = product % 16777216;
+                carry = Math.floor(product / 16777216);
+            }
+            text.push(carry);
+        }
+        if (units.length > 0 && units[0] >= 8388608) {
+            let i = text.length - 1;
+            while (text[i] === 9) {
+                text[i] = 0;
+                i--;
+            }
+            text[i]++;
+        }
+        const result = text.join('');
+        const start = text[0] === 0 ? 1 : 0;
+        const fraction = count > 0 ? `.${Texts.substring(result, point)}` : '';
+        return `${Texts.substring(result, start, point)}${fraction}`;
+    }
+
+    /** The digits of a whole number below 1e21 with a 0 before them. */
+    private static _wholeDigits(value: number): number[] {
+        const digits: number[] = [];
+        // both parts and all sums below stay exact
+        let high = Math.floor(value / 1099511627776);
+        let low = value - high * 1099511627776;
+        do {
+            const rest = (high % 10) * 1099511627776 + low;
+            digits.push(rest % 10);
+            low = (rest - (rest % 10)) / 10;
+            high = Math.floor(high / 10);
+        } while (high > 0 || low > 0);
+        digits.push(0);
+        digits.reverse();
+        return digits;
+    }
+
+    /**
+     * `value.toString(radix)`, only for whole numbers up to 2 ** 53 and those without digits.
      * @used
      */
     public static toRadix(value: number, radix: number): string {
         const base: int32 = Numbers.toInt32(radix);
         let rest = Math.abs(value);
-        if (!(rest <= 9007199254740992 && Math.floor(rest) === rest && base >= 2 && base <= 36)) {
+        const isBase = base >= 2 && base <= 36;
+        if (isBase && !Number.isFinite(value)) {
+            return Numbers.toText(value);
+        }
+        if (!isBase || rest > 9007199254740992 || Math.floor(rest) !== rest) {
             throw new RangeError(`toString(radix) cannot write ${value} with radix ${radix}`);
         }
         let text = '';
@@ -126,7 +194,10 @@ export class Numbers {
             count += end - fraction;
         }
         if (count === 0) {
-            return Number.NaN;
+            if (Texts.substring(text, first, first + 8) !== 'Infinity') {
+                return Number.NaN;
+            }
+            return isNegative ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
         }
         if (end < length && (Texts.unitAt(text, end) | 0x20) === 0x65) {
             const exponent: int32 = Numbers._skipSign(text, end + 1);
@@ -185,6 +256,9 @@ export class Numbers {
         }
         if (i === first) {
             return Number.NaN;
+        }
+        if (base === 10 && value > 9007199254740992) {
+            value = Numbers._parse(Texts.part(text, first, i));
         }
         return isNegative ? -value : value;
     }

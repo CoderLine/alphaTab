@@ -51,6 +51,12 @@ namespace AlphaTab
         }
         
         
+        public static bool IsSet(System.Func<object?> value)
+        {
+            return value() is AlphaTab.Core.EcmaScript.Set;
+        }
+        
+        
     }
     
 }

@@ -1,3 +1,4 @@
+import { NativeArrays } from 'src/core/NativeArrays';
 import { Numbers } from 'src/core/Numbers';
 import { Positions } from 'src/core/Positions';
 
@@ -54,7 +55,7 @@ export class Texts {
      */
     public static charAt(text: string, index: number): string {
         const i: int32 = index | 0;
-        return i >= 0 && i < text.length ? Texts._ofUnit(Texts.unitAt(text, i)) : '';
+        return Texts.has(text, i, index) ? Texts._ofUnit(Texts.unitAt(text, i)) : '';
     }
 
     /**
@@ -64,8 +65,16 @@ export class Texts {
      */
     public static charCodeAt(text: string, index: number): number {
         const i: int32 = index | 0;
+        return Texts.has(text, i, index) ? Texts.unitAt(text, i) : Number.NaN;
+    }
+
+    /**
+     * Whether there is a unit at `index`, whose last 32 bits are `whole`.
+     * @inline
+     */
+    public static has(text: string, whole: int32, index: number): boolean {
         const length: int32 = text.length;
-        return i >= 0 && i < length ? Texts.unitAt(text, i) : Number.NaN;
+        return whole >= 0 && whole < length && (whole === index || !(Math.abs(index) >= 2147483648));
     }
 
     /**
@@ -105,11 +114,15 @@ export class Texts {
      */
     public static split(text: string, separator: string): string[] {
         const step: int32 = separator.length;
-        if (step === 0) {
-            throw new RangeError('A text cannot be split or replaced at an empty text');
-        }
         const parts: string[] = [];
         let start: int32 = 0;
+        if (step === 0) {
+            const length: int32 = text.length;
+            for (; start < length; start++) {
+                parts.push(Texts._ofUnit(Texts.unitAt(text, start)));
+            }
+            return parts;
+        }
         let end: int32 = Texts.find(text, separator, 0);
         while (end >= 0) {
             parts.push(Texts.part(text, start, end));
@@ -121,11 +134,90 @@ export class Texts {
     }
 
     /**
-     * `text.replaceAll(before, after)`. A `$` in `after` has no meaning.
+     * `text.replace(before, after)`
+     * @targetName csharp ReplaceBy
+     * @used
+     */
+    public static replace(text: string, before: string, after: string): string {
+        return Texts._replace(text, before, after, false);
+    }
+
+    /**
+     * `text.replaceAll(before, after)`
      * @used
      */
     public static replaceAll(text: string, before: string, after: string): string {
-        return Texts.split(text, before).join(after);
+        return Texts._replace(text, before, after, true);
+    }
+
+    private static _replace(text: string, before: string, after: string, isGlobal: boolean): string {
+        const length: int32 = text.length;
+        const size: int32 = before.length;
+        const step: int32 = size > 0 ? size : 1;
+        const match = NativeArrays.create<int32>(2);
+        const parts: string[] = [];
+        let end: int32 = 0;
+        let start: int32 = Texts.find(text, before, 0);
+        while (start >= 0) {
+            parts.push(Texts.part(text, end, start));
+            end = start + size;
+            match[0] = start;
+            match[1] = end;
+            parts.push(Texts.expand(after, text, match));
+            start = isGlobal && start + step <= length ? Texts.find(text, before, start + step) : -1;
+        }
+        parts.push(Texts.part(text, end, length));
+        return parts.join('');
+    }
+
+    /**
+     * `GetSubstitution` (22.1.3.19.1) without named groups: the text a match in `text` is replaced with.
+     * @param match the start and end of the match, then those of its groups. Both are -1 for a group without a match.
+     */
+    public static expand(replacement: string, text: string, match: NativeArray<int32>): string {
+        const length: int32 = replacement.length;
+        const parts: string[] = [];
+        let end: int32 = 0;
+        let at: int32 = Texts.find(replacement, '$', 0);
+        while (at >= 0 && at + 1 < length) {
+            const unit: int32 = Texts.unitAt(replacement, at + 1);
+            let next: int32 = at + 2;
+            let part: string | null = null;
+            if (unit === 0x24) {
+                part = '$';
+            } else if (unit === 0x26) {
+                part = Texts.part(text, match[0], match[1]);
+            } else if (unit === 0x60) {
+                part = Texts.part(text, 0, match[0]);
+            } else if (unit === 0x27) {
+                part = Texts.part(text, match[1], text.length);
+            } else if (unit >= 0x30 && unit <= 0x39) {
+                const groups: int32 = match.length >> 1;
+                const second: int32 = at + 2 < length ? Texts.unitAt(replacement, at + 2) - 0x30 : -1;
+                let group: int32 = unit - 0x30;
+                if (second >= 0 && second <= 9 && group * 10 + second < groups) {
+                    group = group * 10 + second;
+                    next++;
+                }
+                if (group > 0 && group < groups) {
+                    part = Texts.group(text, match, group);
+                }
+            }
+            if (part !== null) {
+                parts.push(Texts.part(replacement, end, at));
+                parts.push(part!);
+                end = next;
+            }
+            at = Texts.find(replacement, '$', part === null ? at + 1 : next);
+        }
+        parts.push(Texts.part(replacement, end, length));
+        return parts.join('');
+    }
+
+    /** The text of a group, empty for a group without a match or one that does not exist. */
+    public static group(text: string, match: NativeArray<int32>, group: int32): string {
+        const at: int32 = group * 2;
+        return at < match.length && match[at] >= 0 ? Texts.part(text, match[at], match[at + 1]) : '';
     }
 
     /**
@@ -149,7 +241,7 @@ export class Texts {
      */
     public static padStart(text: string, length: number, pad: string): string {
         const count = length - text.length;
-        return count > 0 ? Texts.substring(Texts.repeat(pad, count), 0, count) + text : text;
+        return count > 0 && pad.length > 0 ? Texts.substring(Texts.repeat(pad, count), 0, count) + text : text;
     }
 
     /**
@@ -158,7 +250,16 @@ export class Texts {
      * @used
      */
     public static trim(text: string): string {
-        return Texts.trimEnd(Texts.part(text, Texts.skipSpace(text, 0), text.length));
+        return Texts.trimEnd(Texts.trimStart(text));
+    }
+
+    /**
+     * `text.trimStart()`
+     * @targetName csharp TrimSpaceStart
+     * @used
+     */
+    public static trimStart(text: string): string {
+        return Texts.part(text, Texts.skipSpace(text, 0), text.length);
     }
 
     /**

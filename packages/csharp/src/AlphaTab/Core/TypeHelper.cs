@@ -81,23 +81,23 @@ namespace AlphaTab.Core
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern, string replacement)
+        public static string ReplaceBy(this string input, RegExp pattern, string replacement)
         {
-            return pattern.Replace(input, (_, _) => replacement);
+            return pattern.Replace(input, replacement);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern,
+        public static string ReplaceBy(this string input, RegExp pattern,
             Func<string, string, string> replacer)
         {
-            return pattern.Replace(input, replacer);
+            return pattern.ReplaceBy(input, replacer);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Replace(this string input, RegExp pattern,
+        public static string ReplaceBy(this string input, RegExp pattern,
             Func<string, string> replacer)
         {
-            return pattern.Replace(input, (match, _) => replacer(match));
+            return pattern.ReplaceBy(input, (match, _) => replacer(match));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -127,13 +127,13 @@ namespace AlphaTab.Core
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string ReplaceAll(this string s, RegExp before, string after)
         {
-            return s.Replace(before, after);
+            return s.ReplaceBy(before, after);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string ReplaceAll(this string s, RegExp before, Func<string, string> replacer)
         {
-            return s.Replace(before, replacer);
+            return s.ReplaceBy(before, replacer);
         }
 
         // Promise.prototype.then: the returned task settles with the callback's result (a returned
@@ -214,50 +214,40 @@ namespace AlphaTab.Core
             onFulfilled();
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task<T> Catch<T>(this Task<T> s, Action<Error> after)
+        // Promise.prototype.catch: the returned task settles after the callback, without a value if there was an error.
+        public static async Task<T?> Catch<T>(this Task<T> s, Action<Error> after)
         {
-            s.ContinueWith(x =>
+            try
             {
-                if (x.Exception?.InnerExceptions.Count == 1)
-                {
-                    after(x.Exception.InnerExceptions[0]);
-                }
-                else
-                {
-                    after(new Error(x.Exception.Message, x.Exception));
-                }
-            }, TaskContinuationOptions.OnlyOnFaulted);
-            return s;
+                return await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                after(e);
+                return default;
+            }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task<T> Catch<T>(this Task<T> s, Action<object> after)
+        public static Task<T?> Catch<T>(this Task<T> s, Action<object> after)
         {
-            s.Catch((Error e) => after(e));
-            return s;
+            return s.Catch((Error e) => after(e));
         }
 
-        public static Task Catch(this Task s, Action<Error> after)
+        public static async Task Catch(this Task s, Action<Error> after)
         {
-            s.ContinueWith(x =>
+            try
             {
-                if (x.Exception?.InnerExceptions.Count == 1)
-                {
-                    after(x.Exception.InnerExceptions[0]);
-                }
-                else
-                {
-                    after(new Error(x.Exception!.Message, x.Exception));
-                }
-            }, TaskContinuationOptions.OnlyOnFaulted);
-            return s;
+                await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                after(e);
+            }
         }
 
         public static Task Catch(this Task s, Action<object> after)
         {
-            s.Catch((Error e) => after(e));
-            return s;
+            return s.Catch((Error e) => after(e));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -343,10 +333,9 @@ namespace AlphaTab.Core
             return e.InnerException;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string ToFixed(this double value, int decimals)
+        public static string ToFixed(this double value, double decimals = 0)
         {
-            return value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+            return Numbers.ToFixed(value, decimals);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

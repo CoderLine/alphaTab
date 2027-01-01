@@ -65,6 +65,23 @@ describe('RuntimeNumberTests', () => {
         expect(values.map(v => v.toString(36)).join(' ')).toBe('73 -73 1z141z3 0 2gosa7pa2gw');
     });
 
+    it('writes a fixed number of digits', () => {
+        expect((1234.5).toFixed(2)).toBe('1234.50');
+        expect((-2.5).toFixed(0)).toBe('-3');
+        expect((1.005).toFixed(2)).toBe('1.00');
+        expect((9.995).toFixed(1)).toBe('10.0');
+        expect((0.000001).toFixed(7)).toBe('0.0000010');
+        expect((-0.0000001).toFixed(2)).toBe('-0.00');
+        expect((-0).toFixed(1)).toBe('0.0');
+        expect((0.1).toFixed(20)).toBe('0.10000000000000000555');
+        expect(Number.parseFloat('123456789012345680000').toFixed(1)).toBe('123456789012345683968.0');
+        expect((1e21).toFixed(2)).toBe('1e+21');
+        expect(Number.NaN.toFixed(2)).toBe('NaN');
+        expect(Number.isInteger(5)).toBe(true);
+        expect(Number.isInteger(5.5)).toBe(false);
+        expect(Number.isInteger(Number.POSITIVE_INFINITY)).toBe(false);
+    });
+
     it('writes and reads random numbers', () => {
         expect(new NumberRun(7).texts(3000)).toBe(13053);
     });
@@ -95,6 +112,9 @@ describe('RuntimeNumberTests', () => {
             'NaN NaN NaN 120 90 1 5 7 NaN 3 NaN 1 1 -1'
         );
         expect(others.map(t => Number.parseInt(t).toString()).join(' ')).toBe('1 -1 1 1 31 NaN 1 0');
+        expect(Number.parseFloat(' -Infinity!')).toBe(Number.NEGATIVE_INFINITY);
+        expect(Number.parseFloat('Inf')).toBe(Number.NaN);
+        expect(Number.parseInt('123456789012345678901234567890', 10)).toBe(1.2345678901234568e29);
         expect(1 / Number.parseFloat('-0')).toBe(Number.NEGATIVE_INFINITY);
         expect(1 / Number.parseInt('-0.5', 10)).toBe(Number.NEGATIVE_INFINITY);
     });

@@ -25,7 +25,13 @@ namespace AlphaTab
         
         public string Extract(string s)
         {
-            return s.Replace(AlphaTab.Core.TypeHelper.CreateRegex("[aeiou]", "g"), "*");
+            return s.ReplaceBy(AlphaTab.Core.TypeHelper.CreateRegex("[aeiou]", "g"), "*");
+        }
+        
+        
+        public System.Collections.Generic.IList<string> Names(string path)
+        {
+            return path.SplitBy(AlphaTab.Core.TypeHelper.CreateRegex("[/]|\\/\\$", ""));
         }
         
         

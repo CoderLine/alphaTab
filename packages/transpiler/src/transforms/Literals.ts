@@ -62,16 +62,16 @@ export function visitRegularExpressionLiteral(
     // AlphaTab.Core.TypeHelper.CreateRegex(expr)
     const csExpr = csf.invocation(parent, {} as cs.Expression, [], expression);
 
-    const parts = expression.text.split('/');
+    const end = expression.text.lastIndexOf('/');
     csExpr.expression = makeMemberAccess(
         state,
         csExpr,
         state.context.makeTypeName(AlphaTabCore.typeHelper),
         state.context.toMethodNameCase('createRegex')
     );
-    csExpr.arguments.push(csf.stringLiteral(csExpr, parts[1], expression));
+    csExpr.arguments.push(csf.stringLiteral(csExpr, expression.text.substring(1, end), expression));
 
-    csExpr.arguments.push(csf.stringLiteral(csExpr, parts[2], expression));
+    csExpr.arguments.push(csf.stringLiteral(csExpr, expression.text.substring(end + 1), expression));
 
     return csExpr;
 }

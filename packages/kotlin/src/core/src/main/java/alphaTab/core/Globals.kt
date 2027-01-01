@@ -30,20 +30,25 @@ internal fun String.splitBy(pattern: RegExp): List<String> {
 }
 
 internal fun String.replace(pattern: RegExp, replacement: String): String {
-    return pattern.replace(this) { _, _ -> replacement }
+    return pattern.replace(this, replacement)
+}
+
+// takes the place of the function of Kotlin, which replaces every occurrence
+internal fun String.replace(before: String, after: String): String {
+    return Texts.replace(this, before, after)
 }
 
 internal fun String.replace(
     pattern: RegExp,
     replacement: (match: String, group1: String) -> String
 ): String {
-    return pattern.replace(this, replacement)
+    return pattern.replaceBy(this, replacement)
 }
 internal fun String.replace(
     pattern: RegExp,
     replacement: (match: String) -> String
 ): String {
-    return pattern.replace(this) { match, _ -> replacement(match) }
+    return pattern.replaceBy(this) { match, _ -> replacement(match) }
 }
 
 internal fun String.indexOfInDouble(item: String, startIndex: Double = 0.0): Double {
@@ -66,8 +71,8 @@ internal inline fun IAlphaTabEnum.toInvariantString(): String {
     return this.value.toString()
 }
 
-internal inline fun Double.toFixed(decimals: Double): String {
-    return String.format("%.${decimals.toInt()}f", this);
+internal fun Double.toFixed(decimals: Double = 0.0): String {
+    return Numbers.toFixed(this, decimals)
 }
 
 internal inline fun String.lastIndexOfInDouble(item: String): Double {
@@ -277,13 +282,12 @@ internal fun <T, R> Deferred<T>.then(
     return chain({ _, r -> r.complete(onFulfilled()) }, { e, r -> r.complete(onRejected(e)) })
 }
 
-internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) -> Unit): Deferred<T> {
-    this.invokeOnCompletion {
-        if (it != null) {
-            callback(it)
-        }
-    }
-    return this
+/** Promise.prototype.catch: the returned deferred settles after the callback, with `null` if there was an error. */
+internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) -> Unit): Deferred<T?> {
+    return chain({ v, r -> r.complete(v) }, { e, r ->
+        callback(e)
+        r.complete(null)
+    })
 }
 
 internal fun String.repeat(count: Double): String {
@@ -294,9 +298,13 @@ internal fun String.padStart(length: Double, pad: String): String {
     return Texts.padStart(this, length, pad)
 }
 
-// The next two take the place of functions of Kotlin with another idea of white space.
+// The next three take the place of functions of Kotlin with another idea of white space.
 internal fun String.trim(): String {
     return Texts.trim(this)
+}
+
+internal fun String.trimStart(): String {
+    return Texts.trimStart(this)
 }
 
 internal fun String.trimEnd(): String {
