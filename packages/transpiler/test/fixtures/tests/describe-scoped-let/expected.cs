@@ -10,7 +10,7 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    [AlphaTab.Test.TestClass("Lazy")]
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
     public class Lazy
     {
         private static bool Loaded = false;
@@ -47,9 +47,10 @@ namespace AlphaTab
         }
         
         
-        [AlphaTab.Test.TestMethod("loads once")]
+        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "loads once")]
         public void LoadsOnce()
         {
+            AlphaTab.TestGlobals.StartTest("Lazy > loads once", "");
             double twice(double n){
                 return n * (double)(2);
             }

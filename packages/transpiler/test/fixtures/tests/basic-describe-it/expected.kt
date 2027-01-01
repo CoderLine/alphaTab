@@ -43,12 +43,11 @@ package alphaTab
 import alphaTab.core.*
 import kotlinx.coroutines.test.*
 
-@TestClass("MyTests")
 public class MyTests
 {
-    @TestName("should add")
     @org.junit.Test
     public fun shouldAdd() = runTest{
+        alphaTab.TestGlobals.startTest("MyTests > should add", "")
         var a: Double = 1.0
         var b: Double = 2.0
         var c: Double = a + b
@@ -58,9 +57,9 @@ public class MyTests
         }
     }
     
-    @TestName("should subtract")
     @org.junit.Test
     public fun shouldSubtract() = runTest{
+        alphaTab.TestGlobals.startTest("MyTests > should subtract", "")
         var a: Double = 5.0
         var b: Double = 2.0
         var c: Double = a - b

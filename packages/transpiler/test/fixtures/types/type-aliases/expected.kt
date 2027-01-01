@@ -47,7 +47,7 @@ public typealias Transformer = (input: String) -> String
 /**
  * A record-style data holder.
  */
-public class Point: alphaTab.core.IRecord
+public class Point
 {
     public var x: Double = 0.0
     

@@ -15,7 +15,7 @@ namespace AlphaTab
     /// <summary>
     /// A record-style data holder.
     /// </summary>
-    public class Point: AlphaTab.Core.IRecord
+    public class Point
     {
         public double X
         {

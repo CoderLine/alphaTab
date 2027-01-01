@@ -43,15 +43,13 @@ package alphaTab
 import alphaTab.core.*
 import kotlinx.coroutines.test.*
 
-@TestClass("Outer")
 public class Outer
 {
-    @TestClass("Inner")
     public class Inner
     {
-        @TestName("inner test")
         @org.junit.Test
         public fun innerTest() = runTest{
+            alphaTab.TestGlobals.startTest("Outer > Inner > inner test", "")
             var x: Double = 1.0
             if (x != 1.0)
             {

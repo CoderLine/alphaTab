@@ -6,7 +6,7 @@
  */
 export class RegexExample {
     public hasDigits(s: string): boolean {
-        const re = /\d+/;
+        const re = /[0-9]+/;
         return re.test(s);
     }
 

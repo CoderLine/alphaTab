@@ -23,7 +23,7 @@ export class EnumBracketAccess {
         return Direction[d];
     }
 
-    public parse(s: string): Direction {
+    public parse(s: string): Direction | null {
         return Direction[s as keyof typeof Direction];
     }
 }

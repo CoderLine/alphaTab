@@ -43,12 +43,11 @@ package alphaTab
 import alphaTab.core.*
 import kotlinx.coroutines.test.*
 
-@TestClass("Helpers")
 public class Helpers
 {
-    @TestName("uses helper")
     @org.junit.Test
     public fun usesHelper() = runTest{
+        alphaTab.TestGlobals.startTest("Helpers > uses helper", "")
         var result: Double = helper(5.0)
         if (result != 10.0)
         {

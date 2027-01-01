@@ -43,12 +43,11 @@ package alphaTab
 import alphaTab.core.*
 import kotlinx.coroutines.test.*
 
-@TestClass("Lazy")
 public class Lazy
 {
-    @TestName("loads once")
     @org.junit.Test
     public fun loadsOnce() = runTest{
+        alphaTab.TestGlobals.startTest("Lazy > loads once", "")
         fun twice(n: Double): Double{
             return n * (2.0).toDouble()
         }

@@ -329,6 +329,10 @@ export function visitPrefixUnaryExpression(
     if (!csExpr.operand) {
         return null;
     }
+    if (csExpr.operator === '-' && cs.isNumericLiteral(csExpr.operand) && csExpr.operand.value === '0') {
+        // the whole number 0 has no sign
+        csExpr.operand.value = '0.0';
+    }
 
     let result: cs.Expression = csExpr;
     if (state.context.numericKinds.isFamily(expression.operand)) {

@@ -51,14 +51,14 @@ public class RegexExample
     /**
      */
     public fun hasDigits(s: String): Boolean{
-        var re: alphaTab.core.ecmaScript.RegExp = alphaTab.core.TypeHelper.createRegex("\\d+", "")
+        var re: alphaTab.core.ecmaScript.RegExp = alphaTab.core.ecmaScript.RegExp("[0-9]+", "")
         return re.test(s)
     }
     
     /**
      */
     public fun extract(s: String): String{
-        return s.replace(alphaTab.core.TypeHelper.createRegex("[aeiou]", "g"), "*")
+        return s.replace(alphaTab.core.ecmaScript.RegExp("[aeiou]", "g"), "*")
     }
     
     public constructor()

@@ -11,7 +11,7 @@ using AlphaTab.Core;
 
 namespace AlphaTab.Rendering
 {
-    internal class Info: AlphaTab.Core.IRecord
+    internal class Info
     {
         public string Id
         {

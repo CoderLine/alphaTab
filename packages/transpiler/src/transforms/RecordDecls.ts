@@ -3,7 +3,6 @@ import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { findTag, getTagComment, hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, getVisibility, shouldSkip, visitDocumentationAttributes } from '../TransformerHelpers';
-import { AlphaTabCore } from '../typeRegistry';
 import * as ts from '../typescript';
 import { visitDocumentation, visitTypeParameterDeclaration } from './Declarations';
 import { applyPropertyOverride } from './Members';
@@ -93,9 +92,6 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
             return inter;
         });
     }
-
-    csClass.interfaces ??= [];
-    csClass.interfaces.push(csf.typeReference(csClass, state.context.makeTypeName(AlphaTabCore.recordInterface)));
 
     if (!csClass.skipEmit) {
         const allRecordMembers: ts.PropertySignatureDeclaration[] = [];

@@ -607,6 +607,8 @@ export interface TypeOfExpression extends Node {
     nodeType: SyntaxKind.TypeOfExpression;
     expression?: Expression;
     type?: TypeNode;
+    /** The type is an enum. Kotlin passes its companion object, which has the members. */
+    isEnum?: boolean;
 }
 
 export interface NullSafeExpression extends Node {

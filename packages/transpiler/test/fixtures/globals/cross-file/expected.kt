@@ -43,7 +43,7 @@
 package alphaTab.rendering
 import alphaTab.core.*
 
-internal class Info: alphaTab.core.IRecord
+internal class Info
 {
     public lateinit var id: String
     

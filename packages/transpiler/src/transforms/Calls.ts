@@ -20,9 +20,16 @@ import {
 import { visitTypedArrayRead } from './Operators';
 import { warnBoxedResult } from './UnboxedResults';
 
+/** A method of `TestGlobals`, the class in alphaTab's tests that takes the place of vitest. */
+export function testGlobal(state: AstTransformer, parent: cs.Node, method: string, tsNode?: ts.Node): cs.Identifier {
+    const name = `${state.context.makeTypeName('alphaTab.TestGlobals')}.${state.context.toMethodNameCase(method)}`;
+    return csf.identifier(parent, name, tsNode);
+}
+
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
     warnBoxedResult(state, expression);
     _warnSortWithoutComparison(state, expression);
+    _checkReplacement(state, expression);
     if (isBind(state, expression)) {
         return state.visitExpression(parent, (expression.expression as ts.PropertyAccessExpression).expression);
     }
@@ -104,24 +111,15 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     const callExpression = csf.invocation(parent, {} as cs.Expression, [], expression);
     callExpression.nullSafe = !!expression.questionDotToken;
 
-    // chai
     if (ts.isIdentifier(expression.expression) && (expression.expression as ts.Identifier).text === 'expect') {
-        callExpression.expression = csf.identifier(
-            callExpression,
-            `TestGlobals.${state.context.toMethodNameCase('expect')}`,
-            expression.expression
-        );
+        callExpression.expression = testGlobal(state, callExpression, 'expect', expression.expression);
     } else if (
         ts.isPropertyAccessExpression(expression.expression) &&
         ts.isIdentifier(expression.expression.expression) &&
         expression.expression.expression.text === 'expect' &&
         expression.expression.name.text === 'fail'
     ) {
-        callExpression.expression = csf.identifier(
-            callExpression,
-            `TestGlobals.${state.context.toMethodNameCase('fail')}`,
-            expression.expression
-        );
+        callExpression.expression = testGlobal(state, callExpression, 'fail', expression.expression);
     } else if (state.context.numericKinds.isIntegerMinMax(expression)) {
         callExpression.expression = csf.identifier(
             callExpression,
@@ -529,7 +527,7 @@ export function visitElementAccessExpression(
     expression: ts.ElementAccessExpression
 ) {
     // Enum[enumValue] => value.toString()
-    // Enum[string] => TypeHelper.parseEnum<Type>(value, Type)
+    // Enum[string] => Enums.byName<Type>(value, Type)
     if (isEnumFromOrToString(state, expression)) {
         const elementType = state.context.types.getTypeAtLocation(expression);
 
@@ -557,8 +555,8 @@ export function visitElementAccessExpression(
         callExpr.expression = makeMemberAccess(
             state,
             callExpr,
-            state.context.makeTypeName(AlphaTabCore.typeHelper),
-            state.context.toMethodNameCase('parseEnum')
+            state.context.makeTypeName(AlphaTabCore.enums),
+            state.context.toMethodNameCase('byName')
         );
 
         const enumType = state.context.types.getTypeAtLocation(expression.expression);
@@ -574,7 +572,8 @@ export function visitElementAccessExpression(
 
         const typeOf: cs.TypeOfExpression = {
             nodeType: cs.SyntaxKind.TypeOfExpression,
-            parent: callExpr
+            parent: callExpr,
+            isEnum: true
         };
         typeOf.type = createLazyTypeRef(
             state.context,
@@ -743,14 +742,19 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
                             parent: parent,
                             nodeType: cs.SyntaxKind.TypeOfExpression,
                             tsNode: expression,
-                            expression: identifier
+                            expression: identifier,
+                            isEnum:
+                                (state.context.types.getAliasedSymbol(identifier.tsSymbol).flags &
+                                    ts.SymbolFlags.Enum) !==
+                                0
                         } as cs.TypeOfExpression;
                     case ts.SymbolFlags.RegularEnum:
                         return {
                             parent: parent,
                             nodeType: cs.SyntaxKind.TypeOfExpression,
                             tsNode: expression,
-                            expression: identifier
+                            expression: identifier,
+                            isEnum: true
                         } as cs.TypeOfExpression;
                 }
                 break;
@@ -810,10 +814,12 @@ export function getSymbolName(_state: AstTransformer, parentSymbol: ts.Symbol, s
                     return 'EndsWithOrdinal';
                 case 'includes':
                     return 'Contains';
+                // the .NET methods have another idea of white space
+                case 'trim':
+                    return 'TrimSpace';
+                case 'trimEnd':
                 case 'trimRight':
-                    return 'TrimEnd';
-                case 'trimLeft':
-                    return 'TrimStart';
+                    return 'TrimSpaceEnd';
                 case 'substring':
                     return 'SubstringIndex';
                 case 'split':
@@ -846,21 +852,10 @@ export function isSinglePush(callee: ts.PropertyAccessExpression): boolean {
 export function convertPropertyToInvocation(
     _state: AstTransformer,
     parentSymbol: ts.Symbol,
-    symbol: ts.Symbol
+    _symbol: ts.Symbol
 ): boolean {
-    switch (parentSymbol.name) {
-        case TsBuiltin.Error:
-            switch (symbol.name) {
-                case 'stack':
-                case 'cause':
-                    return true;
-            }
-            break;
-        // chai assertions
-        case 'Assertion':
-            return true;
-    }
-    return false;
+    // `not` of the assertions of vitest
+    return parentSymbol.name === 'Assertion';
 }
 
 /**
@@ -946,7 +941,25 @@ function _warnSortWithoutComparison(state: AstTransformer, expression: ts.CallEx
         state.context.addWarning(
             expression,
             'sort-without-comparison',
-            '`sort` without a comparison orders a list by text, also numbers: 10 comes before 9, and a typed array by value. Write `sort((a, b) => a - b)` for numbers or `sort((a, b) => a.localeCompare(b))` for texts'
+            '`sort` without a comparison orders a list by text, also numbers: 10 comes before 9, and a typed array by value. Write `sort((a, b) => a - b)` for numbers. For texts it is the only order all languages have: ignore the warning there'
+        );
+    }
+}
+
+/** `text.replaceAll('a', '$&')`: only JavaScript gives a `$` in the replacement a meaning. */
+function _checkReplacement(state: AstTransformer, expression: ts.CallExpression): void {
+    const [, after] = expression.arguments;
+    if (
+        ts.isPropertyAccessExpression(expression.expression) &&
+        ['replace', 'replaceAll'].includes(expression.expression.name.text) &&
+        after &&
+        ts.isStringLiteral(after) &&
+        /\$[$&`'\d<]/.test(after.text)
+    ) {
+        state.context.addTsNodeDiagnostics(
+            after,
+            "C# and Kotlin insert the replacement as it is, without patterns such as $$, $&, $1, $` and $'",
+            ts.DiagnosticCategory.Error
         );
     }
 }

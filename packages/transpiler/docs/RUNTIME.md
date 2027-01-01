@@ -89,7 +89,39 @@ The public API of 1.x has signatures JavaScript does not have. These tags keep b
 | `@internal csharp`, `@internal kotlin` | Internal in one language only |
 | `@result web` | The method returns nothing in C# and Kotlin. A use of the result does not compile there |
 | `@open` | Kotlin: classes written by hand derive from the class |
-| `@extensionMethods` | C#: the methods of the class extend `IList<T>`, which takes the place of the class. A method that returns `T \| undefined` exists twice, for objects and for values (`double?`) |
+| `@extensionMethods` | C#: the methods of `List<T>` extend `IList<T>`, which takes the place of the class. The static methods of `Texts` extend their first parameter; the part of the class written by hand is `static`. A method that returns `T \| undefined` exists twice, for objects and for values (`double?`) |
+
+## Texts and numbers
+
+Every language has its own type for texts and numbers, so their methods are static ones here: `Texts` and `Numbers` take the text or number as the first argument. The transpiled sources call `text.substring(a, b)` as usual. In C#, `Texts` has `@extensionMethods` and its methods are printed as extension methods of `string`. `@targetName csharp SubstringIndex` gives a method another name if `string` has its own one, which C# would prefer. Kotlin and the numbers go through a helper in `Globals.kt` or `TypeHelper.cs`, which only forwards.
+
+| Method | Where its rule is |
+|---|---|
+| `charAt`, `charCodeAt`, `substring`, `substr`, `indexOf`, `split`, `replaceAll` with a text, `repeat`, `padStart`, `trim`, `trimEnd`, `String.fromCharCode`, `String.fromCodePoint` | `Texts` |
+| `toString()`, also in templates, `toString(radix)`, `parseFloat`, `parseInt`, `Math.round` | `Numbers` |
+| `toUpperCase`, `toLowerCase`, `includes`, `lastIndexOf`, `startsWith`, `endsWith` without a position, all other methods of `Math` | the platform |
+
+In `Texts` and `Numbers` themselves, call the native members and not the methods of `string` they implement: `text.substring(a, b)` would be printed as the method itself and never end. A platform supplies these members, marked `@partial`:
+
+| Member | Contract |
+|---|---|
+| `Texts.unitAt`, `part`, `find`, `_ofUnit` | the UTF-16 unit at an index, a part, the first index of a text, the text of a unit. All positions are inside of the text |
+| `Numbers._shortest`, `_parse` | the shortest digits of a number, the value of checked digits |
+
+## Encodings, patterns, enums and JSON
+
+The rules are in the shared classes, and each platform supplies one small native part, whose contract is written at its TypeScript version for the tests.
+
+| Class | Shared | By hand in each language |
+|---|---|---|
+| `TextDecoder`, `TextEncoder` | the further names of UTF-8, UTF-16 and Windows-1252, the byte order mark, the `RangeError` for an unknown encoding | `Encodings.decode` and `encode`: the conversion |
+| `RegExp` | the flag `g`, `test`, `replace`, `split` | `NativePattern.find`: one search |
+| `JsonHelper` | which value stands for which enum member, access to maps | `_asMap`: the maps of the platform |
+| `JSON.stringify` for texts, `Console` | everything | `Console._write` |
+
+`Enums` finds the members of an enum type: `byName`, `byNumber` and `values`. It is written by hand in C# and Kotlin, and `packages/alphatab/src/core/Enums.ts` is the version of the browser. An enum passed as a value is `typeof(Clef)` in C# and the companion object of the enum in Kotlin, which works without reflection, also in minified apps. `DynamicValue[name as keyof typeof DynamicValue]` is printed as `Enums.byName`. Its result is `null` for an unknown name, so give it a type with `null`; without it, C# and Kotlin do not compile.
+
+A pattern in the sources of the library may consist of characters, classes such as `[^a-z]`, one group and `+`, with the flag `g` or none. Everything else is an error of the transpiler, because the platforms differ there: `\s` and `\d`, `*` on an empty text, upper and lower case. The tests may use more. There is no cache: keep a pattern that is used often in a static field.
 
 ## Unused members
 
@@ -126,12 +158,46 @@ The classes behave as [ECMA-262](https://tc39.es/ecma262/) defines, also where i
 
 The first three also hold when the classes run in JavaScript, as in the tests.
 
-## The tests
+For texts and numbers, we build what our sources can meet. In C# and Kotlin the rest is an error or one of these differences:
+
+- `toString(radix)` writes whole numbers up to 2^53. Everything else throws.
+- `split` and `replaceAll` with an empty text throw.
+- `replaceAll` and `replace` insert the replacement as it is. A literal with a pattern such as `$$`, `$&`, `$1`, `` $` `` or `$'` is an error of the transpiler.
+- `charAt` and `charCodeAt` take the last 32 bits of the index: indexes above 2^31 and infinite ones can find a letter.
+- `parseInt` can round numbers above 2^53 differently in the last digit.
+- `parseFloat('Infinity')` is `NaN`.
+- `toString()` can write more digits than needed for numbers above 1e16 in Kotlin before Java 19 and on Android, and below 1e-300 with .NET Framework.
+- `Math.pow` with the base 1 or -1 and an exponent that is `NaN` or infinite is 1 in C#.
+- `toUpperCase` and `toLowerCase` are the conversions of the platform for all languages alike: C# keeps letters whose other case has more than one letter, such as `ß`, and the dotless `ı`. The Greek sigma at the end of a word becomes `σ` in C#.
+
+For encodings, patterns and enums the same rule applies:
+
+- `TextDecoder` has no options. Encodings other than UTF-8, UTF-16 and Windows-1252 are those of the platform, with its names and tables. With .NET Framework and other hosts of `netstandard2.0`, an encoding the host does not know is a `RangeError`.
+- In Kotlin, the five bytes without a meaning in Windows-1252 (0x81, 0x8D, 0x8F, 0x90, 0x9D) become U+FFFD instead of control characters.
+- For broken UTF-16, and in Kotlin for surrogates written as UTF-8, the number of U+FFFD can differ. In Kotlin, half a surrogate pair also takes the next letter with it.
+- `TextEncoder` writes half a surrogate pair as `?` in Kotlin instead of U+FFFD.
+- `RegExp`: `test` always begins at the start, also with the flag `g`. `exec` gives the text of the match only. In Kotlin, a class such as `[^a]` matches an emoji once and not twice.
+- An enum in Kotlin has no value for a number without a member: `JsonHelper.parseEnum` gives `null` there.
+
+## Tests in all languages
+
+The tests in `packages/alphatab/test`, `packages/alphasynth/test` and `packages/runtime/test/common` are transpiled too, except files that begin with `/** @target web */`. `describe` is a class, `it` a test method. `expect` is the class `Expectation` in `packages/alphatab/test`, which has the rules of vitest: `VitestExpectation.test.ts` runs both with the values of `ExpectationCases.ts`.
+
+- Its matchers are those with a method in `Expectation`. For a new one, write the method and add its cases to the table.
+- `toEqual` compares lists, typed arrays, maps and sets at any depth, but not the properties of objects. It fails for two different objects, also after `not`.
+- `toMatchSnapshot` reads the file vitest writes. Objects need a plugin in `PrettyFormat.ts`.
+- `Completion<T>` is a promise a test settles itself. `VisualTestHelper.render` waits for a layout.
+- C# and Kotlin run `TestPlatform.runLater(action)` at once, vitest in a later turn.
+
+What a language has to supply is in `TestPlatform.cs` and `TestPlatformPartials.kt`: reading, writing, deleting and listing files, a timer, the class of a value, the elements of a collection, the entries of a map and the values of an enum.
+
+## The tests of this package
 
 `npm test -w packages/runtime` runs the tests of the package.
 
 - `List.test.ts`, `Map.test.ts` and `Binary.test.ts` make the same random calls on our classes and on those of the JavaScript engine and compare every result. The engine is the reference, so no expected values are written down. The calls include positions like `NaN` or 1.5, callbacks and loops that change the collection, and buffers that were handed over.
-- `common` has tests that are transpiled as well and run in C# and Kotlin. The classes of the engine give the expected checksums.
+- `Texts.test.ts`, `Numbers.test.ts`, `Encodings.test.ts` and `Patterns.test.ts` do the same for texts, numbers, encodings, patterns and `JSON`.
+- `common` has [tests for all languages](#tests-in-all-languages). The classes of the engine give the expected checksums.
 - `Members.ts` is a type check: it reports a member of the JavaScript class that ours does not have.
 
 For a new member, add a call to the list of random calls in the test of its class. If the results differ, correct the class. Only the maintainer grants a difference from ECMA-262: it goes into the [list above](#differences-from-ecma-262) and gets a test of its own.

@@ -49,12 +49,12 @@ import alphaTab.core.*
  */
 internal class FamilyMapLiterals
 {
-    public var names: alphaTab.collections.IntObjectMap<String> = alphaTab.collections.IntObjectMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IArrayTuple<Int, String>>(
+    public var names: alphaTab.collections.IntObjectMap<String> = alphaTab.collections.IntObjectMap<String>(listOf<alphaTab.core.IArrayTuple<Int, String>>(
         alphaTab.core.ArrayTuple<Int, String>(1, "a"), alphaTab.core.ArrayTuple<Int, String>(2, "b"))
     )
     
     
-    public var weights: alphaTab.collections.ObjectUByteMap<String> = alphaTab.collections.ObjectUByteMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IArrayTuple<String, UByte>>(
+    public var weights: alphaTab.collections.ObjectUByteMap<String> = alphaTab.collections.ObjectUByteMap<String>(listOf<alphaTab.core.IArrayTuple<String, UByte>>(
         alphaTab.core.ArrayTuple<String, UByte>("x", 200u))
     )
     
@@ -66,7 +66,7 @@ internal class FamilyMapLiterals
     
     
     public fun plain(): alphaTab.collections.DoubleObjectMap<String>{
-        return alphaTab.collections.DoubleObjectMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IDoubleObjectArrayTuple<String>>(
+        return alphaTab.collections.DoubleObjectMap<String>(listOf<alphaTab.core.IDoubleObjectArrayTuple<String>>(
             alphaTab.core.DoubleObjectArrayTuple<String>(1.0, "a"))
         )
     }

@@ -18,14 +18,14 @@ namespace AlphaTab
     {
         public bool HasDigits(string s)
         {
-            AlphaTab.Core.EcmaScript.RegExp re = AlphaTab.Core.TypeHelper.CreateRegex("\\d+", "");
+            AlphaTab.Core.EcmaScript.RegExp re = new AlphaTab.Core.EcmaScript.RegExp("[0-9]+", "");
             return re.Test(s);
         }
         
         
         public string Extract(string s)
         {
-            return s.Replace(AlphaTab.Core.TypeHelper.CreateRegex("[aeiou]", "g"), "*");
+            return s.Replace(new AlphaTab.Core.EcmaScript.RegExp("[aeiou]", "g"), "*");
         }
         
         

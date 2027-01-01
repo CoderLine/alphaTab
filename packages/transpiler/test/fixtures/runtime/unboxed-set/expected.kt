@@ -45,7 +45,7 @@ import alphaTab.core.*
 
 public class SetUser
 {
-    public var names: alphaTab.core.ecmaScript.Set<String> = alphaTab.core.ecmaScript.Set<String>(alphaTab.collections.SimpleIterable<String>(
+    public var names: alphaTab.core.ecmaScript.Set<String> = alphaTab.core.ecmaScript.Set<String>(listOf<String>(
         "a")
     )
     

@@ -2,7 +2,7 @@
 export class Sorting {
     public withComparison(numbers: number[], texts: string[], samples: Float32Array, own: OwnSort): void {
         numbers.sort((a, b) => a - b);
-        texts.sort((a, b) => a.localeCompare(b));
+        texts.sort((a, b) => a.length - b.length);
         samples.sort((a, b) => a - b);
         own.sort();
     }

@@ -10,14 +10,15 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    [AlphaTab.Test.TestClass("Helpers")]
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
     public class Helpers
     {
         private static System.Func<double, double> Helper = (double n) => n * (double)(2);
         
-        [AlphaTab.Test.TestMethod("uses helper")]
+        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "uses helper")]
         public void UsesHelper()
         {
+            AlphaTab.TestGlobals.StartTest("Helpers > uses helper", "");
             double result = Helper(5);
             if (result != 10)
             {

@@ -54,7 +54,7 @@ internal interface Named
     
 }
 
-internal class Point: alphaTab.core.IRecord
+internal class Point
 {
     public var x: Double = 0.0
     

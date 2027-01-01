@@ -83,7 +83,7 @@ The lists are in [`CSharpEmitter.ts`](../src/csharp/CSharpEmitter.ts) and [`Kotl
 | `RecordPostProcessPass` (Kotlin) | Completes the classes made from interfaces | Needs resolved types |
 | `SmartCastLoweringPass` | Nothing yet: the casts TypeScript narrows without are written in stage 1, by `SmartCastLowering` in the same file | |
 | `AsyncRewritePass`, `PartialsPass`, `DoubleSuffixPass` (Kotlin) | `suspend`, names of hand-written companions, `0` as `0.0` | On the expressions of all passes before |
-| `ExtensionMethodsPass` (C#) | Turns the class tagged `@extensionMethods` into extension methods on `IList<T>` | After the overloads, which become extension methods too |
+| `ExtensionMethodsPass` (C#) | Turns the classes tagged `@extensionMethods` into extension methods, `List<T>` on `IList<T>` and `Texts` on `string` | After the overloads, which become extension methods too |
 | `RewriteVisibilitiesPass` | Marks what is overridden as virtual | Needs all members |
 | `NumericApiPass`, `NumericInvariantPass` | Check that the public API has no integer types and that no conversion of numbers is missing | After every pass that changes expressions |
 | `UnusedMembersPass` | Removes internal members of the runtime without a call | Last: only now all calls and all classes are final |

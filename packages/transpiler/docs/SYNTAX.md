@@ -137,7 +137,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | Arrow function (`=>`) | ✅ yes | Block or expression body |
 | Function expression | ✅ yes | Named or anonymous |
 | Array literal `[…]` | ✅ yes | Emitted as list/array creation; tuple context detected |
-| Object literal | ✅ yes | Object initialiser; `@record` promotes to `IRecord` class |
+| Object literal | ✅ yes | Object initialiser; `@record` turns the interface into a class |
 | `set` accessor on object literal | ❌ no | Error: `Set accessor declarations in object literals not supported` |
 | Array destructuring assignment (`[a, b] = expr`) | ✅ yes | Tuple deconstruct assignment |
 | Object destructuring assignment | ❌ no | Workaround: temporary variable + explicit property access |
@@ -263,7 +263,7 @@ The comment applies to the statement, member or other node behind it, with every
 | `promise-union` | A union or intersection with a promise, which is left out |
 | `unknown-type` | A type without a counterpart, which becomes `object` / `Any` |
 | `named-function` | A function expression whose name is left out |
-| `sort-without-comparison` | `sort()` of a list or typed array, also in tests. By the specification it orders a list by text, numbers too: 10 comes before 9. Write `sort((a, b) => a - b)` for numbers and `sort((a, b) => a.localeCompare(b))` for texts. `localeCompare` compares the characters by their codes in C# and Kotlin, but by language in JavaScript: `B` comes before `a` only in the former |
+| `sort-without-comparison` | `sort()` of a list or typed array, also in tests. By the specification it orders a list by text, numbers too: 10 comes before 9. Write `sort((a, b) => a - b)` for numbers. For texts it is the only order all languages have, by the codes of the characters: ignore the warning there. `localeCompare` does not exist in C# and Kotlin |
 
 ---
 
@@ -276,7 +276,7 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `Array<T>` / `T[]` | ✅ yes | All members of ES2021, written in `packages/runtime`, except `flat`. Reading an index that does not exist is an error; there are no holes. `sort` needs a comparison, see [warnings](#warnings). Static `Array.from()`, `Array.isArray()` |
 | `Map<K, V>` | ✅ yes | All members. `null` can be a key, objects are compared by identity. In C#, `forEach` is missing on the public interfaces |
 | `Set<T>` | ✅ yes | All members, with `null` as an item too. Objects are compared by identity |
-| `Promise<T>` / `async`/`await` | ✅ yes | Full `async`/`await` mapping; `Promise.resolve()`, `Promise.race()` |
+| `Promise<T>` / `async`/`await` | ✅ yes | `async`/`await`, `new Promise<T>()` with a value and `Promise.reject()`. Not `then()`, `catch()`, `Promise<void>` with an executor and the other static methods |
 | `PromiseLike<T>` | ⚠️ partial | Filtered out of union types; not usable as a standalone return type |
 | `Iterable<T>` | ✅ yes | Type mapping only (`IEnumerable<T>` / Kotlin `Iterable<T>`) |
 | `Iterator<T>` | ✅ yes | Type mapping only (`IEnumerator<T>` / Kotlin `Iterator<T>`) |
@@ -296,14 +296,15 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `ArrayBuffer` | ✅ yes | `byteLength`, `slice()`, `transfer()`, `detached`. No resizable buffers |
 | `DataView` | ✅ yes | All members except those for `bigint` and 16-bit floating point numbers |
 | `Error` | ⚠️ partial | Construction + `message`; maps to `Exception` / `Throwable` |
-| `RegExp` | ⚠️ partial | `exec()`, `replace()`, `split()`; flags supported. No `test()`, no named groups |
-| `Math` | ✅ yes | All standard static methods and constants |
-| `Number` | ⚠️ partial | `isNaN()`, `parseInt()`, `parseFloat()`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `POSITIVE_INFINITY`, `NaN`. No instance methods (`toFixed`, etc.) |
-| `String` (static) | ⚠️ partial | `String.fromCharCode()`, `String.fromCodePoint()`. Instance string methods are native to the target language, not wrapped |
-| `JSON` | ⚠️ partial | `stringify()` for strings only. No `parse()` |
+| `RegExp` | ⚠️ partial | `test()`, `text.replace()` with a text or a function that gets the match and the first group. Patterns of characters, classes, one group and `+`, with the flag `g`; others are an error, see [`RUNTIME.md`](RUNTIME.md#encodings-patterns-enums-and-json). In tests any pattern, also `exec()` and `split()` |
+| `Math` | ⚠️ partial | The constants `PI`, `SQRT2`, `SQRT1_2`, `LN2`, `LN10`, and `abs`, `asin`, `atan`, `ceil`, `cos`, `exp`, `floor`, `fround`, `imul`, `log`, `log2`, `log10`, `max`, `min`, `pow`, `random`, `round`, `sin`, `sqrt`, `tan`, `trunc` |
+| `Number` | ⚠️ partial | The constants, `isNaN()`, `isFinite()`, `parseInt()`, `parseFloat()`. Of the instance methods `toString()`, also with a radix |
+| `string` | ⚠️ partial | `length`, `charAt()`, `charCodeAt()`, `substring()`, `substr()`, `indexOf()`, `includes()`, `lastIndexOf()`, `startsWith()` and `endsWith()` without a position, `split()` without a limit, `replaceAll()`, `repeat()`, `padStart()` with a text, `trim()`, `trimEnd()`, `toUpperCase()`, `toLowerCase()`, with the results of JavaScript, see [`RUNTIME.md`](RUNTIME.md#texts-and-numbers). `replace()` only with a regular expression: with a text it replaces every occurrence in C# and Kotlin. All other methods are those of the platform, if it has one of the name |
+| `String` (static) | ⚠️ partial | `String.fromCharCode()`, `String.fromCodePoint()` |
+| `JSON` | ⚠️ partial | `stringify()` for a text only. No `parse()` |
 | `Date` | ⚠️ partial | `Date.now()` only |
 | `TextEncoder` | ⚠️ partial | `encode()` only |
-| `TextDecoder` | ⚠️ partial | `decode()` only |
+| `TextDecoder` | ⚠️ partial | `decode()` of a `Uint8Array`, without options |
 | `MessageEvent` | ⚠️ partial | Construction + `data` property |
 | `bigint` | ✅ yes | Maps to `long` / `Long`; `BigInt(x)` cast helper |
 | Tuple `[T1, T2, …]` | ✅ yes | Construction and indexed member access |
@@ -324,7 +325,7 @@ Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `
 | `setInterval` | ❌ no | |
 | `clearTimeout` | ❌ no | |
 | `clearInterval` | ❌ no | |
-| `console.*` | ⚠️ partial | `Logger` calls routed; raw `console.*` has no mapping |
+| `console` | ⚠️ partial | `debug()`, `info()`, `warn()`, `error()` and `log()`, where the first argument is a text |
 | `Partial<T>` | ❌ no | Resolves to inline type the IR cannot represent |
 | `Required<T>` | ❌ no | |
 | `Pick<T, K>` | ❌ no | |

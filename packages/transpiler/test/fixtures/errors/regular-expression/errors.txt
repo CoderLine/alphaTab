@@ -1,0 +1,4 @@
+input.ts:11:29: C# and Kotlin only support patterns of characters, classes such as [^a-z], groups and +, with the flag g
+input.ts:15:29: C# and Kotlin only support patterns of characters, classes such as [^a-z], groups and +, with the flag g
+input.ts:19:29: C# and Kotlin only support patterns of characters, classes such as [^a-z], groups and +, with the flag g
+input.ts:23:37: C# and Kotlin insert the replacement as it is, without patterns such as $$, $&, $1, $` and $'

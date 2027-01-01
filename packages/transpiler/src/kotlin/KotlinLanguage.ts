@@ -22,9 +22,9 @@ export const KotlinLanguage: LanguageDescriptor = {
     fileExtension: '.kt',
 
     attributeNames: {
-        testClassAttribute: 'TestClass',
-        testMethodAttribute: 'TestName',
-        snapshotFileAttribute: 'SnapshotFile',
+        testClassAttribute: '',
+        // the printer writes the attribute of JUnit
+        testMethodAttribute: '',
         deprecatedAttributeName: 'kotlin.Deprecated'
     },
 

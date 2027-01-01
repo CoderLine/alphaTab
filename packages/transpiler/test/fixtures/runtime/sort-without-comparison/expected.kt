@@ -123,7 +123,7 @@ public class Sorting
         }
         )
         texts.sort(fun(a: String, b: String): Double{
-            return a.localeCompare(b)
+            return a.length.toDouble() - b.length.toDouble()
         }
         )
         samples.sort(fun(a: Double, b: Double): Double{

@@ -363,6 +363,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     private _currentType: cs.NamedTypeDeclaration | undefined = undefined;
     protected writeClassDeclaration(d: cs.ClassDeclaration) {
+        const outerType = this._currentType;
         this._currentType = d;
         this.writeDocumentation(d);
         this.writeAttributes(d);
@@ -377,7 +378,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.writeMember(m);
             }
             this.endBlock();
-            this._currentType = undefined;
+            this._currentType = outerType;
             return;
         }
 
@@ -512,7 +513,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
 
         this.endBlock();
-        this._currentType = undefined;
+        this._currentType = outerType;
     }
 
     protected writeAttribute(a: cs.Attribute): void {
@@ -1173,7 +1174,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                         if (this._getContainerTypeName(typeArguments[0]) === 'Double') {
                             this.write('alphaTab.collections.DoubleList');
                         } else {
-                            this.write('alphaTab.collections.SimpleIterable<');
+                            this.write('listOf<');
                             this.writeType(typeArguments[0]);
                             this.write('>');
                         }
@@ -1272,7 +1273,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.writeType(expr.type);
         }
 
-        this.write('::class');
+        if (!expr.isEnum) {
+            this.write('::class');
+        }
     }
 
     protected writePrefixUnaryExpression(expr: cs.PrefixUnaryExpression) {
@@ -2294,11 +2297,20 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     protected override writeIsExpression(expr: cs.IsExpression) {
-        if (expr.parent?.nodeType === cs.SyntaxKind.CaseClause) {
+        const set = 'alphaTab.core.ecmaScript.Set';
+        const isSet = cs.isTypeReference(expr.type) && expr.type.reference === set;
+        const isGrouped = isSet || expr.parent?.nodeType === cs.SyntaxKind.CaseClause;
+        if (isGrouped) {
             this.write('(');
         }
         super.writeIsExpression(expr);
-        if (expr.parent?.nodeType === cs.SyntaxKind.CaseClause) {
+        if (isSet) {
+            // the set of numbers is a class of its own
+            this.write(' || ');
+            this.writeExpression(expr.expression);
+            this.write(' is alphaTab.core.ecmaScript.DoubleSet');
+        }
+        if (isGrouped) {
             this.write(')');
         }
     }
@@ -2440,6 +2452,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
     protected override writeStringLiteral(expr: cs.StringLiteral): void {
-        this.write(JSON.stringify(expr.text).replace('${', '\\$\\{'));
+        this.write(this.quote(expr.text).replaceAll('$', '\\$'));
     }
 }
