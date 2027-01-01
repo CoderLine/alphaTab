@@ -92,8 +92,10 @@ jobs:
 
   python:
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.affected), 'packages/python')
+    if: needs.changes.outputs.affected != '[]'
     uses: ./.github/workflows/~python.yml
+    with:
+      affected: ${{ needs.changes.outputs.affected }}
 
   ci_ok:
     name: ci_ok

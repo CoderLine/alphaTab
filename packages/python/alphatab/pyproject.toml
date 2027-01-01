@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "alphatab"
-version = "0.0.1a1"
+version = "1.11.0.dev0"
 description = "Show and play Guitar Pro, MusicXML, Capella, TablEdit and alphaTex files. Early preview of alphaTab for Python."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,7 +19,7 @@ classifiers = [
     "Topic :: Multimedia :: Sound/Audio",
     "Typing :: Typed",
 ]
-dependencies = ["alphatab-soundfont>=0.0.1a1"]
+dependencies = ["alphatab-soundfont==1.11.0.dev0"]
 
 [project.urls]
 Homepage = "https://alphatab.net"

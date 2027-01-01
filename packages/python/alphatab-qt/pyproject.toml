@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "alphatab-qt"
-version = "0.0.1a1"
+version = "1.11.0.dev0"
 description = "Show and play Guitar Pro, MusicXML and other scores in PySide6 and PyQt6 applications. Early preview of the alphaTab Qt control."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,8 +19,7 @@ classifiers = [
     "Topic :: Multimedia :: Sound/Audio",
     "Typing :: Typed",
 ]
-# alphatab.preview exists only in the preview versions of alphatab
-dependencies = ["alphatab>=0.0.1a1,<0.1"]
+dependencies = ["alphatab==1.11.0.dev0"]
 
 [project.optional-dependencies]
 pyside6 = ["PySide6"]
