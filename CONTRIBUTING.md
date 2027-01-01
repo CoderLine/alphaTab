@@ -102,6 +102,22 @@ This way you make your changes visible to us. Be sure to fill out the template.
 8. If everything goes well, we will approve the change and merge it into the product.
 9. Once we will release a new version, we will of course mention you als contributor of the particular bugfix or feature ;)
 
+### Changes of the public API
+
+The files in `api/next` list the public API of our npm packages: every type and member with its signature.
+A change of the public API is a change of these files, so every reviewer can see it.
+
+The CI check **Check API** fails if your code and the files differ. Its summary shows the differences.
+If you did not want to change the API, correct your code. Otherwise update the files and commit them with your change:
+
+```bash
+npm run build-web && npm run build-language-server && npm run build-monaco
+npm run check-api   # shows the changes
+npm run accept-api  # updates api/next
+```
+
+Never edit the files by hand. After a merge conflict in them, take either side and run the commands again.
+
 If you are new to contributing to Open Source Projects on GitHub you might read through some articles in the web. The principle is usually always very similar, projects just might have different rules to follow.
 
 <https://docs.github.com/en/get-started/quickstart/contributing-to-projects>

@@ -48,6 +48,9 @@
         "build-website": "npm run build --workspace=website",
         "dev-website": "npm run start --workspace=website",
 
+        "check-api": "node ./scripts/check-api.mts",
+        "accept-api": "node ./scripts/check-api.mts --accept",
+
         "publish-packages": "node ./scripts/publish.mts",
 
         "readme-hero": "node ./scripts/readme-hero/generate.mts",

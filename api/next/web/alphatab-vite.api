@@ -1,0 +1,26 @@
+// dist/alphaTab.vite.d.ts, imported as '@coderline/alphatab-vite', '@coderline/alphatab-vite/alphaTab.vite'
+export {
+    alphaTab,
+} from './alphaTabVitePlugin';
+// dist/AlphaTabVitePluginOptions.d.ts, imported as '@coderline/alphatab-vite/AlphaTabVitePluginOptions'
+export interface AlphaTabVitePluginOptions {
+    alphaTabSourceDir?: string;
+    assetOutputDir?: string | false;
+    audioWorklets?: boolean;
+    webWorkers?: boolean;
+}
+// dist/alphaTabVitePlugin.d.ts, imported as '@coderline/alphatab-vite/alphaTabVitePlugin'
+import type { AlphaTabVitePluginOptions } from './AlphaTabVitePluginOptions';
+import type { Plugin } from 'vite';
+export declare function alphaTab(options?: AlphaTabVitePluginOptions): Plugin[];
+// dist/copyAssetsPlugin.d.ts, imported as '@coderline/alphatab-vite/copyAssetsPlugin'
+import type { AlphaTabVitePluginOptions } from './AlphaTabVitePluginOptions';
+import type { Plugin } from 'vite';
+export declare function copyAssetsPlugin(options: AlphaTabVitePluginOptions): Plugin;
+// dist/detectionGlobalPlugin.d.ts, imported as '@coderline/alphatab-vite/detectionGlobalPlugin'
+import type { Plugin } from 'vite';
+export declare function detectionGlobalPlugin(): Plugin;
+// dist/importMetaPlugin.d.ts, imported as '@coderline/alphatab-vite/importMetaPlugin'
+import type { AlphaTabVitePluginOptions } from './AlphaTabVitePluginOptions';
+import type { Plugin } from 'vite';
+export declare function importMetaUrlPlugin(options: AlphaTabVitePluginOptions): Plugin;

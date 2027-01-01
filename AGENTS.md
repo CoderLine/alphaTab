@@ -235,6 +235,20 @@ implement an accepted issue, the documentation is part of the change:
 
 ---
 
+## Public API files
+
+The files in `api/next` list the public API of the npm packages. CI compares them with the built
+packages and fails on a difference. When your change alters the public API:
+
+- Update the files with the commands in
+  [CONTRIBUTING.md](./CONTRIBUTING.md#changes-of-the-public-api) and commit them in the same pull
+  request. Never edit them by hand.
+- Read the difference before you accept it. If it shows something the issue did not ask for, change
+  the code instead.
+- Name the API changes in the pull-request description.
+
+---
+
 ## Attribution watermark
 
 Scores rendered by alphaTab carry a small alphaTab logo as attribution in the first

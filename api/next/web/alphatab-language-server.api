@@ -1,0 +1,112 @@
+// dist/index.node.d.ts, imported as '@coderline/alphatab-language-server'
+export {
+    PropertyDefinition_2 as PropertyDefinition,
+}
+import type * as alphaTab from '@coderline/alphatab';
+export declare type AlphaTexExample = string | { options?: alphaTab.json.SettingsJson; tex: string; websiteMdx?: string; };
+export declare interface MetadataTagDefinition extends WithSignatures {
+    tag: string;
+    properties?: Map<string, PropertyDefinition_2>;
+}
+export declare interface ParameterDefinition extends WithDescription {
+    name: string;
+    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode;
+    type: alphaTab.importer.alphaTex.AlphaTexNodeType | alphaTab.importer.alphaTex.AlphaTexNodeType[];
+    allowAllStringTypes?: boolean;
+    defaultValue?: unknown;
+    valuesOnlyForCompletion?: true;
+    values?: ParameterValueDefinition[];
+    reservedIdentifiers?: string[];
+}
+export declare interface ParameterValueDefinition extends WithDescription {
+    name: string;
+    snippet: string;
+    skip?: true;
+}
+declare interface PropertyDefinition_2 extends WithSignatures {
+    property: string;
+}
+export declare interface SignatureDefinition {
+    description?: string;
+    strict?: boolean;
+    parameters: ParameterDefinition[];
+}
+export declare interface WithDescription {
+    longDescription?: string;
+    shortDescription: string;
+    deprecated?: string;
+    remarks?: string;
+}
+export declare interface WithSignatures extends WithDescription {
+    signatures: SignatureDefinition[];
+    snippet: string;
+    examples: AlphaTexExample | AlphaTexExample[];
+    hidden?: true;
+}
+export declare const documentation: { structuralMetaData: Map<string, MetadataTagDefinition>; scoreMetaData: Map<string, MetadataTagDefinition>; staffMetaData: Map<string, MetadataTagDefinition>; barMetaData: Map<string, MetadataTagDefinition>; durationChangeProperties: Map<string, PropertyDefinition_2>; beatProperties: Map<string, PropertyDefinition_2>; noteProperties: Map<string, PropertyDefinition_2>; };
+export declare const languageConfiguration: any;
+export declare function startNodeLanguageServer(): void;
+export declare const textMateGrammar: any;
+// dist/index.browser.d.ts, imported as '@coderline/alphatab-language-server'
+export {
+    PropertyDefinition_2 as PropertyDefinition,
+}
+import type * as alphaTab from '@coderline/alphatab';
+export declare type AlphaTexExample = string | { options?: alphaTab.json.SettingsJson; tex: string; websiteMdx?: string; };
+export declare interface LanguageServerMessagePort {
+    postMessage(message: unknown): void;
+    addEventListener(type: 'error', listener: (event: Event) => void): void;
+    onmessage: ((event: MessageEvent) => unknown) | null;
+}
+export declare interface MetadataTagDefinition extends WithSignatures {
+    tag: string;
+    properties?: Map<string, PropertyDefinition_2>;
+}
+export declare interface ParameterDefinition extends WithDescription {
+    name: string;
+    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode;
+    type: alphaTab.importer.alphaTex.AlphaTexNodeType | alphaTab.importer.alphaTex.AlphaTexNodeType[];
+    allowAllStringTypes?: boolean;
+    defaultValue?: unknown;
+    valuesOnlyForCompletion?: true;
+    values?: ParameterValueDefinition[];
+    reservedIdentifiers?: string[];
+}
+export declare interface ParameterValueDefinition extends WithDescription {
+    name: string;
+    snippet: string;
+    skip?: true;
+}
+declare interface PropertyDefinition_2 extends WithSignatures {
+    property: string;
+}
+export declare interface SignatureDefinition {
+    description?: string;
+    strict?: boolean;
+    parameters: ParameterDefinition[];
+}
+export declare interface WithDescription {
+    longDescription?: string;
+    shortDescription: string;
+    deprecated?: string;
+    remarks?: string;
+}
+export declare interface WithSignatures extends WithDescription {
+    signatures: SignatureDefinition[];
+    snippet: string;
+    examples: AlphaTexExample | AlphaTexExample[];
+    hidden?: true;
+}
+export declare const documentation: { structuralMetaData: Map<string, MetadataTagDefinition>; scoreMetaData: Map<string, MetadataTagDefinition>; staffMetaData: Map<string, MetadataTagDefinition>; barMetaData: Map<string, MetadataTagDefinition>; durationChangeProperties: Map<string, PropertyDefinition_2>; beatProperties: Map<string, PropertyDefinition_2>; noteProperties: Map<string, PropertyDefinition_2>; };
+export declare const languageConfiguration: any;
+export declare function startWebWorkerLanguageServer(readerPort: LanguageServerMessagePort, writerPort: LanguageServerMessagePort): void;
+export declare const textMateGrammar: any;
+// dist/server/browser.d.ts, imported as '@coderline/alphatab-language-server/server/browser'
+export declare interface LanguageServerMessagePort {
+    postMessage(message: unknown): void;
+    addEventListener(type: 'error', listener: (event: Event) => void): void;
+    onmessage: ((event: MessageEvent) => unknown) | null;
+}
+export declare function startWebWorkerLanguageServer(readerPort: LanguageServerMessagePort, writerPort: LanguageServerMessagePort): void;
+// dist/server/node.d.ts, imported as '@coderline/alphatab-language-server/server/node'
+export declare function startNodeLanguageServer(): void;

@@ -97,6 +97,37 @@ jobs:
     with:
       affected: ${{ needs.changes.outputs.affected }}
 
+  # Shows the report of check_api in the Artifacts tab of the pull request (public preview of GitHub). A job of its own,
+  # so the write permission stays away from jobs running code of the pull request and from the callers of ~web.yml.
+  # The tokens for forks and Dependabot are read-only.
+  api_report:
+    name: Publish API Report
+    needs: web
+    if: >-
+      !cancelled() && needs.web.result != 'skipped'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      # there is no report if no web package is affected
+      - id: download
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: api-report
+      - if: steps.download.outcome == 'success'
+        continue-on-error: true
+        run: >-
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/artifacts/api-report"
+          --field body=@report.md --raw-field commit_oid="$COMMIT" --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+
   ci_ok:
     name: ci_ok
     needs: [changes, lint, web, dotnet, kotlin, python]

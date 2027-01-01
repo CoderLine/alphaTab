@@ -29,6 +29,7 @@ const globalPaths = [
     'biome.jsonc',
     'scripts/',
     '.github/',
+    'api/',
     // the vite and vitest configs of every workspace import it by relative path
     'packages/tooling/'
 ];
