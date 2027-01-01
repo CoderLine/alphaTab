@@ -68,8 +68,7 @@ const scrambleSeeds = new WeakMap<ScrambledPath, number>();
     return (next - 1) / (modulus - 1);
 };
 
-TestPlatform.runLater = action => void setImmediate(action);
-
 beforeEach(() => {
-    TestPlatform.currentTest = expect.getState().currentTestName ?? '';
+    const fullName = expect.getState().currentTestName ?? '';
+    TestPlatform.currentTestName = fullName.split(' > ').pop() ?? '';
 });

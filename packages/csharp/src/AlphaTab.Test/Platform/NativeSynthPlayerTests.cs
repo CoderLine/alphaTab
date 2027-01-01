@@ -15,6 +15,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MidiFile = AlphaTab.Midi.MidiFile;
 using AudioExportOptions = AlphaTab.Synth.AudioExportOptions;
 using Math = System.Math;
+using TestClass = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
+using TestMethod = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 
 namespace AlphaTab.Platform.CSharp;
 
@@ -193,7 +195,8 @@ internal sealed class NativeSynthTestRig : IDisposable
 
     public static Uint8Array SoundFont(string file = "default.sf2")
     {
-        return TestPlatform.LoadFileSync($"test-data/audio/{file}");
+        return new Uint8Array(File.ReadAllBytes(
+            Path.Combine(TestPlatform.AlphaTabProjectRoot.Value, "test-data", "audio", file)));
     }
 
     public static MidiFile Midi(string tex)

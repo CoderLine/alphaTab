@@ -67,7 +67,7 @@ describe('JsonConverterTest', () => {
     }
 
     async function testRoundTripFolderEqual(name: string): Promise<void> {
-        const files: string[] = TestPlatform.listDirectory(`test-data/${name}`);
+        const files: string[] = await TestPlatform.listDirectory(`test-data/${name}`);
         for (const file of files) {
             await testRoundTripEqual(`${name}/${file}`);
         }

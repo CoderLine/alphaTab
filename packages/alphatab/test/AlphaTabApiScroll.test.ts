@@ -10,7 +10,6 @@ import type {
     IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import { Completion } from 'test/Completion';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +34,7 @@ describe('AlphaTabApiScrollTests', () => {
         facade.host.width = 800;
         facade.host.height = 300;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         api.renderScore(ScoreLoader.loadAlphaTex(tex, settings), [0]);
@@ -47,14 +46,14 @@ describe('AlphaTabApiScrollTests', () => {
     /** Waits for the cursor updates the API queued in the UI thread. */
     async function cursorUpdated(api: AlphaTabApiBase<unknown>): Promise<void> {
         for (let i = 0; i < 3; i++) {
-            const invoked = new Completion<boolean>();
+            const invoked = Promise.withResolvers<boolean>();
             api.uiFacade.beginInvoke(() => invoked.resolve(true));
             await invoked.promise;
         }
     }
 
     async function rerender(api: AlphaTabApiBase<unknown>): Promise<void> {
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         const unsubscribeRender = api.postRenderFinished.on(() => rendered.resolve(true));
         const unsubscribeError = api.error.on(e => rendered.reject(e));
         try {

@@ -42,44 +42,19 @@
 package alphaTab
 import alphaTab.core.*
 import kotlinx.coroutines.test.*
-import kotlinx.coroutines.test.*
 
+@TestClass("BuiltinClassArguments")
 public class BuiltinClassArguments
 {
+    @TestName("passes lib classes as types")
     @org.junit.Test
     public fun passesLibClassesAsTypes() = runTest{
-        alphaTab.TestGlobals.startTest("BuiltinClassArguments > passes lib classes as types", "")
         var samples: alphaTab.core.ecmaScript.Int16Array = alphaTab.core.ecmaScript.Int16Array(4.0)
-        alphaTab.TestGlobals.expect(samples).toBeInstanceOf(alphaTab.core.ecmaScript.Int16Array::class)
-        alphaTab.TestGlobals.expect(fun(): alphaTab.core.ecmaScript.Int16Array{
+        TestGlobals.expect(samples).toBeInstanceOf(alphaTab.core.ecmaScript.Int16Array::class)
+        TestGlobals.expect(fun(): alphaTab.core.ecmaScript.Int16Array{
             return samples.subarray(0.0, 1.0)
         }
         ).not().toThrow(alphaTab.core.ecmaScript.RangeError::class)
-    }
-    
-    public constructor()
-}
-
-public class UnknownValues
-{
-    @org.junit.Test
-    public fun typesAListForAnUnknownValue() = runTest{
-        alphaTab.TestGlobals.startTest("UnknownValues > types a list for an unknown value", "")
-        var values: alphaTab.collections.List<Any?> = alphaTab.collections.List<Any?>(
-            alphaTab.collections.DoubleList(
-                1.0, 2.0)
-            , alphaTab.collections.List<String>(
-                "a")
-        )
-        
-        var list: Any? = alphaTab.collections.DoubleList(
-            1.5)
-        
-        alphaTab.TestGlobals.expect(list).not().toBe(values)
-        var set: Any? = alphaTab.core.ecmaScript.Set<Double>(alphaTab.collections.DoubleList(
-            1.0)
-        )
-        alphaTab.TestGlobals.expect((set is alphaTab.core.ecmaScript.Set<*> || set is alphaTab.core.ecmaScript.DoubleSet)).toBe(true)
     }
     
     public constructor()

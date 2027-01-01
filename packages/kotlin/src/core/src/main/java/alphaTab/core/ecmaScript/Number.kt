@@ -23,6 +23,10 @@ internal class Number {
             return s.isFinite()
         }
 
+        fun isInteger(v: Double): Boolean {
+            return v.isFinite() && kotlin.math.floor(v) == v
+        }
+
         fun parseFloat(s: String): Double = Numbers.parseFloat(s)
 
         fun parseInt(s: String, radix: Double = 0.0): Double = Numbers.parseInt(s, radix)

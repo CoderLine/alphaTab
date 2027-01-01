@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import url from 'node:url';
 import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { SmuflMetadata } from '@coderline/alphatab/SmuflMetadata';
 
 const input = process.argv[2];
-// a .json file, and .ts files with a section between `begin …_alphatab_metadata` and `end …_alphatab_metadata`
-const outputs = process.argv.slice(3);
+const output = process.argv[3];
 
 const metadata: SmuflMetadata = JSON.parse(await fs.promises.readFile(input, 'utf-8'));
 
@@ -39,24 +39,21 @@ for(const name of Object.keys(metadata.glyphsWithAnchors)) {
     }
 }
 
-const json = JSON.stringify(outputMetadata, null, 4);
-for (const output of outputs) {
-    if (path.extname(output) === '.ts') {
-        const source = await fs.promises.readFile(output, 'utf-8');
-        const code = json
-            .replaceAll(/"(\w+)":/g, '$1:')
-            // a glyph takes one line
-            .replaceAll(/\[[^\]]+\]/g, list => list.replaceAll(/\s+/g, ' ').replace('[ ', '[').replace(' ]', ']'))
-            .replaceAll(/\{[^{}]+\]\s+\}/g, glyph => glyph.replaceAll(/\s+/g, ' '));
-        await fs.promises.writeFile(
-            output,
-            source.replace(
-                /^( +)\/\/ begin (\w+_alphatab_metadata)\n.*?\/\/ end \2/ms,
-                (_match, indent, name) =>
-                    `${indent}// begin ${name}\n${indent}${code.replaceAll('\n', `\n${indent}`)};\n${indent}// end ${name}`
-            )
-        );
-    } else {
-        await fs.promises.writeFile(output, json);
-    }
+await fs.promises.writeFile(output, 
+    JSON.stringify(outputMetadata, null, 4)
+);
+
+if(process.argv[4] === 'true') {
+    const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
+    const smuflMetricsFile = path.resolve(__dirname, '..', 'src', 'EngravingSettings.ts');
+    let source = await fs.promises.readFile(smuflMetricsFile, 'utf-8');
+    const beginMarker = 'begin bravura_alphatab_metadata';
+    const endMarker = 'end bravura_alphatab_metadata';
+    const tsCode = JSON.stringify(outputMetadata, null, 4).replaceAll('"', "");
+    source = source.replace(
+        new RegExp(`^( +)// ${beginMarker}.+?// ${endMarker}`, 'ms'), 
+        (_match, leadingSpace) => 
+            `${leadingSpace}// ${beginMarker}\n${leadingSpace}${tsCode}\n${leadingSpace}// ${endMarker}` 
+    );
+    await fs.promises.writeFile(smuflMetricsFile, source);  
 }

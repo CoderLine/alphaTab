@@ -2,6 +2,7 @@
  * The helper note heads of bends and whammys are laid out again by every finalize pass, so their layout must give
  * the same result on every call.
  */
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { BendNoteHeadGroupGlyph } from '@coderline/alphatab/rendering/glyphs/BendNoteHeadGroupGlyph';
@@ -30,15 +31,23 @@ class BendNoteHeadGroupLayoutHelper {
         const api = TestUiFacade.createTestApi(platform, settings);
         const found: ScoreBarRenderer[] = [];
         try {
-            await VisualTestHelper.render(api, score, [0], () => {
-                const inner = (api.renderer as unknown as ScoreRendererWrapper).instance as unknown as ScoreRenderer;
-                for (const staff of inner.layout!.systems[0].allStaves) {
-                    if (staff.staffId === ScoreBarRenderer.StaffId) {
-                        found.push(staff.barRenderers[0] as ScoreBarRenderer);
-                        break;
+            await new Promise<void>((resolve, reject) => {
+                api.renderer.postRenderFinished.on(() => {
+                    const inner = (api.renderer as unknown as ScoreRendererWrapper)
+                        .instance as unknown as ScoreRenderer;
+                    for (const staff of inner.layout!.systems[0].allStaves) {
+                        if (staff.staffId === ScoreBarRenderer.StaffId) {
+                            found.push(staff.barRenderers[0] as ScoreBarRenderer);
+                            break;
+                        }
                     }
-                }
-                return true;
+                    resolve();
+                });
+                api.error.on(e => {
+                    reject(new AlphaTabError(AlphaTabErrorType.General, `Failed to render (${e.message})`, e));
+                });
+                api.renderScore(score, [0]);
+                setTimeout(() => reject(new Error('render timed out')), 10000);
             });
         } finally {
             api.destroy();

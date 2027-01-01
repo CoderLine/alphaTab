@@ -14,6 +14,8 @@ using AlphaTab.Platform.Skia.AlphaSkiaBridge;
 using AlphaTab.Rendering;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using TestClass = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
+using TestMethod = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 
 namespace AlphaTab.Platform.CSharp;
 
@@ -128,7 +130,8 @@ internal sealed class SoundFontTestPlatform : ManagedPlatformFacade<Settings>
 
     protected override Stream OpenDefaultSoundFont()
     {
-        return File.OpenRead(TestPlatform.FullPath("test-data/audio/default.sf2"));
+        return File.OpenRead(Path.Combine(TestPlatform.AlphaTabProjectRoot.Value, "test-data", "audio",
+            "default.sf2"));
     }
 
     protected override ISynthAudioDevice OpenSynthAudioDevice(SynthAudioSink sink,
@@ -213,6 +216,18 @@ public class ManagedPlatformFacadeTests
         Idle();
         IdleThrottle();
         Idle();
+    }
+
+    [TestMethod]
+    public void UpdateSettingsWithAChangeRendersOnce()
+    {
+        _api.Tex(Tex);
+        AttachAndRender(new FakeHost(800, 600), new RecordingImageAdapter());
+        var renders = _rendersStarted;
+        _api.UpdateSettings(s => s.Display.Scale = 0.5);
+        Idle();
+        Assert.AreEqual(0.5, _api.Settings.Display.Scale);
+        Assert.AreEqual(renders + 1, _rendersStarted);
     }
 
     [TestMethod]
@@ -482,6 +497,18 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
+    public void UnsupportedAndBrokenSourcesOfTheControlsReachTheErrorEvent()
+    {
+        _api.Sources.Apply(AlphaTabSource.Asset("song.gp"), TrackSelection.First);
+        Idle();
+        Assert.AreEqual(1, _errors.Count);
+        _api.Sources.Apply(AlphaTabSource.Bytes(new byte[] { 1, 2, 3 }), TrackSelection.First);
+        Idle();
+        Assert.AreEqual(2, _errors.Count);
+        Assert.AreEqual(0, _scoresLoaded);
+    }
+
+    [TestMethod]
     public void StateRaisesPropertyChangedWithThePropertyNames()
     {
         var state = _api.State;
@@ -688,5 +715,16 @@ public class ControlTypeTests
         Assert.AreEqual("Assets/song.gp", relative.Value);
         Assert.IsNull(converter.ConvertFromInvariantString(" "));
         Assert.AreEqual("Assets/song.gp", converter.ConvertToInvariantString(relative));
+    }
+
+    [TestMethod]
+    public void ControlDefaultsMatchTheAndroidView()
+    {
+        var settings = ControlDefaults.CreateSettings();
+        Assert.AreEqual(PlayerMode.EnabledAutomatic, settings.Player.PlayerMode);
+        Assert.IsTrue(settings.Player.EnableCursor);
+        Assert.IsTrue(settings.Player.EnableSeekToClick);
+        Assert.IsTrue(settings.Player.EnablePlaybackRangeSelection);
+        Assert.IsTrue(settings.Player.ResetPlaybackRangeOnClick);
     }
 }

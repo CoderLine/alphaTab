@@ -66,7 +66,7 @@ export class TestPlatformFacade implements IPlatformFacade<unknown> {
     public isUiThread: boolean = true;
     /** The actions posted to the UI thread while {@link isUiThread} is false. */
     public readonly uiThread: ManualDispatcher = new ManualDispatcher();
-    /** Runs the deferred UI work when set; otherwise it runs in the next turn. */
+    /** Runs the deferred UI work when set; otherwise it runs on `setImmediate`. */
     public dispatcher: ManualDispatcher | null = null;
     /** The number of times the API object asked for its initial source. */
     public initialSourceCalls: number = 0;
@@ -140,11 +140,11 @@ export class TestPlatformFacade implements IPlatformFacade<unknown> {
             return true;
         }
         if (typeof data === 'string') {
-            try {
-                success(ScoreLoader.loadScoreFromBytes(TestPlatform.loadFileSync(data)));
-            } catch (e) {
-                error(e as Error);
-            }
+            TestPlatform.loadFile(data)
+                .then(x => {
+                    success(ScoreLoader.loadScoreFromBytes(x));
+                })
+                .catch(error);
             return true;
         }
 
@@ -166,11 +166,13 @@ export class TestPlatformFacade implements IPlatformFacade<unknown> {
             return true;
         }
         if (typeof data === 'string') {
-            try {
-                player.loadSoundFont(TestPlatform.loadFileSync(data), append);
-            } catch (e) {
-                this.api.onError(e as Error);
-            }
+            TestPlatform.loadFile(data)
+                .then(x => {
+                    player.loadSoundFont(x, append);
+                })
+                .catch(e => {
+                    this.api.onError(e);
+                });
             return true;
         }
         return false;
@@ -185,7 +187,7 @@ export class TestPlatformFacade implements IPlatformFacade<unknown> {
         if (dispatcher) {
             dispatcher.post(action);
         } else {
-            TestPlatform.runLater(action);
+            setImmediate(action);
         }
     }
 

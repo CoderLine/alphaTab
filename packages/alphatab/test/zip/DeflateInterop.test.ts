@@ -22,7 +22,7 @@ describe('DeflateInteropTests', () => {
             'test-data/visual-tests/layout'
         ];
         for (const folder of folders) {
-            for (const file of TestPlatform.listDirectory(folder)) {
+            for (const file of await TestPlatform.listDirectory(folder)) {
                 if (!file.endsWith('.gp') && !file.endsWith('.mxl')) {
                     continue;
                 }

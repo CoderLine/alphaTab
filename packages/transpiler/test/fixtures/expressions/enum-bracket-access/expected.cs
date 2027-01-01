@@ -35,7 +35,7 @@ namespace AlphaTab
         }
         
         
-        public AlphaTab.Direction? Parse(string s)
+        public AlphaTab.Direction Parse(string s)
         {
             return AlphaTab.Core.Enums.ByName<AlphaTab.Direction>((string)s, typeof(AlphaTab.Direction));
         }

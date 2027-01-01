@@ -1,4 +1,4 @@
-﻿namespace AlphaTab.Core.EcmaScript;
+namespace AlphaTab.Core.EcmaScript;
 
 internal static class Number
 {
@@ -9,6 +9,11 @@ internal static class Number
     public const double NaN = double.NaN;
     public const double MAX_VALUE = double.MaxValue;
     public const double MIN_VALUE = double.Epsilon;
+
+    public static bool IsInteger(double v)
+    {
+        return !double.IsNaN(v) && !double.IsInfinity(v) && System.Math.Floor(v) == v;
+    }
 
     public static double ParseInt(string s, double radix = 0)
     {

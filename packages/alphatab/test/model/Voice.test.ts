@@ -87,8 +87,8 @@ describe('VoiceTests', () => {
 
         expect(voice.beats[0].graceType).toBe(GraceType.BendGrace);
         for (const beat of voice.beats) {
-            expect(beat.playbackStart).toBe(Math.floor(beat.playbackStart));
-            expect(beat.playbackDuration).toBe(Math.floor(beat.playbackDuration));
+            expect(Number.isInteger(beat.playbackStart)).toBe(true);
+            expect(Number.isInteger(beat.playbackDuration)).toBe(true);
         }
         expect(voice.beats[0].playbackDuration + voice.beats[1].playbackDuration).toBe(137);
         expect(voice.beats[8].playbackStart).toBe(960);

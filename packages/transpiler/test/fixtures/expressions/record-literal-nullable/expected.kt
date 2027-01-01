@@ -42,7 +42,7 @@
 package alphaTab
 import alphaTab.core.*
 
-public class TickRange
+public class TickRange: alphaTab.core.IRecord
 {
     public var startTick: Double = 0.0
     

@@ -15,8 +15,9 @@ export const CSharpLanguage: LanguageDescriptor = {
     fileExtension: '.cs',
 
     attributeNames: {
-        testClassAttribute: 'microsoft.visualStudio.testTools.unitTesting.TestClass',
-        testMethodAttribute: 'microsoft.visualStudio.testTools.unitTesting.TestMethod',
+        testClassAttribute: 'alphaTab.test.TestClass',
+        testMethodAttribute: 'alphaTab.test.TestMethod',
+        snapshotFileAttribute: 'alphaTab.test.SnapshotFile',
         deprecatedAttributeName: 'system.ObsoleteAttribute'
     },
 

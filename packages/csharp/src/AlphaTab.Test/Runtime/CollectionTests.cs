@@ -159,6 +159,21 @@ public class CollectionTests
         Assert.AreEqual(20.0, settings.Notation.RhythmHeight);
     }
 
+    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+    public void ValueTypeMapsHaveNoValueForAMissingKey()
+    {
+        IValueTypeMap<double, bool> map = new ValueTypeMap<double, bool>(new Dictionary<double, bool> { [1] = false });
+        Assert.AreEqual(false, map.Get(1));
+        Assert.IsNull(map.Get(2));
+        foreach (var key in map.Keys())
+        {
+            map.Set(key, true);
+        }
+
+        Assert.AreEqual(true, map.Get(1));
+        Assert.AreEqual(1.0, map.Size);
+    }
+
     private sealed record Key(int Id);
 
     [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]

@@ -1,25 +1,39 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
-import { Enums } from '@coderline/alphatab/core/Enums';
 
 /**
  * @partial
  * @internal
  */
 export class JsonHelper {
-    public static parseEnum<T extends number>(s: unknown, enumType: unknown): T | undefined {
+    /**
+     * @target web
+     * @partial
+     */
+    public static parseEnum<T>(s: unknown, enumType: any): T | undefined {
         switch (typeof s) {
             case 'string':
-                const num = Number.parseInt(s as string, 10);
+                const num = Number.parseInt(s, 10);
                 return Number.isNaN(num)
-                    ? Enums.byName<T>(s as string, enumType, true)
-                    : Enums.byNumber<T>(num, enumType);
+                    ? (enumType[Object.keys(enumType).find(k => k.toLowerCase() === s.toLowerCase()) as any] as any)
+                    : (num as unknown as T);
             case 'number':
-                return Enums.byNumber<T>(s as number, enumType);
+                return s as unknown as T;
             case 'undefined':
             case 'object':
                 return undefined;
         }
         throw new AlphaTabError(AlphaTabErrorType.Format, `Could not parse enum value '${s}'`);
+    }
+
+    /**
+     * @target web
+     * @partial
+     */
+    public static parseEnumExact<T>(s: string, enumType: any): T | undefined {
+        if(s in enumType) {
+            return enumType[s] as T;
+        }
+        return undefined;
     }
 
     /**
@@ -32,36 +46,29 @@ export class JsonHelper {
     }
 
     /**
-     * The value as a map, or `null` if it is none. In C# and Kotlin also the maps of the platform.
      * @target web
      * @partial
      */
-    private static _asMap(v: unknown): Map<string, unknown> | null {
-        return JsonHelper.isMap(v) ? v : null;
-    }
-
     public static forEach(s: unknown, func: (v: unknown, k: string) => void): void {
-        const map = JsonHelper._asMap(s);
-        if (map !== null) {
-            for (const [k, v] of map!) {
-                func(v, k);
-            }
-            return;
-        }
-        /*@target web*/
-        if (typeof s === 'object') {
+        if (JsonHelper.isMap(s)) {
+            s.forEach(func);
+        } else if (typeof s === 'object') {
             for (const k in s) {
                 func((s as any)[k], k);
             }
         }
+        // skip
     }
 
+    /**
+     * @target web
+     * @partial
+     */
     public static getValue(s: unknown, key: string): unknown {
-        const map = JsonHelper._asMap(s);
-        if (map !== null) {
-            return map!.get(key);
+        if (JsonHelper.isMap(s)) {
+            return s.get(key);
         }
-        /*@target web*/
+
         if (typeof s === 'object') {
             return (s as any)[key];
         }

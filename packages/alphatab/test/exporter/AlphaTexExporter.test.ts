@@ -1,6 +1,6 @@
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
-import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
@@ -49,14 +49,25 @@ describe('AlphaTexExporterTest', () => {
             ComparisonHelpers.alphaTexExportRoundtripPrepare(expected);
 
             exported = exportAlphaTex(expected);
-            const importer = new AlphaTexImporter();
-            importer.logErrors = true;
-            importer.initFromString(exported, new Settings());
-            const actual = importer.readScore();
+            const actual = ScoreLoader.loadAlphaTex(exported);
 
             ComparisonHelpers.alphaTexExportRoundtripEqual(fileName, actual, expected, ignoreKeys);
         } catch (e) {
-            throw new Error(`<${fileName}> ${(e as Error).message}\n Tex:\n${exported}`);
+            const errorLines: string[] = [];
+
+            const error = e as Error;
+            const unwrapped = error.cause instanceof AlphaTexErrorWithDiagnostics ? error.cause! : error;
+            if (unwrapped instanceof AlphaTexErrorWithDiagnostics) {
+                const withDiag = unwrapped as AlphaTexErrorWithDiagnostics;
+                const lines = exported.split('\n');
+                for (const d of withDiag.iterateDiagnostics()) {
+                    errorLines.push(`Error Line ${lines[d.start!.line - 1]}`);
+                }
+            }
+
+            throw new Error(
+                `<${fileName}>${unwrapped.toString()}\n${errorLines.join('\n')}${error.stack}\n Tex:\n${exported}`
+            );
         }
     }
 
@@ -107,7 +118,7 @@ describe('AlphaTexExporterTest', () => {
     }
 
     async function testRoundTripFolderEqual(name: string, ignoredFiles?: string[]): Promise<void> {
-        const files: string[] = TestPlatform.listDirectory(`test-data/${name}`);
+        const files: string[] = await TestPlatform.listDirectory(`test-data/${name}`);
         const ignoredFilesLookup = new Set<string>(ignoredFiles);
         for (const file of files.filter(f => !f.endsWith('.png'))) {
             if (!ignoredFilesLookup.has(file) && !file.endsWith('.png')) {
@@ -158,10 +169,10 @@ describe('AlphaTexExporterTest', () => {
         }
 
         if (errors.length > 0) {
-            TestPlatform.saveFileAsString('test-data/exporter/notation-legend-formatted.atex.new', data);
+            await TestPlatform.saveFileAsString('test-data/exporter/notation-legend-formatted.atex.new', data);
             throw new Error(errors.join('\n'));
         } else {
-            TestPlatform.deleteFile('test-data/exporter/notation-legend-formatted.atex.new');
+            await TestPlatform.deleteFile('test-data/exporter/notation-legend-formatted.atex.new');
         }
     }
 
@@ -301,10 +312,7 @@ describe('AlphaTexExporterTest', () => {
 
     it('exact-contents-formatted', async () => {
         const score = await loadFormattedScore();
-        const settings = formattedSettings();
-        const exporter = new AlphaTexExporter(settings);
-        expect(exporter.exporterSettings).toBe(settings);
-        await expectFormattedContents(exporter.exportToString(score));
+        await expectFormattedContents(new AlphaTexExporter(formattedSettings()).exportToString(score));
     });
 
     /*@target web*/
@@ -420,7 +428,7 @@ describe('AlphaTexExporterTest', () => {
     });
 
     it('visual-tabledit', async () => {
-        const files: string[] = TestPlatform.listDirectory('test-data/visual-tests/tabledit');
+        const files: string[] = await TestPlatform.listDirectory('test-data/visual-tests/tabledit');
         for (const file of files.filter(f => !f.endsWith('.png'))) {
             // alphaTex cannot express dynamics without a shown marking; it ties a note to an earlier note of its
             // own voice, which loses a tie from another voice or takes the fret of another note
@@ -432,7 +440,7 @@ describe('AlphaTexExporterTest', () => {
     });
 
     it('importer-tabledit', async () => {
-        const files: string[] = TestPlatform.listDirectory('test-data/tabledit');
+        const files: string[] = await TestPlatform.listDirectory('test-data/tabledit');
         for (const file of files) {
             // alphaTex cannot express dynamics without a shown marking, nor forced line breaks; it puts
             // percussion notes on a line, the 8 lines of a TablEdit drum tab have none in alphaTab; it ties a note

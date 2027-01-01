@@ -15,6 +15,7 @@ import * as ts from './typescript';
 export interface AttributeNames {
     testClassAttribute: string;
     testMethodAttribute: string;
+    snapshotFileAttribute: string;
     deprecatedAttributeName: string;
 }
 

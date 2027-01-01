@@ -1,5 +1,7 @@
 package alphaTab
 
+import alphaTab.collections.DoubleList
+import alphaTab.platform.Json
 import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
 import alphaTab.platform.worker.IAlphaTabWorkerMessage
@@ -26,6 +28,12 @@ internal class EnvironmentPartials {
             printHostInfo?.invoke(print)
         }
 
+        @Suppress("NOTHING_TO_INLINE")
+        internal inline fun quoteJsonString(string: String) = Json.quoteJsonString(string)
+
+        @Suppress("NOTHING_TO_INLINE")
+        internal inline fun sortDescending(list: DoubleList) = list.sort { a, b -> b - a }
+
         internal inline fun <reified T> getGlobalWorkerScope(): IAlphaTabWorkerGlobalScope<T> {
             @Suppress("UNCHECKED_CAST")
             return when (T::class) {
@@ -33,5 +41,7 @@ internal class EnvironmentPartials {
                 else -> throw UnsupportedOperationException("Unsupported worker scope kind ${T::class::qualifiedName}")
             }
         }
+
+        inline fun <reified T> prepareForPostMessage(v:T) = v
     }
 }

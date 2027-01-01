@@ -51,7 +51,7 @@ namespace AlphaTab
         public void WithComparison(System.Collections.Generic.IList<double> numbers, System.Collections.Generic.IList<string> texts, AlphaTab.Core.EcmaScript.Float32Array samples, AlphaTab.OwnSort own)
         {
             numbers.Sort((double a, double b) => a - b);
-            texts.Sort((string a, string b) => a.Length - b.Length);
+            texts.Sort((string a, string b) => a.LocaleCompare(b));
             samples.Sort((double a, double b) => a - b);
             own.Sort();
         }

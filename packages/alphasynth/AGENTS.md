@@ -34,6 +34,7 @@ packages/
       core/      — SF2/SF3/MIDI/OGG fixtures
     platform/
       csharp/, kotlin/ — hand-written native hosts (thread host, outputs, SPSC audio sink) and their tests
+      test-support/    — C#/Kotlin halves of the `@partial` test helpers (TestData)
     docs/        — ARCHITECTURE.md, GM-GS-FEATURE-MATRIX.md, reference/
   alphasynth-bench/                         @coderline/alphasynth-bench (perf harness, not transpiled)
 ```
@@ -104,7 +105,7 @@ These apply to `src/core/`, `src/player/` and their tests under `test/core/` and
   `MathTables` or `Math.pow` outside hot paths).
 - `Promise<T>`-returning methods are allowed BUT must be marked `@async` in their TSDoc (transpiles
   to Kotlin `suspend fun` / C# `Task`-returning methods). Construct Promises explicitly via
-  `new Promise<T>(...)`; the `async`/`await` keywords remain forbidden,
+  `new Promise<T>(...)` or `Promise.withResolvers()`; the `async`/`await` keywords remain forbidden,
   with one exception: a class method that implements an `@async` interface member (and the private
   helpers it awaits) is written `async`, because only `async` class methods transpile to Kotlin
   `suspend fun`; an `@async`-tagged class method becomes `Deferred<T>` and cannot override the
@@ -172,11 +173,9 @@ class, `it` → test method.
 - Object destructuring (`const { x } = fn()`) is NOT supported; assign the result and read fields.
 - `for (const [k, v] of ...)` array destructuring in for-of is OK.
 - Load fixtures through `test/test-helpers/TestData.ts` (`TestData.loadBytes` / `loadArrayBuffer`),
-  never `node:fs` or `import.meta`.
-- Tests that wait are `async` functions with `await`. `then()`, `catch()` and `Promise.resolve()` do not
-  exist in C# and Kotlin.
-- The matchers of `expect` that C# and Kotlin have, and the other rules for tests of all languages, are in
-  [`packages/transpiler/docs/RUNTIME.md`](../transpiler/docs/RUNTIME.md#tests-in-all-languages).
+  never `node:fs` or `import.meta` — the C#/Kotlin halves live in `packages/csharp/src/AlphaTab.Test/AlphaSynth/TestHelpers/` and `packages/kotlin/src/core/src/test/java/alphaTab/alphaSynth/testHelpers/`.
+- Promise chaining (`.then(onFulfilled)`, `.then(onFulfilled, onRejected)`, `Promise.resolve()`) and
+  `it` callbacks that return a promise are supported; `async`/`await` stays forbidden.
 - Reference: `packages/alphatab/test` — if a pattern is used there, it is safe.
 
 ### Test helper structure

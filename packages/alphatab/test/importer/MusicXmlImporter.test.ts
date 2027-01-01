@@ -4431,7 +4431,7 @@ describe('MusicXmlImporterTests', () => {
                 let count = 0;
                 let written = 0;
                 for (const directory of directories) {
-                    for (const name of TestPlatform.listDirectory(directory)) {
+                    for (const name of await TestPlatform.listDirectory(directory)) {
                         if (!name.endsWith('.xml') && !name.endsWith('.musicxml') && !name.endsWith('.mxl')) {
                             continue;
                         }

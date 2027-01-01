@@ -27,7 +27,7 @@ export interface AudioExporterTransport {
  * {@link render} call.
  *
  * Does not use the `async`/`await` keywords — Promises are constructed via
- * `new Promise` so the transpiler emits `suspend fun` (Kotlin) /
+ * `Promise.withResolvers()` so the transpiler emits `suspend fun` (Kotlin) /
  * `Task`-returning methods (C#). `@async` on `render` flags the transpiler.
  *
  * @remarks

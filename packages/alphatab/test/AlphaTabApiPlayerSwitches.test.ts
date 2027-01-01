@@ -11,7 +11,6 @@ import {
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import { Completion } from 'test/Completion';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
@@ -34,7 +33,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
     /** A lead-in of 62.5 ms and a media intro of 1000 ms, the media plays at the song tempo. */
     const leadInIntroTex = '\\tempo 120 . C4 {gr bb} C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 1 0 3000';
 
-    async function createApi(
+    function createApi(
         mode: PlayerMode,
         attach: boolean = true,
         scoreTex: string = tex
@@ -46,84 +45,88 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const facade = new TestPlatformFacade();
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.renderScore(ScoreLoader.loadAlphaTex(scoreTex, settings));
-        await rendered.promise;
-        const fixture = new PlayerSwitchesTestFixture(api, facade);
-        if (attach) {
-            fixture.attachHandler();
-        }
-        return fixture;
+        return rendered.promise.then(() => {
+            const fixture = new PlayerSwitchesTestFixture(api, facade);
+            if (attach) {
+                fixture.attachHandler();
+            }
+            return fixture;
+        });
     }
 
-    it('media-time-reads-on-the-sync-points-and-use-sync-points-false-keeps-them-cleared', async () => {
-        const f = await createApi(PlayerMode.EnabledExternalMedia);
-        // paused: every changed media time places the position at its tick
-        f.handler.report(3500);
-        // song time 2500 ms: tick 4800
-        expect(f.api.tickPosition).toBe(4800);
+    it('media-time-reads-on-the-sync-points-and-use-sync-points-false-keeps-them-cleared', () => {
+        return createApi(PlayerMode.EnabledExternalMedia).then(f => {
+            // paused: every changed media time places the position at its tick
+            f.handler.report(3500);
+            // song time 2500 ms: tick 4800
+            expect(f.api.tickPosition).toBe(4800);
 
-        f.api.useSyncPoints = false;
-        f.handler.report(3600);
-        // score tempo: 3600 ms is tick 6912
-        expect(f.api.tickPosition).toBe(6912);
+            f.api.useSyncPoints = false;
+            f.handler.report(3600);
+            // score tempo: 3600 ms is tick 6912
+            expect(f.api.tickPosition).toBe(6912);
 
-        // a new MIDI generation keeps the sync points cleared
-        f.api.loadMidiForScore();
-        f.handler.report(3700);
-        expect(f.api.tickPosition).toBe(7104);
+            // a new MIDI generation keeps the sync points cleared
+            f.api.loadMidiForScore();
+            f.handler.report(3700);
+            expect(f.api.tickPosition).toBe(7104);
 
-        f.api.useSyncPoints = true;
-        f.handler.report(3800);
-        // song time 2800 ms: tick 5376
-        expect(f.api.tickPosition).toBe(5376);
-        f.api.destroy();
+            f.api.useSyncPoints = true;
+            f.handler.report(3800);
+            // song time 2800 ms: tick 5376
+            expect(f.api.tickPosition).toBe(5376);
+            f.api.destroy();
+        });
     });
 
-    it('a-position-restored-in-midi-loaded-survives-a-reload-with-external-media', async () => {
-        const f = await createApi(PlayerMode.EnabledExternalMedia);
-        f.api.tickPosition = 5760;
-        PlaybackRestore.capture(f.api).applyTo(f.api);
-        f.api.loadMidiForScore();
-        expect(f.api.tickPosition).toBe(5760);
-        const seekTime = f.handler.seekTimes[f.handler.seekTimes.length - 1];
-        expect(seekTime).toBeCloseTo(f.api.tickCache!.tickToTime(5760, true), 6);
-        expect(seekTime).toBeCloseTo(4000, 6);
-        f.api.destroy();
+    it('a-position-restored-in-midi-loaded-survives-a-reload-with-external-media', () => {
+        return createApi(PlayerMode.EnabledExternalMedia).then(f => {
+            f.api.tickPosition = 5760;
+            PlaybackRestore.capture(f.api).applyTo(f.api);
+            f.api.loadMidiForScore();
+            expect(f.api.tickPosition).toBe(5760);
+            const seekTime = f.handler.seekTimes[f.handler.seekTimes.length - 1];
+            expect(seekTime).toBeCloseTo(f.api.tickCache!.tickToTime(5760, true), 6);
+            expect(seekTime).toBeCloseTo(4000, 6);
+            f.api.destroy();
+        });
     });
 
     /** Reloads the MIDI of a playing API as the docs show it; the position is bar 1 (media 3000 ms). */
-    async function testReloadDuringPlayback(mode: PlayerMode): Promise<void> {
-        const f = await createApi(mode);
-        const api = f.api;
-        api.tickPosition = 3840;
-        api.play();
-
-        const tick = api.tickPosition;
-        const wasPlaying = api.playerState === PlayerState.Playing;
-        let unsubscribe: (() => void) | null = null;
-        unsubscribe = api.midiLoaded.on(() => {
-            if (unsubscribe === null) {
-                return;
-            }
-            unsubscribe!();
-            api.tickPosition = tick;
-        });
-        api.loadMidiForScore();
-        if (wasPlaying) {
+    function testReloadDuringPlayback(mode: PlayerMode): Promise<void> {
+        return createApi(mode).then(f => {
+            const api = f.api;
+            api.tickPosition = 3840;
             api.play();
-        }
 
-        expect(wasPlaying).toBe(true);
-        expect(api.tickPosition).toBe(3840);
-        expect(api.playerState).toBe(PlayerState.Playing);
-        if (mode === PlayerMode.EnabledExternalMedia) {
-            expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBeCloseTo(3000, 6);
-            f.handler.report(3500);
-            expect(api.tickPosition).toBe(3840 + 960);
-        }
-        api.destroy();
+            const tick = api.tickPosition;
+            const wasPlaying = api.playerState === PlayerState.Playing;
+            let unsubscribe: (() => void) | null = null;
+            unsubscribe = api.midiLoaded.on(() => {
+                if (unsubscribe === null) {
+                    return;
+                }
+                unsubscribe!();
+                api.tickPosition = tick;
+            });
+            api.loadMidiForScore();
+            if (wasPlaying) {
+                api.play();
+            }
+
+            expect(wasPlaying).toBe(true);
+            expect(api.tickPosition).toBe(3840);
+            expect(api.playerState).toBe(PlayerState.Playing);
+            if (mode === PlayerMode.EnabledExternalMedia) {
+                expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBeCloseTo(3000, 6);
+                f.handler.report(3500);
+                expect(api.tickPosition).toBe(3840 + 960);
+            }
+            api.destroy();
+        });
     }
 
     it('reloading-during-playback-with-the-synthesizer', () => testReloadDuringPlayback(PlayerMode.EnabledSynthesizer));
@@ -154,28 +157,29 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         f.api.playbackSpeed = 1;
     }
 
-    async function testTickCacheFollowsPlayer(scoreTex: string): Promise<void> {
-        const f = await createApi(PlayerMode.EnabledExternalMedia, true, scoreTex);
-        const tickCache = f.api.tickCache!;
-        const masterBar = f.api.score!.masterBars[2];
-        // the media time without sync points starts with the lead-in, like the MIDI file
-        const leadIn = tickCache.tickToTime(0) - tickCache.tickToTime(-f.api.midiTickShift);
-        expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
-        expectTickCacheFollowsPlayer(f, true);
+    function testTickCacheFollowsPlayer(scoreTex: string): Promise<void> {
+        return createApi(PlayerMode.EnabledExternalMedia, true, scoreTex).then(f => {
+            const tickCache = f.api.tickCache!;
+            const masterBar = f.api.score!.masterBars[2];
+            // the media time without sync points starts with the lead-in, like the MIDI file
+            const leadIn = tickCache.tickToTime(0) - tickCache.tickToTime(-f.api.midiTickShift);
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
+            expectTickCacheFollowsPlayer(f, true);
 
-        f.api.useSyncPoints = false;
-        expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(4000 + leadIn, 6);
-        expectTickCacheFollowsPlayer(f, false);
+            f.api.useSyncPoints = false;
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(4000 + leadIn, 6);
+            expectTickCacheFollowsPlayer(f, false);
 
-        f.api.useSyncPoints = true;
-        expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
-        expectTickCacheFollowsPlayer(f, true);
+            f.api.useSyncPoints = true;
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
+            expectTickCacheFollowsPlayer(f, true);
 
-        masterBar.syncPoints![0].syncPointValue!.millisecondOffset = 6000;
-        f.api.updateSyncPoints();
-        expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(6000, 6);
-        expectTickCacheFollowsPlayer(f, true);
-        f.api.destroy();
+            masterBar.syncPoints![0].syncPointValue!.millisecondOffset = 6000;
+            f.api.updateSyncPoints();
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(6000, 6);
+            expectTickCacheFollowsPlayer(f, true);
+            f.api.destroy();
+        });
     }
 
     it('tick-cache-follows-the-player', () => testTickCacheFollowsPlayer(tex));
@@ -325,63 +329,66 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
     it('audio-export-follows-the-tick-cache-with-lead-in-and-media-intro', () =>
         testAudioExportFollowsTickCache(leadInIntroTex));
 
-    it('presets-of-one-media-kind-keep-the-player-position-and-state', async () => {
-        const f = await createApi(PlayerMode.EnabledExternalMedia);
-        expect(f.api.isSynthesizerEnabled).toBe(false);
-        expect(f.api.isMediaEnabled).toBe(true);
-        f.api.play();
-        f.handler.report(3000);
-        const output = f.api.player!.output;
-        const tick = f.api.tickPosition;
-        expect(tick).toBe(3840);
-        f.api.isMediaEnabled = false;
-        expect(f.handler.pauses).toBe(1);
+    it('presets-of-one-media-kind-keep-the-player-position-and-state', () => {
+        return createApi(PlayerMode.EnabledExternalMedia).then(f => {
+            expect(f.api.isSynthesizerEnabled).toBe(false);
+            expect(f.api.isMediaEnabled).toBe(true);
+            f.api.play();
+            f.handler.report(3000);
+            const output = f.api.player!.output;
+            const tick = f.api.tickPosition;
+            expect(tick).toBe(3840);
+            f.api.isMediaEnabled = false;
+            expect(f.handler.pauses).toBe(1);
 
-        f.api.settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
-        f.api.updateSettings();
-        expect(f.api.player!.output).toBe(output);
-        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledExternalMediaWithSynthesizer);
-        expect(f.api.isSynthesizerEnabled).toBe(true);
-        // the preset attaches the media again: it is sent to the media time of the position
-        expect(f.api.isMediaEnabled).toBe(true);
-        expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBe(3000);
-        expect(f.api.playerState).toBe(PlayerState.Playing);
-        expect(f.api.tickPosition).toBe(tick);
+            f.api.settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
+            f.api.updateSettings();
+            expect(f.api.player!.output).toBe(output);
+            expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledExternalMediaWithSynthesizer);
+            expect(f.api.isSynthesizerEnabled).toBe(true);
+            // the preset attaches the media again: it is sent to the media time of the position
+            expect(f.api.isMediaEnabled).toBe(true);
+            expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBe(3000);
+            expect(f.api.playerState).toBe(PlayerState.Playing);
+            expect(f.api.tickPosition).toBe(tick);
 
-        f.api.settings.player.playerMode = PlayerMode.EnabledExternalMedia;
-        f.api.updateSettings();
-        expect(f.api.player!.output).toBe(output);
-        expect(f.api.isSynthesizerEnabled).toBe(false);
-        expect(f.api.playerState).toBe(PlayerState.Playing);
-        expect(f.api.tickPosition).toBe(tick);
-        f.api.destroy();
+            f.api.settings.player.playerMode = PlayerMode.EnabledExternalMedia;
+            f.api.updateSettings();
+            expect(f.api.player!.output).toBe(output);
+            expect(f.api.isSynthesizerEnabled).toBe(false);
+            expect(f.api.playerState).toBe(PlayerState.Playing);
+            expect(f.api.tickPosition).toBe(tick);
+            f.api.destroy();
+        });
     });
 
-    it('media-volume-multiplies-with-the-master-volume', async () => {
-        const f = await createApi(PlayerMode.EnabledExternalMedia);
-        f.api.masterVolume = 0.5;
-        f.api.mediaVolume = 0.5;
-        expect(f.handler.masterVolume).toBeCloseTo(0.25, 6);
-        f.api.masterVolume = 1;
-        expect(f.handler.masterVolume).toBeCloseTo(0.5, 6);
-        f.api.synthesizerVolume = 0.2;
-        expect(f.api.synthesizerVolume).toBe(0.2);
-        expect(f.handler.masterVolume).toBeCloseTo(0.5, 6);
-        f.api.destroy();
+    it('media-volume-multiplies-with-the-master-volume', () => {
+        return createApi(PlayerMode.EnabledExternalMedia).then(f => {
+            f.api.masterVolume = 0.5;
+            f.api.mediaVolume = 0.5;
+            expect(f.handler.masterVolume).toBeCloseTo(0.25, 6);
+            f.api.masterVolume = 1;
+            expect(f.handler.masterVolume).toBeCloseTo(0.5, 6);
+            f.api.synthesizerVolume = 0.2;
+            expect(f.api.synthesizerVolume).toBe(0.2);
+            expect(f.handler.masterVolume).toBeCloseTo(0.5, 6);
+            f.api.destroy();
+        });
     });
 
-    it('a-handler-attached-later-gets-the-media-volume-and-the-playback-rate', async () => {
-        const f = await createApi(PlayerMode.EnabledExternalMedia, false);
-        f.api.masterVolume = 0.5;
-        f.api.mediaVolume = 0.5;
-        f.api.playbackSpeed = 0.75;
-        f.attachHandler();
-        expect(f.handler.masterVolume).toBeCloseTo(0.25, 6);
-        expect(f.handler.playbackRate).toBeCloseTo(0.75, 6);
-        f.api.destroy();
+    it('a-handler-attached-later-gets-the-media-volume-and-the-playback-rate', () => {
+        return createApi(PlayerMode.EnabledExternalMedia, false).then(f => {
+            f.api.masterVolume = 0.5;
+            f.api.mediaVolume = 0.5;
+            f.api.playbackSpeed = 0.75;
+            f.attachHandler();
+            expect(f.handler.masterVolume).toBeCloseTo(0.25, 6);
+            expect(f.handler.playbackRate).toBeCloseTo(0.75, 6);
+            f.api.destroy();
+        });
     });
 
-    it('synthesizer-switch-reads-the-preset-and-an-explicit-set-before-the-player-exists', async () => {
+    it('synthesizer-switch-reads-the-preset-and-an-explicit-set-before-the-player-exists', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledAutomatic;
@@ -393,15 +400,16 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         expect(api.isMediaEnabled).toBe(true);
         api.isSynthesizerEnabled = false;
 
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.renderScore(ScoreLoader.loadAlphaTex(tex, settings));
-        await rendered.promise;
-        expect(api.actualPlayerMode).toBe(PlayerMode.EnabledSynthesizer);
-        expect(api.isSynthesizerEnabled).toBe(false);
-        const player = api.player;
-        expect(player).not.toBe(null);
-        api.destroy();
+        return rendered.promise.then(() => {
+            expect(api.actualPlayerMode).toBe(PlayerMode.EnabledSynthesizer);
+            expect(api.isSynthesizerEnabled).toBe(false);
+            const player = api.player;
+            expect(player).not.toBe(null);
+            api.destroy();
+        });
     });
 
     it('synthesizer-switch-reads-the-preset-of-the-configured-mode-before-the-player-exists', () => {
@@ -550,8 +558,8 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
 
     async function flush(): Promise<void> {
         for (let i = 0; i < 5; i++) {
-            const turn = new Completion<boolean>();
-            TestPlatform.runLater(() => turn.resolve(true));
+            const turn = Promise.withResolvers<boolean>();
+            setImmediate(() => turn.resolve(true));
             await turn.promise;
         }
     }
@@ -662,7 +670,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const facade = new TestPlatformFacade();
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         // the bars 1 to 3 are one multi-bar rest
         api.renderScore(

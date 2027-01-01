@@ -16,12 +16,10 @@ import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRe
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
-import { Completion } from 'test/Completion';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
-import { TestPlatform } from 'test/TestPlatform';
 
 /**
  * Records where the cursors are placed and moved to.
@@ -85,8 +83,8 @@ class MultiBarRestFixture {
 
     public async flush(): Promise<void> {
         for (let i = 0; i < 5; i++) {
-            const turn = new Completion<boolean>();
-            TestPlatform.runLater(() => turn.resolve(true));
+            const turn = Promise.withResolvers<boolean>();
+            setImmediate(() => turn.resolve(true));
             await turn.promise;
         }
     }
@@ -145,7 +143,7 @@ describe('AlphaTabApiMultiBarRestTests', () => {
     }
 
     async function renderAndWait(api: AlphaTabApiBase<unknown>, action: () => void): Promise<void> {
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         const unsubscribe = api.postRenderFinished.on(() => rendered.resolve(true));
         try {
             action();

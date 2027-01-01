@@ -1,9 +1,9 @@
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Score } from '@coderline/alphatab/model/Score';
-import { PrettyFormat } from 'test/PrettyFormat';
 import { TestPlatform } from 'test/TestPlatform';
 /**
+ * @partial
  * @internal
  */
 export class ComparisonHelpers {
@@ -181,9 +181,7 @@ export class ComparisonHelpers {
         const actualType = typeof actual;
 
         if (actualType !== expectedType) {
-            throw new Error(
-                `Type Mismatch on hierarchy: ${path}, actual<'${actualType}'> != expected<'${expectedType}'>`
-            );
+            throw new Error(`Type Mismatch on hierarchy: ${path}, actual<'${actualType}'> != expected<'${expectedType}'>`);
         }
 
         switch (actualType) {
@@ -206,18 +204,13 @@ export class ComparisonHelpers {
                 break;
             case 'object':
                 if ((actual === null) !== (expected === null)) {
-                    throw new Error(
-                        `Null mismatch on hierarchy: ${path}, actual<'${actual}'> != expected<'${expected}'>`
-                    );
+                    throw new Error(`Null mismatch on hierarchy: ${path}, actual<'${actual}'> != expected<'${expected}'>`);
                 } else if (actual) {
-                    const type = PrettyFormat.collectionType(actual);
-                    if (type !== PrettyFormat.collectionType(expected)) {
-                        throw new Error(
-                            `Type Mismatch on hierarchy: ${path}, actual<'${PrettyFormat.format(actual)}'> != expected<'${PrettyFormat.format(expected)}'>`
-                        );
-                    } else if (type !== 'Map' && type !== '') {
-                        const actualArray = TestPlatform.listOf(actual);
-                        const expectedArray = TestPlatform.listOf(expected);
+                    if (Array.isArray(actual) !== Array.isArray(expected)) {
+                        throw new Error(`IsArray mismatch on hierarchy: ${path}`);
+                    } else if (Array.isArray(actual) && Array.isArray(expected)) {
+                        const actualArray = TestPlatform.typedArrayAsUnknownArray(actual);
+                        const expectedArray = TestPlatform.typedArrayAsUnknownArray(expected);
 
                         if (actualArray.length !== expectedArray.length) {
                             throw new Error(
@@ -234,55 +227,63 @@ export class ComparisonHelpers {
                                 );
                             }
                         }
-                    } else if (type === 'Map') {
-                        const expectedMap = expected as Map<string, unknown>;
-                        const actualMap = actual as Map<string, unknown>;
-
-                        const ignoredKeyLookup: Set<string> = new Set<string>([
-                            'id',
-                            'link',
-                            'hammerpulloriginlink',
-                            'hammerpulldestinationlink',
-                            'tieoriginlink',
-                            'tiedestinationlink',
-                            'sluroriginlink',
-                            'slurdestinationlink',
-                            'slidetargetlink',
-                            'slideoriginlink',
-                            'systemslayout',
-                            'defaultsystemslayout',
-                            'displayscale',
-                            'pertrackdisplaytuning',
-                            'pertrackchorddiagramsontop'
-                        ]);
-                        if (ignoreKeys) {
-                            for (const k of ignoreKeys) {
-                                ignoredKeyLookup.add(k);
-                            }
-                        }
-                        // unset (NaN) numbers are not serialized: a number on one side only is a key mismatch
-                        const actualKeys = Array.from(actualMap.keys()).filter(k => !ignoredKeyLookup.has(k));
-                        const missing = Array.from(expectedMap.keys())
-                            .filter(k => !ignoredKeyLookup.has(k) && !actualMap.has(k))
-                            .join(',');
-                        const added = actualKeys.filter(k => !expectedMap.has(k)).join(',');
-                        if (missing !== '' || added !== '') {
+                    } else if (expected instanceof Map) {
+                        if (!(actual instanceof Map)) {
                             throw new Error(
-                                `Object Keys mismatch on hierarchy: ${path}, missing <'${missing}'>, not expected <'${added}'>`
+                                `Map mismatch on hierarchy: ${path}, actual<'${actual}'> != expected<'${expected}'>`
                             );
                         } else {
-                            for (const key of actualKeys) {
-                                ComparisonHelpers.expectJsonEqual(
-                                    expectedMap.get(key),
-                                    actualMap.get(key),
-                                    `${path}.${key}`,
-                                    ignoreKeys,
-                                    ignorePaths
+                            const expectedMap = expected as Map<string, unknown>;
+                            const actualMap = actual as Map<string, unknown>;
+
+                            const ignoredKeyLookup: Set<string> = new Set<string>([
+                                'id',
+                                'link',
+                                'hammerpulloriginlink',
+                                'hammerpulldestinationlink',
+                                'tieoriginlink',
+                                'tiedestinationlink',
+                                'sluroriginlink',
+                                'slurdestinationlink',
+                                'slidetargetlink',
+                                'slideoriginlink',
+                                'systemslayout',
+                                'defaultsystemslayout',
+                                'displayscale',
+                                'pertrackdisplaytuning',
+                                'pertrackchorddiagramsontop'
+                            ]);
+                            if (ignoreKeys) {
+                                for (const k of ignoreKeys) {
+                                    ignoredKeyLookup.add(k);
+                                }
+                            }
+                            // unset (NaN) numbers are not serialized: a number on one side only is a key mismatch
+                            const expectedKeys = Array.from(expectedMap.keys()).filter(k => !ignoredKeyLookup.has(k));
+                            const actualKeys = Array.from(actualMap.keys()).filter(k => !ignoredKeyLookup.has(k));
+                            expectedKeys.sort((a, b) => a.localeCompare(b));
+                            actualKeys.sort((a, b) => a.localeCompare(b));
+
+                            const actualKeyList = actualKeys.join(',');
+                            const expectedKeyList = expectedKeys.join(',');
+                            if (actualKeyList !== expectedKeyList) {
+                                throw new Error(
+                                    `Object Keys mismatch on hierarchy: ${path}, actual<'${actualKeyList}'> != expected<'${expectedKeyList}'>`
                                 );
+                            } else {
+                                for (const key of actualKeys) {
+                                    ComparisonHelpers.expectJsonEqual(
+                                        expectedMap.get(key),
+                                        actualMap.get(key),
+                                        `${path}.${key}`,
+                                        ignoreKeys,
+                                        ignorePaths
+                                    );
+                                }
                             }
                         }
                     } else {
-                        throw new Error(`Cannot compare unknown object types on path ${path}`);
+                        ComparisonHelpers.compareObjects(expected, actual, path, ignoreKeys);
                     }
                 }
                 break;
@@ -295,11 +296,22 @@ export class ComparisonHelpers {
                 break;
             case 'undefined':
                 if (actual !== expected) {
-                    throw new Error(
-                        `null mismatch on hierarchy: ${path}, actual<'${actual}'> != expected<'${expected}'>`
-                    );
+                    throw new Error(`null mismatch on hierarchy: ${path}, actual<'${actual}'> != expected<'${expected}'>`);
                 }
                 break;
         }
+    }
+
+    /**
+     * @target web
+     * @partial
+     */
+    public static compareObjects(
+        _expected: unknown,
+        _actual: unknown,
+        path: string,
+        _ignoreKeys: string[] | null
+    ): boolean {
+        throw new Error(`Cannot compare unknown object types on path ${path}`);
     }
 }

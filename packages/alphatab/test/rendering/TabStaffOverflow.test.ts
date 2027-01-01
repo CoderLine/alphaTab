@@ -3,6 +3,7 @@
  * outer strings stick out of the staff and the staff must reserve the space for them,
  * otherwise content of adjacent staves can collide.
  */
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -30,11 +31,8 @@ class TabStaffOverflowHelper {
         platform.host.width = 1300;
         const api = TestUiFacade.createTestApi(platform, settings);
         try {
-            await VisualTestHelper.render(
-                api,
-                score,
-                score.tracks.map(t => t.index),
-                () => {
+            await new Promise<void>((resolve, reject) => {
+                api.renderer.postRenderFinished.on(() => {
                     const inner = (api.renderer as unknown as ScoreRendererWrapper)
                         .instance as unknown as ScoreRenderer;
                     const staves: RenderStaff[] = [];
@@ -47,10 +45,22 @@ class TabStaffOverflowHelper {
                             }
                         }
                     }
-                    check(staves);
-                    return true;
-                }
-            );
+                    try {
+                        check(staves);
+                        resolve();
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+                api.error.on(e => {
+                    reject(new AlphaTabError(AlphaTabErrorType.General, `Failed to render (${e.message})`, e));
+                });
+                api.renderScore(
+                    score,
+                    score.tracks.map(t => t.index)
+                );
+                setTimeout(() => reject(new Error('render timed out')), 10000);
+            });
         } finally {
             api.destroy();
         }

@@ -64,17 +64,36 @@ internal class TypeHelper {
          * `new Promise(executor)`: the executor runs synchronously, and an exception it throws
          * rejects the returned deferred.
          */
+        @JvmName("createPromiseWithValue")
         public fun <T> createPromise(action: (resolve: (T) -> Unit, reject: (Any) -> Unit) -> Unit): kotlinx.coroutines.Deferred<T> {
             val d = CompletableDeferred<T>()
+            runExecutor(d) { reject -> action({ d.complete(it) }, reject) }
+            return d
+        }
+
+        public fun createPromise(action: (resolve: () -> Unit, reject: (Any) -> Unit) -> Unit): kotlinx.coroutines.Deferred<Unit> {
+            val d = CompletableDeferred<Unit>()
+            runExecutor(d) { reject -> action({ d.complete(Unit) }, reject) }
+            return d
+        }
+
+        private fun <T> runExecutor(d: CompletableDeferred<T>, executor: (reject: (Any) -> Unit) -> Unit) {
             val reject: (Any) -> Unit = {
-                d.completeExceptionally(it as? Throwable ?: Error("Promise rejected with: $it"))
+                when (it) {
+                    is alphaTab.core.ecmaScript.Error -> {
+                        d.completeExceptionally(it)
+                    }
+
+                    else -> {
+                        d.completeExceptionally(alphaTab.core.ecmaScript.Error("Promise rejected with: $it"))
+                    }
+                }
             }
             try {
-                action({ d.complete(it) }, reject)
+                executor(reject)
             } catch (e: Throwable) {
                 d.completeExceptionally(e)
             }
-            return d
         }
 
         fun unknownToNumber(v: Any?): Double = when (v) {

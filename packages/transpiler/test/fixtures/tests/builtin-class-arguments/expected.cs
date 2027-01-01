@@ -10,43 +10,15 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
+    [AlphaTab.Test.TestClass("BuiltinClassArguments")]
     public class BuiltinClassArguments
     {
-        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "passes lib classes as types")]
+        [AlphaTab.Test.TestMethod("passes lib classes as types")]
         public void PassesLibClassesAsTypes()
         {
-            AlphaTab.TestGlobals.StartTest("BuiltinClassArguments > passes lib classes as types", "");
             AlphaTab.Core.EcmaScript.Int16Array samples = new AlphaTab.Core.EcmaScript.Int16Array(4);
-            AlphaTab.TestGlobals.Expect(samples).ToBeInstanceOf(typeof(AlphaTab.Core.EcmaScript.Int16Array));
-            AlphaTab.TestGlobals.Expect(() => samples.Subarray(0, 1)).Not().ToThrow(typeof(AlphaTab.Core.EcmaScript.RangeError));
-        }
-        
-        
-    }
-    
-    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
-    public class UnknownValues
-    {
-        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "types a list for an unknown value")]
-        public void TypesAListForAnUnknownValue()
-        {
-            AlphaTab.TestGlobals.StartTest("UnknownValues > types a list for an unknown value", "");
-            System.Collections.IList values = new AlphaTab.Collections.List<object?>{
-                new AlphaTab.Collections.List<double>{
-                    1, 2}
-                , new AlphaTab.Collections.List<string>{
-                    "a"}
-            }
-            ;
-            object? list = new AlphaTab.Collections.List<double>{
-                1.5}
-            ;
-            AlphaTab.TestGlobals.Expect(list).Not().ToBe(values);
-            object? set = new AlphaTab.Core.EcmaScript.Set<double>(new double[]{
-                1}
-            );
-            AlphaTab.TestGlobals.Expect(set is AlphaTab.Core.EcmaScript.Set).ToBe(true);
+            TestGlobals.Expect(samples).ToBeInstanceOf(typeof(AlphaTab.Core.EcmaScript.Int16Array));
+            TestGlobals.Expect(() => samples.Subarray(0, 1)).Not().ToThrow(typeof(AlphaTab.Core.EcmaScript.RangeError));
         }
         
         

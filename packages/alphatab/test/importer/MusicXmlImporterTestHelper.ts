@@ -61,7 +61,7 @@ export class MusicXmlImporterTestHelper {
 
             ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, `<${file}>`, null);
         } catch (e) {
-            throw new Error(`${file}: ${(e as Error).message}`);
+            throw new Error((e as Error).message + (e as Error).stack);
         }
 
         if (render) {

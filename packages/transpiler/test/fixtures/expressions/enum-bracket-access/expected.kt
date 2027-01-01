@@ -80,7 +80,7 @@ public class EnumBracketAccess
     
     /**
      */
-    public fun parse(s: String): alphaTab.Direction?{
+    public fun parse(s: String): alphaTab.Direction{
         return alphaTab.core.Enums.byName<alphaTab.Direction>(s.toString(), alphaTab.Direction)
     }
     

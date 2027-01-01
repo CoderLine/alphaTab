@@ -1,1 +1,0 @@
-input.ts:4:24: A test that waits for a promise is an async function

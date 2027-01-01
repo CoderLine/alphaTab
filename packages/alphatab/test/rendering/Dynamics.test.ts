@@ -32,7 +32,7 @@ describe('DynamicsTests', () => {
             score.tracks.map(t => t.index)
         );
 
-        const result: [number, string][] = [];
+        const result: string[] = [];
         for (const system of renderer.layout!.systems) {
             for (const staff of system.allStaves) {
                 for (const bar of staff.barRenderers) {
@@ -41,19 +41,17 @@ describe('DynamicsTests', () => {
                             for (const glyph of band.glyphs) {
                                 const beat = glyph.beat!;
                                 const s = beat.voice.bar.staff;
-                                const voice = (s.track.index * 10 + s.index) * 10 + beat.voice.index;
-                                result.push([
-                                    (voice * 1000 + beat.voice.bar.index) * 1000 + beat.index,
+                                result.push(
                                     `${s.track.index + 1}.${s.index + 1}.${beat.voice.index + 1} ${beat.voice.bar.index + 1}.${beat.index + 1} ${DynamicValue[beat.dynamics]}`
-                                ]);
+                                );
                             }
                         }
                     }
                 }
             }
         }
-        result.sort((a, b) => a[0] - b[0]);
-        return result.map(r => r[1]);
+        result.sort((a, b) => a.localeCompare(b));
+        return result;
     }
 
     /**

@@ -2,6 +2,7 @@
  * Integration tests for skyline lifecycle through resize / restructure flows.
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -109,10 +110,23 @@ class SkylineResizeFlowHelper {
 
         let captured: StaffSkylineResizeSnapshot[] = [];
         try {
-            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-            await VisualTestHelper.render(api, renderScore, [0], () => {
-                captured = SkylineResizeFlowHelper.captureSnapshot(api);
-                return true;
+            await new Promise<void>((resolve, reject) => {
+                api.renderer.postRenderFinished.on(() => {
+                    captured = SkylineResizeFlowHelper.captureSnapshot(api);
+                    resolve();
+                });
+                api.error.on(e => {
+                    reject(
+                        new AlphaTabError(
+                            AlphaTabErrorType.General,
+                            `Failed to render skyline harness score (${e.message} ${e.stack})`,
+                            e
+                        )
+                    );
+                });
+                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+                api.renderScore(renderScore, [0]);
+                setTimeout(() => reject(new Error('skyline render harness timed out')), 5000);
             });
         } finally {
             api.destroy();
@@ -143,19 +157,32 @@ class SkylineResizeFlowHelper {
         let isInitialPhase = true;
 
         try {
-            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-            await VisualTestHelper.render(api, renderScore, [0], () => {
-                if (isInitialPhase) {
-                    initialSnap = SkylineResizeFlowHelper.captureSnapshot(api);
-                    isInitialPhase = false;
-                    platform.beginInvoke(() => {
-                        platform.host.width = targetWidth;
-                        api.triggerResize();
-                    });
-                    return false;
-                }
-                resizedSnap = SkylineResizeFlowHelper.captureSnapshot(api);
-                return true;
+            await new Promise<void>((resolve, reject) => {
+                api.renderer.postRenderFinished.on(() => {
+                    if (isInitialPhase) {
+                        initialSnap = SkylineResizeFlowHelper.captureSnapshot(api);
+                        isInitialPhase = false;
+                        setTimeout(() => {
+                            platform.host.width = targetWidth;
+                            api.triggerResize();
+                        }, 0);
+                    } else {
+                        resizedSnap = SkylineResizeFlowHelper.captureSnapshot(api);
+                        resolve();
+                    }
+                });
+                api.error.on(e => {
+                    reject(
+                        new AlphaTabError(
+                            AlphaTabErrorType.General,
+                            `Failed to render skyline harness score (${e.message} ${e.stack})`,
+                            e
+                        )
+                    );
+                });
+                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+                api.renderScore(renderScore, [0]);
+                setTimeout(() => reject(new Error('skyline resize harness timed out')), 10000);
             });
         } finally {
             api.destroy();
@@ -173,7 +200,12 @@ class SkylineResizeFlowHelper {
     public static envelopesByStaff(snapshot: StaffSkylineResizeSnapshot[]): Map<string, UpDownArrays> {
         const byStaff = new Map<string, UpDownArrays>();
         const ordered = snapshot.slice();
-        ordered.sort((a, b) => a.systemIndex - b.systemIndex);
+        ordered.sort((a, b) => {
+            if (a.staffKey !== b.staffKey) {
+                return a.staffKey.localeCompare(b.staffKey);
+            }
+            return a.systemIndex - b.systemIndex;
+        });
         for (const s of ordered) {
             if (!byStaff.has(s.staffKey)) {
                 const empty: UpDownArrays = { up: [], down: [] };

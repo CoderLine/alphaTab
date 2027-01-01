@@ -1,13 +1,101 @@
 package alphaTab.io
 
+import alphaTab.AlphaTabError
+import alphaTab.AlphaTabErrorType
 import alphaTab.collections.Map
+import kotlin.jvm.JvmName
 
-internal object JsonHelperPartials {
-    @Suppress("UNCHECKED_CAST")
-    fun _asMap(value: Any?): Map<String, Any?>? = when (value) {
-        // the keys of our own serialization are always texts
-        is Map<*, *> -> value as Map<String, Any?>
-        is kotlin.collections.Map<*, *> -> Map<String, Any?>().also { for ((k, v) in value) it.set(k.toString(), v) }
-        else -> null
+internal open class JsonHelperPartials {
+    companion object {
+        @JvmName("forEachBool")
+        public fun forEach(o: Any?, func: (v: Any?, k: String) -> Boolean) {
+            if (o is Map<*, *>) {
+                for (kvp in o) {
+                    func(kvp.value, (kvp.key!!) as String)
+                }
+            }
+        }
+
+        public fun forEach(o: Any?, func: (v: Any?, k: String) -> Unit) {
+            if (o is Map<*, *>) {
+                for (kvp in o) {
+                    func(kvp.value, (kvp.key!!) as String)
+                }
+            }
+        }
+
+        public fun getValue(o: Any?, k: String): Any? {
+            if (o is Map<*, *>) {
+                // NOTE: We know that we only have Map<String, Any?> in our serialization
+                // handling. we need this cast to satisfy Kotlin type checks.
+                @Suppress("UNCHECKED_CAST") val unsafeMap = o as Map<String, Any?>
+                return if (unsafeMap.has(k)) unsafeMap.get(k) else null
+            }
+
+            return null
+        }
+
+
+        public fun <T : Enum<T>> parseEnum(value: String, values: Array<T>): T? {
+            val valueInt = alphaTab.core.Numbers.parseInt(value, 10.0)
+            val isNaN = valueInt.isNaN()
+            val valueLower = value.lowercase()
+            for (e in values) {
+                if (valueLower.equals(e.name, true) ||
+                    (!isNaN && e is alphaTab.core.IAlphaTabEnum && e.value == valueInt.toInt())
+                ) {
+                    return e
+                }
+            }
+            return null
+        }
+
+        public fun <T : Enum<T>> parseEnum(value: Int, values: Array<T>): T? {
+            for (e in values) {
+                if (e is alphaTab.core.IAlphaTabEnum && e.value == value) {
+                    return e
+                }
+            }
+            return null
+        }
+
+        public fun <T : Enum<T>> parseEnumExact(value: Int, values: Array<T>): T? {
+            for (e in values) {
+                if (e is alphaTab.core.IAlphaTabEnum && e.value == value) {
+                    return e
+                }
+            }
+            return null
+        }
+
+        public inline fun <reified T : Enum<T>> parseEnumExact(
+            value: String,
+            @Suppress("UNUSED_PARAMETER") type: Any?
+        ): T? {
+            for (e in enumValues<T>()) {
+                if (value.equals(e.name, true)) {
+                    return e
+                }
+            }
+
+            return null
+        }
+
+        public inline fun <reified T : Enum<T>> parseEnum(
+            value: Any?,
+            @Suppress("UNUSED_PARAMETER") type: Any?
+        ): T? {
+            return when (value) {
+                null -> null
+                is T -> value
+                is String -> parseEnum(value, enumValues<T>())
+                is Double -> parseEnum(value.toInt(), enumValues<T>())
+                is Int -> parseEnum(value, enumValues<T>())
+                else -> throw AlphaTabError(
+                    AlphaTabErrorType.Format,
+                    "Could not parse enum value '$value' [(${value::class.simpleName}"
+                )
+            }
+        }
     }
 }

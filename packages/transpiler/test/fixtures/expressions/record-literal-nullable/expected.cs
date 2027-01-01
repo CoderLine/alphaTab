@@ -10,7 +10,7 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    public class TickRange
+    public class TickRange: AlphaTab.Core.IRecord
     {
         public double StartTick
         {

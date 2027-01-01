@@ -63,167 +63,175 @@ describe('SeekTimeAxesTests', () => {
         }
     }
 
-    async function testApiSeekByTick(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.play();
-        // bar 1.5: song time 3000 ms, media 3000 + 0.5 * 4000 (bar 1 at half tempo)
-        rig.player.tickPosition = 5760;
-        expect(rig.player.tickPosition).toBe(5760);
-        expect(rig.player.timePosition).toBeCloseTo(SeekAxesTestMap.songTimeOfTick(5760), 6);
-        expect(SeekAxesTestMap.mediaOfTick(5760)).toBe(5000);
-        if (rig.hasMedia) {
+    function testApiSeekByTick(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            // bar 1.5: song time 3000 ms, media 3000 + 0.5 * 4000 (bar 1 at half tempo)
+            rig.player.tickPosition = 5760;
+            expect(rig.player.tickPosition).toBe(5760);
+            expect(rig.player.timePosition).toBeCloseTo(SeekAxesTestMap.songTimeOfTick(5760), 6);
+            expect(SeekAxesTestMap.mediaOfTick(5760)).toBe(5000);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, 5000);
+            }
+            expectSynthesizerAt(rig, 5760);
+            rig.player.destroy();
+        });
+    }
+
+    function testApiSeekByTime(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            // song time 9000 ms at 120 BPM is bar 4.5 (tick 17280), media 7000 + 2.5 * 2000
+            rig.player.timePosition = 9000;
+            expect(rig.player.tickPosition).toBe(17280);
+            expect(rig.player.timePosition).toBeCloseTo(9000, 6);
+            expect(SeekAxesTestMap.mediaOfTick(17280)).toBe(12000);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, 12000);
+            }
+            expectSynthesizerAt(rig, 17280);
+            rig.player.destroy();
+        });
+    }
+
+    function testMediaSeek(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            rig.advanceMedia(500);
+            const from = rig.reports.length;
+            // media 6000 ms lies in bar 1 at half tempo: 0.75 of the bar, tick 6720
+            rig.reportMedia(6000);
+            const tick = SeekAxesTestMap.tickOfMedia(6000);
+            expect(tick).toBe(6720);
+            expect(rig.player.tickPosition).toBeCloseTo(tick, 6);
+            expect(rig.player.timePosition).toBeCloseTo(SeekAxesTestMap.songTimeOfTick(6720), 6);
+            const seeks = rig.reports.slice(from).filter((r: SeekAxesTestReport) => r.isSeek);
+            expect(seeks.length).toBe(1);
+            expect(seeks[0].tick).toBeCloseTo(6720, 6);
+            expectSynthesizerAt(rig, 6720);
+            // and back: media 1500 ms is bar 0.25 at the song tempo after the 1000 ms lead-in
+            rig.reportMedia(1500);
+            expect(rig.player.tickPosition).toBeCloseTo(SeekAxesTestMap.tickOfMedia(1500), 6);
+            expect(SeekAxesTestMap.tickOfMedia(1500)).toBe(960);
+            expectSynthesizerAt(rig, 960);
+            rig.player.destroy();
+        });
+    }
+
+    function testSeekWhileDetached(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            rig.advanceMedia(500);
+            const pauses = rig.mediaPauses;
+            rig.switchMedia(false);
+            expect(rig.mediaPauses).toBe(pauses + 1);
+            const seeksBefore = rig.seekTimes.length;
+            rig.player.tickPosition = 5760;
+            // a detached media is not sent anywhere, and its times are ignored
+            expect(rig.seekTimes.length).toBe(seeksBefore);
+            rig.reportMedia(14000);
+            expect(rig.player.tickPosition).toBe(5760);
+            const from = rig.reports.length;
+            const plays = rig.mediaPlays;
+            rig.switchMedia(true);
+            // attaching sends the media to the mapped time of the position, which stays
+            expectMediaAt(rig, SeekAxesTestMap.mediaOfTick(5760));
+            expect(rig.player.tickPosition).toBe(5760);
+            expect(rig.reports.slice(from).filter((r: SeekAxesTestReport) => r.isSeek).length).toBe(0);
+            expect(rig.mediaPlays).toBe(plays + 1);
+            // the media moves the position again from there: 1000 media ms at half tempo
+            rig.reportMedia(6000);
+            expect(rig.player.tickPosition).toBeCloseTo(6720, 6);
+            rig.player.destroy();
+        });
+    }
+
+    function testLoopAndRangeStart(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            const range = new PlaybackRange();
+            range.startTick = 5760;
+            range.endTick = 11520;
+            rig.player.playbackRange = range;
+            rig.player.isLooping = true;
+            rig.player.play();
+            // the range start, bar 1.5
+            expect(rig.player.tickPosition).toBe(5760);
             expectMediaAt(rig, 5000);
-        }
-        expectSynthesizerAt(rig, 5760);
-        rig.player.destroy();
-    }
-
-    async function testApiSeekByTime(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.play();
-        // song time 9000 ms at 120 BPM is bar 4.5 (tick 17280), media 7000 + 2.5 * 2000
-        rig.player.timePosition = 9000;
-        expect(rig.player.tickPosition).toBe(17280);
-        expect(rig.player.timePosition).toBeCloseTo(9000, 6);
-        expect(SeekAxesTestMap.mediaOfTick(17280)).toBe(12000);
-        if (rig.hasMedia) {
-            expectMediaAt(rig, 12000);
-        }
-        expectSynthesizerAt(rig, 17280);
-        rig.player.destroy();
-    }
-
-    async function testMediaSeek(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.play();
-        rig.advanceMedia(500);
-        const from = rig.reports.length;
-        // media 6000 ms lies in bar 1 at half tempo: 0.75 of the bar, tick 6720
-        rig.reportMedia(6000);
-        const tick = SeekAxesTestMap.tickOfMedia(6000);
-        expect(tick).toBe(6720);
-        expect(rig.player.tickPosition).toBeCloseTo(tick, 6);
-        expect(rig.player.timePosition).toBeCloseTo(SeekAxesTestMap.songTimeOfTick(6720), 6);
-        const seeks = rig.reports.slice(from).filter((r: SeekAxesTestReport) => r.isSeek);
-        expect(seeks.length).toBe(1);
-        expect(seeks[0].tick).toBeCloseTo(6720, 6);
-        expectSynthesizerAt(rig, 6720);
-        // and back: media 1500 ms is bar 0.25 at the song tempo after the 1000 ms lead-in
-        rig.reportMedia(1500);
-        expect(rig.player.tickPosition).toBeCloseTo(SeekAxesTestMap.tickOfMedia(1500), 6);
-        expect(SeekAxesTestMap.tickOfMedia(1500)).toBe(960);
-        expectSynthesizerAt(rig, 960);
-        rig.player.destroy();
-    }
-
-    async function testSeekWhileDetached(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.play();
-        rig.advanceMedia(500);
-        const pauses = rig.mediaPauses;
-        rig.switchMedia(false);
-        expect(rig.mediaPauses).toBe(pauses + 1);
-        const seeksBefore = rig.seekTimes.length;
-        rig.player.tickPosition = 5760;
-        // a detached media is not sent anywhere, and its times are ignored
-        expect(rig.seekTimes.length).toBe(seeksBefore);
-        rig.reportMedia(14000);
-        expect(rig.player.tickPosition).toBe(5760);
-        const from = rig.reports.length;
-        const plays = rig.mediaPlays;
-        rig.switchMedia(true);
-        // attaching sends the media to the mapped time of the position, which stays
-        expectMediaAt(rig, SeekAxesTestMap.mediaOfTick(5760));
-        expect(rig.player.tickPosition).toBe(5760);
-        expect(rig.reports.slice(from).filter((r: SeekAxesTestReport) => r.isSeek).length).toBe(0);
-        expect(rig.mediaPlays).toBe(plays + 1);
-        // the media moves the position again from there: 1000 media ms at half tempo
-        rig.reportMedia(6000);
-        expect(rig.player.tickPosition).toBeCloseTo(6720, 6);
-        rig.player.destroy();
-    }
-
-    async function testLoopAndRangeStart(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        const range = new PlaybackRange();
-        range.startTick = 5760;
-        range.endTick = 11520;
-        rig.player.playbackRange = range;
-        rig.player.isLooping = true;
-        rig.player.play();
-        // the range start, bar 1.5
-        expect(rig.player.tickPosition).toBe(5760);
-        expectMediaAt(rig, 5000);
-        // the range end, bar 3: media 9000; past it the loop restarts at the range start
-        expect(SeekAxesTestMap.mediaOfTick(11520)).toBe(9000);
-        const seeks = rig.seekTimes.length;
-        rig.reportMedia(8000);
-        rig.reportMedia(9020);
-        expect(rig.seekTimes.length).toBe(seeks + 1);
-        expectMediaAt(rig, 5000);
-        expect(rig.player.tickPosition).toBe(5760);
-        rig.player.destroy();
+            // the range end, bar 3: media 9000; past it the loop restarts at the range start
+            expect(SeekAxesTestMap.mediaOfTick(11520)).toBe(9000);
+            const seeks = rig.seekTimes.length;
+            rig.reportMedia(8000);
+            rig.reportMedia(9020);
+            expect(rig.seekTimes.length).toBe(seeks + 1);
+            expectMediaAt(rig, 5000);
+            expect(rig.player.tickPosition).toBe(5760);
+            rig.player.destroy();
+        });
     }
 
     /** A position set in `midiLoaded` of a reload survives the backing track and sync points loaded after it. */
-    async function testMidiLoadedPositionSurvivesReload(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        let reloading = false;
-        rig.player.midiLoaded.on(() => {
-            if (reloading) {
-                rig.player.tickPosition = 5760;
+    function testMidiLoadedPositionSurvivesReload(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            let reloading = false;
+            rig.player.midiLoaded.on(() => {
+                if (reloading) {
+                    rig.player.tickPosition = 5760;
+                }
+            });
+            reloading = true;
+            rig.reload();
+            reloading = false;
+            expect(rig.player.tickPosition).toBe(5760);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, 5000);
             }
+            expectSynthesizerAt(rig, 5760);
+            rig.player.destroy();
         });
-        reloading = true;
-        rig.reload();
-        reloading = false;
-        expect(rig.player.tickPosition).toBe(5760);
-        if (rig.hasMedia) {
-            expectMediaAt(rig, 5000);
-        }
-        expectSynthesizerAt(rig, 5760);
-        rig.player.destroy();
     }
 
     /**
      * Sync points changed while the media plays: the media keeps its time and the position moves to
      * the tick of that time on the new axis; a synthesizer playing with the media keeps its line.
      */
-    async function testSyncPointChangeWhilePlaying(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.play();
-        rig.advanceMedia(500);
-        expect(rig.mediaTime).toBe(1500);
-        expect(rig.player.tickPosition).toBeCloseTo(960, 6);
-        const seeks = rig.seekTimes.length;
-        const lines = rig.renderer !== null ? rig.renderer.sentOf('alphasynth.mediaLine').length : 0;
-        rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
-        expect(rig.seekTimes.length).toBe(seeks);
-        // media 1500 ms is 1000 ms after the shifted bar 0 at 500 ms: half a bar
-        expect(rig.player.tickPosition).toBeCloseTo(1920, 6);
-        if (rig.renderer !== null) {
-            expect(rig.renderer.sentOf('alphasynth.mediaLine').length).toBe(lines);
-            const sent = rig.renderer.sentOf('alphasynth.updateSyncPoints');
-            const last = sent[sent.length - 1];
-            if (last.cmd === 'alphasynth.updateSyncPoints') {
-                expect(last.syncPoints[0].syncTime).toBe(500);
+    function testSyncPointChangeWhilePlaying(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            rig.advanceMedia(500);
+            expect(rig.mediaTime).toBe(1500);
+            expect(rig.player.tickPosition).toBeCloseTo(960, 6);
+            const seeks = rig.seekTimes.length;
+            const lines = rig.renderer !== null ? rig.renderer.sentOf('alphasynth.mediaLine').length : 0;
+            rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
+            expect(rig.seekTimes.length).toBe(seeks);
+            // media 1500 ms is 1000 ms after the shifted bar 0 at 500 ms: half a bar
+            expect(rig.player.tickPosition).toBeCloseTo(1920, 6);
+            if (rig.renderer !== null) {
+                expect(rig.renderer.sentOf('alphasynth.mediaLine').length).toBe(lines);
+                const sent = rig.renderer.sentOf('alphasynth.updateSyncPoints');
+                const last = sent[sent.length - 1];
+                if (last.cmd === 'alphasynth.updateSyncPoints') {
+                    expect(last.syncPoints[0].syncTime).toBe(500);
+                }
             }
-        }
-        rig.advanceMedia(500);
-        expect(rig.player.tickPosition).toBeCloseTo(2880, 6);
-        rig.player.destroy();
+            rig.advanceMedia(500);
+            expect(rig.player.tickPosition).toBeCloseTo(2880, 6);
+            rig.player.destroy();
+        });
     }
 
     /** Sync points changed while paused: the tick stays and the media is sent to its new media time. */
-    async function testSyncPointChangeWhilePaused(mode: PlayerMode): Promise<void> {
-        const rig = await SeekAxesTestRig.create(mode);
-        rig.player.tickPosition = 5760;
-        rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
-        expect(rig.player.tickPosition).toBe(5760);
-        if (rig.hasMedia) {
-            expectMediaAt(rig, SeekAxesTestMap.mediaOfTick(5760) - 500);
-        }
-        rig.player.destroy();
+    function testSyncPointChangeWhilePaused(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.tickPosition = 5760;
+            rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
+            expect(rig.player.tickPosition).toBe(5760);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, SeekAxesTestMap.mediaOfTick(5760) - 500);
+            }
+            rig.player.destroy();
+        });
     }
 
     it('mode-3-sync-point-change-while-playing-keeps-the-media-time', () =>
@@ -259,18 +267,19 @@ describe('SeekTimeAxesTests', () => {
 
     it('mode-2-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledSynthesizer));
     it('mode-2-api-seek-by-time', () => testApiSeekByTime(PlayerMode.EnabledSynthesizer));
-    it('mode-2-plays-along-the-sync-points-after-a-seek', async () => {
-        const rig = await SeekAxesTestRig.create(PlayerMode.EnabledSynthesizer);
-        rig.player.tickPosition = 5760;
-        rig.player.play();
-        rig.renderer!.play(1000);
-        // 1000 ms of time axis from media 5000 reach media 6000: tick 6720 at half tempo (score
-        // tempo: 7680), within the 50 ms report window of 0.96 ticks per axis millisecond
-        expect(rig.player.tickPosition).toBeGreaterThanOrEqual(6720 - 48);
-        expect(rig.player.tickPosition).toBeLessThanOrEqual(6720 + 1);
-        const syncPoints = rig.renderer!.sentOf('alphasynth.updateSyncPoints');
-        expect(syncPoints.length).toBeGreaterThan(0);
-        rig.player.destroy();
+    it('mode-2-plays-along-the-sync-points-after-a-seek', () => {
+        return SeekAxesTestRig.create(PlayerMode.EnabledSynthesizer).then(rig => {
+            rig.player.tickPosition = 5760;
+            rig.player.play();
+            rig.renderer!.play(1000);
+            // 1000 ms of time axis from media 5000 reach media 6000: tick 6720 at half tempo (score
+            // tempo: 7680), within the 50 ms report window of 0.96 ticks per axis millisecond
+            expect(rig.player.tickPosition).toBeGreaterThanOrEqual(6720 - 48);
+            expect(rig.player.tickPosition).toBeLessThanOrEqual(6720 + 1);
+            const syncPoints = rig.renderer!.sentOf('alphasynth.updateSyncPoints');
+            expect(syncPoints.length).toBeGreaterThan(0);
+            rig.player.destroy();
+        });
     });
 
     it('mode-3-seeks-on-the-tick-cache-with-tempo-change-after-the-last-sync-point', () => {
@@ -525,7 +534,7 @@ class SeekAxesTestRig {
         }
     }
 
-    public static async create(mode: PlayerMode): Promise<SeekAxesTestRig> {
+    public static create(mode: PlayerMode): Promise<SeekAxesTestRig> {
         const rig = new SeekAxesTestRig(mode);
         const score = ScoreLoader.loadAlphaTex(
             '\\tempo 120 . C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4'
@@ -546,13 +555,14 @@ class SeekAxesTestRig {
             mode === PlayerMode.EnabledBackingTrackWithSynthesizer ||
             mode === PlayerMode.EnabledExternalMediaWithSynthesizer;
         if (!withSynthesizer) {
-            return rig;
+            return Promise.resolve(rig);
         }
-        const data = await TestPlatform.loadFile('test-data/audio/default.sf2');
-        rig.player.loadSoundFont(data, false);
-        rig.renderer!.runPending();
-        rig.reports.splice(0, rig.reports.length);
-        return rig;
+        return TestPlatform.loadFile('test-data/audio/default.sf2').then(data => {
+            rig.player.loadSoundFont(data, false);
+            rig.renderer!.runPending();
+            rig.reports.splice(0, rig.reports.length);
+            return rig;
+        });
     }
 
     /** Loads the song, the backing track and the sync points in the order of the API's MIDI generation. */

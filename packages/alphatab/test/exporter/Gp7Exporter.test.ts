@@ -187,7 +187,7 @@ describe('Gp7ExporterTest', () => {
     const roundTripExtensions = ['.gp3', '.gp4', '.gp5', '.gpx', '.gp'];
 
     async function testRoundTripFolderEqual(name: string, ignoreKeys: string[] | null = null): Promise<void> {
-        const files: string[] = TestPlatform.listDirectory(`test-data/${name}`);
+        const files: string[] = await TestPlatform.listDirectory(`test-data/${name}`);
         for (const file of files) {
             if (roundTripExtensions.some(e => file.endsWith(e))) {
                 await testRoundTripEqual(`${name}/${file}`, ignoreKeys);
@@ -1994,7 +1994,7 @@ describe('Gp7ExporterTest', () => {
 
         const expected = await TestPlatform.loadFileAsString('test-data/exporter/articulations.source');
         if (expected !== sourceCode) {
-            TestPlatform.saveFileAsString('test-data/exporter/articulations.source.new', sourceCode);
+            await TestPlatform.saveFileAsString('test-data/exporter/articulations.source.new', sourceCode);
             throw new Error('Articulations have changed, update the PercussionMapper and update the snapshot file');
         }
     });
@@ -2151,7 +2151,7 @@ describe('Gp7ExporterTest', () => {
 
         const expected = await TestPlatform.loadFileAsString('test-data/exporter/soundmapper.source');
         if (expected !== sourceCode) {
-            TestPlatform.saveFileAsString('test-data/exporter/soundmapper.source.new', sourceCode);
+            await TestPlatform.saveFileAsString('test-data/exporter/soundmapper.source.new', sourceCode);
             throw new Error('RSE instrument set has, update the GpifSoundMapper and update the snapshot file');
         }
     });
@@ -2240,7 +2240,7 @@ describe('Gp7ExporterTest', () => {
 
         expect(actualInstrumentSet.elements.length).toBe(expectedInstrumentSet.elements.length);
 
-        // TestPlatform.saveFile('test-data/exporter/articulations.exported.gp', exported);
+        // await TestPlatform.saveFile('test-data/exporter/articulations.exported.gp', exported);
     });
 
     it('articulation-names-roundtrip', async () => {

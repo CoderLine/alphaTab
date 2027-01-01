@@ -27,7 +27,6 @@ import { Settings } from '@coderline/alphatab/Settings';
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
-import { Completion } from 'test/Completion';
 import {
     type FlatMidiEvent,
     FlatMidiEventGenerator,
@@ -1545,7 +1544,7 @@ describe('MidiTickLookupTest', () => {
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         const api = TestUiFacade.createTestApi(facade, settings);
 
-        const promise = new Completion<Score>();
+        const promise = Promise.withResolvers<Score>();
         api.postRenderFinished.on(() => {
             promise.resolve(score);
         });

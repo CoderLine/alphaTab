@@ -283,7 +283,7 @@ export class SfSpecTestRunner {
             1,
             'Default modulator #1: velocity→InitialAttenuation (concave negative)',
             passed,
-            passed ? 'ok' : `v=127 output ${outMax} should be >2× v=1 output ${outMin}`
+            passed ? 'ok' : `v=127 output ${outMax.toFixed(4)} should be >2× v=1 output ${outMin.toFixed(4)}`
         );
     }
 
@@ -316,7 +316,7 @@ export class SfSpecTestRunner {
             2,
             'Default modulator #2: velocity→InitialFilterFc (linear negative −2400)',
             passed,
-            passed ? 'ok' : `v=127 output ${outHigh} should be ≥ v=1 output ${outLow}`
+            passed ? 'ok' : `v=127 output ${outHigh.toFixed(4)} should be ≥ v=1 output ${outLow.toFixed(4)}`
         );
     }
 
@@ -386,7 +386,7 @@ export class SfSpecTestRunner {
             5,
             'Default modulator #5: CC7=127 full volume, CC7=0 near-silent (960 cB)',
             passed,
-            passed ? 'ok' : `CC7=127 output ${outFull} should be >10× CC7=0 output ${outSilent}`
+            passed ? 'ok' : `CC7=127 output ${outFull.toFixed(4)} should be >10× CC7=0 output ${outSilent.toFixed(4)}`
         );
     }
 
@@ -450,7 +450,7 @@ export class SfSpecTestRunner {
             passed,
             passed
                 ? 'ok'
-                : `CC10=0 L=${leftL} R=${leftR}; CC10=127 L=${rightL} R=${rightR}`
+                : `CC10=0 L=${leftL.toFixed(3)} R=${leftR.toFixed(3)}; CC10=127 L=${rightL.toFixed(3)} R=${rightR.toFixed(3)}`
         );
     }
 
@@ -479,7 +479,7 @@ export class SfSpecTestRunner {
             7,
             'Default modulator #7: CC11=127 full, CC11=0 near-silent (960 cB)',
             passed,
-            passed ? 'ok' : `CC11=127 output ${outFull} should be >10× CC11=0 output ${outSilent}`
+            passed ? 'ok' : `CC11=127 output ${outFull.toFixed(4)} should be >10× CC11=0 output ${outSilent.toFixed(4)}`
         );
     }
 
@@ -507,7 +507,7 @@ export class SfSpecTestRunner {
             8,
             'Default modulator #8: CC91=127 → reverbSend ≈ 0.2',
             passed,
-            passed ? 'ok' : `reverb/dry ratio ${ratio} (expected ≈ 0.20)`
+            passed ? 'ok' : `reverb/dry ratio ${ratio.toFixed(3)} (expected ≈ 0.20)`
         );
     }
 
@@ -534,7 +534,7 @@ export class SfSpecTestRunner {
             9,
             'Default modulator #9: CC93=127 → chorusSend ≈ 0.2',
             passed,
-            passed ? 'ok' : `chorus/dry ratio ${ratio} (expected ≈ 0.20)`
+            passed ? 'ok' : `chorus/dry ratio ${ratio.toFixed(3)} (expected ≈ 0.20)`
         );
     }
 
@@ -596,7 +596,7 @@ export class SfSpecTestRunner {
             10,
             'ModLFO→Volume (tremolo): output varies over time with fast LFO',
             passed,
-            passed ? 'ok' : `blocks min=${minV} max=${maxV} — no variation detected`
+            passed ? 'ok' : `blocks min=${minV.toFixed(4)} max=${maxV.toFixed(4)} — no variation detected`
         );
     }
 
@@ -627,7 +627,7 @@ export class SfSpecTestRunner {
             11,
             'InitialAttenuation × 0.4 scale: gen=500 → effective 200 cB',
             passed,
-            passed ? 'ok' : `quiet/loud ratio ${ratio} (expected ~6–12× for 200 cB)`
+            passed ? 'ok' : `quiet/loud ratio ${ratio.toFixed(2)} (expected ~6–12× for 200 cB)`
         );
     }
 
@@ -657,7 +657,7 @@ export class SfSpecTestRunner {
             12,
             'Negative attenuation clamped to ≥ 0: no louder than 0 cB baseline',
             passed,
-            passed ? 'ok' : `neg-att output ${outNeg} exceeded baseline ${outBase} by >20%`
+            passed ? 'ok' : `neg-att output ${outNeg.toFixed(4)} exceeded baseline ${outBase.toFixed(4)} by >20%`
         );
     }
 
@@ -684,7 +684,7 @@ export class SfSpecTestRunner {
             13,
             'Velocity→amplitude: v=127 > v=64 > v=1',
             passed,
-            passed ? 'ok' : `outputs: v127=${out127} v64=${out64} v1=${out1}`
+            passed ? 'ok' : `outputs: v127=${out127.toFixed(4)} v64=${out64.toFixed(4)} v1=${out1.toFixed(4)}`
         );
     }
 
@@ -821,7 +821,7 @@ export class SfSpecTestRunner {
             17,
             'ReverbEffectsSend=1000 routes full signal to reverb bus',
             passed,
-            passed ? 'ok' : `dry=${drySum} reverb=${reverbSum}`
+            passed ? 'ok' : `dry=${drySum.toFixed(4)} reverb=${reverbSum.toFixed(4)}`
         );
     }
 
@@ -849,7 +849,7 @@ export class SfSpecTestRunner {
             18,
             'ChorusEffectsSend=1000 routes full signal to chorus bus',
             passed,
-            passed ? 'ok' : `dry=${drySum} chorus=${chorusSum}`
+            passed ? 'ok' : `dry=${drySum.toFixed(4)} chorus=${chorusSum.toFixed(4)}`
         );
     }
 
@@ -883,7 +883,7 @@ export class SfSpecTestRunner {
             19,
             'Key-to-hold scaling: key=48 louder than key=72 at 2000-sample mark',
             passed,
-            passed ? 'ok' : `amp48=${amp48} amp72=${amp72} — expected amp48 > 10×amp72`
+            passed ? 'ok' : `amp48=${amp48.toFixed(5)} amp72=${amp72.toFixed(5)} — expected amp48 > 10×amp72`
         );
     }
 
@@ -1009,7 +1009,7 @@ export class SfSpecTestRunner {
             passed,
             passed
                 ? 'ok'
-                : `CC10=0 L=${leftL} R=${leftR}; CC10=127 L=${rightL} R=${rightR}`
+                : `CC10=0 L=${leftL.toFixed(3)} R=${leftR.toFixed(3)}; CC10=127 L=${rightL.toFixed(3)} R=${rightR.toFixed(3)}`
         );
     }
 

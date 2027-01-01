@@ -176,7 +176,7 @@ describe('FluidR3Mono_GM.sf3 — full decode', () => {
             req.midiBank = p.midiBank;
             req.midiProgram = p.midiProgram;
             bank.decodeSamplesForPreset(req, decoder);
-            const pct = String(Math.round(((i + 1) / total) * 100)).padStart(3, ' ');
+            const pct = (((i + 1) / total) * 100).toFixed(1).padStart(5, ' ');
             console.log(
                 `  [${String(i + 1).padStart(3, ' ')}/${total}] ${pct}%  bank=${p.midiBank} prog=${String(p.midiProgram).padStart(3, ' ')} "${p.name}"`
             );

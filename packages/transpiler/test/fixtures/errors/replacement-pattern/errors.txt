@@ -1,2 +1,0 @@
-input.ts:6:37: C# and Kotlin insert the replacement as it is, without patterns such as $$, $&, $1, $` and $'
-input.ts:6:85: C# and Kotlin insert the replacement as it is, without patterns such as $$, $&, $1, $` and $'

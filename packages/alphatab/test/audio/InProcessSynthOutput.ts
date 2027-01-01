@@ -8,7 +8,6 @@ import type { Settings } from '@coderline/alphatab/Settings';
 import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
 import { type ISynthPlayerOutput, SynthPlayerOutputView } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import type { IPlayerClock, ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import { TestPlatform } from 'test/TestPlatform';
 
 /**
  * When an {@link InProcessSynthOutput} starts its synthesis worker.
@@ -192,7 +191,7 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
             this.start();
         } else if (this.startMode === InProcessStart.Deferred) {
             this._startScheduled = true;
-            TestPlatform.runLater(() => {
+            setImmediate(() => {
                 if (!this.destroyed) {
                     this.start();
                 }

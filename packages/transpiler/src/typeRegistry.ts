@@ -64,6 +64,8 @@ export const AlphaTabCore = {
     regExp: 'alphaTab.core.ecmaScript.RegExp',
     /** The rules for indexes in the shared runtime. */
     positions: 'alphaTab.core.Positions',
+    /** Marker interface used by record-shaped classes during emit. */
+    recordInterface: 'alphaTab.core.IRecord',
     /** Concrete runtime class for TS Record<K,V> object literals. */
     recordType: 'alphaTab.core.ecmaScript.Record',
     /** Tuple types in Kotlin emission. */

@@ -20,12 +20,6 @@ import {
 import { visitTypedArrayRead } from './Operators';
 import { warnBoxedResult } from './UnboxedResults';
 
-/** A method of `TestGlobals`, the class in alphaTab's tests that takes the place of vitest. */
-export function testGlobal(state: AstTransformer, parent: cs.Node, method: string, tsNode?: ts.Node): cs.Identifier {
-    const name = `${state.context.makeTypeName('alphaTab.TestGlobals')}.${state.context.toMethodNameCase(method)}`;
-    return csf.identifier(parent, name, tsNode);
-}
-
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
     warnBoxedResult(state, expression);
     _warnSortWithoutComparison(state, expression);
@@ -112,14 +106,22 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     callExpression.nullSafe = !!expression.questionDotToken;
 
     if (ts.isIdentifier(expression.expression) && (expression.expression as ts.Identifier).text === 'expect') {
-        callExpression.expression = testGlobal(state, callExpression, 'expect', expression.expression);
+        callExpression.expression = csf.identifier(
+            callExpression,
+            `TestGlobals.${state.context.toMethodNameCase('expect')}`,
+            expression.expression
+        );
     } else if (
         ts.isPropertyAccessExpression(expression.expression) &&
         ts.isIdentifier(expression.expression.expression) &&
         expression.expression.expression.text === 'expect' &&
         expression.expression.name.text === 'fail'
     ) {
-        callExpression.expression = testGlobal(state, callExpression, 'fail', expression.expression);
+        callExpression.expression = csf.identifier(
+            callExpression,
+            `TestGlobals.${state.context.toMethodNameCase('fail')}`,
+            expression.expression
+        );
     } else if (state.context.numericKinds.isIntegerMinMax(expression)) {
         callExpression.expression = csf.identifier(
             callExpression,
@@ -852,10 +854,21 @@ export function isSinglePush(callee: ts.PropertyAccessExpression): boolean {
 export function convertPropertyToInvocation(
     _state: AstTransformer,
     parentSymbol: ts.Symbol,
-    _symbol: ts.Symbol
+    symbol: ts.Symbol
 ): boolean {
-    // `not` of the assertions of vitest
-    return parentSymbol.name === 'Assertion';
+    switch (parentSymbol.name) {
+        case TsBuiltin.Error:
+            switch (symbol.name) {
+                case 'stack':
+                case 'cause':
+                    return true;
+            }
+            break;
+        // chai assertions
+        case 'Assertion':
+            return true;
+    }
+    return false;
 }
 
 /**

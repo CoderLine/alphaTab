@@ -30,7 +30,7 @@ namespace AlphaTab
         
     }
     
-    internal class Point
+    internal class Point: AlphaTab.Core.IRecord
     {
         public double X
         {

@@ -10,16 +10,15 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
+    [AlphaTab.Test.TestClass("Outer")]
     public class Outer
     {
-        [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
+        [AlphaTab.Test.TestClass("Inner")]
         public class Inner
         {
-            [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "inner test")]
+            [AlphaTab.Test.TestMethod("inner test")]
             public void InnerTest()
             {
-                AlphaTab.TestGlobals.StartTest("Outer > Inner > inner test", "");
                 double x = 1;
                 if (x != 1)
                 {

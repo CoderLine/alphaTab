@@ -182,6 +182,197 @@ namespace AlphaTab.Core
             return taskCompletionSource.Task;
         }
 
+        // Promise.prototype.then: the returned task settles with the callback's result (a returned
+        // task is flattened), faults when the callback throws, and a rejection skips onFulfilled.
+        public static async Task Then<T>(this Task<T> s, Action<T> onFulfilled)
+        {
+            onFulfilled(await s.ConfigureAwait(false));
+        }
+
+        public static async Task<TResult> Then<T, TResult>(this Task<T> s, Func<T, TResult> onFulfilled)
+        {
+            return onFulfilled(await s.ConfigureAwait(false));
+        }
+
+        public static async Task Then<T>(this Task<T> s, Func<T, Task> onFulfilled)
+        {
+            await onFulfilled(await s.ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        public static async Task<TResult> Then<T, TResult>(this Task<T> s, Func<T, Task<TResult>> onFulfilled)
+        {
+            return await onFulfilled(await s.ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        public static async Task Then(this Task s, Action onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            onFulfilled();
+        }
+
+        public static async Task<TResult> Then<TResult>(this Task s, Func<TResult> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            return onFulfilled();
+        }
+
+        public static async Task Then(this Task s, Func<Task> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            await onFulfilled().ConfigureAwait(false);
+        }
+
+        public static async Task<TResult> Then<TResult>(this Task s, Func<Task<TResult>> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            return await onFulfilled().ConfigureAwait(false);
+        }
+
+        // onRejected handles only the rejection of `s`, not an exception thrown by onFulfilled.
+        public static async Task Then<T>(this Task<T> s, Action<T> onFulfilled, Action<Error> onRejected)
+        {
+            T value;
+            try
+            {
+                value = await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                onRejected(e);
+                return;
+            }
+
+            onFulfilled(value);
+        }
+
+        public static async Task Then(this Task s, Action onFulfilled, Action<Error> onRejected)
+        {
+            try
+            {
+                await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                onRejected(e);
+                return;
+            }
+
+            onFulfilled();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Task<T> Catch<T>(this Task<T> s, Action<Error> after)
+        {
+            s.ContinueWith(x =>
+            {
+                if (x.Exception?.InnerExceptions.Count == 1)
+                {
+                    after(x.Exception.InnerExceptions[0]);
+                }
+                else
+                {
+                    after(new Error(x.Exception.Message, x.Exception));
+                }
+            }, TaskContinuationOptions.OnlyOnFaulted);
+            return s;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Task<T> Catch<T>(this Task<T> s, Action<object> after)
+        {
+            s.Catch((Error e) => after(e));
+            return s;
+        }
+
+        public static Task Catch(this Task s, Action<Error> after)
+        {
+            s.ContinueWith(x =>
+            {
+                if (x.Exception?.InnerExceptions.Count == 1)
+                {
+                    after(x.Exception.InnerExceptions[0]);
+                }
+                else
+                {
+                    after(new Error(x.Exception!.Message, x.Exception));
+                }
+            }, TaskContinuationOptions.OnlyOnFaulted);
+            return s;
+        }
+
+        public static Task Catch(this Task s, Action<object> after)
+        {
+            s.Catch((Error e) => after(e));
+            return s;
+        }
+
+        public static Task CreatePromise(Action<Action, Action<object>> run)
+        {
+            var taskCompletionSource = new TaskCompletionSource<object?>();
+
+            void Resolve()
+            {
+                taskCompletionSource.TrySetResult(null);
+            }
+
+            void Reject(object o)
+            {
+                switch (o)
+                {
+                    case Exception e:
+                        taskCompletionSource.TrySetException(e);
+                        break;
+                    case string s:
+                        taskCompletionSource.TrySetException(new PromiseRejectedError(s));
+                        break;
+                    default:
+                        taskCompletionSource.TrySetException(
+                            new PromiseRejectedError("Promise was rejected", o));
+                        break;
+                }
+            }
+
+            try
+            {
+                run(Resolve, Reject);
+            }
+            catch (Exception e)
+            {
+                taskCompletionSource.TrySetException(e);
+            }
+
+            return taskCompletionSource.Task;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string Stack(this Error e)
+        {
+            return e.StackTrace;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Error? Cause(this Error e)
+        {
+            return e.InnerException;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string ToFixed(this double value, int decimals)
+        {
+            return value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int LocaleCompare(this string a, string b)
+        {
+            return string.Compare(a, b, StringComparison.Ordinal);
+        }
+
+        public static IEnumerator<T> GetEnumerator<T>(this IEnumerator<T> enumerator)
+        {
+            return enumerator;
+        }
+
         public static int LastIndexOfOrdinal(this string haystack, string needle)
         {
             return haystack.LastIndexOf(needle, StringComparison.Ordinal);
@@ -196,5 +387,23 @@ namespace AlphaTab.Core
         {
             return s.EndsWith(suffix, StringComparison.Ordinal);
         }
+    }
+}
+
+public class PromiseRejectedError : Error
+{
+    public object? RejectData { get; }
+
+    public PromiseRejectedError()
+    {
+    }
+
+    public PromiseRejectedError(string message) : base(message)
+    {
+    }
+
+    public PromiseRejectedError(string message, object rejectData) : base(message)
+    {
+        RejectData = rejectData;
     }
 }

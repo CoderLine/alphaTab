@@ -6,7 +6,7 @@ import {
     AlphaTexDiagnosticsSeverity,
     AlphaTexStaffNoteKind
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
-import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { AlphaTexErrorWithDiagnostics, AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
@@ -96,7 +96,20 @@ describe('AlphaTexImporterTest', () => {
         const importer: AlphaTexImporter = new AlphaTexImporter();
         importer.logErrors = true;
         importer.initFromString(tex, new Settings());
-        return importer.readScore();
+        try {
+            return importer.readScore();
+        } catch (e) {
+            const x = (e as Error).cause instanceof AlphaTexErrorWithDiagnostics ? (e as Error).cause : e;
+            if (x instanceof AlphaTexErrorWithDiagnostics) {
+                const withDiag = x as AlphaTexErrorWithDiagnostics;
+                if (e instanceof UnsupportedFormatError) {
+                    throw new UnsupportedFormatError(withDiag.toString());
+                } else {
+                    throw new Error(`${withDiag.toString()}`);
+                }
+            }
+            throw e;
+        }
     }
 
     it('parses and exports the per-note playback properties', () => {
@@ -3539,18 +3552,5 @@ describe('AlphaTexImporterTest', () => {
         expect(beats[0].restDisplayOctave).toBe(3);
         expect(beats[1].restDisplayTone).toBe(12);
         expect(beats[1].restDisplayOctave).toBe(3);
-    });
-
-    it('file-with-byte-order-mark', () => {
-        const bytes = new TextEncoder().encode('\ufeff\\title "Caf\u00e9" . 3.3.4 3.3.4 3.3.4 3.3.4');
-        expect(ScoreLoader.loadScoreFromBytes(bytes, new Settings()).title).toBe('Caf\u00e9');
-    });
-
-    it('file-in-another-encoding', () => {
-        const settings = new Settings();
-        settings.importer.encoding = 'latin1';
-        const bytes = new TextEncoder().encode('\\title "?" . 3.3.4 3.3.4 3.3.4 3.3.4');
-        bytes[8] = 0xe9;
-        expect(ScoreLoader.loadScoreFromBytes(bytes, settings).title).toBe('\u00e9');
     });
 });

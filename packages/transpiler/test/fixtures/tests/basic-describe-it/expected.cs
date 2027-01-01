@@ -10,13 +10,12 @@ using AlphaTab.Core;
 
 namespace AlphaTab
 {
-    [Microsoft.VisualStudio.TestTools.UnitTesting.TestClass]
+    [AlphaTab.Test.TestClass("MyTests")]
     public class MyTests
     {
-        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "should add")]
+        [AlphaTab.Test.TestMethod("should add")]
         public void ShouldAdd()
         {
-            AlphaTab.TestGlobals.StartTest("MyTests > should add", "");
             double a = 1;
             double b = 2;
             double c = a + b;
@@ -27,10 +26,9 @@ namespace AlphaTab
         }
         
         
-        [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod(DisplayName = "should subtract")]
+        [AlphaTab.Test.TestMethod("should subtract")]
         public void ShouldSubtract()
         {
-            AlphaTab.TestGlobals.StartTest("MyTests > should subtract", "");
             double a = 5;
             double b = 2;
             double c = a - b;

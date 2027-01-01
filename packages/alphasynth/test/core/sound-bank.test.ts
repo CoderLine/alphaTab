@@ -215,9 +215,9 @@ describe('Sound Bank', () => {
             expect(r.rootKey).toBeLessThanOrEqual(127);
         });
 
-        it('modulators are always there', () => {
+        it('modulators is an Array', () => {
             const r = getRegion();
-            expect(r.modulators).toBeDefined();
+            expect(Array.isArray(r.modulators)).toBe(true);
         });
 
         it('sampleData satisfies ISampleData contract', () => {

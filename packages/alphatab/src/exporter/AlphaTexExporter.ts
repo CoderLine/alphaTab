@@ -1,3 +1,4 @@
+import { Environment } from '@coderline/alphatab/Environment';
 import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { ScoreExporter } from '@coderline/alphatab/exporter/ScoreExporter';
 import type { AlphaTexExporterSettingsJson } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsJson';
@@ -89,7 +90,7 @@ class AlphaTexWriter {
 
     public writeString(text: string) {
         this._preWrite();
-        this._append(JSON.stringify(text));
+        this._append(Environment.quoteJsonString(text));
     }
 
     public writeLine(text?: string) {

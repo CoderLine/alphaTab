@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using AlphaTab.Collections;
@@ -10,6 +11,12 @@ namespace AlphaTab;
 
 partial class Environment
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static T PrepareForPostMessage<T>(T o)
+    {
+        return o;
+    }
+
     private static void _printPlatformInfo(System.Action<string> print)
     {
         print($".net Runtime: {RuntimeInformation.FrameworkDescription}");
@@ -34,6 +41,18 @@ partial class Environment
     {
         return new RenderEngineFactory(true, () => new GdiCanvas());
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static string QuoteJsonString(string value)
+    {
+        return Json.QuoteJsonString(value);
+    }
+
+    internal static void SortDescending(System.Collections.Generic.IList<double> list)
+    {
+        list.Sort((a, b) => b - a);
+    }
+
 
     internal static IAlphaTabWorkerGlobalScope<T> GetGlobalWorkerScope<T>()
     {

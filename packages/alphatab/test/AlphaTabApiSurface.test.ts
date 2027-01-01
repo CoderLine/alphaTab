@@ -32,7 +32,6 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 import { Settings } from '@coderline/alphatab/Settings';
-import { Completion } from 'test/Completion';
 import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
 import { renderedResultIds } from 'test/platform/hosted/HostedFakes';
 import { ManualDispatcher, TestPlatformFacade } from 'test/TestPlatformFacade';
@@ -248,7 +247,7 @@ describe('AlphaTabApiSurfaceTests', () => {
     }
 
     async function turn(platform: TestPlatformFacade): Promise<void> {
-        const done = new Completion<boolean>();
+        const done = Promise.withResolvers<boolean>();
         platform.beginInvoke(() => done.resolve(true));
         await done.promise;
     }
@@ -263,7 +262,7 @@ describe('AlphaTabApiSurfaceTests', () => {
             tex += 'C4 D4 E4 F4 | ';
         }
         const score = ScoreLoader.loadAlphaTex(tex, api.settings);
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         const unsubscribe = api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         api.renderScore(score, [0]);
@@ -523,7 +522,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         await turn(platform);
         expect(started).toBe(0);
 
-        const rendered = new Completion<boolean>();
+        const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         platform.canRender = true;
