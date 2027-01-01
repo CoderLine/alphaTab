@@ -71,11 +71,6 @@ https://github.com/CoderLine/alphaTab/pull/3229
 
 You look at the trace output of your .NET app after an error in alphaTab. It has the exception with its stack trace. In 1.10 only the first text was written.
 
-#### fix: Kotlin maps as settings
-https://github.com/CoderLine/alphaTab/pull/3229
-
-You create the settings from a map of Kotlin, for example `JsonConverter.jsObjectToSettings(mapOf("display" to mapOf("scale" to 1.5)))`. The values are applied. In 1.10 they were ignored, and only the `Map` of alphaTab worked.
-
 ### Upgrade Notes
 
 #### .NET and Android {#upgrade-net-android}
@@ -96,5 +91,5 @@ You create the settings from a map of Kotlin, for example `JsonConverter.jsObjec
 * Kotlin: `MapBase`, `HashHelpers`, the interfaces and classes ending in `EntryInternal` and the companion objects of `DoubleList` and the like are gone from `alphaTab.collections`. They were public by mistake. Use `Map`, `DoubleObjectMap` and their relatives directly.
 * Kotlin: `IntList`, `ByteList`, `ShortList`, `FloatList`, `UByteList`, `UShortList` and `UIntList` are gone, with their interfaces such as `IIntIterable`. No member of the API used them. Use `List<Int>` or a list of Kotlin. `list.map(fun(track: Track): Int { return track.index.toInt() })` returns a `List<Int>`.
 * C# and Kotlin: `Int16Array`, `Int32Array` and `Float64Array` are internal. No member of the API used them. Use the arrays of the language, for example `int[]` in C# or `IntArray` in Kotlin.
-* C# and Kotlin: `IOHelper.readInt64LE` is gone, and in Kotlin the class `SimpleIterable`. No member of the API used them. Use `BitConverter` in C# and `ByteBuffer` and `listOf` in Kotlin.
 * C#: you set `settings.Importer.Encoding` to a name .NET does not know: loading a file fails with a `RangeError`. In 1.10 the texts had `�` in place of the letters. Correct the name.
+* Kotlin: the variable `invariantDoubleFormat` of `alphaTab.core` is gone. It was public by mistake. Create your own `DecimalFormat`.
