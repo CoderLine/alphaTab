@@ -27,7 +27,8 @@ internal partial class Encodings
 #endif
                 Encoding.GetEncoding(name, EncoderFallback.ReplacementFallback, Replacement);
         }
-        catch (ArgumentException)
+        // NotSupportedException: a host without the tables of an encoding it knows by name
+        catch (Exception e) when (e is ArgumentException or NotSupportedException)
         {
             return null;
         }

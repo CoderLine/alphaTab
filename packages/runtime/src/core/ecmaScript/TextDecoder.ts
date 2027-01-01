@@ -1,5 +1,6 @@
 import type { Uint8Array } from 'src/core/ecmaScript/TypedArray';
 import { Encodings } from 'src/core/Encodings';
+import { NativeArrays } from 'src/core/NativeArrays';
 import { Texts } from 'src/core/Texts';
 
 /**
@@ -7,10 +8,22 @@ import { Texts } from 'src/core/Texts';
  * @internal
  */
 export class TextDecoder {
+    private static readonly _windows1252: string = 'windows-1252';
+    /** The bytes 0x80 to 0x9f in Windows-1252, which not every platform knows. All others are their own code point. */
+    private static readonly _above80: string =
+        '\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178';
+
     private readonly _encoding: string;
 
     public constructor(label: string = 'utf-8') {
-        this._encoding = TextDecoder._nameOf(Texts.trim(label).toLowerCase());
+        const name = TextDecoder._nameOf(Texts.trim(label).toLowerCase());
+        const isKnown =
+            name === TextDecoder._windows1252 ||
+            Encodings.decode(name, NativeArrays.create<uint8>(0), 0, 0) !== null;
+        if (!isKnown) {
+            throw new RangeError(`The encoding '${label}' is not supported`);
+        }
+        this._encoding = name;
     }
 
     /** The name of an encoding of our formats, whose further names the platforms do not know or understand otherwise. */
@@ -47,7 +60,7 @@ export class TextDecoder {
             case 'latin1':
             case 'us-ascii':
             case 'x-cp1252':
-                return 'windows-1252';
+                return TextDecoder._windows1252;
             default:
                 return label;
         }
@@ -55,11 +68,22 @@ export class TextDecoder {
 
     public decode(bytes: Uint8Array): string {
         const start: int32 = bytes.byteOffset | 0;
-        const text = Encodings.decode(this._encoding, bytes.buffer.block, start, bytes.length | 0);
-        if (text === null) {
-            throw new RangeError(`The encoding '${this._encoding}' is not supported`);
+        const count: int32 = bytes.length | 0;
+        if (this._encoding === TextDecoder._windows1252) {
+            return TextDecoder._decodeWindows1252(bytes.buffer.block, start, count);
         }
-        const length: int32 = text!.length;
-        return length > 0 && Texts.unitAt(text!, 0) === 0xfeff ? Texts.part(text!, 1, length) : text!;
+        const text = Encodings.decode(this._encoding, bytes.buffer.block, start, count)!;
+        const length: int32 = text.length;
+        return length > 0 && Texts.unitAt(text, 0) === 0xfeff ? Texts.part(text, 1, length) : text;
+    }
+
+    private static _decodeWindows1252(bytes: NativeArray<uint8>, start: int32, count: int32): string {
+        const parts: string[] = [];
+        for (let i: int32 = 0; i < count; i++) {
+            const byte: int32 = bytes[start + i];
+            const isListed = byte >= 0x80 && byte < 0xa0;
+            parts.push(isListed ? Texts.charAt(TextDecoder._above80, byte - 0x80) : Texts.fromCharCode(byte));
+        }
+        return parts.join('');
     }
 }
