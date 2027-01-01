@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUnsignedTypes::class)
-
 package alphaTab.platform.skia
 
 internal class SkiaCanvasPartials {

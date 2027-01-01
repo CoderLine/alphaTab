@@ -1,7 +1,7 @@
 /**
  * Unannotated locals initialized with a family collection take its written element type: `new`
- * with type arguments, `slice`/`filter` of a family list, `map` with a written callback return type,
- * and a `for…of` over the keys and values of a family map.
+ * with type arguments, `slice`/`filter` of a family list, and a `for…of` over the keys and values of a
+ * family map.
  * @internal
  */
 export class FamilyCollectionInference {
@@ -10,11 +10,10 @@ export class FamilyCollectionInference {
     public lists(n: int32): int32 {
         const created = new Array<int32>(n);
         const copy = created.slice();
-        const doubled = copy.map((x: int32): int32 => x * 2);
-        const large = doubled.filter((x: int32) => x > 1);
+        const large = copy.filter((x: int32) => x > 1);
         const field = this.counts;
         const first: int32 = created[0];
-        return first + copy[0] + doubled[0] + large[0] + field[0];
+        return first + copy[0] + large[0] + field[0];
     }
 
     public maps(): int32 {

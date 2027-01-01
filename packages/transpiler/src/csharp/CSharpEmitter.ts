@@ -3,12 +3,16 @@ import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
 import type { TranspilerDiagnostic } from '../Diagnostics';
 import type { ProjectLayout } from '../ProjectLayout';
+import { CallbackOverloadsPass } from '../passes/CallbackOverloadsPass';
+import { ExtensionMethodsPass } from '../passes/ExtensionMethodsPass';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
 import { NumericApiPass } from '../passes/NumericApiPass';
 import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
 import { SmartCastLoweringPass } from '../passes/SmartCastLoweringPass';
+import { UnboxedClassesPass } from '../passes/UnboxedClassesPass';
+import { UnusedMembersPass } from '../passes/UnusedMembersPass';
 import type * as ts from '../typescript';
 import CSharpAstPrinter from './CSharpAstPrinter';
 import CSharpEmitterContext from './CSharpEmitterContext';
@@ -18,10 +22,14 @@ import CSharpTargetStrategy from './CSharpTargetStrategy';
 /** Pass list applied after the C# transformer runs and before the printer. */
 const CSHARP_PASSES: readonly IrPass[] = [
     new ResolveTypesPass(),
+    new CallbackOverloadsPass(),
+    new UnboxedClassesPass(),
     new SmartCastLoweringPass(),
+    new ExtensionMethodsPass(),
     new RewriteVisibilitiesPass(),
     new NumericApiPass(),
-    new NumericInvariantPass()
+    new NumericInvariantPass(),
+    new UnusedMembersPass()
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {

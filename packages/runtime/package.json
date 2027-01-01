@@ -1,0 +1,27 @@
+{
+    "name": "@coderline/alphatab-runtime",
+    "version": "1.11.0",
+    "license": "MPL-2.0",
+    "description": "The JavaScript classes alphaTab builds on, written once in TypeScript for the platforms it is transpiled to",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": {
+            "types": "./src/*.ts",
+            "import": "./src/*.ts"
+        }
+    },
+    "scripts": {
+        "lint": "biome lint",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "test-web": "npm run test",
+        "test:watch": "vitest"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "^2.6.12",
+        "@coderline/alphatab-transpiler": "*",
+        "typescript": "7.1.2",
+        "vitest": "^5.1.2"
+    }
+}

@@ -1,5 +1,6 @@
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
+import { findTagWithComment, JsDocTag } from '../jsDocTags';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
@@ -10,7 +11,8 @@ import type { IrPass } from './IrPass';
  * The aliases exist only inside the programs of this repository: a member that exposes one is
  * valid C#/Kotlin, but its `.d.ts` declaration names a type app developers do not have. Every
  * declaration that is emitted as public or protected, in a public type of a non-internal source
- * root, must therefore use `number`. Internal source roots (alphaSynth) and test files are exempt.
+ * root, must therefore use `number`. Internal source roots (alphaSynth), test files and the shared
+ * runtime are exempt: the elements of typed arrays are public in C# and Kotlin.
  * Runs after `RewriteVisibilitiesPass`, on the emitted visibilities.
  */
 export class NumericApiPass implements IrPass {
@@ -29,11 +31,9 @@ export class NumericApiPass implements IrPass {
     }
 
     private _isExempt(context: EmitterContextBase, fileName: string): boolean {
-        if (context.layout.isInternal(fileName)) {
-            return true;
-        }
-        const relative = context.layout.relativePath(fileName).split(/[\\/]/);
-        return relative[0] === 'test';
+        return (
+            context.layout.isInternal(fileName) || context.layout.isRuntime(fileName) || context.layout.isTest(fileName)
+        );
     }
 
     private _checkType(context: EmitterContextBase, declaration: cs.NamespaceMember | cs.ClassMember): void {
@@ -71,7 +71,8 @@ export class NumericApiPass implements IrPass {
 
     /** Reports `tsNode` when the written types of its signature name a family type. */
     private _report(context: EmitterContextBase, tsNode: ts.Node | undefined): void {
-        if (!tsNode) {
+        // a member marked `@internal web` is not in the `.d.ts`
+        if (!tsNode || findTagWithComment(tsNode, JsDocTag.internal, c => c === 'web')) {
             return;
         }
         const types = context.types;

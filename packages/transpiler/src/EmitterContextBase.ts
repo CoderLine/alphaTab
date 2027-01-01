@@ -12,8 +12,9 @@ import SymbolRegistry from './SymbolRegistry';
 import type { TargetStrategy } from './TargetStrategy';
 import TypeQueries from './TypeQueries';
 import TypeResolver from './TypeResolver';
-import { AlphaTabCore, TsBuiltin } from './typeRegistry';
+import { AlphaTabCore, runtimeClassOf, TsBuiltin } from './typeRegistry';
 import * as ts from './typescript';
+import { type WarningName, warningCodes } from './Warnings';
 
 /**
  * Shared state container for both C# and Kotlin emission. Holds program
@@ -256,9 +257,14 @@ export default class EmitterContextBase {
         // qualified at the call site (unless the call site lives inside the
         // wrapper itself). The wrapper is a static class.
         const enclosingClass = this._enclosingClassOfCsNode(csSymbol);
+        // extension methods and the members written by hand next to them are called on the object
+        const isExtension =
+            (csSymbol as cs.MethodDeclaration).isStatic === false ||
+            (cs.isMethodDeclaration(csSymbol) && csSymbol.parameters[0]?.isReceiver);
         if (
             enclosingClass &&
             enclosingClass.isStatic === true &&
+            !isExtension &&
             !this._enclosingClassIsWrapper(expr, enclosingClass.name)
         ) {
             // Same file: same namespace, the wrapper name is enough (like _resolveTopLevelWrapperName).
@@ -550,9 +556,19 @@ export default class EmitterContextBase {
      * Diagnostic for a TS source node, spanning the node without its leading trivia
      * (`code: 4000`).
      */
-    public addTsNodeDiagnostics(node: ts.Node, message: string, category: ts.DiagnosticCategory) {
+    public addTsNodeDiagnostics(node: ts.Node, message: string, category: ts.DiagnosticCategory, code: number = 4000) {
         const file = this.findTsSourceFile(node);
-        this.addDiagnostic(createFileDiagnostic(file, node.getStart(file), node.getEnd(), message, category, 4000));
+        this.addDiagnostic(createFileDiagnostic(file, node.getStart(file), node.getEnd(), message, category, code));
+    }
+
+    /** A warning that `// transpiler-ignore <name>: <reason>` can mute. */
+    public addWarning(node: ts.Node | undefined, name: WarningName, message: string) {
+        const text = `${message} [${name}]`;
+        if (node) {
+            this.addTsNodeDiagnostics(node, text, DiagnosticCategory.Warning, warningCodes[name]);
+        } else {
+            this.addDiagnostic(createDiagnostic(text, DiagnosticCategory.Warning, warningCodes[name]));
+        }
     }
 
     /** Diagnostics helper: walk parent chain to the enclosing `ts.SourceFile`. */
@@ -1117,7 +1133,34 @@ export default class EmitterContextBase {
 
     /** Type classification: `@internal` JSDoc tag, but not `@internal web` (see `JsDocTag.internal`). */
     public isInternal(node: ts.Node) {
-        return findAllTags(node, JsDocTag.internal).some(t => getTagComment(t)?.trim() !== 'web');
+        return findAllTags(node, JsDocTag.internal).some(t => {
+            const target = getTagComment(t)?.trim();
+            return target === undefined || !['web', 'csharp', 'kotlin'].includes(target) || target === this.targetTag;
+        });
+    }
+
+    /** The name `@targetName` gives a member in this language, or undefined. */
+    public getTargetName(declaration: ts.Node | undefined): string | undefined {
+        const tag =
+            declaration &&
+            findTagWithComment(declaration, JsDocTag.targetName, c => c?.startsWith(this.targetTag) === true);
+        return tag && getTagComment(tag)!.split(' ')[1];
+    }
+
+    private _runtimeClasses: ReadonlyMap<string, ts.ClassDeclaration> | undefined;
+
+    /** The member of the shared runtime that stands for `member` of the JavaScript type `typeName`. */
+    public getRuntimeMember(typeName: string, member: string): ts.ClassElement | undefined {
+        this._runtimeClasses ??= new Map(
+            this._program
+                .getRootFileNames()
+                .filter(f => this.layout.isRuntime(f))
+                .flatMap(f => [...this._program.getSourceFile(f)!.statements].filter(ts.isClassDeclaration))
+                .map(c => [c.name!.text, c])
+        );
+        return this._runtimeClasses
+            .get(runtimeClassOf(typeName))
+            ?.members.find(m => (m as ts.NamedDeclaration).name?.getText() === member);
     }
 
     public getDelegatedName(tsSymbol: ts.Symbol | undefined): string | null {

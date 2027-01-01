@@ -11,6 +11,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | Construct | Status | Notes |
 |-----------|--------|-------|
 | `class` (concrete, abstract) | ✅ yes | Fields, methods, constructors, `extends`, `implements`; generic type parameters with optional constraints |
+| `@expand` tag on a generic class | ✅ yes | Its members are copied into every derived class, see [`RUNTIME.md`](RUNTIME.md) |
 | `interface` | ✅ yes | Extends multiple interfaces; generic type parameters |
 | `enum` (numeric) | ✅ yes | Members may have explicit numeric initialisers |
 | `enum` (string-initialised members) | ❌ no | Transformer passes string initialisers through unguarded → invalid C#/Kotlin. Use numeric enums only. |
@@ -48,6 +49,9 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `@internal web` tag | ✅ yes | Internal on the web only: the modifier decides in C# and Kotlin, `stripInternal` removes the member from the `.d.ts` |
 | `@delegated` tag | ✅ yes | Member body delegated to a per-target hand-written partial |
 | `@lateinit` tag (Kotlin only) | ✅ yes | Property emitted as `lateinit var` |
+| `@constructs` tag on a static method | ✅ yes | Emitted as a constructor, see [`RUNTIME.md`](RUNTIME.md) |
+| `@inline` tag on a method | ✅ yes | `AggressiveInlining` / Kotlin `inline`, see [`RUNTIME.md`](RUNTIME.md) |
+| Index signature (`[index: number]: T`) | ⚠️ partial | Index operators on the methods `getAt` and `setAt` of the class, see [`RUNTIME.md`](RUNTIME.md) |
 
 ---
 
@@ -67,7 +71,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `while` loop | ✅ yes | |
 | `for` loop (C-style) | ✅ yes | |
 | `for…of` loop | ✅ yes | Arrays and iterables; initialiser may be a new variable or existing variable |
-| `for…of` with destructuring initialiser | ❌ no | Workaround: destructure manually inside the loop body |
+| `for…of` with destructuring initialiser | ⚠️ partial | `for (const [key, value] of map)` and other tuples. No object destructuring: read the properties inside the loop body |
 | `for…in` loop | ✅ yes | Over object keys; emitted as `foreach` over keys |
 | `switch` / `case` / `default` | ✅ yes | Implicit fallthrough preserved (may require explicit `goto case` in C#) |
 | `break` (unlabelled) | ✅ yes | |
@@ -123,7 +127,9 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | Optional chaining call (`a?.()`) | ✅ yes | |
 | Non-null assertion (`a!`) | ✅ yes | Stripped at IR level; no runtime effect |
 | `as` cast / `<Type>` type assertion | ✅ yes | Emitted as cast expression |
+| `undefined as unknown as T` | ✅ yes | The default value of `T`: `default(T)` in C#; 0, `false` or `null` in Kotlin. `undefined as T` works too, but not in an `@expand` class, where TypeScript refuses `undefined as number`. `return undefined;` is enough in C# if the method returns `T \| undefined` |
 | Element / index access (`a[i]`) | ✅ yes | Array/TypedArray indices cast to `int` |
+| Asking for an element that does not exist (`a[i] ?? x`, `a[i] ??= x`, `a[i]?.y`, `a[i] === undefined`) | ❌ no | An error, because reading such an index throws in C# and Kotlin. Supported if the elements themselves can be `null`. Workaround: compare the index with the length first |
 | Dynamic tuple index access (`tuple[expr]`) | ⚠️ partial | Numeric literal index → member access; non-literal index → error |
 | Call expression | ✅ yes | |
 | Optional-chain call | ✅ yes | |
@@ -162,7 +168,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `uint32` | `uint` | `UInt` | `uint32` |
 | `float32` | `float` | `Float` | `double` |
 
-Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`; the Kotlin runtime generates these classes from `KotlinCollectionNames` in `packages/kotlin/scripts/generateCollections.ts` during its transpile), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below) and collections: a local initialized with a family collection takes its written element type, from `new Array<int32>(n)` / `new Map<int32, string>()`, from another family collection (`const c = this.counts`), and from `slice`/`filter` of one and `map` with a written callback return type (`ints.map((x: int32): int32 => x * 2)` → `IntList`; C# names the type arguments, `Map<int, int>(…)`, as its `Map` overload for an `int` callback yields a `double` list). `for…of` over `keys()`/`values()` of a family map types the loop variable likewise, and the tuples of `new Map<int32, string>([[1, 'a']])` or a `[int32, string]` slot are `ArrayTuple<int, string>` / `IntObjectArrayTuple<String>`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+Allowed on fields, parameters, returns and locals, in callback signatures and with `| null`. As type arguments of lists and maps they need a class for the combination in `packages/runtime`, see [`RUNTIME.md`](RUNTIME.md#classes-without-boxing-for-kotlin). There are only classes for `number` and `boolean`: `int32[]`, `Array<uint8>` and `Map<int32, string>` are errors. Use `number[]` or an `Int32Array`. `Array<int32 | null>` needs no class, its elements are objects in Kotlin. Unannotated locals stay `number`, except `for` loop counters (below) and collections: a local initialized with a family collection takes its written element type, from `NativeArrays.create<int32>(n)` or `new Array<int32 | null>(n)`, from another family collection (`const c = this.counts`), and from `slice`/`filter` of one. The tuples of a `[int32, string]` slot are `ArrayTuple<int, string>` / `ArrayTuple<Int, String>`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots, the shared runtime and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
 
 Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
 
@@ -181,6 +187,7 @@ Everything else stays `number`: `let i = count - 1` with a `number` `count`, a n
 | `+ - *` with narrow operands | computed in `int` |
 | `uint32` with a signed integer in `+ - *` and comparisons | `long` (Kotlin `.toLong()` on both sides) |
 | `a / b`, and `a % b` with a non-literal `b`, on integers | double: `(double)a / b` |
+| `(a % b) as int32` on integers | `(int)(a % b)`, computed in integers; a `b` of 0 throws |
 | arithmetic with `float32` operands | each `float32` widened to double first |
 | `& \| ^ << >> ~` on `uint32` | operand reinterpreted as `int32`: `unchecked((int)u)` / `u.toInt()` |
 | `x >>> n` in family code | `unchecked((uint)x) >> n` / `x.toUInt() shr n`, a `uint32` |
@@ -198,7 +205,7 @@ Everything else stays `number`: `let i = count - 1` with a `number` `count`, a n
 | `Math.min(a, b)` / `Math.max(a, b)` of `int32`/narrow values and integer literals, used as an integer (an `int32` slot, a bit operation, arithmetic with an `int32`) | `System.Math.Min(a, b)` / `minOf(a, b)`, an `int32`; stored as `number` or with a `number` operand, the double `Math.min` stays; `Math.abs` always stays double |
 | `s op= v` on a narrow target | `s = (short)(s op v)` |
 
-A bit operation on `number` operands used as an index (`arr[(i + 1) | 0]` with a `number` `i`) keeps the indexer with its `(int)` cast: it reaches `GetAt` and a cast-free `arr[k]` only as `arr[((i + 1) | 0) as int32]`, so unannotated code keeps its output. Indexed `map` callbacks (`(x: int32, i: number) => …`) on the Kotlin family lists have no overload.
+A bit operation on `number` operands used as an index (`arr[(i + 1) | 0]` with a `number` `i`) keeps the indexer with its `(int)` cast: it reaches `GetAt` and a cast-free `arr[k]` only as `arr[((i + 1) | 0) as int32]`, so unannotated code keeps its output.
 
 An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
 
@@ -208,34 +215,86 @@ Intended wraps (ToInt32, `>>>`, typed-array stores, integer arithmetic feeding a
 
 ---
 
+## Lists, maps and typed arrays
+
+These classes are written once in `packages/runtime` and transpiled with alphaTab. How they are written is described in [`RUNTIME.md`](RUNTIME.md). Their forms in C# and Kotlin:
+
+| TypeScript | C# | Kotlin |
+|---|---|---|
+| `list[i]` with a `number` that is no integer literal | `list[Positions.Index(i)]` | `list[Positions.index(i)]` |
+| `for (const x of list)`, also of a typed array | a `for` loop by index | a `while` loop by index. In both the list can grow and shrink inside the loop |
+| `for (const [k, v] of map)`, `for (const v of map.values())`, `map.keys()` | `foreach` | a `while` loop with the cursor of the map, without an object per entry |
+| `map.get(k)!`, `list.pop() ?? 0`: a result `number \| undefined` of a list, map or typed array | `map.Get(k).Value`, `list.Pop() ?? 0` | `map.getOrThrow(k)`, `list.popOrDefault(0.0)`, see [below](#results-that-can-be-missing) |
+| `list[i] = x;` | `list.SetAt(i, x)`, which grows the list | `list[i] = x` |
+| `list.push(x);` | `list.Add(x)` | `list.add(x)` |
+| `list.splice(…);` without a use of the result, and every other method `m` of the runtime with a variant `mWithoutResult` | `list.SpliceWithoutResult(…)` | `list.spliceWithoutResult(…)` |
+| other uses of `push` | `list.Push(…)` | `list.push(…)` |
+| `list.pop()`, `list.shift()` with a use of the result | `list.Pop()` | `list.popOrNull()` |
+| `array.buffer` | `array.Buffer` | `array.arrayBuffer`; `buffer` is a `UByteArray` |
+
+### Results that can be missing
+
+`list.pop()`, `list.find(…)`, `map.get(key)` and the like give `undefined` if there is nothing. A Kotlin `Double` cannot be `null`, only an object with the number in it can, which costs an allocation per call. If the element or value is a number, write one of these forms, which need no object:
+
+| TypeScript | Kotlin |
+|---|---|
+| `list.pop()!` | `list.popOrThrow()`, a `RangeError` if there is nothing |
+| `list.pop() ?? d` | `list.popOrDefault(d)`. `d` is a literal, a constant, a parameter or a local variable, because it is evaluated first |
+
+Any other form, also with `?.`, is the warning `boxed-number`, also in the C# transpile, because both have the same sources. Tests are exempt.
+
+---
+
+## Warnings
+
+A warning has a name in brackets at its end and does not fail the transpile. Our sources have none, so that a new one is seen. One that is deliberate is muted on the line before, with a reason:
+
+```ts
+// transpiler-ignore boxed-number: runs once per song
+const width = widths.get(name);
+```
+
+The comment applies to the statement, member or other node behind it, with everything inside. A comment without a reason, with an unknown name or without a warning to mute is reported itself.
+
+| Name | Reported for |
+|---|---|
+| `boxed-number` | A call whose result is an object for a number in Kotlin, see [results that can be missing](#results-that-can-be-missing) |
+| `mixed-union` | A type written in the source, such as `string \| number`, which becomes `object` / `Any`. A type TypeScript infers, such as that of the rows `[[1, 'a'], [2, 'b']]`, is not reported |
+| `promise-union` | A union or intersection with a promise, which is left out |
+| `unknown-type` | A type without a counterpart, which becomes `object` / `Any` |
+| `named-function` | A function expression whose name is left out |
+| `sort-without-comparison` | `sort()` of a list or typed array, also in tests. By the specification it orders a list by text, numbers too: 10 comes before 9. Write `sort((a, b) => a - b)` for numbers and `sort((a, b) => a.localeCompare(b))` for texts. `localeCompare` compares the characters by their codes in C# and Kotlin, but by language in JavaScript: `B` comes before `a` only in the former |
+
+---
+
 ## Runtime library support
 
-alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the ECMAScript standard library. There is no API parity guarantee — only the methods alphaTab itself uses are implemented. The notes column lists what is available; anything not mentioned is absent.
+Lists, maps, sets, buffers and typed arrays are written once in TypeScript, in `packages/runtime`, and transpiled with the library. For the rest of the ECMAScript standard library alphaTab ships hand-written C# and Kotlin implementations of a **subset**. There is no API parity guarantee — only the methods alphaTab itself uses are implemented. The notes column lists what is available; anything not mentioned is absent.
 
 | TypeScript type | Status | Supported API |
 |----------------|--------|---------------|
-| `Array<T>` / `T[]` | ⚠️ partial | Construction, index read/write, `length`, `push`, `pop`, `splice`, `slice`, `indexOf`, `lastIndexOf`, `sort`, `reverse`, `join`, `forEach`, `filter`, `map`, `find`, `findIndex`, `some`, `every`, `fill`; static `Array.from()`, `Array.isArray()` |
-| `Map<K, V>` | ⚠️ partial | `size`, `has()`, `get()`, `set()`, `delete()`, `clear()`, `keys()`, `values()`, `entries()` |
-| `Set<T>` | ⚠️ partial | `size`, `add()`, `has()`, `delete()`, `clear()`, `forEach()` |
+| `Array<T>` / `T[]` | ✅ yes | All members of ES2021, written in `packages/runtime`, except `flat`. Reading an index that does not exist is an error; there are no holes. `sort` needs a comparison, see [warnings](#warnings). Static `Array.from()`, `Array.isArray()` |
+| `Map<K, V>` | ✅ yes | All members. `null` can be a key, objects are compared by identity. In C#, `forEach` is missing on the public interfaces |
+| `Set<T>` | ✅ yes | All members, with `null` as an item too. Objects are compared by identity |
 | `Promise<T>` / `async`/`await` | ✅ yes | Full `async`/`await` mapping; `Promise.resolve()`, `Promise.race()` |
 | `PromiseLike<T>` | ⚠️ partial | Filtered out of union types; not usable as a standalone return type |
 | `Iterable<T>` | ✅ yes | Type mapping only (`IEnumerable<T>` / Kotlin `Iterable<T>`) |
 | `Iterator<T>` | ✅ yes | Type mapping only (`IEnumerator<T>` / Kotlin `Iterator<T>`) |
 | `Generator<T>` | ✅ yes | Type mapping only (`IEnumerator<T>` / Kotlin `Iterator<T>`) |
-| `ArrayLike<T>` | ⚠️ partial | Used for type narrowing only; no dedicated emit type |
+| `ArrayLike<T>` | ⚠️ partial | The same type as `Array<T>` |
 | `ReadonlyArray<T>` | ⚠️ partial | Mapped to mutable `Array<T>`; type-checker accepts it |
 | `ReadonlyMap<K, V>` | ⚠️ partial | Mapped to mutable `Map<K,V>`; type-checker accepts it |
 | `ReadonlySet<T>` | ⚠️ partial | Mapped to mutable `Set<T>`; type-checker accepts it |
-| `Uint8Array` | ⚠️ partial | Index read/write, `length`, `buffer`, `byteOffset`, `byteLength`, `subarray()`, `set()`, `fill()` |
-| `Uint16Array` | ⚠️ partial | Same as `Uint8Array` |
-| `Uint32Array` | ⚠️ partial | Same as `Uint8Array` |
+| `Uint8Array` | ✅ yes | All members of ES2021, on the bytes of an `ArrayBuffer` they share with other arrays |
+| `Uint16Array` | ✅ yes | Same as `Uint8Array` |
+| `Uint32Array` | ✅ yes | Same as `Uint8Array` |
 | `Int8Array` | ❌ no | No runtime class |
-| `Int16Array` | ⚠️ partial | Same as `Uint8Array` |
-| `Int32Array` | ⚠️ partial | Same as `Uint8Array` |
-| `Float32Array` | ⚠️ partial | Same as `Uint8Array` |
-| `Float64Array` | ❌ no | No runtime class |
-| `ArrayBuffer` | ⚠️ partial | `byteLength` only |
-| `DataView` | ⚠️ partial | `getInt16()`, `getFloat32()` only |
+| `Int16Array` | ✅ yes | Same as `Uint8Array` |
+| `Int32Array` | ✅ yes | Same as `Uint8Array` |
+| `Float32Array` | ✅ yes | Same as `Uint8Array` |
+| `Float64Array` | ✅ yes | Same as `Uint8Array` |
+| `ArrayBuffer` | ✅ yes | `byteLength`, `slice()`, `transfer()`, `detached`. No resizable buffers |
+| `DataView` | ✅ yes | All members except those for `bigint` and 16-bit floating point numbers |
 | `Error` | ⚠️ partial | Construction + `message`; maps to `Exception` / `Throwable` |
 | `RegExp` | ⚠️ partial | `exec()`, `replace()`, `split()`; flags supported. No `test()`, no named groups |
 | `Math` | ✅ yes | All standard static methods and constants |
@@ -284,4 +343,5 @@ alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the
 | `test/fixtures/types/builtins/` | `Array<T>`, `number[]`, `Map<K,V>`, `Iterable<T>`, `async`/`Promise<T>`, `length` property |
 | `test/fixtures/types/nullable-and-union/` | `T \| null`, `T \| undefined`, `??`, `!`, optional chaining `?.`, literal union |
 | `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, collection locals and lambdas, `??` defaults, `Math.min/max`, `int32` arguments from lengths and literal sums, map and tuple literals, shadowed alias, loop-counter inference (with the counters that stay `number`); negative fixtures for casts and the public API |
+| `test/fixtures/runtime/` | `@expand`, unboxed variants, `NativeArray`, `@constructs`, `@inline`, index signatures, `sort` without a comparison; negative fixtures under `errors/` |
 | `test/fixtures/types/primitives/` | All primitive type mappings (`bool`, `string`, `number` as `double`/`int` via `@target int`, `void`, `object`) |

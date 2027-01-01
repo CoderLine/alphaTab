@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -46,8 +49,8 @@ import alphaTab.core.*
  */
 internal class FamilyMapLiterals
 {
-    public var names: alphaTab.collections.IntObjectMap<String> = alphaTab.collections.IntObjectMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IIntObjectArrayTuple<String>>(
-        alphaTab.core.IntObjectArrayTuple<String>(1, "a"), alphaTab.core.IntObjectArrayTuple<String>(2, "b"))
+    public var names: alphaTab.collections.IntObjectMap<String> = alphaTab.collections.IntObjectMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IArrayTuple<Int, String>>(
+        alphaTab.core.ArrayTuple<Int, String>(1, "a"), alphaTab.core.ArrayTuple<Int, String>(2, "b"))
     )
     
     
@@ -56,7 +59,7 @@ internal class FamilyMapLiterals
     )
     
     
-    public var pair: alphaTab.core.IIntObjectArrayTuple<String> = alphaTab.core.IntObjectArrayTuple<String>(5, "five")
+    public var pair: alphaTab.core.IArrayTuple<Int, String> = alphaTab.core.ArrayTuple<Int, String>(5, "five")
     
     
     public var optional: alphaTab.collections.List<Int?> = alphaTab.collections.List<Int?>(*arrayOf<Int?>(5))

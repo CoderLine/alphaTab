@@ -9,10 +9,10 @@ import { makeParameter, visitTopLevelFunctionDeclaration } from './Members';
 
 export function visitFunctionExpression(state: AstTransformer, parent: cs.Node, expression: ts.FunctionExpression) {
     if (expression.name) {
-        state.context.addTsNodeDiagnostics(
+        state.context.addWarning(
             expression,
-            'Local functions with names have no matching kind in C#, name will be omitted',
-            ts.DiagnosticCategory.Warning
+            'named-function',
+            'Local functions with names have no matching kind in C#, name will be omitted'
         );
     }
 
@@ -83,7 +83,7 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
         lambdaExpression.returnType = createLazyTypeRef(
             state.context,
             lambdaExpression,
-            expression,
+            expression.type ?? expression,
             returnType,
             undefined,
             state.context.numericKinds.writtenTypeNodeOf(expression)
@@ -147,10 +147,11 @@ function _hasVoidContextualReturn(state: AstTransformer, expression: ts.ArrowFun
  * (`(a: number, b: number) => void`); C# delegates and Kotlin function types need the full
  * arity, so the omitted trailing parameters are added as unused ones. Function types from
  * libraries (`Array.map`, test frameworks) keep the written arity, matching their runtime overloads.
+ * The collections of the shared runtime are an exception, see {@link _padsCollectionCallback}.
  */
-function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpression, expression: ts.ArrowFunction): void {
+function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpression, expression: ts.Expression): void {
     const types = state.context.types;
-    if (expression.parameters.some(p => p.dotDotDotToken)) {
+    if (lambda.parameters.some(p => p.params)) {
         return;
     }
     const contextualType = types.getContextualType(expression);
@@ -165,13 +166,14 @@ function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpressio
     const declaration = types.getSignatureDeclaration(target) as ts.SignatureDeclaration | undefined;
     if (
         !declaration ||
-        declaration.getSourceFile().isDeclarationFile ||
+        (declaration.getSourceFile().isDeclarationFile &&
+            !_padsCollectionCallback(state, target, declaration, lambda.parameters.length)) ||
         declaration.parameters.some(p => p.dotDotDotToken)
     ) {
         return;
     }
     const targetParameters = types.getSignatureParameters(target);
-    for (let i = expression.parameters.length; i < targetParameters.length; i++) {
+    for (let i = lambda.parameters.length; i < targetParameters.length; i++) {
         const parameterType = types.getTypeOfSymbolAtLocation(targetParameters[i], expression);
         const parameter: cs.ParameterDeclaration = {
             nodeType: cs.SyntaxKind.ParameterDeclaration,
@@ -182,9 +184,40 @@ function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpressio
             params: false,
             isOptional: false
         };
+        const item = lambda.parameters[i - 2]?.type;
+        if (item && i === targetParameters.length - 1 && types.isArrayType(parameterType)) {
+            // the library writes `T[]` for a list of `int32` too, the callback knows its elements; a list of `unknown`
+            // is an `IList` without a type argument everywhere else in C#
+            const list = csf.typeReference(parameter, 'System.Collections.Generic.IList');
+            list.typeArguments = [item];
+            parameter.type =
+                state.context.targetTag === 'csharp'
+                    ? list
+                    : ({ nodeType: cs.SyntaxKind.ArrayTypeNode, elementType: item } as cs.ArrayTypeNode);
+        }
         parameter.type!.parent = parameter;
         lambda.parameters.push(parameter);
     }
+}
+
+/**
+ * Whether a callback of a list, typed array or set gets all parameters. The overload for a callback without index
+ * and collection costs nothing in Kotlin, where it is inlined, and a second call per element in C#.
+ */
+function _padsCollectionCallback(
+    state: AstTransformer,
+    callback: ts.Signature,
+    declaration: ts.SignatureDeclaration,
+    parameterCount: number
+): boolean {
+    const owner = declaration.parent?.parent?.parent;
+    return (
+        !!owner &&
+        ts.isInterfaceDeclaration(owner) &&
+        /^(Set|\w*Array)$/.test(owner.name.text) &&
+        (state.context.targetTag === 'csharp' ||
+            parameterCount !== state.context.types.getSignatureParameters(callback).length - 2)
+    );
 }
 
 export function visitFunctionDeclaration(state: AstTransformer, parent: cs.Node, expression: ts.FunctionDeclaration) {

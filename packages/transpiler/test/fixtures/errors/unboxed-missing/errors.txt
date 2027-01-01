@@ -1,0 +1,2 @@
+input.ts:16:38: Kotlin needs a class ShortList for this List: /** @target kotlin */ export class ShortList extends List<...> {}
+input.ts:17:28: Kotlin needs a class IntList for this List: /** @target kotlin */ export class IntList extends List<...> {}

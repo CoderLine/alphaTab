@@ -251,7 +251,7 @@ class TestPlatformPartials {
 
         fun listDirectory(path: String): alphaTab.collections.List<String> {
             val dirPath = Paths.get(projectRoot, path)
-            return alphaTab.collections.List(
+            return alphaTab.core.ecmaScript.Array.from(
                 dirPath.toFile()
                     .listFiles()
                     ?.filter { it.isFile }
@@ -261,7 +261,7 @@ class TestPlatformPartials {
         internal inline fun <reified T : Enum<T>> enumValues(
             @Suppress("UNUSED_PARAMETER") type: KClass<T>
         ): alphaTab.collections.List<T> {
-            return alphaTab.collections.List(enumValues<T>().toMutableList())
+            return alphaTab.collections.List(*enumValues<T>())
         }
 
         internal fun setAsUnknownIterable(set: Any?): Iterable<Any?> =
@@ -292,9 +292,9 @@ class TestPlatformPartials {
         internal fun typedArrayAsUnknownArray(array: Any?): alphaTab.collections.List<Any?> =
             when (array) {
                 is alphaTab.collections.List<*> -> array as alphaTab.collections.List<Any?>
-                is List<*> -> alphaTab.collections.List(array)
-                is DoubleList -> alphaTab.collections.List(array.map<Any?> { it })
-                is BooleanList -> alphaTab.collections.List(array.map<Any?> { it })
+                is List<*> -> alphaTab.core.ecmaScript.Array.from(array)
+                is DoubleList -> array.map<Any?> { it }
+                is BooleanList -> array.map<Any?> { it }
                 null -> throw Error("Unknown Array Type: null")
                 else -> throw Error("Unknown Array Type: ${array::class.qualifiedName}")
             }

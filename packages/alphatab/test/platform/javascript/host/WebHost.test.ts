@@ -331,7 +331,7 @@ describe('WebVisibilityFeeder', () => {
             }
         }
         // 2 viewports of 1000x500 hold 4 partials of 1000x250
-        expect(Array.from(f.retained).sort()).toEqual([3, 4, 5, 6]);
+        expect(Array.from(f.retained).sort((a, b) => a - b)).toEqual([3, 4, 5, 6]);
 
         // a tiny viewport still keeps 2
         f.visibility(7, false, 10, 10);

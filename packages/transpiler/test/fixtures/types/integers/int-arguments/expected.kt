@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -61,8 +64,8 @@ internal class FamilyIntArguments
     /**
      */
     public fun lengths(values: alphaTab.collections.DoubleList, text: String, ints: alphaTab.collections.IntList): Int{
-        var n: Int = values.length.toInt()
-        return this.take(values.length.toInt()) + this.take(text.length) + this.take(ints.length.toInt()) + n
+        var n: Int = values.count
+        return this.take(values.count) + this.take(text.length) + this.take(ints.count) + n
     }
     
     public fun constants(): Int{

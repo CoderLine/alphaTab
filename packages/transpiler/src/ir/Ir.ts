@@ -95,7 +95,8 @@ export enum SyntaxKind {
     YieldExpression = 75,
     LabeledExpression = 76,
     DelegateDeclaration = 77,
-    LazyTypeRef = 78
+    LazyTypeRef = 78,
+    IndexerDeclaration = 79
 }
 
 export interface Node {
@@ -194,6 +195,7 @@ export type ClassMember =
     | MethodDeclaration
     | FieldDeclaration
     | PropertyDeclaration
+    | IndexerDeclaration
     | NamedTypeDeclaration;
 
 export interface EnumDeclaration extends NamedTypeDeclaration {
@@ -221,6 +223,8 @@ export type InterfaceMember = MethodDeclaration | PropertyDeclaration;
 
 export interface MemberDeclaration extends NamedElement, DocumentedElement, Node {
     visibility: Visibility;
+    /** Kotlin: the internal member is used by code that is put into apps (`@PublishedApi`). */
+    isPublished?: boolean;
     isStatic: boolean;
 }
 
@@ -237,6 +241,8 @@ export interface MethodDeclaration extends MethodDeclarationBase, AttributedElem
     isAbstract: boolean;
     isTestMethod: boolean;
     isGeneratorFunction: boolean;
+    /** The compiler of the target puts the body into the callers (`@inline`). */
+    isInline?: boolean;
     partial: boolean;
     returnType: TypeNode;
     parameters: ParameterDeclaration[];
@@ -247,6 +253,8 @@ export interface MethodDeclaration extends MethodDeclarationBase, AttributedElem
 export interface ConstructorDeclaration extends MethodDeclarationBase {
     nodeType: SyntaxKind.ConstructorDeclaration;
     baseConstructorArguments?: Expression[];
+    /** The arguments go to another constructor of the same class (`@constructs`). */
+    chainsToThis?: boolean;
 }
 
 export interface FieldDeclaration extends MemberDeclaration {
@@ -268,6 +276,14 @@ export interface PropertyDeclaration extends MemberDeclaration, AttributedElemen
     initializer?: Expression;
 }
 
+/** The index operators of a class, on its methods `getAt(index)` and `setAt(index, value)`. */
+export interface IndexerDeclaration extends MemberDeclaration {
+    nodeType: SyntaxKind.IndexerDeclaration;
+    type: TypeNode;
+    /** Converts a stored `number` to the type of the elements. Typed arrays have one. */
+    converter?: string;
+}
+
 export interface PropertyAccessorDeclaration extends Node {
     nodeType: SyntaxKind.PropertyAccessorDeclaration;
     keyword: string;
@@ -282,6 +298,8 @@ export interface ParameterDeclaration extends NamedElement, Node, DocumentedElem
     initializer?: Expression;
     params: boolean;
     isOptional: boolean;
+    /** C#: the object an extension method is called on. */
+    isReceiver?: boolean;
 }
 
 // Type System
@@ -347,7 +365,11 @@ export interface TypeReference extends TypeNode {
 
 export interface ArrayTypeNode extends TypeNode {
     nodeType: SyntaxKind.ArrayTypeNode;
+    /** Kotlin: `UByteArray` instead of `ByteArray`. */
+    isUnsigned?: boolean;
     elementType: TypeNode;
+    /** A plain array of the platform (`NativeArray<T>`) instead of a list. */
+    isNative?: boolean;
 }
 
 export interface MapTypeNode extends TypeNode {
@@ -522,6 +544,8 @@ export interface MemberAccessExpression extends Node {
     expression: Expression;
     member: string;
     nullSafe?: boolean;
+    /** The class of the shared runtime `member` belongs to, or the end of its name, if there is no `tsSymbol` for it. */
+    runtimeClass?: string;
 }
 
 export interface AnonymousObjectCreationExpression extends Node {
@@ -689,6 +713,16 @@ export interface ForStatement extends Statement {
 
 export interface ForEachStatement extends Statement {
     nodeType: SyntaxKind.ForEachStatement;
+    /**
+     * The elements are read by index and the length is asked for each time, as the iterator of a list does. The
+     * TypeScript name of the member with the length.
+     */
+    indexedLength?: 'count' | 'intLength';
+    /**
+     * `expression` is a map, whose keys and values are read with its cursor, without an iterator and an object per
+     * element. The members of the cursor the loop reads, one per variable.
+     */
+    cursorMembers?: ('key' | 'value')[];
     initializer: VariableDeclarationList | Expression;
     expression: Expression;
     statement: Statement;
@@ -758,6 +792,9 @@ export function isNamespaceDeclaration(node: Node): node is NamespaceDeclaration
 export function isClassDeclaration(node: Node): node is ClassDeclaration {
     return node.nodeType === SyntaxKind.ClassDeclaration;
 }
+export function isDelegateDeclaration(node: Node): node is DelegateDeclaration {
+    return node.nodeType === SyntaxKind.DelegateDeclaration;
+}
 export function isEnumDeclaration(node: Node): node is EnumDeclaration {
     return node.nodeType === SyntaxKind.EnumDeclaration;
 }
@@ -778,6 +815,9 @@ export function isFieldDeclaration(node: Node): node is FieldDeclaration {
 }
 export function isPropertyDeclaration(node: Node): node is PropertyDeclaration {
     return node.nodeType === SyntaxKind.PropertyDeclaration;
+}
+export function isIndexerDeclaration(node: Node): node is IndexerDeclaration {
+    return node.nodeType === SyntaxKind.IndexerDeclaration;
 }
 export function isPropertyAccessorDeclaration(node: Node): node is PropertyAccessorDeclaration {
     return node.nodeType === SyntaxKind.PropertyAccessorDeclaration;
@@ -923,6 +963,11 @@ export function isIsExpression(node: Node): node is IsExpression {
 export function isParenthesizedExpression(node: Node): node is ParenthesizedExpression {
     return node.nodeType === SyntaxKind.ParenthesizedExpression;
 }
+/** `NativeArrays.create<T>(0)`: all arrays without elements can be one. */
+export function isEmptyCreation(expr: ArrayCreationExpression): boolean {
+    return !!expr.sizeExpression && isNumericLiteral(expr.sizeExpression) && Number(expr.sizeExpression.value) === 0;
+}
+
 export function isArrayCreationExpression(node: Node): node is ArrayCreationExpression {
     return node.nodeType === SyntaxKind.ArrayCreationExpression;
 }

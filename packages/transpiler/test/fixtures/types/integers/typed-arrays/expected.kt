@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -105,8 +108,8 @@ internal class FamilyTypedArrays
     /**
      */
     public fun doubleIndex(`data`: alphaTab.core.ecmaScript.Float32Array, d: Double): Double{
-        `data`[(d).toInt()] = 1.0
-        return `data`[(d).toInt()] + `data`.length
+        `data`[alphaTab.core.Positions.index(d)] = 1.0
+        return `data`[alphaTab.core.Positions.index(d)] + `data`.length
     }
     
     public constructor()

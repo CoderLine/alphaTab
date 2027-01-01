@@ -14,8 +14,9 @@ namespace AlphaTab
     {
         public double FirstNegative(System.Collections.Generic.IList<double> items)
         {
-            foreach (double item in items)
+            for (var (__items0, __index0) = (items, 0); __index0 < __items0.Count; __index0++)
             {
+                double item = __items0[__index0];
                 if (item < 0)
                 {
                     return item;
@@ -28,8 +29,9 @@ namespace AlphaTab
         public double SumPositive(System.Collections.Generic.IList<double> items)
         {
             double sum = 0;
-            foreach (double item in items)
+            for (var (__items0, __index0) = (items, 0); __index0 < __items0.Count; __index0++)
             {
+                double item = __items0[__index0];
                 if (item <= 0)
                 {
                     continue;

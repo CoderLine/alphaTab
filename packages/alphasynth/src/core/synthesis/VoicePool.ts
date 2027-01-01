@@ -84,8 +84,8 @@ export class VoicePool {
             if (bestActiveIdx >= 0) {
                 const stolen = this._activeList[bestActiveIdx];
                 stolen.kill();
-                const voiceIdx = this._voiceIndexMap.get(stolen);
-                if (voiceIdx !== undefined) {
+                const voiceIdx = this._voiceIndexMap.get(stolen) ?? -1;
+                if (voiceIdx >= 0) {
                     this._freeStack[this._freeCount++] = voiceIdx;
                 }
             }
@@ -129,8 +129,8 @@ export class VoicePool {
             voice.activeListSlot = -1;
         }
 
-        const idx = this._voiceIndexMap.get(voice);
-        if (idx !== undefined) {
+        const idx = this._voiceIndexMap.get(voice) ?? -1;
+        if (idx >= 0) {
             this._freeStack[this._freeCount++] = idx;
         }
     }

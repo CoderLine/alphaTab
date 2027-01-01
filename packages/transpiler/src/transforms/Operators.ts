@@ -172,6 +172,45 @@ function _visitBitwiseAssignmentBinaryOp(state: AstTransformer, parent: cs.Node,
     return assignment;
 }
 
+/**
+ * C#: `list[i] = value` grows the list if `i` is behind its end, which the index of `IList<T>` does not:
+ * `list.SetAt(i, value)`. An assignment whose value is used keeps the index, and so do lists of `uint8` and the like.
+ */
+function _toListStore(
+    state: AstTransformer,
+    parent: cs.Node,
+    assignment: cs.Expression | null,
+    expression: ts.BinaryExpression
+): cs.Expression | null {
+    const { context } = state;
+    if (
+        context.targetTag !== 'csharp' ||
+        !assignment ||
+        !cs.isBinaryExpression(assignment) ||
+        expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+        !ts.isExpressionStatement(expression.parent) ||
+        !ts.isElementAccessExpression(expression.left) ||
+        !cs.isElementAccessExpression(assignment.left)
+    ) {
+        return assignment;
+    }
+    const list = context.types.getNonNullableType(context.types.getTypeAtLocation(expression.left.expression));
+    const element = context.types.getTypeAtLocation(expression.left);
+    const kind = context.numericKinds.familyKindOf(expression.left);
+    if (
+        !context.types.isArrayType(list) ||
+        element.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown) ||
+        // C# cannot infer the type argument from an `int` for a list of a smaller type
+        (kind !== NumericKind.None && kind !== NumericKind.Int32)
+    ) {
+        return assignment;
+    }
+    const { expression: receiver, argumentExpression: index } = assignment.left;
+    const call = csf.invocation(parent, null!, [index, assignment.right], expression);
+    call.expression = csf.memberAccess(call, receiver, 'SetAt', expression);
+    return call;
+}
+
 function _visitDefaultBinaryOp(state: AstTransformer, parent: cs.Node, expression: ts.BinaryExpression) {
     const typedArrayStore = visitTypedArrayStore(state, parent, expression);
     if (typedArrayStore) {
@@ -338,7 +377,7 @@ export function visitBinaryExpression(state: AstTransformer, parent: cs.Node, ex
         return _visitBitwiseAssignmentBinaryOp(state, parent, expression);
     }
 
-    return _visitDefaultBinaryOp(state, parent, expression);
+    return _toListStore(state, parent, _visitDefaultBinaryOp(state, parent, expression), expression);
 }
 
 export function visitConditionalExpression(
@@ -395,6 +434,17 @@ export function visitAsExpression(
     parent: cs.Node,
     expression: ts.AsExpression
 ): cs.Expression | null {
+    if (_isCastOfUndefined(state, expression)) {
+        const type = createLazyTypeRef(state.context, null, expression.type);
+        const defaultValue: cs.DefaultExpression = {
+            nodeType: cs.SyntaxKind.DefaultExpression,
+            parent,
+            tsNode: expression,
+            type
+        };
+        type.parent = defaultValue;
+        return defaultValue;
+    }
     const familyTarget = NumericConversion.familyCastTarget(state, expression);
     if (familyTarget !== NumericKind.None) {
         const operand = state.visitExpression(parent, expression.expression);
@@ -450,6 +500,19 @@ export function visitAsExpression(
     }
 
     return castExpression;
+}
+
+/** `undefined as T` and `undefined as unknown as T` with a `T` that has no `null`: the default value of `T`. */
+function _isCastOfUndefined(state: AstTransformer, expression: ts.AsExpression): boolean {
+    const inner = expression.expression;
+    const value =
+        ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword ? inner.expression : inner;
+    if (!ts.isIdentifier(value) || value.text !== 'undefined') {
+        return false;
+    }
+    const types = state.context.types;
+    const type = types.getTypeFromTypeNode(expression.type);
+    return (type.flags & ts.TypeFlags.TypeParameter) !== 0 || types.getNonNullableType(type) === type;
 }
 
 /**

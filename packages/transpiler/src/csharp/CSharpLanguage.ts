@@ -4,7 +4,7 @@ import type EmitterContextBase from '../EmitterContextBase';
 import type { HandlerRegistry } from '../HandlerRegistry';
 import * as cs from '../ir/Ir';
 import { createLazyTypeRef } from '../TransformerHelpers';
-import { getFamilyMapTypes, getNarrowingFilterTypes, getPromiseRejectResultType } from '../transforms/Calls';
+import { getNarrowingFilterTypes, getPromiseRejectResultType } from '../transforms/Calls';
 import * as Decls from '../transforms/Declarations';
 import * as Exprs from '../transforms/Expressions';
 import * as Stmts from '../transforms/Statements';
@@ -77,12 +77,6 @@ export const CSharpLanguage: LanguageDescriptor = {
                     createLazyTypeRef(t.context, invocation, call, narrowing.narrowed)
                 ];
             }
-            const familyMap = invocation && cs.isInvocationExpression(invocation) && getFamilyMapTypes(t, call);
-            if (familyMap) {
-                familyMap.source.parent = invocation;
-                familyMap.result.parent = invocation;
-                (invocation as cs.InvocationExpression).typeArguments = [familyMap.source, familyMap.result];
-            }
             return invocation;
         });
         registry.register(ts.SyntaxKind.NewExpression, Exprs.visitNewExpression);
@@ -111,7 +105,19 @@ export const CSharpLanguage: LanguageDescriptor = {
         registry.register(ts.SyntaxKind.ForInStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.BreakStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.ContinueStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
-        registry.register(ts.SyntaxKind.ReturnStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
+        registry.register(ts.SyntaxKind.ReturnStatement, (t, p, n) => {
+            const statement = Stmts.visitStatement(t, p, n as ts.Statement);
+            const value = statement && cs.isReturnStatement(statement) && statement.expression;
+            if (value && cs.isNullLiteral(value)) {
+                const result = ts.findAncestor(n, ts.isFunctionLike)?.type;
+                const types = result && ts.isUnionTypeNode(result) ? result.types : [];
+                if (types.some(r => t.context.types.isTypeParameter(t.context.types.getTypeFromTypeNode(r)))) {
+                    // a type parameter can be a number, which has no `null`
+                    (value as cs.Node).nodeType = cs.SyntaxKind.DefaultExpression;
+                }
+            }
+            return statement;
+        });
         registry.register(ts.SyntaxKind.WithStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.SwitchStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.LabeledStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
@@ -142,6 +148,11 @@ export const CSharpLanguage: LanguageDescriptor = {
         });
         registry.register(ts.SyntaxKind.SetAccessor, (t, p, n) => {
             Decls.visitSetAccessor(t, p as any, n as ts.SetAccessorDeclaration);
+            return null;
+        });
+
+        registry.register(ts.SyntaxKind.IndexSignature, (t, p, n) => {
+            Decls.visitIndexSignature(t, p as any, n as ts.IndexSignatureDeclaration);
             return null;
         });
 

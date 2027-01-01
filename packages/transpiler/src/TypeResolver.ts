@@ -5,7 +5,7 @@ import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from './numeric/NumericTypeNodes';
 import { shouldSkip } from './TransformerHelpers';
 import type TypeQueries from './TypeQueries';
-import { TsBuiltin } from './typeRegistry';
+import { NativeArrayType, TsBuiltin } from './typeRegistry';
 import * as ts from './typescript';
 
 /**
@@ -61,6 +61,10 @@ export default class TypeResolver {
         if (familyType) {
             return familyType;
         }
+        const nativeArray = this._resolveNativeArray(node, tsType, numericTypeNode ?? typeNode);
+        if (nativeArray) {
+            return nativeArray;
+        }
         const familyTuple = this._resolveFamilyTupleType(node, tsType, typeArguments);
         if (familyTuple) {
             return familyTuple;
@@ -70,6 +74,11 @@ export default class TypeResolver {
         const readonlyTarget = this._getReadonlyTarget(tsType);
         if (readonlyTarget) {
             return this.getTypeFromTsType(node, readonlyTarget);
+        }
+
+        // An alias of a function type that this target does not have is written out.
+        if (this._ctx.isFunctionType(tsType) && this._isSkippedForTarget(this._types.getAliasSymbol(tsType))) {
+            return this.resolveFunctionTypeFromTsType(node, tsType);
         }
 
         let csType: cs.TypeNode | null = this.resolveKnownTypeSymbol(node, tsType, typeArguments);
@@ -205,6 +214,29 @@ export default class TypeResolver {
         'DataView'
     ]);
 
+    /** `NativeArray<T>` (`short[]`, `ShortArray`); the element type is read off the written type. */
+    private _resolveNativeArray(node: cs.Node, tsType: ts.Type, writtenType: ts.Node | undefined): cs.TypeNode | null {
+        const nonNullable = this._types.getNonNullableType(tsType);
+        const name = this._types.getSymbolOfType(nonNullable)?.name;
+        if (name !== NativeArrayType.name && name !== NativeArrayType.unsigned) {
+            return null;
+        }
+        const written = NumericTypeNodes.typeArgumentNodes(writtenType)?.[0];
+        const elementType = this._types.getReferenceTypeArguments(nonNullable as ts.TypeReference)?.[0];
+        if (!elementType) {
+            return null;
+        }
+        return {
+            nodeType: cs.SyntaxKind.ArrayTypeNode,
+            parent: node.parent,
+            tsNode: node.tsNode,
+            isNative: true,
+            isUnsigned: name === NativeArrayType.unsigned,
+            isNullable: nonNullable !== tsType,
+            elementType: this.getTypeFromTsType(node, elementType, undefined, undefined, written, written)
+        } as cs.ArrayTypeNode;
+    }
+
     private _getReadonlyTarget(tsType: ts.Type): ts.Type | undefined {
         const alias = this._types.getAliasSymbol(tsType);
         const aliasTypeArguments = this._types.getAliasTypeArguments(tsType);
@@ -315,10 +347,10 @@ export default class TypeResolver {
                 return this._ctx.makeArrayTupleType(parent, this._types.getTypeArguments(tsType as ts.TypeReference));
             }
 
-            this._ctx.addNodeDiagnostics(
-                parent,
-                `Could not translate type ${this._types.typeToString(tsType)}, fallback to object`,
-                ts.DiagnosticCategory.Warning
+            this._ctx.addWarning(
+                parent.tsNode,
+                'unknown-type',
+                `Could not translate type ${this._types.typeToString(tsType)}, fallback to object`
             );
             return handleNullablePrimitive(cs.PrimitiveType.Object);
         }
@@ -438,27 +470,23 @@ export default class TypeResolver {
                 // already accounted for in isNullable above
             } else if ((t.flags & ts.TypeFlags.Undefined) !== 0) {
                 // already accounted for in isNullable above
-            } else if (this._isSkippedForTarget(t)) {
+            } else if (this._isSkippedForTarget(this._types.getSymbolOfType(t))) {
                 // e.g. the `@target web` JSON declaration in `SettingsJson | Settings`
             } else if (actualType == null) {
                 actualType = t;
             } else if (actualType != null && actualType.flags !== t.flags) {
-                const isEmitted = this.isNodeEmitted(parent);
-                if (isEmitted && !this._ctx.globals.isPromiseLike(t)) {
-                    this._ctx.addNodeDiagnostics(
-                        parent,
-                        'Union type covering multiple types detected, fallback to object',
-                        ts.DiagnosticCategory.Warning
+                const isWritten = parent.tsNode !== undefined && ts.isTypeNode(parent.tsNode);
+                if (isWritten && this.isNodeEmitted(parent) && !this._ctx.globals.isPromiseLike(t)) {
+                    this._ctx.addWarning(
+                        parent.tsNode,
+                        'mixed-union',
+                        'Union type covering multiple types detected, fallback to object'
                     );
                 }
                 fallbackToObject = true;
             } else if (actualType !== t) {
                 if (this._ctx.globals.isPromiseLike(t)) {
-                    this._ctx.addNodeDiagnostics(
-                        parent,
-                        'Union type with promise detected, ignoring',
-                        ts.DiagnosticCategory.Warning
-                    );
+                    this._ctx.addWarning(parent.tsNode, 'promise-union', 'Union type with promise detected, ignoring');
                 } else {
                     actualType = t;
                 }
@@ -501,8 +529,8 @@ export default class TypeResolver {
     /**
      * Whether every declaration of the type is excluded from the current target via `@target`.
      */
-    private _isSkippedForTarget(tsType: ts.Type): boolean {
-        const declarations = this._types.getDeclarations(this._types.getSymbolOfType(tsType));
+    private _isSkippedForTarget(symbol: ts.Symbol | undefined): boolean {
+        const declarations = this._types.getDeclarations(symbol);
         return (
             declarations !== undefined &&
             declarations.length > 0 &&
@@ -578,10 +606,10 @@ export default class TypeResolver {
                 fallbackToObject = true;
             } else if (actualType !== t) {
                 if (this._ctx.globals.isPromiseLike(t)) {
-                    this._ctx.addNodeDiagnostics(
-                        parent,
-                        'Intersection type with promise detected, ignoring',
-                        ts.DiagnosticCategory.Warning
+                    this._ctx.addWarning(
+                        parent.tsNode,
+                        'promise-union',
+                        'Intersection type with promise detected, ignoring'
                     );
                 } else {
                     if (this.isNodeEmitted(parent)) {
@@ -690,6 +718,8 @@ export default class TypeResolver {
                     reference: this._ctx.makeExceptionType()
                 } as cs.TypeReference;
             case TsBuiltin.Array:
+            case 'ArrayLike':
+            case 'ConcatArray':
                 return this._resolveArrayType(node, tsType, tsSymbol, typeArguments);
             case ts.InternalSymbolName.Type:
                 return this.resolveTypeFromInternalType(node, tsType);

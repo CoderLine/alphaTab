@@ -1,0 +1,6 @@
+input.ts:14:13: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first
+input.ts:14:49: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first
+input.ts:14:81: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first
+input.ts:15:20: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first
+input.ts:17:9: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first
+input.ts:20:17: Reading an index that does not exist is an error in C# and Kotlin: compare the index with the length first

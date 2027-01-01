@@ -1,0 +1,1 @@
+input.ts:13:30: Kotlin needs a class DoubleStorage for this Storage: /** @target kotlin */ export class DoubleStorage extends Storage<...> {}

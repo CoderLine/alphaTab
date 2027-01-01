@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using AlphaTab.Collections;
 
 namespace AlphaTab;
 
@@ -216,7 +217,7 @@ static partial class TestPlatform
         return Task.CompletedTask;
     }
 
-    public static T[] EnumValues<T>(Type type) where T : struct, Enum
+    public static IList<T> EnumValues<T>(Type type) where T : struct, Enum
     {
         return Enum.GetValues<T>();
     }
@@ -238,17 +239,9 @@ static partial class TestPlatform
 
     public static IEnumerable<ArrayTuple<object?, object?>> MapAsUnknownIterable(object map)
     {
-        if (map is IDictionary mapAsUnknownIterable)
-        {
-            foreach (DictionaryEntry v in mapAsUnknownIterable)
-            {
-                yield return new ArrayTuple<object?, object?>(v.Key, v.Value);
-            }
-        }
-        else
-        {
-            throw new ArgumentException("Provided value was no map", nameof(map));
-        }
+        return map is IMap m
+            ? m.ObjectEntries()
+            : throw new ArgumentException("Provided value was no map", nameof(map));
     }
 
     public static IEnumerable<object?> TypedArrayAsUnknownIterable(object map)

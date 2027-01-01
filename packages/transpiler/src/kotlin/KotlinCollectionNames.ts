@@ -1,12 +1,18 @@
 import { PrimitiveType } from '../ir/Ir';
 
+/** The signed types a `NativeArray` of unsigned numbers is stored in: `NativeArray<uint8>` is a `ByteArray`. */
+export const unsignedStorageTypes: ReadonlyMap<PrimitiveType, PrimitiveType> = new Map([
+    [PrimitiveType.Byte, PrimitiveType.SByte],
+    [PrimitiveType.UShort, PrimitiveType.Short],
+    [PrimitiveType.UInt, PrimitiveType.Int]
+]);
+
 /**
- * Names of the specialised Kotlin collections and array tuples (`alphaTab.collections.IntList`,
- * `alphaTab.core.IIntObjectArrayTuple`, …) for primitive element, key and value types.
+ * Names of the specialised Kotlin collections and array tuples (`alphaTab.collections.DoubleList`,
+ * `alphaTab.core.IDoubleObjectArrayTuple`, …) for primitive element, key and value types.
  *
- * The Kotlin printer builds the emitted class names from these tables, and the Kotlin runtime's
- * collection generator (`packages/kotlin/scripts/generateCollections.ts`) generates from them the
- * classes the emitted code names.
+ * The Kotlin printer builds the emitted class names from these tables. The collections are in `packages/runtime`, the
+ * tuples in `ArrayTuple.kt`.
  */
 export class KotlinCollectionNames {
     /**
@@ -32,7 +38,15 @@ export class KotlinCollectionNames {
      */
     public static readonly tupleTypeNames: ReadonlyMap<PrimitiveType, string> = new Map([
         [PrimitiveType.Bool, 'Boolean'],
-        [PrimitiveType.Int, 'Int'],
         [PrimitiveType.Double, 'Double']
+    ]);
+
+    /** The tuples without boxed values, `{T0}{T1}ArrayTuple`. All other ones are `ArrayTuple<T0, T1>`. */
+    public static readonly unboxedTuples: ReadonlySet<string> = new Set([
+        'ObjectBoolean',
+        'ObjectDouble',
+        'DoubleObject',
+        'DoubleDouble',
+        'DoubleBoolean'
     ]);
 }

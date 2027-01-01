@@ -35,7 +35,7 @@ namespace AlphaTab
         
         public double List(System.Collections.Generic.IList<string> items)
         {
-            return items.IndexOf("/") + items.LastIndexOf("/");
+            return items.IndexOfItem("/") + items.LastIndexOf("/");
         }
         
         

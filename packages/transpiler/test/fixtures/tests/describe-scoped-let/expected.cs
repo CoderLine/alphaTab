@@ -24,8 +24,9 @@ namespace AlphaTab
         private static double Sum(System.Collections.Generic.IList<double> values)
         {
             double total = 0;
-            foreach (double v in values)
+            for (var (__items0, __index0) = (values, 0); __index0 < __items0.Count; __index0++)
             {
+                double v = __items0[__index0];
                 total += v;
             }
             return total;

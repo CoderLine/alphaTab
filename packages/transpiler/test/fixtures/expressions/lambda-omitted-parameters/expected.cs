@@ -27,9 +27,9 @@ namespace AlphaTab
         {
             System.Collections.Generic.IList<double> beats = new AlphaTab.Collections.List<double>()
             ;
-            this.SetOnBeat((double __unused0, double __unused1) => beats.Add(1));
-            this.SetOnBeat((double beat, double __unused1) => beats.Add(beat));
-            return beats.Map((double b) => b * (double)(2));
+            this.SetOnBeat((double __unused0, double __unused1) => beats.Push(1));
+            this.SetOnBeat((double beat, double __unused1) => beats.Push(beat));
+            return beats.Map((double b, double __unused1, System.Collections.Generic.IList<double> __unused2) => b * (double)(2));
         }
         
         

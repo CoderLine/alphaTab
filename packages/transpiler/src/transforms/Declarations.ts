@@ -264,7 +264,7 @@ export function visitClassDeclaration(
             members: [],
             skipEmit: shouldSkip(node, false, state.context.targetTag),
             tsSymbol: state.context.symbols.getSymbolForDeclaration(node),
-            hasVirtualMembersOrSubClasses: false
+            hasVirtualMembersOrSubClasses: hasTag(node, JsDocTag.open)
         },
         node
     );
@@ -558,6 +558,7 @@ export {
     makeParameter,
     visitConstructorDeclaration,
     visitGetAccessor,
+    visitIndexSignature,
     visitInterfaceElement,
     visitMethodDeclaration,
     visitMethodParameter,

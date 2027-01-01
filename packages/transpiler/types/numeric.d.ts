@@ -51,3 +51,13 @@ type uint32 = number;
  * @internal
  */
 type float32 = number;
+
+/**
+ * Kotlin only: `UnsignedArray<uint8>` is a `UByteArray`, `uint16` and `uint32` in the same way. They stand in the
+ * public API of 1.x.
+ * @internal
+ */
+interface UnsignedArray<T> {
+    readonly length: int32;
+    [index: number]: T;
+}

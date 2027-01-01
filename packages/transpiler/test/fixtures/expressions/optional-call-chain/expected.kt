@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -66,7 +69,7 @@ public class OptionalCallChain
     /**
      */
     public fun maybeLookup(items: alphaTab.collections.DoubleList?, i: Double): Double{
-        return items?.get((i).toInt()) ?: -1.0
+        return items?.get(alphaTab.core.Positions.index(i)) ?: -1.0
     }
     
     public constructor()

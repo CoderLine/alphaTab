@@ -1,0 +1,7 @@
+input.ts:111:9: The reason is missing: // transpiler-ignore boxed-number: <reason>
+input.ts:112:23: `get` creates an object for its number in Kotlin. Write `get(…)!` if there always is one, or `get(…) ?? d` with a literal, a constant, a parameter or a local variable as `d`. A call with `?.` always creates the object [boxed-number]
+input.ts:113:9: There is no warning 'boxed-numbers'. Known are: boxed-number, mixed-union, promise-union, unknown-type, named-function, sort-without-comparison
+input.ts:115:9: The comment mutes nothing, there is no warning 'boxed-number' behind it
+input.ts:83:23: `get` creates an object for its number in Kotlin. Write `get(…)!` if there always is one, or `get(…) ?? d` with a literal, a constant, a parameter or a local variable as `d`. A call with `?.` always creates the object [boxed-number]
+input.ts:84:23: `get` creates an object for its number in Kotlin. Write `get(…)!` if there always is one, or `get(…) ?? d` with a literal, a constant, a parameter or a local variable as `d`. A call with `?.` always creates the object [boxed-number]
+input.ts:85:23: `get` creates an object for its number in Kotlin. Write `get(…)!` if there always is one, or `get(…) ?? d` with a literal, a constant, a parameter or a local variable as `d`. A call with `?.` always creates the object [boxed-number]

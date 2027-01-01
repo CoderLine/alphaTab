@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -89,7 +92,7 @@ public class ShapeLog
     
     
     public fun last(): alphaTab.ShapeCommand?{
-        return if(this.items.length > 0)  this.items[(this.items.length - (1.0).toDouble()).toInt()] else null
+        return if(this.items.length > 0)  this.items[alphaTab.core.Positions.index(this.items.length - (1.0).toDouble())] else null
     }
     
     public fun firstSized(): alphaTab.ShapeCommand?{

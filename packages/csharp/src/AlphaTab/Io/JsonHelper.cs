@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using AlphaTab.Collections;
 using AlphaTab.Model;
 
 namespace AlphaTab.Io;
@@ -34,6 +36,8 @@ internal static partial class JsonHelper
             case IDictionary<string, object> d:
                 d.TryGetValue(key, out var v);
                 return v;
+            case IMap m:
+                return m.ObjectEntries().FirstOrDefault(e => key.Equals(e.V0))?.V1;
             case IDictionary d:
                 if (d.Contains(key))
                 {
@@ -53,6 +57,13 @@ internal static partial class JsonHelper
                 foreach (var kvp in d)
                 {
                     func(kvp.Value, kvp.Key);
+                }
+
+                break;
+            case IMap m:
+                foreach (var (key, value) in m.ObjectEntries())
+                {
+                    func(value, Convert.ToString(key));
                 }
 
                 break;

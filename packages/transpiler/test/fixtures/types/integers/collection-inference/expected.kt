@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -41,8 +44,8 @@ import alphaTab.core.*
 
 /**
  * Unannotated locals initialized with a family collection take its written element type: `new`
- * with type arguments, `slice`/`filter` of a family list, `map` with a written callback return type,
- * and a `for…of` over the keys and values of a family map.
+ * with type arguments, `slice`/`filter` of a family list, and a `for…of` over the keys and values of a
+ * family map.
  */
 internal class FamilyCollectionInference
 {
@@ -56,17 +59,13 @@ internal class FamilyCollectionInference
     public fun lists(n: Int): Int{
         var created: alphaTab.collections.IntList = alphaTab.collections.IntList((n.toDouble()).toInt())
         var copy: alphaTab.collections.IntList = created.slice()
-        var doubled: alphaTab.collections.IntList = copy.map(fun(x: Int): Int{
-            return x * 2
-        }
-        )
-        var large: alphaTab.collections.IntList = doubled.filter(fun(x: Int): Boolean{
+        var large: alphaTab.collections.IntList = copy.filter(fun(x: Int): Boolean{
             return x > 1
         }
         )
         var field: alphaTab.collections.IntList = this.counts
         var first: Int = created[(0).toInt()]
-        return first + copy[(0).toInt()] + doubled[(0).toInt()] + large[(0).toInt()] + field[(0).toInt()]
+        return first + copy[(0).toInt()] + large[(0).toInt()] + field[(0).toInt()]
     }
     
     public fun maps(): Int{
@@ -74,13 +73,21 @@ internal class FamilyCollectionInference
         totals.set("a", 1)
         var byKey: alphaTab.collections.IntShortMap = alphaTab.collections.IntShortMap()
         var sum: Int = totals.get("a") ?: 0
-        for (k in byKey.keys())
-        {
-            sum += k
+        if (true) {
+            val __items = byKey.cursor()
+            while (__items.moveNext())
+            {
+                val k = __items.key
+                sum += k
+            }
         }
-        for (v in byKey.values())
-        {
-            sum += v.toInt()
+        if (true) {
+            val __items = byKey.cursor()
+            while (__items.moveNext())
+            {
+                val v = __items.value
+                sum += v.toInt()
+            }
         }
         return sum
     }

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type AstTransformer from '../AstTransformer';
 import type { LanguageDescriptor } from '../AstTransformer';
+import { optionalResultOf } from '../ClassExpansion';
 import { CSharpLanguage } from '../csharp/CSharpLanguage';
 import type EmitterContextBase from '../EmitterContextBase';
 import type { HandlerRegistry } from '../HandlerRegistry';
@@ -8,11 +9,14 @@ import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { NumericConversion } from '../numeric/NumericConversion';
-import { NumericKind } from '../numeric/NumericKind';
+import { NumericKind, primitiveTypeOfKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
-import { getFamilyMapTypes, getNarrowingFilterTypes } from '../transforms/Calls';
+import { getNarrowingFilterTypes, isRangeCheck, isSinglePush } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
+import { visitUnboxedResult } from '../transforms/UnboxedResults';
+import { NativeArrayType, TsBuiltin } from '../typeRegistry';
 import * as ts from '../typescript';
+import { unsignedStorageTypes } from './KotlinCollectionNames';
 
 export const KotlinLanguage: LanguageDescriptor = {
     fileExtension: '.kt',
@@ -87,6 +91,10 @@ export const KotlinLanguage: LanguageDescriptor = {
         });
 
         registry.wrap<ts.BinaryExpression>(ts.SyntaxKind.BinaryExpression, (base, t, p, node) => {
+            const unboxed = visitUnboxedResult(t, p, node);
+            if (unboxed) {
+                return unboxed;
+            }
             const bin = base(t, p, node);
             if (
                 node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
@@ -115,6 +123,10 @@ export const KotlinLanguage: LanguageDescriptor = {
             ) {
                 (bin as cs.BinaryExpression).operator = '===';
             }
+            const storage = node.operatorToken.kind === ts.SyntaxKind.EqualsToken && _unsignedElement(t, node.left);
+            if (storage && bin && cs.isBinaryExpression(bin)) {
+                bin.right = csf.castToPrimitive(bin, storage.signed, bin.right);
+            }
             return bin;
         });
 
@@ -122,6 +134,14 @@ export const KotlinLanguage: LanguageDescriptor = {
             const invocation = base(t, p, node);
             if (!invocation) {
                 return invocation;
+            }
+            if (isRangeCheck(node) && cs.isInvocationExpression(invocation)) {
+                // Kotlin would create a boolean for an inline function inside of an inline function
+                const [array, index] = invocation.arguments;
+                const size = csf.memberAccess(null!, array, 'size');
+                const isInside = csf.binaryExpression(null!, index, '<', size);
+                const isPositive = csf.binaryExpression(null!, index, '>=', csf.numericLiteral(null!, '0'));
+                return csf.binaryExpression(p, isPositive, '&&', isInside, node);
             }
             if (cs.isInvocationExpression(invocation)) {
                 const method = t.context.types.getSymbolAtLocation(node.expression);
@@ -147,9 +167,6 @@ export const KotlinLanguage: LanguageDescriptor = {
                 if (narrowing) {
                     // List.filter<TCast> casts the matches to the narrowed type
                     invocation.typeArguments = [createLazyTypeRef(t.context, invocation, node, narrowing.narrowed)];
-                } else if (getFamilyMapTypes(t, node)) {
-                    // the specialised `map` overloads select the result list by the callback's return type
-                    invocation.typeArguments = undefined;
                 }
             }
             return invocation;
@@ -186,6 +203,10 @@ export const KotlinLanguage: LanguageDescriptor = {
         );
 
         registry.wrap<ts.NonNullExpression>(ts.SyntaxKind.NonNullExpression, (_base, t, p, node) => {
+            const unboxed = visitUnboxedResult(t, p, node);
+            if (unboxed) {
+                return unboxed;
+            }
             const nonNullExpression = csf.nonNullExpression(p, {} as cs.Expression, node);
             nonNullExpression.expression = t.visitExpression(nonNullExpression, node.expression)!;
             if (!nonNullExpression.expression) {
@@ -281,7 +302,10 @@ export const KotlinLanguage: LanguageDescriptor = {
             }
 
             if (parentSymbol) {
-                const renamed = _getSymbolName(parentSymbol, memberAccess.tsSymbol);
+                const renamed =
+                    t.context.getTargetName(t.context.types.getValueDeclaration(memberAccess.tsSymbol)) ??
+                    _getSharedRuntimeName(t, parentSymbol, node) ??
+                    _getSymbolName(parentSymbol, memberAccess.tsSymbol);
                 if (renamed !== null) {
                     memberAccess.member = renamed;
                 } else {
@@ -304,12 +328,44 @@ export const KotlinLanguage: LanguageDescriptor = {
                 // Kotlin strings have an `Int` length, the alphaTab lists a `Double` one
                 const isString =
                     (t.context.types.getTypeAtLocation(node.expression).flags & ts.TypeFlags.StringLike) !== 0;
-                memberAccess.member = isString ? 'length' : 'length.toInt()';
+                memberAccess.member = isString ? 'length' : 'count';
             }
             return result;
         });
 
+        registry.wrap<ts.ElementAccessExpression>(ts.SyntaxKind.ElementAccessExpression, (base, t, p, node) => {
+            const access = base(t, p, node) as cs.Expression | null;
+            const isStored =
+                ts.isBinaryExpression(node.parent) &&
+                node.parent.left === node &&
+                node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+            const element = access && !isStored && _unsignedElement(t, node);
+            return element ? csf.castToPrimitive(p, element.unsigned, access) : access;
+        });
+
         // ── Statement wraps ───────────────────────────────────────────────────
+
+        registry.wrap<ts.ForOfStatement>(ts.SyntaxKind.ForOfStatement, (base, t, p, node) => {
+            const loop = base(t, p, node) as cs.ForEachStatement | null;
+            if (loop && cs.isVariableDeclarationList(loop.initializer)) {
+                const isMap = (e: ts.Expression) =>
+                    t.context.types.getSymbolOfType(t.context.types.getTypeAtLocation(e))?.name === TsBuiltin.Map;
+                const method =
+                    ts.isCallExpression(node.expression) &&
+                    ts.isPropertyAccessExpression(node.expression.expression) &&
+                    node.expression.expression;
+                const { deconstructNames } = loop.initializer.declarations[0];
+                if (deconstructNames && isMap(node.expression)) {
+                    loop.cursorMembers = ['key', 'value'];
+                } else if (method && /^(keys|values)$/.test(method.name.text) && isMap(method.expression)) {
+                    loop.cursorMembers = [method.name.text === 'keys' ? 'key' : 'value'];
+                    loop.expression = t.visitExpression(loop, method.expression)!;
+                } else if (_isIterableOfNumbers(t, node.expression)) {
+                    loop.expression = csf.invocation(loop, csf.memberAccess(null!, loop.expression, 'unboxed'), []);
+                }
+            }
+            return loop;
+        });
 
         registry.wrap<ts.ExpressionStatement>(ts.SyntaxKind.ExpressionStatement, (base, t, p, node) => {
             if (
@@ -450,7 +506,7 @@ export const KotlinLanguage: LanguageDescriptor = {
                 paramsWithAssignment,
                 () => base(t, p, node),
                 result => {
-                    const method = result as cs.MethodDeclaration | undefined;
+                    const method = result as cs.MethodDeclaration | null;
                     if (!method) {
                         return;
                     }
@@ -662,6 +718,28 @@ function _injectParametersAsLocal(
     block.statements.unshift(...localParams);
 }
 
+/**
+ * The type of an element `array[i]` of a `NativeArray` of unsigned numbers and the type it is stored as: the
+ * unsigned arrays of Kotlin are value classes, boxed wherever an array of any type is expected.
+ */
+function _unsignedElement(
+    t: AstTransformer,
+    expression: ts.Expression
+): { unsigned: cs.PrimitiveType; signed: cs.PrimitiveType } | undefined {
+    if (!ts.isElementAccessExpression(expression)) {
+        return undefined;
+    }
+    const kind = t.context.numericKinds.familyKindOf(expression);
+    const types = kind === NumericKind.None ? undefined : unsignedStorageTypes.get(primitiveTypeOfKind(kind)!);
+    if (types === undefined) {
+        return undefined;
+    }
+    const array = t.context.types.getNonNullableType(t.context.types.getTypeAtLocation(expression.expression));
+    return t.context.types.getSymbolOfType(array)?.name === NativeArrayType.name
+        ? { unsigned: primitiveTypeOfKind(kind)!, signed: types }
+        : undefined;
+}
+
 function _isSuperCall(parent: ts.Node): boolean {
     return ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.SuperKeyword;
 }
@@ -692,6 +770,38 @@ function _isCastToEnum(t: AstTransformer, expression: ts.AsExpression): boolean 
     return !!(targetType.flags & ts.TypeFlags.Enum || targetType.flags & ts.TypeFlags.EnumLiteral);
 }
 
+/** Whether `expression` has the type `Iterable<number>`, whose elements Kotlin reads as objects. */
+function _isIterableOfNumbers(t: AstTransformer, expression: ts.Expression): boolean {
+    const { types } = t.context;
+    const type = types.getNonNullableType(types.getTypeAtLocation(expression));
+    return (
+        types.getSymbolOfType(type)?.name === TsBuiltin.Iterable &&
+        types.getTypeArguments(type as ts.TypeReference)[0].flags === ts.TypeFlags.Number
+    );
+}
+
+/** Members of JavaScript's classes that have another name in Kotlin, where the public API of 1.x has its own type. */
+function _getSharedRuntimeName(
+    t: AstTransformer,
+    parentSymbol: ts.Symbol,
+    node: ts.PropertyAccessExpression
+): string | null {
+    // the names these members had in 1.x belong to a `UByteArray`
+    switch (`${parentSymbol.name}.${node.name.text}`) {
+        case 'AlphaSkiaImage.readPixels':
+            return 'readPixelBuffer';
+        case 'AlphaSkiaImage.toPng':
+            return 'toPngBuffer';
+    }
+    if (parentSymbol.name === TsBuiltin.Array && isSinglePush(node)) {
+        return 'add';
+    }
+    const member = t.context.getRuntimeMember(parentSymbol.name, node.name.text);
+    // the public `pop()` needs no object for a missing element, which matters only if the result is used
+    const isUnused = !!member && !!optionalResultOf(member) && ts.isExpressionStatement(node.parent.parent);
+    return (isUnused ? undefined : t.context.getTargetName(member)) ?? null;
+}
+
 function _getSymbolName(parentSymbol: ts.Symbol, symbol: ts.Symbol): string | null {
     switch (parentSymbol.name) {
         case 'String':
@@ -712,6 +822,12 @@ function _getSymbolName(parentSymbol: ts.Symbol, symbol: ts.Symbol): string | nu
                     return 'uppercase';
                 case 'split':
                     return 'splitBy';
+            }
+            break;
+        case NativeArrayType.name:
+            switch (symbol.name) {
+                case 'length':
+                    return 'size';
             }
             break;
         case 'Number':

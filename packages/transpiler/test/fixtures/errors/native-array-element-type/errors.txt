@@ -1,0 +1,1 @@
+input.ts:12:16: NativeArrays.create needs the type of the elements: create<int32>(...)

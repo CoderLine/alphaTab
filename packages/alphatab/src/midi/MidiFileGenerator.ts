@@ -318,7 +318,7 @@ export class MidiFileGenerator {
     }
 
     private _addChannelSoundChange(track: Track, tick: number, channel: number, bank: number, program: number) {
-        const bankChanged = !this._banksPerChannel.has(channel) || this._banksPerChannel.get(channel) !== bank;
+        const bankChanged = !this._banksPerChannel.has(channel) || this._banksPerChannel.get(channel)! !== bank;
         if (bankChanged) {
             const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
             this._handler.addControlChange(track.index, tick, channel, ControllerType.BankSelectCoarse, lsbMsb[1]);
@@ -329,7 +329,7 @@ export class MidiFileGenerator {
         if (
             bankChanged ||
             !this._programsPerChannel.has(channel) ||
-            this._programsPerChannel.get(channel) !== program
+            this._programsPerChannel.get(channel)! !== program
         ) {
             this._handler.addProgramChange(track.index, tick, channel, program);
             this._programsPerChannel.set(channel, program);

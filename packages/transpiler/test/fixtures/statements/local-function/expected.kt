@@ -33,7 +33,10 @@
     "UNUSED_VALUE",
     "UNREACHABLE_CODE",
     "REDUNDANT_ELSE_IN_WHEN",
-    "VARIABLE_WITH_REDUNDANT_INITIALIZER"
+    "VARIABLE_WITH_REDUNDANT_INITIALIZER",
+    "REDUNDANT_CALL_OF_CONVERSION_METHOD",
+    "UNNECESSARY_LATEINIT",
+    "NOTHING_TO_INLINE"
 )
 @file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
@@ -52,9 +55,14 @@ public class LocalFn
             return n * (2.0).toDouble()
         }
         var total: Double = 0.0
-        for (item in items)
-        {
-            total += double(item)
+        if (true) {
+            val __items = items
+            var __index = 0
+            while (__index < __items.count)
+            {
+                val item = __items.getAt(__index++)
+                total += double(item)
+            }
         }
         return total
     }

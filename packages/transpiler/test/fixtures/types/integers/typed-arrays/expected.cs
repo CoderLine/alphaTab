@@ -71,8 +71,8 @@ namespace AlphaTab
         
         public double DoubleIndex(AlphaTab.Core.EcmaScript.Float32Array data, double d)
         {
-            data[(int)(d)] = 1;
-            return data[(int)(d)] + data.Length;
+            data[AlphaTab.Core.Positions.Index(d)] = 1;
+            return data[AlphaTab.Core.Positions.Index(d)] + data.Length;
         }
         
         

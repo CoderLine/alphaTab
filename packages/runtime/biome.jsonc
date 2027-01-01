@@ -1,0 +1,83 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.2.5/schema.json",
+    "root": false,
+    "extends": "//",
+    "files": {
+        "includes": ["**/*.*", "!dist", "!node_modules"]
+    },
+    "formatter": {
+        "includes": ["*.ts", "src/**", "test/**"]
+    },
+    "linter": {
+        "includes": ["*.ts", "src/**", "test/**"],
+        "rules": {
+            "suspicious": {
+                "noShadowRestrictedNames": "off" // the classes carry the names of the JavaScript classes they replace
+            },
+            "style": {
+                "useNamingConvention": {
+                    "level": "error",
+                    "options": {
+                        "strictCase": false,
+                        "conventions": [
+                            {
+                                "selector": {
+                                    "kind": "classMember",
+                                    "modifiers": [
+                                        "private"
+                                    ]
+                                },
+                                "match": "_(.+)",
+                                "formats": [
+                                    "camelCase"
+                                ]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "objectLiteralProperty"
+                                },
+                                "formats": [
+                                    "camelCase",
+                                    "PascalCase"
+                                ]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "typeProperty"
+                                },
+                                "formats": [
+                                    "camelCase",
+                                    "PascalCase"
+                                ]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "classProperty",
+                                    "modifiers": [
+                                        "static",
+                                        "readonly"
+                                    ]
+                                },
+                                "formats": [
+                                    "camelCase",
+                                    "PascalCase",
+                                    "CONSTANT_CASE"
+                                ]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "enumMember"
+                                },
+                                "match": ".+",
+                                "formats": [
+                                    "PascalCase",
+                                    "CONSTANT_CASE"
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

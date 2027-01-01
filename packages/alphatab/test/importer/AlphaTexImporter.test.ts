@@ -1507,7 +1507,7 @@ describe('AlphaTexImporterTest', () => {
     it('tempo-as-float-in-bar', () => {
         const score = parseTex('\\tempo 112 . 3.3.1 | \\tempo 333.3 3.3');
         expect(score.tempo).toBe(112);
-        expect(score.tracks[0].staves[0].bars[1].masterBar.tempoAutomations[0]?.value).toBe(333.3);
+        expect(score.tracks[0].staves[0].bars[1].masterBar.tempoAutomations[0].value).toBe(333.3);
         testExportRoundtrip(score);
     });
 

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUnsignedTypes::class)
-
 package alphaTab.platform.skia
 
 internal class AlphaSkiaTypeface private constructor(internal val typeface: alphaTab.alphaSkia.AlphaSkiaTypeface) :
@@ -11,7 +9,7 @@ internal class AlphaSkiaTypeface private constructor(internal val typeface: alph
         }
 
         fun register(data: alphaTab.core.ecmaScript.ArrayBuffer): AlphaSkiaTypeface? {
-            val inner = alphaTab.alphaSkia.AlphaSkiaTypeface.register(data.asByteArray())
+            val inner = alphaTab.alphaSkia.AlphaSkiaTypeface.register(data.block)
             return if (inner == null) null else AlphaSkiaTypeface(inner)
         }
     }

@@ -127,11 +127,11 @@ namespace AlphaTab
             double sum = 0;
             for (double i = 0;i < count;i++)
             {
-                if (values[(int)(i)] < 0)
+                if (values[AlphaTab.Core.Positions.Index(i)] < 0)
                 {
                     i += 2;
                 }
-                if (values[(int)(i)] > 10)
+                if (values[AlphaTab.Core.Positions.Index(i)] > 10)
                 {
                     i = count;
                 }

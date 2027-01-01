@@ -18,8 +18,9 @@ namespace AlphaTab
         public double Sum(System.Collections.Generic.IList<AlphaTab.Core.ArrayTuple<double, double, System.Collections.Generic.IList<double>>> items)
         {
             double total = 0;
-            foreach (var (a, b, c) in items)
+            for (var (__items0, __index0) = (items, 0); __index0 < __items0.Count; __index0++)
             {
+                var (a, b, c) = __items0[__index0];
                 total += a + b + c.Count;
             }
             return total;

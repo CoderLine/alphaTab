@@ -182,6 +182,18 @@ jobs:
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
 
+  test_runtime:
+    name: Test Web (Runtime)
+    if: contains(fromJSON(inputs.affected), 'packages/runtime')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: -w packages/tooling -w packages/runtime
+      - run: npm run test-web -w packages/runtime
+
   test_editor:
     name: Test Web (Editor and Player)
     if: >-

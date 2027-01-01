@@ -208,7 +208,7 @@ describe('A10 gaps — loop seam, degenerate loops, sampleModes bits', () => {
 
     it('linear seam value: the last half step before loopEnd blends towards dwStartloop, in nextSample and render', () => {
         // Points 0..5 = 0,100,..,500; loop [1,4) at increment 0.5. At position 3.5: (300 + 100) / 2 = 200.
-        const data = Int16Array.from([0, 100, 200, 300, 400, 500]);
+        const data = new Int16Array([0, 100, 200, 300, 400, 500]);
         const expected: Array<number> = [0, 50, 100, 150, 200, 250, 300, 200, 100, 150, 200];
         for (const useBlock of [false, true]) {
             const osc = new Oscillator();
@@ -232,7 +232,7 @@ describe('A10 gaps — loop seam, degenerate loops, sampleModes bits', () => {
 
     it('cubic seam value: taps beyond loopEnd come from dwStartloop', () => {
         // Catmull-Rom at t = 0.5 with taps (250, 300, 100, 250) = 193.75 (taps 400/500 after loopEnd would give 350).
-        const data = Int16Array.from([0, 100, 250, 300, 400, 500]);
+        const data = new Int16Array([0, 100, 250, 300, 400, 500]);
         const osc = new Oscillator();
         osc.interpolationMode = InterpolationMode.Cubic;
         osc.setup(new A10GapRegion(data, 5, 1, 4, 22050), A10Gap.Rate);
