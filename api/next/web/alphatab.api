@@ -721,326 +721,6 @@ enum WebPlatform {
     NodeJs = 1,
     BrowserModule = 2,
 }
-namespace alphaTex {
-    enum AlphaTexAccidentalMode {
-        Auto = 0,
-        Explicit = 1,
-    }
-    interface AlphaTexArgumentList extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Arguments;
-        openParenthesis?: AlphaTexParenthesisOpenTokenNode;
-        arguments: IAlphaTexArgumentValue[];
-        closeParenthesis?: AlphaTexParenthesisCloseTokenNode;
-        signatureCandidateIndices?: number[];
-    }
-    interface AlphaTexAstNode extends IAlphaTexAstNode {
-    }
-    interface AlphaTexAstNodeLocation {
-        line: number;
-        col: number;
-        offset: number;
-    }
-    interface AlphaTexAsteriskTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.Asterisk;
-    }
-    interface AlphaTexAtTokenNode extends AlphaTexTokenNode, IAlphaTexStringSeparatorNode {
-        nodeType: AlphaTexNodeType.At;
-    }
-    interface AlphaTexBackSlashTokenNode extends AlphaTexTokenNode, IAlphaTexMetaDataTagPrefixNode {
-        nodeType: AlphaTexNodeType.Backslash;
-    }
-    interface AlphaTexBarNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Bar;
-        metaData: AlphaTexMetaDataNode[];
-        beats: AlphaTexBeatNode[];
-        pipe?: AlphaTexPipeTokenNode;
-    }
-    interface AlphaTexBeatDurationChangeNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Duration;
-        colon: AlphaTexColonTokenNode;
-        value?: AlphaTexNumberLiteral;
-        properties?: AlphaTexPropertiesNode;
-    }
-    interface AlphaTexBeatNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Beat;
-        durationChange?: AlphaTexBeatDurationChangeNode;
-        notes?: AlphaTexNoteListNode;
-        rest?: AlphaTexIdentifier;
-        durationDot?: AlphaTexDotTokenNode;
-        durationValue?: AlphaTexNumberLiteral;
-        beatMultiplier?: AlphaTexAsteriskTokenNode;
-        beatMultiplierValue?: AlphaTexNumberLiteral;
-        beatEffects?: AlphaTexPropertiesNode;
-    }
-    interface AlphaTexBraceCloseTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.RBrace;
-    }
-    interface AlphaTexBraceOpenTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.LBrace;
-    }
-    interface AlphaTexColonTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.Colon;
-    }
-    interface AlphaTexComment {
-        start?: AlphaTexAstNodeLocation;
-        end?: AlphaTexAstNodeLocation;
-        multiLine: boolean;
-        text: string;
-    }
-    interface AlphaTexDiagnostic {
-        severity: AlphaTexDiagnosticsSeverity;
-        start?: AlphaTexAstNodeLocation;
-        end?: AlphaTexAstNodeLocation;
-        code: AlphaTexDiagnosticCode;
-        message: string;
-    }
-    class AlphaTexDiagnosticBag implements Iterable<AlphaTexDiagnostic> {
-        readonly items: AlphaTexDiagnostic[];
-        get errors(): AlphaTexDiagnostic[];
-        get hasErrors(): boolean;
-        push(diagnostic: AlphaTexDiagnostic): void;
-        [Symbol.iterator](): Iterator<AlphaTexDiagnostic>;
-    }
-    enum AlphaTexDiagnosticCode {
-        AT001 = 1,
-        AT002 = 2,
-        AT003 = 3,
-        AT004 = 4,
-        AT005 = 5,
-        AT006 = 6,
-        AT200 = 200,
-        AT201 = 201,
-        AT202 = 202,
-        AT203 = 203,
-        AT204 = 204,
-        AT205 = 205,
-        AT206 = 206,
-        AT207 = 207,
-        AT208 = 208,
-        AT209 = 209,
-        AT210 = 210,
-        AT211 = 211,
-        AT212 = 212,
-        AT213 = 213,
-        AT214 = 214,
-        AT215 = 215,
-        AT216 = 216,
-        AT217 = 217,
-        AT218 = 218,
-        AT219 = 219,
-        AT220 = 220,
-        AT221 = 221,
-        AT222 = 222,
-        AT300 = 300,
-        AT301 = 301,
-        AT302 = 302,
-        AT303 = 303,
-        AT304 = 304,
-        AT305 = 305,
-        AT306 = 306,
-        AT307 = 307,
-        AT308 = 308,
-        AT400 = 400,
-    }
-    enum AlphaTexDiagnosticsSeverity {
-        Hint = 0,
-        Warning = 1,
-        Error = 2,
-    }
-    interface AlphaTexDotTokenNode extends AlphaTexTokenNode, IAlphaTexStringSeparatorNode {
-        nodeType: AlphaTexNodeType.Dot;
-    }
-    interface AlphaTexDoubleBackSlashTokenNode extends AlphaTexTokenNode, IAlphaTexMetaDataTagPrefixNode {
-        nodeType: AlphaTexNodeType.DoubleBackslash;
-    }
-    interface AlphaTexIdentifier extends AlphaTexTextNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
-        nodeType: AlphaTexNodeType.Ident;
-    }
-    class AlphaTexLexer {
-        fatalError: boolean;
-        readonly lexerDiagnostics: AlphaTexDiagnosticBag;
-        constructor(input: string);
-        peekToken(): AlphaTexAstNode | undefined;
-        extendToFloat(peekedNode: AlphaTexNumberLiteral): AlphaTexNumberLiteral;
-        advance(): void;
-        previousTokenEndLocation(): AlphaTexAstNodeLocation;
-        currentTokenLocation(): AlphaTexAstNodeLocation;
-    }
-    interface AlphaTexMetaDataNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Meta;
-        tag: AlphaTexMetaDataTagNode;
-        arguments?: AlphaTexArgumentList;
-        properties?: AlphaTexPropertiesNode;
-    }
-    interface AlphaTexMetaDataTagNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Tag;
-        prefix?: IAlphaTexMetaDataTagPrefixNode;
-        tag: AlphaTexIdentifier;
-    }
-    enum AlphaTexNodeType {
-        Dot = 0,
-        Backslash = 1,
-        DoubleBackslash = 2,
-        Pipe = 3,
-        LBrace = 4,
-        RBrace = 5,
-        LParen = 6,
-        RParen = 7,
-        Colon = 8,
-        Asterisk = 9,
-        At = 10,
-        Ident = 100,
-        Tag = 101,
-        Meta = 102,
-        Arguments = 103,
-        Props = 104,
-        Prop = 105,
-        Number = 106,
-        String = 107,
-        Score = 200,
-        Bar = 201,
-        Beat = 202,
-        Duration = 203,
-        NoteList = 204,
-        Note = 205,
-    }
-    interface AlphaTexNoteLink {
-        note: Note;
-        property: AlphaTexPropertyNode;
-    }
-    interface AlphaTexNoteListNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.NoteList;
-        openParenthesis?: AlphaTexParenthesisOpenTokenNode;
-        notes: AlphaTexNoteNode[];
-        closeParenthesis?: AlphaTexParenthesisCloseTokenNode;
-    }
-    interface AlphaTexNoteNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Note;
-        noteValue: IAlphaTexNoteValueNode;
-        noteStringSeparator?: IAlphaTexStringSeparatorNode;
-        noteString?: AlphaTexNumberLiteral;
-        noteEffects?: AlphaTexPropertiesNode;
-    }
-    interface AlphaTexNumberLiteral extends AlphaTexAstNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
-        nodeType: AlphaTexNodeType.Number;
-        value: number;
-    }
-    interface AlphaTexParenthesisCloseTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.RParen;
-    }
-    interface AlphaTexParenthesisOpenTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.LParen;
-    }
-    enum AlphaTexParseMode {
-        ForModelImport = 0,
-        Full = 1,
-    }
-    class AlphaTexParser {
-        readonly lexer: AlphaTexLexer;
-        mode: AlphaTexParseMode;
-        get lexerDiagnostics(): AlphaTexDiagnosticBag;
-        readonly parserDiagnostics: AlphaTexDiagnosticBag;
-        addParserDiagnostic(diagnostics: AlphaTexDiagnostic): void;
-        constructor(source: string);
-        read(): AlphaTexScoreNode;
-        argumentList(): AlphaTexArgumentList | undefined;
-    }
-    interface AlphaTexPipeTokenNode extends AlphaTexTokenNode {
-        nodeType: AlphaTexNodeType.Pipe;
-    }
-    interface AlphaTexPropertiesNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Props;
-        openBrace?: AlphaTexBraceOpenTokenNode;
-        properties: AlphaTexPropertyNode[];
-        closeBrace?: AlphaTexBraceCloseTokenNode;
-    }
-    interface AlphaTexPropertyNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Prop;
-        property: AlphaTexIdentifier;
-        arguments?: AlphaTexArgumentList;
-    }
-    interface AlphaTexScoreNode extends AlphaTexAstNode {
-        nodeType: AlphaTexNodeType.Score;
-        bars: AlphaTexBarNode[];
-    }
-    enum AlphaTexStaffNoteKind {
-        Pitched = 0,
-        Fretted = 1,
-        Articulation = 2,
-    }
-    enum AlphaTexStaffType {
-        Score = 0,
-        Tabs = 1,
-        Slash = 2,
-        Numbered = 3,
-    }
-    interface AlphaTexStringLiteral extends AlphaTexTextNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
-        nodeType: AlphaTexNodeType.String;
-    }
-    interface AlphaTexTextNode extends AlphaTexAstNode {
-        text: string;
-    }
-    interface AlphaTexTokenNode extends AlphaTexAstNode {
-    }
-    enum AlphaTexVoiceMode {
-        StaffWise = 0,
-        BarWise = 1,
-    }
-    enum ArgumentListParseTypesMode {
-        Required = 0,
-        Optional = 1,
-        RequiredAsFloat = 2,
-        OptionalAsFloat = 3,
-        RequiredAsValueList = 4,
-        ValueListWithoutParenthesis = 5,
-    }
-    interface IAlphaTexArgumentValue extends IAlphaTexAstNode {
-        parameterIndices?: Map<number, number>;
-    }
-    interface IAlphaTexAstNode {
-        nodeType: AlphaTexNodeType;
-        start?: AlphaTexAstNodeLocation;
-        end?: AlphaTexAstNodeLocation;
-        leadingComments?: AlphaTexComment[];
-        trailingComments?: AlphaTexComment[];
-    }
-    interface IAlphaTexImporter {
-        readonly state: IAlphaTexImporterState;
-        readonly parseMode: AlphaTexParseMode;
-        applyStaffNoteKind(staff: Staff, staffNoteKind: AlphaTexStaffNoteKind): void;
-        startNewVoice(): void;
-        startNewTrack(): Track;
-        startNewStaff(): Staff;
-        addSemanticDiagnostic(diagnostic: AlphaTexDiagnostic): void;
-    }
-    interface IAlphaTexImporterState {
-        score: Score;
-        accidentalMode: AlphaTexAccidentalMode;
-        voiceMode: AlphaTexVoiceMode;
-        currentDynamics: DynamicValue;
-        currentTupletNumerator: number;
-        currentTupletDenominator: number;
-        readonly syncPoints: FlatSyncPoint[];
-        readonly slurs: Map<string, Note>;
-        readonly percussionArticulationNames: Map<string, string>;
-        readonly lyrics: Map<number, Lyrics[]>;
-        readonly beatLyrics: Map<Beat, Lyrics>;
-        readonly staffHasExplicitDisplayTransposition: Set<Staff>;
-        readonly staffHasExplicitTuning: Set<Staff>;
-        readonly staffTuningApplied: Set<Staff>;
-        readonly sustainPedalToBeat: Map<SustainPedalMarker, Beat>;
-        readonly beatNodes?: Map<Beat, AlphaTexAstNode>;
-        readonly noteNodes?: Map<Note, AlphaTexNoteNode>;
-        readonly voiceNodes?: Map<Voice, AlphaTexBarNode>;
-        readonly noteLinks: AlphaTexNoteLink[];
-    }
-    interface IAlphaTexMetaDataTagPrefixNode extends IAlphaTexAstNode {
-    }
-    interface IAlphaTexNoteValueNode extends IAlphaTexAstNode {
-    }
-    interface IAlphaTexStringSeparatorNode extends IAlphaTexAstNode {
-    }
-}
 namespace exporter {
     class AlphaTexExporter extends ScoreExporter {
         readonly exporterSettings: AlphaTexExporterSettings;
@@ -1118,7 +798,326 @@ namespace importer {
     class UnsupportedFormatError extends AlphaTabError {
         constructor(message?: string | null, inner?: Error);
     }
-    alphaTex = alphaTex;
+    namespace alphaTex {
+        enum AlphaTexAccidentalMode {
+            Auto = 0,
+            Explicit = 1,
+        }
+        interface AlphaTexArgumentList extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Arguments;
+            openParenthesis?: AlphaTexParenthesisOpenTokenNode;
+            arguments: IAlphaTexArgumentValue[];
+            closeParenthesis?: AlphaTexParenthesisCloseTokenNode;
+            signatureCandidateIndices?: number[];
+        }
+        interface AlphaTexAstNode extends IAlphaTexAstNode {
+        }
+        interface AlphaTexAstNodeLocation {
+            line: number;
+            col: number;
+            offset: number;
+        }
+        interface AlphaTexAsteriskTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.Asterisk;
+        }
+        interface AlphaTexAtTokenNode extends AlphaTexTokenNode, IAlphaTexStringSeparatorNode {
+            nodeType: AlphaTexNodeType.At;
+        }
+        interface AlphaTexBackSlashTokenNode extends AlphaTexTokenNode, IAlphaTexMetaDataTagPrefixNode {
+            nodeType: AlphaTexNodeType.Backslash;
+        }
+        interface AlphaTexBarNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Bar;
+            metaData: AlphaTexMetaDataNode[];
+            beats: AlphaTexBeatNode[];
+            pipe?: AlphaTexPipeTokenNode;
+        }
+        interface AlphaTexBeatDurationChangeNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Duration;
+            colon: AlphaTexColonTokenNode;
+            value?: AlphaTexNumberLiteral;
+            properties?: AlphaTexPropertiesNode;
+        }
+        interface AlphaTexBeatNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Beat;
+            durationChange?: AlphaTexBeatDurationChangeNode;
+            notes?: AlphaTexNoteListNode;
+            rest?: AlphaTexIdentifier;
+            durationDot?: AlphaTexDotTokenNode;
+            durationValue?: AlphaTexNumberLiteral;
+            beatMultiplier?: AlphaTexAsteriskTokenNode;
+            beatMultiplierValue?: AlphaTexNumberLiteral;
+            beatEffects?: AlphaTexPropertiesNode;
+        }
+        interface AlphaTexBraceCloseTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.RBrace;
+        }
+        interface AlphaTexBraceOpenTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.LBrace;
+        }
+        interface AlphaTexColonTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.Colon;
+        }
+        interface AlphaTexComment {
+            start?: AlphaTexAstNodeLocation;
+            end?: AlphaTexAstNodeLocation;
+            multiLine: boolean;
+            text: string;
+        }
+        interface AlphaTexDiagnostic {
+            severity: AlphaTexDiagnosticsSeverity;
+            start?: AlphaTexAstNodeLocation;
+            end?: AlphaTexAstNodeLocation;
+            code: AlphaTexDiagnosticCode;
+            message: string;
+        }
+        class AlphaTexDiagnosticBag implements Iterable<AlphaTexDiagnostic> {
+            readonly items: AlphaTexDiagnostic[];
+            get errors(): AlphaTexDiagnostic[];
+            get hasErrors(): boolean;
+            push(diagnostic: AlphaTexDiagnostic): void;
+            [Symbol.iterator](): Iterator<AlphaTexDiagnostic>;
+        }
+        enum AlphaTexDiagnosticCode {
+            AT001 = 1,
+            AT002 = 2,
+            AT003 = 3,
+            AT004 = 4,
+            AT005 = 5,
+            AT006 = 6,
+            AT200 = 200,
+            AT201 = 201,
+            AT202 = 202,
+            AT203 = 203,
+            AT204 = 204,
+            AT205 = 205,
+            AT206 = 206,
+            AT207 = 207,
+            AT208 = 208,
+            AT209 = 209,
+            AT210 = 210,
+            AT211 = 211,
+            AT212 = 212,
+            AT213 = 213,
+            AT214 = 214,
+            AT215 = 215,
+            AT216 = 216,
+            AT217 = 217,
+            AT218 = 218,
+            AT219 = 219,
+            AT220 = 220,
+            AT221 = 221,
+            AT222 = 222,
+            AT300 = 300,
+            AT301 = 301,
+            AT302 = 302,
+            AT303 = 303,
+            AT304 = 304,
+            AT305 = 305,
+            AT306 = 306,
+            AT307 = 307,
+            AT308 = 308,
+            AT400 = 400,
+        }
+        enum AlphaTexDiagnosticsSeverity {
+            Hint = 0,
+            Warning = 1,
+            Error = 2,
+        }
+        interface AlphaTexDotTokenNode extends AlphaTexTokenNode, IAlphaTexStringSeparatorNode {
+            nodeType: AlphaTexNodeType.Dot;
+        }
+        interface AlphaTexDoubleBackSlashTokenNode extends AlphaTexTokenNode, IAlphaTexMetaDataTagPrefixNode {
+            nodeType: AlphaTexNodeType.DoubleBackslash;
+        }
+        interface AlphaTexIdentifier extends AlphaTexTextNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
+            nodeType: AlphaTexNodeType.Ident;
+        }
+        class AlphaTexLexer {
+            fatalError: boolean;
+            readonly lexerDiagnostics: AlphaTexDiagnosticBag;
+            constructor(input: string);
+            peekToken(): AlphaTexAstNode | undefined;
+            extendToFloat(peekedNode: AlphaTexNumberLiteral): AlphaTexNumberLiteral;
+            advance(): void;
+            previousTokenEndLocation(): AlphaTexAstNodeLocation;
+            currentTokenLocation(): AlphaTexAstNodeLocation;
+        }
+        interface AlphaTexMetaDataNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Meta;
+            tag: AlphaTexMetaDataTagNode;
+            arguments?: AlphaTexArgumentList;
+            properties?: AlphaTexPropertiesNode;
+        }
+        interface AlphaTexMetaDataTagNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Tag;
+            prefix?: IAlphaTexMetaDataTagPrefixNode;
+            tag: AlphaTexIdentifier;
+        }
+        enum AlphaTexNodeType {
+            Dot = 0,
+            Backslash = 1,
+            DoubleBackslash = 2,
+            Pipe = 3,
+            LBrace = 4,
+            RBrace = 5,
+            LParen = 6,
+            RParen = 7,
+            Colon = 8,
+            Asterisk = 9,
+            At = 10,
+            Ident = 100,
+            Tag = 101,
+            Meta = 102,
+            Arguments = 103,
+            Props = 104,
+            Prop = 105,
+            Number = 106,
+            String = 107,
+            Score = 200,
+            Bar = 201,
+            Beat = 202,
+            Duration = 203,
+            NoteList = 204,
+            Note = 205,
+        }
+        interface AlphaTexNoteLink {
+            note: Note;
+            property: AlphaTexPropertyNode;
+        }
+        interface AlphaTexNoteListNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.NoteList;
+            openParenthesis?: AlphaTexParenthesisOpenTokenNode;
+            notes: AlphaTexNoteNode[];
+            closeParenthesis?: AlphaTexParenthesisCloseTokenNode;
+        }
+        interface AlphaTexNoteNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Note;
+            noteValue: IAlphaTexNoteValueNode;
+            noteStringSeparator?: IAlphaTexStringSeparatorNode;
+            noteString?: AlphaTexNumberLiteral;
+            noteEffects?: AlphaTexPropertiesNode;
+        }
+        interface AlphaTexNumberLiteral extends AlphaTexAstNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
+            nodeType: AlphaTexNodeType.Number;
+            value: number;
+        }
+        interface AlphaTexParenthesisCloseTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.RParen;
+        }
+        interface AlphaTexParenthesisOpenTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.LParen;
+        }
+        enum AlphaTexParseMode {
+            ForModelImport = 0,
+            Full = 1,
+        }
+        class AlphaTexParser {
+            readonly lexer: AlphaTexLexer;
+            mode: AlphaTexParseMode;
+            get lexerDiagnostics(): AlphaTexDiagnosticBag;
+            readonly parserDiagnostics: AlphaTexDiagnosticBag;
+            addParserDiagnostic(diagnostics: AlphaTexDiagnostic): void;
+            constructor(source: string);
+            read(): AlphaTexScoreNode;
+            argumentList(): AlphaTexArgumentList | undefined;
+        }
+        interface AlphaTexPipeTokenNode extends AlphaTexTokenNode {
+            nodeType: AlphaTexNodeType.Pipe;
+        }
+        interface AlphaTexPropertiesNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Props;
+            openBrace?: AlphaTexBraceOpenTokenNode;
+            properties: AlphaTexPropertyNode[];
+            closeBrace?: AlphaTexBraceCloseTokenNode;
+        }
+        interface AlphaTexPropertyNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Prop;
+            property: AlphaTexIdentifier;
+            arguments?: AlphaTexArgumentList;
+        }
+        interface AlphaTexScoreNode extends AlphaTexAstNode {
+            nodeType: AlphaTexNodeType.Score;
+            bars: AlphaTexBarNode[];
+        }
+        enum AlphaTexStaffNoteKind {
+            Pitched = 0,
+            Fretted = 1,
+            Articulation = 2,
+        }
+        enum AlphaTexStaffType {
+            Score = 0,
+            Tabs = 1,
+            Slash = 2,
+            Numbered = 3,
+        }
+        interface AlphaTexStringLiteral extends AlphaTexTextNode, IAlphaTexArgumentValue, IAlphaTexNoteValueNode {
+            nodeType: AlphaTexNodeType.String;
+        }
+        interface AlphaTexTextNode extends AlphaTexAstNode {
+            text: string;
+        }
+        interface AlphaTexTokenNode extends AlphaTexAstNode {
+        }
+        enum AlphaTexVoiceMode {
+            StaffWise = 0,
+            BarWise = 1,
+        }
+        enum ArgumentListParseTypesMode {
+            Required = 0,
+            Optional = 1,
+            RequiredAsFloat = 2,
+            OptionalAsFloat = 3,
+            RequiredAsValueList = 4,
+            ValueListWithoutParenthesis = 5,
+        }
+        interface IAlphaTexArgumentValue extends IAlphaTexAstNode {
+            parameterIndices?: Map<number, number>;
+        }
+        interface IAlphaTexAstNode {
+            nodeType: AlphaTexNodeType;
+            start?: AlphaTexAstNodeLocation;
+            end?: AlphaTexAstNodeLocation;
+            leadingComments?: AlphaTexComment[];
+            trailingComments?: AlphaTexComment[];
+        }
+        interface IAlphaTexImporter {
+            readonly state: IAlphaTexImporterState;
+            readonly parseMode: AlphaTexParseMode;
+            applyStaffNoteKind(staff: Staff, staffNoteKind: AlphaTexStaffNoteKind): void;
+            startNewVoice(): void;
+            startNewTrack(): Track;
+            startNewStaff(): Staff;
+            addSemanticDiagnostic(diagnostic: AlphaTexDiagnostic): void;
+        }
+        interface IAlphaTexImporterState {
+            score: Score;
+            accidentalMode: AlphaTexAccidentalMode;
+            voiceMode: AlphaTexVoiceMode;
+            currentDynamics: DynamicValue;
+            currentTupletNumerator: number;
+            currentTupletDenominator: number;
+            readonly syncPoints: FlatSyncPoint[];
+            readonly slurs: Map<string, Note>;
+            readonly percussionArticulationNames: Map<string, string>;
+            readonly lyrics: Map<number, Lyrics[]>;
+            readonly beatLyrics: Map<Beat, Lyrics>;
+            readonly staffHasExplicitDisplayTransposition: Set<Staff>;
+            readonly staffHasExplicitTuning: Set<Staff>;
+            readonly staffTuningApplied: Set<Staff>;
+            readonly sustainPedalToBeat: Map<SustainPedalMarker, Beat>;
+            readonly beatNodes?: Map<Beat, AlphaTexAstNode>;
+            readonly noteNodes?: Map<Note, AlphaTexNoteNode>;
+            readonly voiceNodes?: Map<Voice, AlphaTexBarNode>;
+            readonly noteLinks: AlphaTexNoteLink[];
+        }
+        interface IAlphaTexMetaDataTagPrefixNode extends IAlphaTexAstNode {
+        }
+        interface IAlphaTexNoteValueNode extends IAlphaTexAstNode {
+        }
+        interface IAlphaTexStringSeparatorNode extends IAlphaTexAstNode {
+        }
+    }
 }
 namespace io {
     class ByteBuffer implements IWriteable, IReadable {
