@@ -71,7 +71,16 @@ https://github.com/CoderLine/alphaTab/pull/3229
 
 You look at the trace output of your .NET app after an error in alphaTab. It has the exception with its stack trace. In 1.10 only the first text was written.
 
+#### fix: `alphaTab.alphaTex` in the TypeScript types
+https://github.com/CoderLine/alphaTab/pull/3233
+
+You write `alphaTab.alphaTex` in TypeScript. The compiler reports an error, because this namespace does not exist when your app runs. In 1.10 it compiled, and the value was `undefined`. The classes and types are in `alphaTab.importer.alphaTex`, as before.
+
 ### Upgrade Notes
+
+#### Web {#upgrade-web}
+
+* You use a type such as `alphaTab.alphaTex.AlphaTexParser` in TypeScript: it does not compile any more. Write `alphaTab.importer.alphaTex.AlphaTexParser` ([#3233](https://github.com/CoderLine/alphaTab/pull/3233)).
 
 #### .NET and Android {#upgrade-net-android}
 
