@@ -78,6 +78,36 @@ describe('bundleDts', () => {
         );
     });
 
+    it('exports only the namespaces that the entry exports', () => {
+        const output = bundle({
+            'types/index.d.ts': "export * as importer from './importer';\n",
+            'types/importer.d.ts': "export * as tex from './tex';\n",
+            'types/tex.d.ts': 'export interface Parser {\n    name: string;\n}\n'
+        });
+        expect(output).toBe(
+            [
+                'export declare namespace importer {',
+                '    export {',
+                '        tex',
+                '    }',
+                '}',
+                '',
+                'declare interface Parser {',
+                '    name: string;',
+                '}',
+                '',
+                'declare namespace tex {',
+                '    export {',
+                '        Parser',
+                '    }',
+                '}',
+                '',
+                'export { }',
+                ''
+            ].join('\n')
+        );
+    });
+
     it('renames declarations that collide with another declaration or a global', () => {
         const output = bundle({
             'types/index.d.ts':
