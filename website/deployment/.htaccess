@@ -28,6 +28,23 @@ RewriteRule "^assets/.+" "/releases/@PREVIOUS@/$0" [L]
 
 RewriteRule "^(.*)$" "/releases/@RELEASE@/$1" [L]
 
+AddType application/guitarpro3 .gp3
+AddType application/guitarpro4 .gp4
+AddType application/guitarpro5 .gp5
+AddType application/guitarpro6 .gpx
+AddType application/guitarpro7 .gp
+AddType application/vnd.recordare.musicxml+xml .musicxml
+AddType application/vnd.recordare.musicxml .mxl
+AddType application/octet-stream .cap .capx .tef
+AddType "text/plain; charset=utf-8" .atex .alphatex
+AddType "text/markdown; charset=utf-8" .md
+AddType audio/soundfont .sf2 .sf3
+AddType audio/ogg .ogg
+AddType audio/midi .mid .midi
+AddType application/wasm .wasm
+AddType text/javascript .js .mjs
+AddType font/woff2 .woff2
+
 Header always set Strict-Transport-Security "max-age=86400"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
