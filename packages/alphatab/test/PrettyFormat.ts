@@ -72,7 +72,6 @@ interface PrettyFormatNewPlugin {
 }
 
 /**
- * @partial
  * @internal
  */
 export class PrettyFormat {
@@ -106,11 +105,7 @@ export class PrettyFormat {
     }
 
     static printNumber(val: number): string {
-        return val.toString();
-    }
-
-    static printBigInt(val: bigint): string {
-        return `${val}n`;
+        return val === 0 && 1 / val < 0 ? '-0' : val.toString();
     }
 
     static printError(val: Error): string {
@@ -130,8 +125,6 @@ export class PrettyFormat {
                 return `"${val}"`;
             case 'number':
                 return PrettyFormat.printNumber(val as number);
-            case 'bigint':
-                return PrettyFormat.printBigInt(val as bigint);
             case 'boolean':
                 return `${val}`;
             case 'undefined':
@@ -146,9 +139,15 @@ export class PrettyFormat {
         return null;
     }
 
-    static tryGetIterableType(val: unknown): string {
+    /**
+     * The name of the class if `val` is a collection, `Array` for a list, otherwise an empty text.
+     */
+    static collectionType(val: unknown): string {
         if (val instanceof Float32Array) {
             return 'Float32Array';
+        }
+        if (val instanceof Float64Array) {
+            return 'Float64Array';
         }
         if (val instanceof Int16Array) {
             return 'Int16Array';
@@ -165,14 +164,13 @@ export class PrettyFormat {
         if (val instanceof Uint32Array) {
             return 'Uint32Array';
         }
-        if (Array.isArray(val)) {
-            return '_Array';
+        if (val instanceof Map) {
+            return 'Map';
         }
         if (val instanceof Set) {
             return 'Set';
         }
-
-        return '';
+        return TestPlatform.elementsOf(val) === null ? '' : 'Array';
     }
 
     /**
@@ -192,71 +190,22 @@ export class PrettyFormat {
         refs = [...refs];
         refs.push(val);
 
-        const hitMaxDepth = ++depth > config.maxDepth;
-        const min = config.min;
-
-        const arrayTypeName = PrettyFormat.tryGetIterableType(val);
-        if (arrayTypeName) {
-            return hitMaxDepth
-                ? `[${arrayTypeName}]`
-                : `${
-                      min || arrayTypeName.startsWith('_') ? '' : `${arrayTypeName} `
-                  }[${PrettyFormat.printIterableValues(TestPlatform.typedArrayAsUnknownIterable(val), config, indentation, depth, refs, PrettyFormat.printer)}]`;
+        depth++;
+        const type = PrettyFormat.collectionType(val);
+        if (depth > config.maxDepth || type === '') {
+            // the properties of objects cannot be read in every language: a plugin has to print them
+            return `[${type === '' ? TestPlatform.getConstructorName(val) : type}]`;
         }
-
-        if (val instanceof Map) {
-            return hitMaxDepth
-                ? '[Map]'
-                : `Map {${PrettyFormat.printIteratorEntries(TestPlatform.mapAsUnknownIterable(val), config, indentation, depth, refs, PrettyFormat.printer, ' => ')}}`;
+        if (type === 'Map') {
+            const entries = TestPlatform.entriesOf(val);
+            return `Map {${PrettyFormat.printIteratorEntries(entries, config, indentation, depth, refs, PrettyFormat.printer, ' => ')}}`;
         }
-        if (val instanceof Set) {
-            return hitMaxDepth
-                ? '[Set]'
-                : `Set {${PrettyFormat.printIterableValues(TestPlatform.setAsUnknownIterable(val), config, indentation, depth, refs, PrettyFormat.printer)}}`;
+        const elements = TestPlatform.elementsOf(val)!;
+        const text = PrettyFormat.printIterableValues(elements, config, indentation, depth, refs, PrettyFormat.printer);
+        if (type === 'Set') {
+            return `Set {${text}}`;
         }
-
-        // Avoid failure to serialize global window object in jsdom test environment.
-        // For example, not even relevant if window is prop of React element.
-        const constructorName = TestPlatform.getConstructorName(val);
-        return hitMaxDepth
-            ? `[${constructorName}]`
-            : `${
-                  min ? '' : !config.printBasicPrototype && constructorName === 'Object' ? '' : `${constructorName} `
-              }{${PrettyFormat._printObjectProperties(val as object, config, indentation, depth, refs)}}`;
-    }
-
-    private static _printObjectProperties(
-        val: object,
-        config: PrettyFormatConfig,
-        indentation: string,
-        depth: number,
-        refs: unknown[]
-    ) {
-        let result = '';
-        const entries = Object.entries(val);
-
-        if (entries.length > 0) {
-            result += config.spacingOuter;
-
-            const indentationNext = indentation + config.indent;
-
-            for (let i = 0; i < entries.length; i++) {
-                const name = PrettyFormat.printer(entries[i][0], config, indentationNext, depth, refs);
-                const value = PrettyFormat.printer(entries[i][1], config, indentationNext, depth, refs);
-
-                result += `${indentationNext + name}: ${value}`;
-
-                if (i < entries.length - 1) {
-                    result += `,${config.spacingInner}`;
-                } else if (!config.min) {
-                    result += ',';
-                }
-            }
-
-            result += config.spacingOuter + indentation;
-        }
-
-        return result;
+        return config.min || type === 'Array' ? `[${text}]` : `${type} [${text}]`;
     }
 
     /**
@@ -744,7 +693,6 @@ export class MidiEventSerializerPlugin implements PrettyFormatNewPlugin {
 
 /**
  * A serializer plugin for pretty-format for creating simple Score model snapshots
- * @partial
  * @internal
  */
 export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
@@ -883,9 +831,6 @@ export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
                                 (v as number) === (dv as number) ||
                                 (Number.isNaN(v as number) && Number.isNaN(dv as number));
                             break;
-                        case 'bigint':
-                            isEqual = (v as bigint) === (dv as bigint);
-                            break;
                         case 'boolean':
                             isEqual = (v as boolean) === (dv as boolean);
                             break;
@@ -895,22 +840,6 @@ export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
                         case 'object':
                             if (dv === null && v === null) {
                                 isEqual = true;
-                            } else if (dv instanceof Float32Array && v instanceof Float32Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (dv instanceof Int16Array && v instanceof Int16Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (dv instanceof Int32Array && v instanceof Int32Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (dv instanceof Uint8Array && v instanceof Uint8Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (dv instanceof Uint16Array && v instanceof Uint16Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (dv instanceof Uint32Array && v instanceof Uint32Array) {
-                                isEqual = dv.length === 0 && v.length === 0;
-                            } else if (Array.isArray(dv) && Array.isArray(v)) {
-                                isEqual =
-                                    TestPlatform.typedArrayAsUnknownArray(dv).length === 0 &&
-                                    TestPlatform.typedArrayAsUnknownArray(v).length === 0;
                             } else if (dv instanceof Map && v instanceof Map) {
                                 ScoreSerializerPlugin._sanitizeJson(
                                     v as Map<string, unknown>,
@@ -921,7 +850,14 @@ export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
                                     isEqual = true;
                                 }
                             } else {
-                                isEqual = ScoreSerializerPlugin._isPlatformTypeEqual(v, dv);
+                                const type = PrettyFormat.collectionType(dv);
+                                if (type === '') {
+                                    throw new Error(`Unexpected value in serialized json: ${PrettyFormat.format(v)}`);
+                                }
+                                isEqual =
+                                    type === PrettyFormat.collectionType(v) &&
+                                    TestPlatform.listOf(dv).length === 0 &&
+                                    TestPlatform.listOf(v).length === 0;
                             }
                             break;
                     }
@@ -935,15 +871,6 @@ export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
             }
         }
     }
-
-    /**
-     * @target web
-     * @partial
-     */
-    private static _isPlatformTypeEqual(v: unknown, _dv: unknown): boolean {
-        // we should not have any other types in our JSONs, if we extend it, this will catch it
-        throw new Error(`Unexpected value in serialized json${String(v)}`);
-    }
 }
 
 // Some helpers for snapshots on C# and Kotlin compilation
@@ -953,6 +880,28 @@ export class ScoreSerializerPlugin implements PrettyFormatNewPlugin {
  */
 export class SnapshotFileRepository {
     private static _cache: Map<string, SnapshotFile> = new Map<string, SnapshotFile>();
+    /** How many snapshots of a name were compared: the tests number them. */
+    private static _counters: Map<string, number> = new Map<string, number>();
+
+    /** The file with the snapshots of the running test, relative to the package; empty if it has none. */
+    public static currentFile: string = '';
+
+    /**
+     * Compares `value` with the next snapshot of the test.
+     * @returns what differs, or `null`
+     */
+    public static match(testName: string, hint: string, value: unknown): string | null {
+        if (SnapshotFileRepository.currentFile === '') {
+            return `The suite of '${testName}' has no snapshots`;
+        }
+        const name = hint === '' ? testName : `${testName} > ${hint}`;
+        const count = (SnapshotFileRepository._counters.get(name) ?? 0) + 1;
+        SnapshotFileRepository._counters.set(name, count);
+        return SnapshotFileRepository.loadSnapshotFile(SnapshotFileRepository.currentFile).match(
+            `${name} ${count}`,
+            value
+        );
+    }
 
     public static loadSnapshotFile(path: string): SnapshotFile {
         let file = SnapshotFileRepository._cache.get(path);

@@ -11,6 +11,7 @@ import type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import { Completion } from 'test/Completion';
 import type { TestHost } from 'test/platform/hosted/HostedFakes';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
@@ -57,7 +58,7 @@ describe('AlphaTabApiScrollAxisTests', () => {
         facade.host.width = viewportWidth;
         facade.host.height = viewportHeight;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const rendered = Promise.withResolvers<boolean>();
+        const rendered = new Completion<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         api.renderScore(score, [0]);
@@ -81,7 +82,7 @@ describe('AlphaTabApiScrollAxisTests', () => {
         api.surface.pointerUp(x, y);
 
         // the cursor is placed in an invoke queued by the click
-        const cursorPlaced = Promise.withResolvers<boolean>();
+        const cursorPlaced = new Completion<boolean>();
         api.uiFacade.beginInvoke(() => cursorPlaced.resolve(true));
         await cursorPlaced.promise;
     }

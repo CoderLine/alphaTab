@@ -6,7 +6,6 @@
  * @internal
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -264,23 +263,10 @@ export class PlacementInspectorHelper {
 
         let report = '';
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    report = PlacementInspectorHelper.captureReport(api, label, width);
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(
-                        new AlphaTabError(
-                            AlphaTabErrorType.General,
-                            `inspectPlacement failed (${e.message} ${e.stack})`,
-                            e
-                        )
-                    );
-                });
-                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-                api.renderScore(renderScore, tracks);
-                setTimeout(() => reject(new Error('inspectPlacement render harness timed out')), 5000);
+            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            await VisualTestHelper.render(api, renderScore, tracks, () => {
+                report = PlacementInspectorHelper.captureReport(api, label, width);
+                return true;
             });
         } finally {
             api.destroy();

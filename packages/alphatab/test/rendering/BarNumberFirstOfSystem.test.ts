@@ -4,7 +4,6 @@
  * they show a bar number.
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
@@ -123,54 +122,41 @@ class BarNumberFirstOfSystemHelper {
         let renders = 0;
         const errors: string[] = [];
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    const staves = BarNumberFirstOfSystemHelper.collectBarNumbers(api);
-                    const systemCount = BarNumberFirstOfSystemHelper.collectSystemStarts(api).length;
-                    if (systemCount < 2) {
-                        errors.push(`render ${renders}: expected wrapping into multiple systems`);
-                    }
+            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            await VisualTestHelper.render(api, renderScore, tracks ?? [0], () => {
+                const staves = BarNumberFirstOfSystemHelper.collectBarNumbers(api);
+                const systemCount = BarNumberFirstOfSystemHelper.collectSystemStarts(api).length;
+                if (systemCount < 2) {
+                    errors.push(`render ${renders}: expected wrapping into multiple systems`);
+                }
 
-                    const firstStaffBars: number[] = [];
-                    for (const staff of staves) {
-                        if (staff.isFirstVisibleStaff) {
-                            for (const barIndex of staff.barIndices) {
-                                firstStaffBars.push(barIndex);
-                            }
-                        } else if (staff.barIndices.length > 0) {
-                            errors.push(`render ${renders}: bar numbers on non-first staff: ${staff.barIndices}`);
+                const firstStaffBars: number[] = [];
+                for (const staff of staves) {
+                    if (staff.isFirstVisibleStaff) {
+                        for (const barIndex of staff.barIndices) {
+                            firstStaffBars.push(barIndex);
                         }
+                    } else if (staff.barIndices.length > 0) {
+                        errors.push(`render ${renders}: bar numbers on non-first staff: ${staff.barIndices}`);
                     }
-                    const expectedBars = expected(api);
-                    if (firstStaffBars.join(',') !== expectedBars.join(',')) {
-                        errors.push(
-                            `render ${renders} (width ${widths[renders]}): expected bar numbers at [${expectedBars}] but got [${firstStaffBars}]`
-                        );
-                    }
-
-                    renders++;
-                    if (renders < widths.length) {
-                        const next = widths[renders];
-                        setTimeout(() => {
-                            platform.host.width = next;
-                            api.triggerResize();
-                        }, 0);
-                    } else {
-                        resolve();
-                    }
-                });
-                api.error.on(e => {
-                    reject(
-                        new AlphaTabError(
-                            AlphaTabErrorType.General,
-                            `Failed to render bar number score (${e.message} ${e.stack})`,
-                            e
-                        )
+                }
+                const expectedBars = expected(api);
+                if (firstStaffBars.join(',') !== expectedBars.join(',')) {
+                    errors.push(
+                        `render ${renders} (width ${widths[renders]}): expected bar numbers at [${expectedBars}] but got [${firstStaffBars}]`
                     );
-                });
-                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-                api.renderScore(renderScore, tracks ?? [0]);
-                setTimeout(() => reject(new Error('bar number render timed out')), 10000);
+                }
+
+                renders++;
+                if (renders < widths.length) {
+                    const next = widths[renders];
+                    platform.beginInvoke(() => {
+                        platform.host.width = next;
+                        api.triggerResize();
+                    });
+                    return false;
+                }
+                return true;
             });
         } finally {
             api.destroy();

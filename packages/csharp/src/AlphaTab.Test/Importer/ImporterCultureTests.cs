@@ -2,8 +2,6 @@ using System.Globalization;
 using System.IO;
 using AlphaTab.Exporter;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using TestClass = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
-using TestMethod = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 
 namespace AlphaTab.Importer;
 
@@ -38,10 +36,33 @@ public class ImporterCultureTests
         }
     }
 
+    [TestMethod]
+    public void NamesAreReadTheSameWithATurkishCulture()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+            Assert.AreEqual("\u0131", "I".ToLower());
+            var settings = AlphaTab.Model.JsonConverter.JsObjectToSettings(new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["core"] = new System.Collections.Generic.Dictionary<string, object?> { ["logLevel"] = "INFO" },
+                ["importer"] = new System.Collections.Generic.Dictionary<string, object?> { ["encoding"] = "WINDOWS-1251" }
+            });
+            Assert.AreEqual(LogLevel.Info, settings.Core.LogLevel);
+            var data = System.Text.Encoding.ASCII.GetBytes("\\title \"?\" . 3.3.4 3.3.4 3.3.4 3.3.4");
+            data[8] = 0xCF;
+            Assert.AreEqual("\u041F", ScoreLoader.LoadScoreFromBytes(new Uint8Array(data), settings).Title);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
     private static string Load(string file)
     {
-        var data = File.ReadAllBytes(Path.Combine(TestPlatform.AlphaTabProjectRoot.Value, "test-data", file));
-        var score = ScoreLoader.LoadScoreFromBytes(new Uint8Array(data));
+        var score = ScoreLoader.LoadScoreFromBytes(TestPlatform.LoadFileSync($"test-data/{file}"));
         return new AlphaTexExporter().ExportToString(score);
     }
 }

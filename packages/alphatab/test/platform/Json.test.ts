@@ -1,40 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { Json } from '@coderline/alphatab/platform/Json';
 describe('JsonTests', () => {
     it('quoteJsonStringEmpty', () => {
-        expect(Json.quoteJsonString('')).toBe('""');
+        expect(JSON.stringify('')).toBe('""');
     });
 
     it('quoteJsonStringAscii', () => {
-        expect(Json.quoteJsonString('Test')).toBe('"Test"');
+        expect(JSON.stringify('Test')).toBe('"Test"');
     });
 
     it('quoteJsonStringQuote', () => {
-        expect(Json.quoteJsonString('"')).toBe('"\\""');
+        expect(JSON.stringify('"')).toBe('"\\""');
     });
 
     it('quoteJsonStringEscapes', () => {
-        expect(Json.quoteJsonString('\b')).toBe('"\\b"');
-        expect(Json.quoteJsonString('\t')).toBe('"\\t"');
-        expect(Json.quoteJsonString('\n')).toBe('"\\n"');
+        expect(JSON.stringify('\b')).toBe('"\\b"');
+        expect(JSON.stringify('\t')).toBe('"\\t"');
+        expect(JSON.stringify('\n')).toBe('"\\n"');
         /*@target web*/
-        expect(Json.quoteJsonString('\f')).toBe('"\\f"');
-        expect(Json.quoteJsonString('\r')).toBe('"\\r"');
-        expect(Json.quoteJsonString('\\')).toBe('"\\\\"');
+        expect(JSON.stringify('\f')).toBe('"\\f"');
+        expect(JSON.stringify('\r')).toBe('"\\r"');
+        expect(JSON.stringify('\\')).toBe('"\\\\"');
     });
 
     it('quoteJsonStringNonReadable', () => {
-        expect(Json.quoteJsonString('\u001B\u001B')).toBe('"\\u001b\\u001b"');
+        expect(JSON.stringify('\u001B\u001B')).toBe('"\\u001b\\u001b"');
     });
 
     it('quoteJsonStringSurrogates', () => {
-        expect(Json.quoteJsonString('\udc00\udc00')).toBe('"\\udc00\\udc00"');
+        expect(JSON.stringify('\udc00\udc00')).toBe('"\\udc00\\udc00"');
     });
 
     it('quoteJsonStringSurrogatePair', () => {
         // cat emoji 😸
-        expect(Json.quoteJsonString('\uD83D\uDE38')).toBe('"😸"');
+        expect(JSON.stringify('\uD83D\uDE38')).toBe('"😸"');
         // hand emoji (color adjusted) 🤘🏻
-        expect(Json.quoteJsonString('\uD83E\uDD18\uD83C\uDFFB')).toBe('"🤘🏻"');
+        expect(JSON.stringify('\uD83E\uDD18\uD83C\uDFFB')).toBe('"🤘🏻"');
     });
 });

@@ -349,7 +349,7 @@ describe('TablEditImporterTest', () => {
             };
             const legend = await TestPlatform.loadFile('test-data/exporter/notation-legend-formatted.atex');
             expectAlphaTex('notation-legend-formatted.atex', IOHelper.toString(legend, 'utf-8'), null);
-            for (const file of await TestPlatform.listDirectory('test-data/tabledit')) {
+            for (const file of TestPlatform.listDirectory('test-data/tabledit')) {
                 const score = readBytes(await loadData(file.substring(0, file.length - 4)));
                 expectAlphaTex(file, toTex(score), score.title);
             }
@@ -364,7 +364,7 @@ describe('TablEditImporterTest', () => {
 
         it('rejects-other-score-files', async () => {
             for (const folder of ['guitarpro3', 'guitarpro4', 'guitarpro5', 'guitarpro6', 'guitarpro7', 'musicxml3']) {
-                const files = await TestPlatform.listDirectory(`test-data/${folder}`);
+                const files = TestPlatform.listDirectory(`test-data/${folder}`);
                 for (const file of files) {
                     const data = await TestPlatform.loadFile(`test-data/${folder}/${file}`);
                     expect(() => readBytes(data), `${folder}/${file}`).toThrow(UnsupportedFormatError);

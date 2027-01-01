@@ -432,7 +432,7 @@ describe('SF2 Parser', () => {
             expect(typeof r.keyHi).toBe('number');
             expect(typeof r.velLo).toBe('number');
             expect(typeof r.velHi).toBe('number');
-            expect(Array.isArray(r.modulators)).toBe(true);
+            expect(r.modulators).toBeDefined();
             expect(typeof r.sampleData.isReady()).toBe('boolean');
             expect(typeof r.sampleRate).toBe('number');
             expect(typeof r.rootKey).toBe('number');

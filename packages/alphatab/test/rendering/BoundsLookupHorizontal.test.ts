@@ -4,7 +4,6 @@
  * bar with one beat, as in the page layout.
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -62,23 +61,10 @@ class BoundsLookupHorizontalHelper {
 
         const errors: string[] = [];
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    BoundsLookupHorizontalHelper._collectErrors(api, errors);
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(
-                        new AlphaTabError(
-                            AlphaTabErrorType.General,
-                            `Failed to render bounds score (${e.message} ${e.stack})`,
-                            e
-                        )
-                    );
-                });
-                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-                api.renderScore(renderScore, [0]);
-                setTimeout(() => reject(new Error('bounds render timed out')), 10000);
+            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            await VisualTestHelper.render(api, renderScore, [0], () => {
+                BoundsLookupHorizontalHelper._collectErrors(api, errors);
+                return true;
             });
         } finally {
             api.destroy();

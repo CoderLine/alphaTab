@@ -389,7 +389,7 @@ describe('MidiFileTest', () => {
         const errors: string[] = [];
         let scores = 0;
         for (const folder of folders) {
-            for (const name of await TestPlatform.listDirectory(`test-data/${folder}`)) {
+            for (const name of TestPlatform.listDirectory(`test-data/${folder}`)) {
                 if (name.endsWith('.png')) {
                     continue;
                 }

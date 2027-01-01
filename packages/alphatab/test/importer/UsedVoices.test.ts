@@ -47,7 +47,7 @@ describe('UsedVoicesTests', () => {
         const violations: string[] = [];
         let scores = 0;
         for (const folder of folders) {
-            for (const file of await TestPlatform.listDirectory(`test-data/${folder}`)) {
+            for (const file of TestPlatform.listDirectory(`test-data/${folder}`)) {
                 if (file.endsWith('.png')) {
                     continue;
                 }

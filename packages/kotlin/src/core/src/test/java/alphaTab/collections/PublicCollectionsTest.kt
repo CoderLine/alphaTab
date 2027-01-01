@@ -1,9 +1,11 @@
 package alphaTab.collections
 
+import alphaTab.LogLevel
 import alphaTab.core.ArrayTuple
 import alphaTab.core.DoubleObjectArrayTuple
 import alphaTab.core.ecmaScript.DoubleSet
 import alphaTab.core.ecmaScript.Set
+import alphaTab.model.JsonConverter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,5 +166,15 @@ class PublicCollectionsTest {
         assertEquals("zero", map.get(0.0))
         assertEquals("Int", map.get(0))
         assertEquals("NaN", map.get(Double.NaN))
+    }
+
+    @Test
+    fun mapsOfKotlinAreReadAsJson() {
+        val settings = JsonConverter.jsObjectToSettings(
+            mapOf("core" to mapOf("logLevel" to "debug", "engine" to "svg"), "display" to mapOf("scale" to 1.5))
+        )
+        assertEquals(LogLevel.Debug, settings.core.logLevel)
+        assertEquals("svg", settings.core.engine)
+        assertEquals(1.5, settings.display.scale, 0.0)
     }
 }

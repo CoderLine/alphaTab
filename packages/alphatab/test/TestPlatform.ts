@@ -29,60 +29,60 @@ export class TestPlatform {
             timeoutId = setTimeout(action, delay);
         };
     }
+
     /**
+     * Runs `action` in a later turn of the event loop, where the language has one: vitest's hook sets it. The translated
+     * tests run it at once.
+     */
+    public static runLater: (action: () => void) => void = action => action();
+
+    // Files: a relative path starts in the folder of the package.
+
+    /**
+     * Writes a file, and creates its folder if needed.
      * @target web
      * @partial
      */
-    public static async saveFile(name: string, data: Uint8Array): Promise<void> {
-        const directory = path.dirname(name);
-        await fs.promises.mkdir(directory, { recursive: true });
-        await fs.promises.writeFile(name, data);
+    public static saveFile(name: string, data: Uint8Array): void {
+        fs.mkdirSync(path.dirname(name), { recursive: true });
+        fs.writeFileSync(name, data);
     }
 
     /**
      * @target web
      * @partial
      */
-    public static async deleteFile(name: string): Promise<void> {
-        await fs.promises.rm(name, { force: true });
+    public static deleteFile(name: string): void {
+        fs.rmSync(name, { force: true });
     }
 
     /**
-     * @target web
-     * @partial
-     */
-    public static loadFile(path: string): Promise<Uint8Array> {
-        return fs.promises.readFile(path);
-    }
-
-    /**
+     * The content of a file in a buffer of its own.
      * @target web
      * @partial
      */
     public static loadFileSync(path: string): Uint8Array {
-        return fs.readFileSync(path);
+        return new Uint8Array(fs.readFileSync(path));
     }
 
     /**
+     * The names of the files in a folder.
      * @target web
      * @partial
      */
-    public static async listDirectory(path: string): Promise<string[]> {
-        return (await fs.promises.readdir(path, { withFileTypes: true })).filter(t => t.isFile()).map(t => t.name);
+    public static listDirectory(path: string): string[] {
+        return fs
+            .readdirSync(path, { withFileTypes: true })
+            .filter(t => t.isFile())
+            .map(t => t.name);
     }
 
-    /**
-     * @target web
-     * @partial
-     */
-    public static async loadFileAsJson<T>(path: string): Promise<T> {
-        const data = await TestPlatform.loadFile(path);
-        return JSON.parse(IOHelper.toString(data, 'UTF-8'));
+    public static async loadFile(path: string): Promise<Uint8Array> {
+        return TestPlatform.loadFileSync(path);
     }
 
     public static async loadFileAsString(path: string): Promise<string> {
-        const data = await TestPlatform.loadFile(path);
-        return IOHelper.toString(data, 'UTF-8');
+        return TestPlatform.loadFileAsStringSync(path);
     }
 
     public static loadFileAsStringSync(path: string): string {
@@ -90,14 +90,8 @@ export class TestPlatform {
         return IOHelper.toString(data, 'UTF-8');
     }
 
-    /**
-     * @target web
-     * @partial
-     */
-    public static async saveFileAsString(name: string, data: string): Promise<void> {
-        const directory = path.dirname(name);
-        await fs.promises.mkdir(directory, { recursive: true });
-        await fs.promises.writeFile(name, data, { encoding: 'utf-8' });
+    public static saveFileAsString(name: string, data: string): void {
+        TestPlatform.saveFile(name, IOHelper.stringToBytes(data));
     }
 
     public static changeExtension(file: string, extension: string): string {
@@ -108,43 +102,43 @@ export class TestPlatform {
         return file.substr(0, lastDot) + extension;
     }
 
+    // Values of an unknown type
+
     /**
+     * Whether `value` is an object of the class `type`.
      * @target web
      * @partial
      */
-    public static joinPath(...parts: string[]): string {
-        return path.join(...parts);
+    public static isInstance(value: unknown, type: unknown): boolean {
+        return value instanceof (type as new () => unknown);
     }
 
     /**
+     * The elements of a list, a typed array or a set of any type; `null` for a value that is not a collection.
      * @target web
      * @partial
      */
-    public static enumValues<T>(enumType: any): T[] {
-        return Object.values(enumType).filter(k => typeof k === 'number') as T[];
+    public static elementsOf(value: unknown): Iterable<unknown> | null {
+        return typeof value === 'object' && value !== null && Symbol.iterator in value
+            ? (value as Iterable<unknown>)
+            : null;
+    }
+
+    /** A list of the {@link elementsOf} a collection. */
+    public static listOf(collection: unknown): unknown[] {
+        const list: unknown[] = [];
+        for (const element of TestPlatform.elementsOf(collection)!) {
+            list.push(element);
+        }
+        return list;
     }
 
     /**
+     * The entries of a map of any type.
      * @target web
      * @partial
      */
-    public static typedArrayAsUnknownArray(array: unknown): unknown[] {
-        return array as unknown[];
-    }
-
-    /**
-     * @target web
-     * @partial
-     */
-    public static typedArrayAsUnknownIterable(array: unknown): Iterable<unknown> {
-        return array as Iterable<unknown>;
-    }
-
-    /**
-     * @target web
-     * @partial
-     */
-    public static mapAsUnknownIterable(map: unknown): Iterable<[unknown, unknown]> {
+    public static entriesOf(map: unknown): Iterable<[unknown, unknown]> {
         return (map as Map<unknown, unknown>).entries();
     }
 
@@ -152,22 +146,25 @@ export class TestPlatform {
      * @target web
      * @partial
      */
-    public static setAsUnknownIterable(set: unknown): Iterable<unknown> {
-        return set as Set<unknown>;
+    public static getConstructorName(value: unknown): string {
+        return (value as object).constructor.name;
     }
 
     /**
+     * The numbers of an enum.
      * @target web
      * @partial
      */
-    public static getConstructorName(val: unknown) {
-        const withConstructor = val as object;
-        return (typeof withConstructor.constructor === 'function' && withConstructor.constructor.name) || 'Object';
+    public static enumValues<T>(enumType: any): T[] {
+        return Object.values(enumType).filter(k => typeof k === 'number') as T[];
     }
 
-    /**
-     * @target web
-     * @partial
-     */
-    public static currentTestName: string = '';
+    /** The names of the suites and the test that runs, joined by ` > `. */
+    public static currentTest: string = '';
+
+    /** The name of the test that runs. */
+    public static get currentTestName(): string {
+        const names = TestPlatform.currentTest.split(' > ');
+        return names[names.length - 1];
+    }
 }

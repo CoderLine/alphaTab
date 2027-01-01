@@ -8,6 +8,7 @@ import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
+import { Completion } from 'test/Completion';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -40,7 +41,7 @@ describe('AlphaTabApiMouseTests', () => {
         const facade = new TestPlatformFacade();
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const rendered = Promise.withResolvers<boolean>();
+        const rendered = new Completion<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         api.renderScore(score, [0]);
@@ -49,7 +50,7 @@ describe('AlphaTabApiMouseTests', () => {
     }
 
     async function untilRendered(api: AlphaTabApiBase<unknown>, action: () => void): Promise<void> {
-        const rendered = Promise.withResolvers<boolean>();
+        const rendered = new Completion<boolean>();
         const unsubscribeRender = api.postRenderFinished.on(() => rendered.resolve(true));
         const unsubscribeError = api.error.on(e => rendered.reject(e));
         try {
@@ -92,7 +93,7 @@ describe('AlphaTabApiMouseTests', () => {
         mouseUp(api, args);
 
         // the cursor is placed in an invoke queued by the click
-        const cursorPlaced = Promise.withResolvers<boolean>();
+        const cursorPlaced = new Completion<boolean>();
         api.uiFacade.beginInvoke(() => cursorPlaced.resolve(true));
         await cursorPlaced.promise;
     }

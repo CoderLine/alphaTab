@@ -44,6 +44,7 @@ import {
     type ISynthPlayerOutputFactory,
     SynthPlayerFactory
 } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { Completion } from 'test/Completion';
 import {
     InProcessStart,
     InProcessSynthOutput,
@@ -378,7 +379,7 @@ describe('ExternalClockPlayerTests', () => {
         log.splice(0, log.length);
 
         const score = ScoreLoader.loadAlphaTex(tex, settings);
-        const rendered = Promise.withResolvers<Score>();
+        const rendered = new Completion<Score>();
         api.postRenderFinished.on(() => {
             rendered.resolve(score);
         });
@@ -415,7 +416,7 @@ describe('ExternalClockPlayerTests', () => {
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
         const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4 | G4.4 A4.4 B4.4 C5.4', settings);
-        const rendered = Promise.withResolvers<Score>();
+        const rendered = new Completion<Score>();
         api.postRenderFinished.on(() => {
             rendered.resolve(score);
         });
@@ -1525,13 +1526,13 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
     public constructor() {
         this._worker.startMode = InProcessStart.OnConnect;
         for (let i = 0; i < 4; i++) {
-            const requested = Promise.withResolvers<boolean>();
+            const requested = new Completion<boolean>();
             this._deviceRequested.push(requested.promise);
             this._resolveDeviceRequested.push(() => requested.resolve(true));
-            const applied = Promise.withResolvers<boolean>();
+            const applied = new Completion<boolean>();
             this._deviceApplied.push(applied.promise);
             this._resolveDeviceApplied.push(() => applied.resolve(true));
-            const released = Promise.withResolvers<boolean>();
+            const released = new Completion<boolean>();
             this._deviceReleased.push(released.promise);
             this._releaseDevice.push(() => released.resolve(true));
         }

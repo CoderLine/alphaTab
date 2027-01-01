@@ -35,6 +35,7 @@ import {
     type ISynthPlayerOutputFactory,
     SynthPlayerFactory
 } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { Completion } from 'test/Completion';
 import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestOutput } from 'test/audio/TestOutput';
 import { TestPlatform } from 'test/TestPlatform';
@@ -303,7 +304,7 @@ describe('PlayerContractTests', () => {
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
         const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4 | G4.4 A4.4 B4.4 C5.4', settings);
-        const rendered = Promise.withResolvers<Score>();
+        const rendered = new Completion<Score>();
         api.postRenderFinished.on(() => {
             rendered.resolve(score);
         });
@@ -492,7 +493,7 @@ describe('PlayerContractTests', () => {
     }
 
     async function renderOnApi(api: AlphaTabApiBase<unknown>, score: Score): Promise<void> {
-        const rendered = Promise.withResolvers<Score>();
+        const rendered = new Completion<Score>();
         const unregister = api.postRenderFinished.on(() => {
             rendered.resolve(score);
         });

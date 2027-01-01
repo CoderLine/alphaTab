@@ -5,7 +5,7 @@ import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualT
 import { TestPlatform } from 'test/TestPlatform';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Score } from '@coderline/alphatab/model/Score';
-import type { SmuflMetadata } from '@coderline/alphatab/SmuflMetadata';
+import { PetalumaMetadata } from 'test/visualTests/PetalumaMetadata';
 
 describe('NotationLegend', () => {
     it('full-default', async () => {
@@ -17,9 +17,7 @@ describe('NotationLegend', () => {
     it('full-smufl-petaluma', async () => {
         const settings = new Settings();
         settings.display.resources.smuflFontFamilyName = "Petaluma";
-        settings.display.resources.engravingSettings.fillFromSmufl(await TestPlatform.loadFileAsJson<SmuflMetadata>(
-            'font/petaluma/petaluma_metadata.json'
-        ))
+        settings.display.resources.engravingSettings.fillFromSmufl(PetalumaMetadata.metadata);
 
         await VisualTestHelper.runVisualTestFull(
             await VisualTestOptions.file(

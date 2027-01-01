@@ -60,7 +60,6 @@ dependencies {
     testImplementation(libs.alphaskia.linux)
     testImplementation(libs.alphaskia.windows)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.klaxon)
 
     // the core also runs on Android (minSdk of the alphaTab AAR)
     signature(libs.gummybears.api26) {

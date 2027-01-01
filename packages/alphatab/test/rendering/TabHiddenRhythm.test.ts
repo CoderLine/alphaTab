@@ -2,7 +2,6 @@
  * Tab staves that do not paint the rhythm skip the beaming helpers and stem collision slots,
  * while the beat direction stays the same as on tab staves that paint the rhythm.
  */
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
@@ -44,28 +43,20 @@ class TabHiddenRhythmHelper {
         const api = TestUiFacade.createTestApi(platform, settings);
         const renderers: TabBarRenderer[] = [];
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    const inner = (api.renderer as unknown as ScoreRendererWrapper)
-                        .instance as unknown as ScoreRenderer;
-                    for (const system of inner.layout!.systems) {
-                        for (const group of system.staves) {
-                            for (const staff of group.staves) {
-                                for (const r of staff.barRenderers) {
-                                    if (r instanceof TabBarRenderer) {
-                                        renderers.push(r);
-                                    }
+            await VisualTestHelper.render(api, score, [0], () => {
+                const inner = (api.renderer as unknown as ScoreRendererWrapper).instance as unknown as ScoreRenderer;
+                for (const system of inner.layout!.systems) {
+                    for (const group of system.staves) {
+                        for (const staff of group.staves) {
+                            for (const r of staff.barRenderers) {
+                                if (r instanceof TabBarRenderer) {
+                                    renderers.push(r);
                                 }
                             }
                         }
                     }
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(new AlphaTabError(AlphaTabErrorType.General, `Failed to render (${e.message})`, e));
-                });
-                api.renderScore(score, [0]);
-                setTimeout(() => reject(new Error('render timed out')), 10000);
+                }
+                return true;
             });
         } finally {
             api.destroy();

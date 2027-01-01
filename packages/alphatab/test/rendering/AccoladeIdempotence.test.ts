@@ -2,7 +2,6 @@
  * Asserts the accolade contribution to system.width is applied exactly once
  * per cycle.
  */
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -49,39 +48,25 @@ class AccoladeIdempotenceHelper {
 
         let captured: SystemMetrics | null = null;
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    const wrapper = api.renderer as unknown as ScoreRendererWrapper;
-                    const inner = wrapper.instance as unknown as ScoreRenderer;
-                    const systems = inner.layout!.systems;
-                    if (systems.length === 0) {
-                        reject(new Error('expected at least one system'));
-                        return;
-                    }
-                    const s = systems[0];
-                    const firstStaffGroup = s.staves[0];
-                    const firstStaff = firstStaffGroup.staves[0];
-                    const metrics: SystemMetrics = {
-                        accoladeWidth: s.accoladeWidth,
-                        width: s.width,
-                        computedWidth: s.computedWidth,
-                        barWidths: firstStaff.barRenderers.map(r => r.width)
-                    };
-                    captured = metrics;
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(
-                        new AlphaTabError(
-                            AlphaTabErrorType.General,
-                            `Failed to render score (${e.message} ${e.stack})`,
-                            e
-                        )
-                    );
-                });
-                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-                api.renderScore(renderScore, [0]);
-                setTimeout(() => reject(new Error('render timed out')), 5000);
+            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            await VisualTestHelper.render(api, renderScore, [0], () => {
+                const wrapper = api.renderer as unknown as ScoreRendererWrapper;
+                const inner = wrapper.instance as unknown as ScoreRenderer;
+                const systems = inner.layout!.systems;
+                if (systems.length === 0) {
+                    throw new Error('expected at least one system');
+                }
+                const s = systems[0];
+                const firstStaffGroup = s.staves[0];
+                const firstStaff = firstStaffGroup.staves[0];
+                const metrics: SystemMetrics = {
+                    accoladeWidth: s.accoladeWidth,
+                    width: s.width,
+                    computedWidth: s.computedWidth,
+                    barWidths: firstStaff.barRenderers.map(r => r.width)
+                };
+                captured = metrics;
+                return true;
             });
         } finally {
             api.destroy();

@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Linq;
 using AlphaTab.Importer;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using TestClass = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
-using TestMethod = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 
 namespace AlphaTab.Exporter;
 

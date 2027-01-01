@@ -2,7 +2,6 @@
  * Tests for the minimum vertical padding between the content of adjacent staves
  * ({@link EngravingSettings.staffContentPadding}).
  */
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -68,8 +67,11 @@ class StaffContentPaddingHelper {
         const api = TestUiFacade.createTestApi(platform, settings);
         const gaps: StaffGap[] = [];
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
+            await VisualTestHelper.render(
+                api,
+                score,
+                score.tracks.map(t => t.index),
+                () => {
                     const inner = (api.renderer as unknown as ScoreRendererWrapper)
                         .instance as unknown as ScoreRenderer;
                     for (const system of inner.layout!.systems) {
@@ -91,17 +93,9 @@ class StaffContentPaddingHelper {
                             }
                         }
                     }
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(new AlphaTabError(AlphaTabErrorType.General, `Failed to render (${e.message})`, e));
-                });
-                api.renderScore(
-                    score,
-                    score.tracks.map(t => t.index)
-                );
-                setTimeout(() => reject(new Error('render timed out')), 10000);
-            });
+                    return true;
+                }
+            );
         } finally {
             api.destroy();
         }

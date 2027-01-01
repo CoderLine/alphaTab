@@ -6,10 +6,7 @@ import { resolve } from 'node:path';
  *
  * Paths are relative to the `packages/alphasynth` package root (e.g.
  * `test-data/core/sonivox.sf2`), on every platform. The web implementation
- * reads through `node:fs`; the C# and Kotlin builds supply the `@partial`
- * members (`AlphaSynth/TestHelpers` in `packages/csharp`, `alphaSynth/testHelpers` in
- * `packages/kotlin`), resolving the package root from the
- * `ALPHASYNTH_PACKAGE_ROOT` environment variable.
+ * reads through `node:fs`; C# and Kotlin read them as the files of alphaTab's tests.
  *
  * @partial
  * @internal

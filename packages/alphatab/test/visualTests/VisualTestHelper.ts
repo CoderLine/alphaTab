@@ -10,6 +10,7 @@ import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Settings } from '@coderline/alphatab/Settings';
+import { Completion } from 'test/Completion';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { PixelMatch, PixelMatchOptions } from 'test/visualTests/PixelMatch';
@@ -101,6 +102,35 @@ export class VisualTestHelper {
         return VisualTestHelper.runVisualTestFull(o);
     }
 
+    /**
+     * Renders `score` and waits until `finished` returns true: it is called after every layout. It fails with an error
+     * of the API object, of `finished`, and without a result after some seconds.
+     */
+    public static async render(
+        api: AlphaTabApiBase<unknown>,
+        score: Score,
+        tracks: number[],
+        finished: () => boolean
+    ): Promise<void> {
+        const rendered = new Completion<boolean>();
+        api.renderer.postRenderFinished.on(() => {
+            try {
+                if (finished()) {
+                    rendered.resolve(true);
+                }
+            } catch (e) {
+                rendered.reject(e as Error);
+            }
+        });
+        api.error.on(e => {
+            rendered.reject(new AlphaTabError(AlphaTabErrorType.General, `Failed to render (${e.message})`, e));
+        });
+        const timeout = TestPlatform.throttle(() => rendered.reject(new Error('Rendering did not complete')), 10000);
+        timeout();
+        api.renderScore(score, tracks);
+        await rendered.promise;
+    }
+
     public static async runVisualTestFull(options: VisualTestOptions): Promise<void> {
         const settings = options.settings ?? new Settings();
         const tracks = options.tracks ?? [0];
@@ -127,54 +157,40 @@ export class VisualTestHelper {
 
         const api = TestUiFacade.createTestApi(platform, settings);
 
-        const render = new Promise<void>((resolve, reject) => {
-            api.renderStarted.on(_ => {
-                results.push([]);
-                totalWidths.push(0);
-                totalHeights.push(0);
-            });
-            api.renderer.partialRenderFinished.on(e => {
-                if (e) {
-                    results[results.length - 1].push(e);
-                }
-            });
-            api.renderer.renderFinished.on(e => {
-                totalWidths[totalWidths.length - 1] = e.totalWidth;
-                totalHeights[totalHeights.length - 1] = e.totalHeight;
+        api.renderStarted.on(_ => {
+            results.push([]);
+            totalWidths.push(0);
+            totalHeights.push(0);
+        });
+        api.renderer.partialRenderFinished.on(e => {
+            if (e) {
                 results[results.length - 1].push(e);
-            });
-            api.renderer.postRenderFinished.on(() => {
-                // the partials of a layout render in the UI turn after it
-                platform.beginInvoke(() => {
-                    if (runIndex < runs.length) {
-                        platform.host.width = runs[runIndex++].width;
-                        api.triggerResize();
-                    } else {
-                        resolve();
-                    }
-                });
-            });
-            api.error.on(e => {
-                reject(
-                    new AlphaTabError(AlphaTabErrorType.General, `Failed to render image (${e.message} ${e.stack})`, e)
-                );
-            });
-
-            // NOTE: on some platforms we serialize/deserialize the score objects
-            // this logic does the same just to ensure we get the right result
-            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(options.score), settings);
-            api.renderScore(renderScore, tracks);
+            }
+        });
+        api.renderer.renderFinished.on(e => {
+            totalWidths[totalWidths.length - 1] = e.totalWidth;
+            totalHeights[totalHeights.length - 1] = e.totalHeight;
+            results[results.length - 1].push(e);
         });
 
-        const timeout = 2000 * runs.length;
-        await Promise.race([
-            render,
-            new Promise<void>((_, reject) => {
-                setTimeout(() => {
-                    reject(new Error(`Rendering did not complete after ${timeout}ms`));
-                }, timeout);
-            })
-        ] as Promise<void>[]);
+        // NOTE: on some platforms we serialize/deserialize the score objects
+        // this logic does the same just to ensure we get the right result
+        const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(options.score), settings);
+        const lastPartials = new Completion<boolean>();
+        await VisualTestHelper.render(api, renderScore, tracks, () => {
+            const isLast = runIndex === runs.length;
+            // the partials of a layout render in the UI turn after it
+            platform.beginInvoke(() => {
+                if (isLast) {
+                    lastPartials.resolve(true);
+                } else {
+                    platform.host.width = runs[runIndex++].width;
+                    api.triggerResize();
+                }
+            });
+            return isLast;
+        });
+        await lastPartials.promise;
 
         try {
             const errors: Error[] = [];
@@ -202,8 +218,7 @@ export class VisualTestHelper {
                 throw errors[0];
             }
             if (errors.length > 0) {
-                const errorMessages = errors.map(e => `${e.message ?? 'Unknown error'}\n${e.stack}`).join('\n');
-                throw new Error(errorMessages);
+                throw new Error(errors.map(e => e.message).join('\n'));
             }
         } finally {
             api.destroy();
@@ -385,10 +400,10 @@ export class VisualTestHelper {
                 errorMessage = '';
 
                 if (!pass) {
-                    const percentDifferenceText = percentDifference.toFixed(2);
+                    const percentDifferenceText = Math.round(percentDifference * 100) / 100;
                     errorMessage = `Difference between original and new image is too big: ${match.differentPixels}/${totalPixels} (${percentDifferenceText}%)`;
 
-                    await VisualTestHelper.saveFiles(expectedFileName, oldActual);
+                    VisualTestHelper.saveFiles(expectedFileName, oldActual);
                 }
 
                 if (sizeMismatch) {
@@ -402,13 +417,13 @@ export class VisualTestHelper {
         } else {
             pass = false;
             errorMessage = `Missing reference image file${expectedFileName}`;
-            await VisualTestHelper.saveFiles(expectedFileName, oldActual);
+            VisualTestHelper.saveFiles(expectedFileName, oldActual);
         }
 
         if (!pass) {
             throw new Error(errorMessage);
         }
-        await VisualTestHelper.deleteFiles(expectedFileName);
+        VisualTestHelper.deleteFiles(expectedFileName);
     }
 
     private static _resizeWithBorder(actual: AlphaSkiaImage, expected: AlphaSkiaImage): AlphaSkiaImage {
@@ -421,18 +436,18 @@ export class VisualTestHelper {
         return canvas.endRender()!;
     }
 
-    static async saveFiles(expectedFilePath: string, actual: AlphaSkiaImage): Promise<void> {
+    static saveFiles(expectedFilePath: string, actual: AlphaSkiaImage): void {
         const actualData = actual.toPng()!;
         const actualFile = TestPlatform.changeExtension(expectedFilePath, '.new.png');
-        await TestPlatform.saveFile(actualFile, new Uint8Array(actualData));
+        TestPlatform.saveFile(actualFile, new Uint8Array(actualData));
     }
 
-    static async deleteFiles(expectedFilePath: string): Promise<void> {
+    static deleteFiles(expectedFilePath: string): void {
         const diffFileName = TestPlatform.changeExtension(expectedFilePath, '.diff.png');
-        await TestPlatform.deleteFile(diffFileName);
+        TestPlatform.deleteFile(diffFileName);
 
         const actualFile = TestPlatform.changeExtension(expectedFilePath, '.new.png');
-        await TestPlatform.deleteFile(actualFile);
+        TestPlatform.deleteFile(actualFile);
     }
 
     static createFileName(oldName: string, part: string) {

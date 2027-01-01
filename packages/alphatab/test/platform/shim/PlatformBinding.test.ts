@@ -1,6 +1,7 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
+import { Completion } from 'test/Completion';
 import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +18,7 @@ describe('PlatformBindingTests', () => {
         platform.host.width = 600;
         platform.host.height = 200;
         const api = TestUiFacade.createTestApi(platform, settings);
-        const rendered = Promise.withResolvers<boolean>();
+        const rendered = new Completion<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
         let tex = '';

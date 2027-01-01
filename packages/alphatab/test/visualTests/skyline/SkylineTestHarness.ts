@@ -5,7 +5,6 @@
  * @internal
  */
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -151,23 +150,10 @@ export class SkylineTestHarness {
 
         let captured: StaffSkylineSnapshot[] = [];
         try {
-            await new Promise<void>((resolve, reject) => {
-                api.renderer.postRenderFinished.on(() => {
-                    captured = SkylineTestHarness.captureSnapshot(api);
-                    resolve();
-                });
-                api.error.on(e => {
-                    reject(
-                        new AlphaTabError(
-                            AlphaTabErrorType.General,
-                            `Failed to render skyline harness score (${e.message} ${e.stack})`,
-                            e
-                        )
-                    );
-                });
-                const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
-                api.renderScore(renderScore, [0]);
-                setTimeout(() => reject(new Error('skyline render harness timed out')), 5000);
+            const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
+            await VisualTestHelper.render(api, renderScore, [0], () => {
+                captured = SkylineTestHarness.captureSnapshot(api);
+                return true;
             });
         } finally {
             api.destroy();
