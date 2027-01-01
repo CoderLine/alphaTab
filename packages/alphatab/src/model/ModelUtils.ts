@@ -10,11 +10,13 @@ import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { HeaderFooterStyle, type Score, ScoreStyle, type ScoreSubElement } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Voice } from '@coderline/alphatab/model/Voice';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -487,10 +489,30 @@ export class ModelUtils {
         return true;
     }
 
+    /** The first staff of the track chosen for the additional lyrics; null if they are not shown or it has none. */
+    public static additionalLyricsStaff(tracks: Track[] | null, settings: Settings): Staff | null {
+        const index = settings.notation.additionalLyricsTrackIndex;
+        if (index < 0 || !tracks || tracks.length === 0) {
+            return null;
+        }
+        const score = tracks[0].score;
+        if (
+            index >= score.tracks.length ||
+            tracks.includes(score.tracks[index]) ||
+            !settings.notation.isNotationElementVisible(NotationElement.EffectAdditionalLyrics) ||
+            score.stylesheet.lyricsPlacement === LyricsPlacement.Hidden
+        ) {
+            return null;
+        }
+        const staff = score.tracks[index].staves[0];
+        return staff.lyrics !== null ? staff : null;
+    }
+
     /**
      * Groups the bars of the given range into multi-bar rests, if the stylesheet enables them for the tracks.
      * @param splitAtLineBreaks Whether a group ends before a forced line break of the tracks
      * (see {@link hasForcedLineBreakBefore}).
+     * @param lyricsStaff The staff providing the additional lyrics. Bars in which it has notes are not merged.
      * @returns The bar indices following the first bar of each group, keyed by that first bar index,
      * or `null` if multi-bar rests are not shown.
      */
@@ -498,7 +520,8 @@ export class ModelUtils {
         tracks: Track[] | null,
         startIndex: number,
         endIndexInclusive: number,
-        splitAtLineBreaks: boolean
+        splitAtLineBreaks: boolean,
+        lyricsStaff: Staff | null = null
     ): Map<number, number[]> | null {
         if (!tracks) {
             return null;
@@ -535,6 +558,7 @@ export class ModelUtils {
 
                 // check if masterbar breaks multibar rests, it must be fully empty with no annotations
                 if (
+                    (lyricsStaff !== null && !lyricsStaff.bars[currentIndex].isRestOnly) ||
                     masterBar.alternateEndings ||
                     (masterBar.isRepeatStart && masterBar.index !== currentGroupStartIndex) ||
                     masterBar.isFreeTime ||

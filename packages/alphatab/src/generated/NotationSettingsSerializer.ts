@@ -27,7 +27,8 @@ export class NotationSettingsSerializer {
         'smallgracetabnotes',
         'extendbendarrowsontiednotes',
         'extendlineeffectstobeatend',
-        'slurheight'
+        'slurheight',
+        'additionallyricstrackindex'
     ]);
     public static read(obj: NotationSettings, reader: IObjectReader): void {
         reader.readRecord(NotationSettingsSerializer._fields, (id, k, rr) =>
@@ -72,6 +73,9 @@ export class NotationSettingsSerializer {
                 return true;
             case 10:
                 obj.slurHeight = r.readNumber();
+                return true;
+            case 11:
+                obj.additionalLyricsTrackIndex = r.readNumber();
                 return true;
         }
         return false;
@@ -118,6 +122,7 @@ export class NotationSettingsSerializer {
         w.booleanField(8, obj.extendBendArrowsOnTiedNotes);
         w.booleanField(9, obj.extendLineEffectsToBeatEnd);
         w.numberField(10, obj.slurHeight);
+        w.numberField(11, obj.additionalLyricsTrackIndex);
         w.endObject();
     }
 }

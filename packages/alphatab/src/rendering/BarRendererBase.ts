@@ -685,6 +685,8 @@ export class BarRendererBase {
 
     private _registerOverlayRods(): void {
         const info: BarLayoutingInfo = this.layoutingInfo;
+        const masterBar = this.bar.masterBar;
+        info.barEnd = masterBar.start + masterBar.calculateDuration();
         // all staves of a master bar share the layouting info; bands of different staves never share a row.
         // A row is one side of one staff of the system, a band key one notation element in a row.
         const staff = this.staff!;
@@ -716,6 +718,9 @@ export class BarRendererBase {
                 const w = glyph.width;
                 const t = glyph.beat.absoluteDisplayStart;
                 switch (policy) {
+                    case OverlayRodPolicy.Glyph:
+                        glyph.registerOverlayRods(info, bandKey);
+                        break;
                     case OverlayRodPolicy.Left:
                         info.addOverlayRod(bandKey, t, 0, w);
                         break;

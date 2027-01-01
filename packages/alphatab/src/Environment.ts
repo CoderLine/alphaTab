@@ -50,7 +50,12 @@ import { createGolpeEffectInfo } from '@coderline/alphatab/rendering/effects/Gol
 import { createHarmonicsEffectInfo } from '@coderline/alphatab/rendering/effects/HarmonicsEffectInfo';
 import { leftHandTapEffectInfo } from '@coderline/alphatab/rendering/effects/LeftHandTapEffectInfo';
 import { letRingEffectInfo } from '@coderline/alphatab/rendering/effects/LetRingEffectInfo';
-import { lyricsAboveEffectInfo, lyricsBelowEffectInfo } from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
+import {
+    additionalLyricsAboveEffectInfo,
+    additionalLyricsBelowEffectInfo,
+    lyricsAboveEffectInfo,
+    lyricsBelowEffectInfo
+} from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
 import { markerEffectInfo } from '@coderline/alphatab/rendering/effects/MarkerEffectInfo';
 import { noteOrnamentEffectInfo } from '@coderline/alphatab/rendering/effects/NoteOrnamentEffectInfo';
 import { numberedBarKeySignatureEffectInfo } from '@coderline/alphatab/rendering/effects/NumberedBarKeySignatureEffectInfo';
@@ -507,6 +512,8 @@ export class Environment {
         //
         // Slash
         new SlashBarRendererFactory([
+            { effect: additionalLyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: additionalLyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tempoEffectInfo, mode: EffectBandMode.SharedTop },
@@ -526,6 +533,8 @@ export class Environment {
         //
         // Score (standard notation)
         new ScoreBarRendererFactory([
+            { effect: additionalLyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: additionalLyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: capoEffectInfo, mode: EffectBandMode.SharedTop },
@@ -580,6 +589,8 @@ export class Environment {
         //
         // Numbered
         new NumberedBarRendererFactory([
+            { effect: additionalLyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: additionalLyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: numberedBarKeySignatureEffectInfo, mode: EffectBandMode.OwnedTop, order: 1000 },
@@ -592,6 +603,8 @@ export class Environment {
         //
         // Tabs
         new TabBarRendererFactory([
+            { effect: additionalLyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: additionalLyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tabWhammyEffectInfo, mode: EffectBandMode.OwnedTop },

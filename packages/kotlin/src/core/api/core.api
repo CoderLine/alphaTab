@@ -797,6 +797,7 @@ public final class alphaTab/NotationElement : java/lang/Enum, alphaTab/core/IAlp
 	public static final field ChordDiagramFretboardNumbers LalphaTab/NotationElement;
 	public static final field ChordDiagrams LalphaTab/NotationElement;
 	public static final field Companion LalphaTab/NotationElement$Companion;
+	public static final field EffectAdditionalLyrics LalphaTab/NotationElement;
 	public static final field EffectAlternateEndings LalphaTab/NotationElement;
 	public static final field EffectArticulations LalphaTab/NotationElement;
 	public static final field EffectBeatBarre LalphaTab/NotationElement;
@@ -886,6 +887,7 @@ public final class alphaTab/NotationMode$Companion : alphaTab/core/IAlphaTabEnum
 public final class alphaTab/NotationSettings {
 	public static final field Companion LalphaTab/NotationSettings$Companion;
 	public fun <init> ()V
+	public final fun getAdditionalLyricsTrackIndex ()D
 	public static final fun getDefaultElements ()LalphaTab/collections/ObjectBooleanMap;
 	public final fun getDisplayTranspositionPitches ()LalphaTab/collections/DoubleList;
 	public final fun getElements ()LalphaTab/collections/ObjectBooleanMap;
@@ -899,6 +901,7 @@ public final class alphaTab/NotationSettings {
 	public final fun getSmallGraceTabNotes ()Z
 	public final fun getTranspositionPitches ()LalphaTab/collections/DoubleList;
 	public final fun isNotationElementVisible (LalphaTab/NotationElement;)Z
+	public final fun setAdditionalLyricsTrackIndex (D)V
 	public static final fun setDefaultElements (LalphaTab/collections/ObjectBooleanMap;)V
 	public final fun setDisplayTranspositionPitches (LalphaTab/collections/DoubleList;)V
 	public final fun setElements (LalphaTab/collections/ObjectBooleanMap;)V
@@ -1022,6 +1025,7 @@ public final class alphaTab/RenderEngineFactory {
 public final class alphaTab/RenderingResources {
 	public static final field Companion LalphaTab/RenderingResources$Companion;
 	public fun <init> ()V
+	public final fun getAdditionalLyricsColor ()LalphaTab/model/Color;
 	public final fun getBarNumberColor ()LalphaTab/model/Color;
 	public final fun getBarNumberFont ()LalphaTab/model/Font;
 	public final fun getBarSeparatorColor ()LalphaTab/model/Color;
@@ -1048,6 +1052,7 @@ public final class alphaTab/RenderingResources {
 	public final fun getTimerFont ()LalphaTab/model/Font;
 	public final fun getTitleFont ()LalphaTab/model/Font;
 	public final fun getWordsFont ()LalphaTab/model/Font;
+	public final fun setAdditionalLyricsColor (LalphaTab/model/Color;)V
 	public final fun setBarNumberColor (LalphaTab/model/Color;)V
 	public final fun setBarNumberFont (LalphaTab/model/Font;)V
 	public final fun setBarSeparatorColor (LalphaTab/model/Color;)V
@@ -4705,6 +4710,7 @@ public final class alphaTab/model/Lyrics {
 	public final fun getSyllableCount ()D
 	public final fun getSyllableIndex (LalphaTab/model/Beat;)D
 	public final fun getText ()Ljava/lang/String;
+	public final fun getTextSyllableCount ()D
 	public final fun getVoice ()D
 	public final fun insertSyllables (DD)V
 	public final fun removeSyllables (DD)V

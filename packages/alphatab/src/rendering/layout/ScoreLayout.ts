@@ -250,6 +250,26 @@ export abstract class ScoreLayout {
      */
     public tabBendLabelHeight: number = -1;
 
+    /** The staff providing the additional lyrics, see {@link ModelUtils.additionalLyricsStaff}. */
+    public additionalLyricsStaff: Staff | null = null;
+
+    /**
+     * The bar whose lyrics are shown in addition on the given staff: once per system, on the first displayed part.
+     */
+    public additionalLyricsBar(staff: RenderStaff, barIndex: number): Bar | null {
+        const lyricsStaff = this.additionalLyricsStaff;
+        if (
+            lyricsStaff === null ||
+            staff.trackIndex !== 0 ||
+            staff.modelStaff.index !== 0 ||
+            !staff.isCascadePrimary ||
+            lyricsStaff.bars[barIndex].isRestOnly
+        ) {
+            return null;
+        }
+        return lyricsStaff.bars[barIndex];
+    }
+
     /**
      * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
      */
@@ -298,11 +318,13 @@ export abstract class ScoreLayout {
 
         this.firstBarIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.renderer.settings);
         this.lastBarIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.renderer.settings, this.firstBarIndex);
+        this.additionalLyricsStaff = ModelUtils.additionalLyricsStaff(this.renderer.tracks, this.renderer.settings);
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,
             this.lastBarIndex,
-            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment,
+            this.additionalLyricsStaff
         );
 
         // bars laid out against another reference would be spaced inconsistently

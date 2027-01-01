@@ -155,6 +155,27 @@ describe('AlphaTabApiMultiBarRestTests', () => {
         }
     }
 
+    it('keeps the playback cursor in sync when the additional singer changes', async () => {
+        const fixture = await createFixture(
+            '\\track {multiBarRest} :1 C4 | r | r | r | r | r | C4 \\track "Singer" \\lyrics "Word" :1 r | r | r | C4 | r | r | r'
+        );
+        const api = fixture.api;
+        try {
+            expect(layoutGroups(api)).toBe('1:2,3,4,5');
+            for (const index of [1, -1]) {
+                await renderAndWait(api, () => {
+                    api.settings.notation.additionalLyricsTrackIndex = index;
+                    api.updateSettings();
+                    api.render();
+                });
+                expect(layoutGroups(api)).toBe(index === 1 ? '1:2 4:5' : '1:2,3,4,5');
+                expect(tickCacheGroups(api)).toBe(layoutGroups(api));
+            }
+        } finally {
+            api.destroy();
+        }
+    });
+
     it('tick-cache-follows-layout-mode', async () => {
         await VisualTestHelper.prepareAlphaSkia();
         const settings = new Settings();

@@ -85,6 +85,7 @@ export class Lyrics {
     private _text: string = '';
     private _textIsStale: boolean = false;
     private _syllables: string[] = [];
+    private _textSyllableCount: number = 0;
     // one LyricsConnector per syllable, the capacity may exceed the syllable count
     private _connectors: Uint8Array = new Uint8Array(0);
 
@@ -109,6 +110,7 @@ export class Lyrics {
         this._text = value;
         this._textIsStale = false;
         this._syllables = [];
+        this._textSyllableCount = 0;
         this._parse(value);
     }
 
@@ -118,6 +120,14 @@ export class Lyrics {
      */
     public get syllableCount(): number {
         return this._syllables.length;
+    }
+
+    /**
+     * The number of syllables with text, excluding empty syllables and held-note continuations.
+     * @since 1.11.0
+     */
+    public get textSyllableCount(): number {
+        return this._textSyllableCount;
     }
 
     /**
@@ -156,6 +166,11 @@ export class Lyrics {
         }
         while (this._syllables.length <= index) {
             this._addSyllable('', LyricsConnector.None);
+        }
+        if (this._syllables[index].length === 0 && text.length > 0) {
+            this._textSyllableCount++;
+        } else if (this._syllables[index].length > 0 && text.length === 0) {
+            this._textSyllableCount--;
         }
         this._syllables[index] = text;
         this._connectors[index] = connector as number;
@@ -205,6 +220,11 @@ export class Lyrics {
         const connectors = this._connectors;
         for (let i = index + removed; i < oldCount; i++) {
             connectors[i - removed] = connectors[i];
+        }
+        for (let i = index; i < index + removed; i++) {
+            if (this._syllables[i].length > 0) {
+                this._textSyllableCount--;
+            }
         }
         this._syllables.splice(index, removed);
         this._textIsStale = true;
@@ -494,6 +514,9 @@ export class Lyrics {
         const index = this._syllables.length;
         this._ensureCapacity(index + 1);
         this._syllables.push(text);
+        if (text.length > 0) {
+            this._textSyllableCount++;
+        }
         this._connectors[index] = connector as number;
     }
 

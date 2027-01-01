@@ -6,6 +6,15 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.11.0
 
+### Rendering
+
+#### render: Follow the lyrics of another track
+https://github.com/CoderLine/alphaTab/pull/3173
+
+Set `notation.additionalLyricsTrackIndex` to the index of the singer's track, and the displayed part shows their words too. Readers keep their own words alongside them or see just the singer. Bars with words stay visible while they count rests. The setting is off by default.
+
+See [Following another singer](../features/render/coverage-lyrics#additional-lyrics) for a demo and a recipe using `Lyrics.textSyllableCount`. In the [playground](/playground) you find the option under **Settings → Lyrics**.
+
 ### File Formats
 
 #### fix: fingers of barre chords in the Guitar Pro export

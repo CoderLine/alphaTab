@@ -10,6 +10,7 @@ export type SettingValue = number | boolean | string;
 
 export type SettingControl =
     | { type: 'toggle' }
+    | { type: 'lyricsTrack' }
     | { type: 'range'; min: number; max: number; step: number; unit?: string; format?: (v: number) => string }
     | { type: 'number'; min?: number; max?: number; step?: number }
     | { type: 'enum'; options: { value: number; label: string }[] }
@@ -295,11 +296,29 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
             ],
         },
         {
+            id: 'lyrics',
+            title: 'Lyrics',
+            entries: [
+                plain('notation.additionalLyricsTrackIndex', 'Additional lyrics', { type: 'lyricsTrack' }, 'render', 'Follow a singer while their track is hidden.'),
+                {
+                    id: 'lyrics.replaceOwn',
+                    label: 'Replace own lyrics',
+                    description: 'Show only the additional lyrics while the track of the singer is hidden.',
+                    control: { type: 'toggle' },
+                    effect: 'render',
+                    read: (s) => !s.notation.isNotationElementVisible(module.NotationElement.EffectLyrics),
+                    write: (s, v) => {
+                        s.notation.elements.set(module.NotationElement.EffectLyrics, !(v as boolean));
+                    },
+                },
+            ],
+        },
+        {
             id: 'elements',
             title: 'Notation elements',
             description: 'Show or hide individual parts of the notation.',
             entries: Object.entries(NotationElement)
-                .filter(([, v]) => typeof v === 'number')
+                .filter(([name, v]) => typeof v === 'number' && name !== 'EffectLyrics')
                 .map(([name, value]): SettingsEntry => ({
                     id: `notation.elements.${name}`,
                     label: humanize(name.replace(/^Effect/, '')),
@@ -319,6 +338,7 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
                 color('display.resources.barSeparatorColor', 'Bar separators'),
                 color('display.resources.barNumberColor', 'Bar numbers'),
                 color('display.resources.mainGlyphColor', 'Main glyphs'),
+                color('display.resources.additionalLyricsColor', 'Additional lyrics'),
                 color('display.resources.secondaryGlyphColor', 'Secondary glyphs'),
                 color('display.resources.scoreInfoColor', 'Score info'),
             ],
