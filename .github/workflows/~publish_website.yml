@@ -11,10 +11,6 @@ on:
         description: The npm dist-tag the website builds against
         type: string
         required: true
-      deploy_branch:
-        description: The deploy target, develop (next.alphatab.net) or main (alphatab.net)
-        type: string
-        required: true
       expected_versions:
         description: JSON object of npm packages and the versions their dist-tag has to serve before the build starts
         type: string
@@ -40,20 +36,19 @@ jobs:
     if: ${{ !cancelled() && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
-      # fails before the build; the deploy host enforces the ref independently
+      # fails before the build
       - name: Check the channel matches the ref
         run: |
-          case "$CHANNEL:$DEPLOY_BRANCH:$GITHUB_REF" in
-            next:develop:refs/heads/develop) ;;
-            stable:main:refs/heads/main | stable:main:refs/tags/v*) ;;
+          case "$CHANNEL:$GITHUB_REF" in
+            next:refs/heads/develop) ;;
+            stable:refs/heads/main | stable:refs/tags/v*) ;;
             *)
-              echo "::error::Refusing to deploy channel '$CHANNEL' to '$DEPLOY_BRANCH' from '$GITHUB_REF'"
+              echo "::error::Refusing to deploy channel '$CHANNEL' from '$GITHUB_REF'"
               exit 1
               ;;
           esac
         env:
           CHANNEL: ${{ inputs.channel }}
-          DEPLOY_BRANCH: ${{ inputs.deploy_branch }}
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -153,38 +148,12 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run }}
     runs-on: ubuntu-latest
-    # The only job here that may request an OIDC token; it runs no npm code (see alphaTabSiteDeployHost/Docs/DeployStep.yml).
-    permissions:
-      contents: read
-      id-token: write
-    concurrency:
-      group: website-deploy-${{ inputs.deploy_branch }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: website, path: site }
-      - name: Deploy (DeployContract 1)
-        env: { SITE: "${{ inputs.deploy_branch == 'main' && 'alphatab.net' || 'next.alphatab.net' }}" }
-        run: |
-          set -euo pipefail
-          (cd site && zip -qq -r "$RUNNER_TEMP/site.zip" .)
-          jwt=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-                "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://deploy.alphatab.net" | jq -r .value)
-          echo "::add-mask::$jwt"
-          curl -sS --fail-with-body -X PUT -H "Authorization: Bearer $jwt" \
-               -H "Content-Type: application/zip" -H "DeployContract: 1" \
-               --data-binary @"$RUNNER_TEMP/site.zip" "https://deploy.alphatab.net/sites/$SITE/releases"
-
-  deploy_sftp:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run }}
-    runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: website-${{ inputs.channel }}
     permissions:
       contents: read
     concurrency:
-      group: website-deploy-sftp-${{ inputs.channel }}
+      group: website-deploy-${{ inputs.channel }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
