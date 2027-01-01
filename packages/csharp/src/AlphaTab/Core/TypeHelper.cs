@@ -14,9 +14,16 @@ namespace AlphaTab.Core
             return new List<T>(values);
         }
 
-        public static T ParseEnum<T>(string s, Type _) where T : struct
+        public static T ParseEnum<T>(string s, Type type) where T : struct
         {
-            return Enum.TryParse(s, true, out T value) ? value : default;
+            return FindEnum<T>(s, type) ??
+                   throw new AlphaTabError(AlphaTabErrorType.General, $"Could not parse enum value '{s}'");
+        }
+
+        public static T? FindEnum<T>(string s, Type type) where T : struct
+        {
+            // TryParse alone also takes numbers and lists of names
+            return Enum.IsDefined(type, s) && Enum.TryParse(s, out T value) ? value : null;
         }
 
         public static IEnumerable<ArrayTuple<TKey, TValue>> Entries<TKey, TValue>(

@@ -42,12 +42,6 @@ partial class Environment
         return new RenderEngineFactory(true, () => new GdiCanvas());
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static string QuoteJsonString(string value)
-    {
-        return Json.QuoteJsonString(value);
-    }
-
     internal static void SortDescending(System.Collections.Generic.IList<double> list)
     {
         list.Sort((a, b) => b - a);

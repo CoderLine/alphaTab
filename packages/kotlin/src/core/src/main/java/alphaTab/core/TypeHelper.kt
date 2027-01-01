@@ -21,21 +21,16 @@ internal class TypeHelper {
             return RegExp(pattern, flags)
         }
 
-        public inline fun <reified T : Enum<T>> parseEnum(
-            value: String,
-            @Suppress("UNUSED_PARAMETER") type: KClass<T>
-        ): T {
-            return parseEnum(value, enumValues<T>())
+        public inline fun <reified T : Enum<T>> parseEnum(value: String, type: KClass<T>): T {
+            return findEnum(value, type)
+                ?: throw AlphaTabError(AlphaTabErrorType.General, "Could not parse enum value '$value'")
         }
 
-        public fun <T : Enum<T>> parseEnum(value: String, values: Array<T>): T {
-            val valueLower = value.lowercase()
-            for (e in values) {
-                if (valueLower.equals(e.name, true)) {
-                    return e
-                }
-            }
-            throw AlphaTabError(AlphaTabErrorType.General, "Could not parse enum value '$value'")
+        public inline fun <reified T : Enum<T>> findEnum(
+            value: String,
+            @Suppress("UNUSED_PARAMETER") type: KClass<T>
+        ): T? {
+            return enumValues<T>().find { it.name == value }
         }
 
         public fun isTruthy(s: String?): Boolean {

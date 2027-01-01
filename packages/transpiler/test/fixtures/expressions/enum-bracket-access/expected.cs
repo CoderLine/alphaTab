@@ -25,7 +25,8 @@ namespace AlphaTab
     /// <summary>
     /// Covers TypeScript's reverse-mapping bracket access on numeric enums:
     ///  - Direction[d]   numeric value to member name
-    ///  - Direction[s]   member name to numeric value (via keyof typeof)
+    ///  - Direction[s]   member name to numeric value (via keyof typeof); missing for an unknown name only
+    ///                   where the code takes `null` or `undefined`
     /// </summary>
     public class EnumBracketAccess
     {
@@ -38,6 +39,18 @@ namespace AlphaTab
         public AlphaTab.Direction Parse(string s)
         {
             return AlphaTab.Core.TypeHelper.ParseEnum<AlphaTab.Direction>((string)s, typeof(AlphaTab.Direction));
+        }
+        
+        
+        public AlphaTab.Direction? Find(string s)
+        {
+            return AlphaTab.Core.TypeHelper.FindEnum<AlphaTab.Direction>((string)s, typeof(AlphaTab.Direction));
+        }
+        
+        
+        public AlphaTab.Direction ParseOr(string s, AlphaTab.Direction other)
+        {
+            return AlphaTab.Core.TypeHelper.FindEnum<AlphaTab.Direction>((string)s, typeof(AlphaTab.Direction)) ?? other;
         }
         
         

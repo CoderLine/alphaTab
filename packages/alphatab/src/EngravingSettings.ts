@@ -1,5 +1,4 @@
 import { EngravingSettingsCloner } from '@coderline/alphatab/generated/EngravingSettingsCloner';
-import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
 import { Logger } from '@coderline/alphatab/Logger';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MusicFontSymbol, MusicFontSymbolLookup } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -565,7 +564,7 @@ export class EngravingSettings {
             ? EngravingSettings.smuflNameToGlyphNameMapping.get(g)!
             : g.substring(0, 1).toUpperCase() + g.substring(1);
 
-        return JsonHelper.parseEnumExact<MusicFontSymbol>(name, MusicFontSymbol);
+        return MusicFontSymbol[name as keyof typeof MusicFontSymbol];
     }
 
     // Numbered Notation: SMuFL has no numbered notation yet

@@ -26,17 +26,6 @@ export class JsonHelper {
     }
 
     /**
-     * @target web
-     * @partial
-     */
-    public static parseEnumExact<T>(s: string, enumType: any): T | undefined {
-        if(s in enumType) {
-            return enumType[s] as T;
-        }
-        return undefined;
-    }
-
-    /**
      * Whether the value is a `Map`, also one created in another window or frame.
      * @target web
      */

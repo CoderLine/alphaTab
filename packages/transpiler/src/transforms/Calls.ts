@@ -529,7 +529,7 @@ export function visitElementAccessExpression(
     expression: ts.ElementAccessExpression
 ) {
     // Enum[enumValue] => value.toString()
-    // Enum[string] => TypeHelper.parseEnum<Type>(value, Type)
+    // Enum[string] => TypeHelper.parseEnum<Type>(value, Type), or findEnum where the member may be missing
     if (isEnumFromOrToString(state, expression)) {
         const elementType = state.context.types.getTypeAtLocation(expression);
 
@@ -558,7 +558,7 @@ export function visitElementAccessExpression(
             state,
             callExpr,
             state.context.makeTypeName(AlphaTabCore.typeHelper),
-            state.context.toMethodNameCase('parseEnum')
+            state.context.toMethodNameCase(_canBeMissing(state, expression) ? 'findEnum' : 'parseEnum')
         );
 
         const enumType = state.context.types.getTypeAtLocation(expression.expression);
@@ -904,6 +904,13 @@ function _canHaveFraction(state: AstTransformer, type: ts.Type, index: ts.Expres
         !state.context.numericKinds.isEnumValue(index) &&
         !NumericKindAnalysis.isIntegerLiteral(index)
     );
+}
+
+/** Whether the code around `expression` takes `null` or `undefined`, although its type does not have them. */
+function _canBeMissing(state: AstTransformer, expression: ts.Expression): boolean {
+    const { types } = state.context;
+    const expected = types.getContextualType(expression);
+    return _asksForMissing(expression) || (!!expected && types.getNonNullableType(expected) !== expected);
 }
 
 /** Whether the parent of `expression` handles `null` or `undefined`. */
