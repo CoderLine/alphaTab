@@ -112,8 +112,6 @@ interface SymbolEntity extends EntityBase {
 interface NamespaceEntity extends EntityBase {
     readonly kind: 'namespace';
     readonly module: ModuleInfo;
-    /** `export * as ns` declarations are exported where they are declared, `import * as ns` ones are not. */
-    readonly exported: boolean;
 }
 
 interface ImportEntity extends EntityBase {
@@ -602,11 +600,11 @@ class Bundle {
         return entity;
     }
 
-    private _namespaceEntity(module: ModuleInfo, localName: string, exported: boolean): NamespaceEntity {
+    private _namespaceEntity(module: ModuleInfo, localName: string): NamespaceEntity {
         const key = `n:${module.fileName}`;
         let entity = this._byKey.get(key) as NamespaceEntity | undefined;
         if (!entity) {
-            entity = { kind: 'namespace', module, exported, localName, exportNames: new Set() };
+            entity = { kind: 'namespace', module, localName, exportNames: new Set() };
             this._byKey.set(key, entity);
         }
         return entity;
@@ -689,8 +687,7 @@ class Bundle {
             case 'namespace':
                 return this._namespaceEntity(
                     this._bundledModule(module, target.specifier, 'a namespace export of an external module'),
-                    target.name,
-                    true
+                    target.name
                 );
         }
     }
@@ -733,7 +730,7 @@ class Bundle {
                 : this._importEntity('named', ref.external, binding.name, binding.typeOnly);
         }
         return binding.name === '*'
-            ? this._namespaceEntity(ref.module, name, false)
+            ? this._namespaceEntity(ref.module, name)
             : this._resolveExport(ref.module, binding.name, new Set());
     }
 
@@ -861,10 +858,7 @@ class Bundle {
     }
 
     private static _isInlineExport(entity: Entity) {
-        if (entity.kind === 'namespace') {
-            return entity.exported;
-        }
-        return entity.kind === 'symbol' && entity.exportNames.size === 1 && entity.exportNames.has(entity.nameForEmit!);
+        return entity.kind !== 'import' && entity.exportNames.size === 1 && entity.exportNames.has(entity.nameForEmit!);
     }
 
     private _emit(): string {
